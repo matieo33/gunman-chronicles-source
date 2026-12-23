@@ -118,9 +118,9 @@ class Model:
         v = struct.unpack_from("<4s3i8i4i", d)
         self.vvd = NS(id=v[0], version=v[1], checksum=v[2], lods=v[3], lodverts=v[4:12], fixups=v[12], fixupstart=v[13],
                       start=v[14], tangents=v[15], size=len(d))
-        self.verts = [NS(weight=x[0:3], bone=x[3:6], numbones=x[6], pos=x[7:10], normal=x[10:13], uv=x[13:15])
-                      for x in struct.iter_unpack("<3f3bB8f", d[v[14]:v[14] + 48 * v[4]])]
         self.tangents = list(struct.iter_unpack("<4f", d[v[15]:v[15] + 16 * v[4]]))
+        self.verts = [NS(weight=x[0:3], bone=x[3:6], numbones=x[6], pos=x[7:10], normal=x[10:13], uv=x[13:15], tangent=t)
+                      for x, t in zip(struct.iter_unpack("<3f3bB8f", d[v[14]:v[14] + 48 * v[4]]), self.tangents, strict=True)]
 
     def _strips(self, path):
         d = path.read_bytes()

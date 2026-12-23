@@ -74,12 +74,12 @@ class Studio:
                         for e in (self.u("<iii64s", v[6] + 76 * k) for k in range(v[5]))]
             self.sequences.append(s)
 
-    def anim_channels(self, s, blend):
+    def anim_channels(self, s, blend, numbones=None):
         """[bone][axis] -> run-length encoded values as bytes, or None where the bone keeps its default value."""
-        g = self.groups[s.group]
+        g, numbones = self.groups[s.group], numbones or len(self.bones)
         out = []
-        for b in range(len(self.bones)):
-            ofs = g.base + s.animindex + 12 * (blend * len(self.bones) + b)
+        for b in range(numbones):
+            ofs = g.base + s.animindex + 12 * (blend * numbones + b)
             row = []
             for o in struct.unpack_from("<6H", g.raw, ofs):
                 if not o:
@@ -136,16 +136,17 @@ class Studio:
     def _model(self, ofs):
         v = self.u("<64sif10i", ofs)
         nmesh, mesh, nverts, vinfo, vert, nnorms, ninfo, norm = v[3:11]
-        m = NS(name=cstr(v[0]), type=v[1], radius=v[2], vertbone=self.data[vinfo:vinfo + nverts],
+        # firstnorm: vertex -> normal of its first use in the command lists, which the glow shell takes (hw.dll 1006EC0C)
+        m = NS(name=cstr(v[0]), type=v[1], radius=v[2], firstnorm={}, vertbone=self.data[vinfo:vinfo + nverts],
                normbone=self.data[ninfo:ninfo + nnorms], meshes=[],
                verts=[self.u("<3f", vert + 12 * i) for i in range(nverts)],
                norms=[self.u("<3f", norm + 12 * i) for i in range(nnorms)])
         for k in range(nmesh):
             ntris, tris, skinref, _, _ = self.u("<5i", mesh + 20 * k)
-            m.meshes.append(NS(numtris=ntris, skinref=skinref, tris=self._triangles(tris)))
+            m.meshes.append(NS(numtris=ntris, skinref=skinref, triindex=tris, tris=self._triangles(tris, m.firstnorm)))
         return m
 
-    def _triangles(self, pos):
+    def _triangles(self, pos, firstnorm):
         """Triangles of a strip/fan command list, each corner as (vertex, normal, s, t), in OpenGL's order."""
         out = []
         while True:
@@ -155,6 +156,8 @@ class Studio:
                 return out
             c = [self.u("<4h", pos + 8 * i) for i in range(abs(n))]
             pos += 8 * abs(n)
+            for vertex, normal, _, _ in c:
+                firstnorm.setdefault(vertex, normal)
             for i in range(2, abs(n)):
                 if n < 0:
                     out.append((c[0], c[i - 1], c[i]))

@@ -1,0 +1,114 @@
+// Vertex shader of GunmanModel: GoldSrc's chrome, flat shading and glow shell. See MODEL_PORTING.md.
+// Addresses: retail hw.dll.
+
+//	STATIC: "CHROME"		"0..1"
+//	STATIC: "LIGHTING"		"0..2"
+//	DYNAMIC: "COMPRESSED_VERTS"	"0..1"
+//	DYNAMIC: "SKINNING"		"0..1"
+//	DYNAMIC: "NUM_LIGHTS"	"0..4"
+//	DYNAMIC: "DOWATERFOG"	"0..1"
+
+#include "common_vs_fxc.h"
+
+const float4 cChromeOrigin	: register( SHADER_SPECIFIC_CONST_0 );	// xyz: the eye, or the glow shell's circling point; w: how far the shell stands off
+const float4 cViewRight		: register( SHADER_SPECIFIC_CONST_1 );	// xyz: to the right of the view; w: 1 if there is dynamic light
+const float4 cChromeScale	: register( SHADER_SPECIFIC_CONST_2 );	// xy: texture coordinate for each of the original's texels
+
+struct VS_INPUT
+{
+	float4 vPos			: POSITION;
+	float4 vBoneWeights	: BLENDWEIGHT;	// all for the same bone; they carry the normal of the glow shell
+	float4 vBoneIndices	: BLENDINDICES;
+	float4 vNormal		: NORMAL;
+	float2 vTexCoord	: TEXCOORD0;	// of chrome textures: the exact normal
+};
+
+struct VS_OUTPUT
+{
+	float4 projPosSetup	: POSITION;
+	float  fog			: FOG;
+	float2 texCoord		: TEXCOORD0;
+	float3 light		: TEXCOORD1;
+	float3 worldPos		: TEXCOORD2;
+	float3 projPos		: TEXCOORD3;
+};
+
+// Undoes octahedral() of model_to_source.py.
+float3 UnpackNormal( float2 e )
+{
+	float3 n = float3( e, 1.0f - abs( e.x ) - abs( e.y ) );
+	float fold = max( -n.z, 0.0f );
+	n.xy -= ( n.xy >= 0.0f ? 1.0f : -1.0f ) * fold;
+	return normalize( n );
+}
+
+// 10070550, texture flag 1: ambient + 0.8 * shade for every normal. The original's shade is the difference between a
+// surface that faces the light and one that faces away; here both come from Source's ambient cube and lights.
+float3 FlatLight( float3 worldPos )
+{
+	float3 dark = min( min( min( cAmbientCubeX[0], cAmbientCubeX[1] ), min( cAmbientCubeY[0], cAmbientCubeY[1] ) ), min( cAmbientCubeZ[0], cAmbientCubeZ[1] ) );
+	float3 bright = max( max( max( cAmbientCubeX[0], cAmbientCubeX[1] ), max( cAmbientCubeY[0], cAmbientCubeY[1] ) ), max( cAmbientCubeZ[0], cAmbientCubeZ[1] ) );
+#if NUM_LIGHTS > 0
+	bright += cLightInfo[0].color.rgb * GetVertexAttenForLight( worldPos, 0, false );
+#endif
+#if NUM_LIGHTS > 1
+	bright += cLightInfo[1].color.rgb * GetVertexAttenForLight( worldPos, 1, false );
+#endif
+#if NUM_LIGHTS > 2
+	bright += cLightInfo[2].color.rgb * GetVertexAttenForLight( worldPos, 2, false );
+#endif
+#if NUM_LIGHTS > 3
+	bright += cLightInfo[3].color.rgb * GetVertexAttenForLight( worldPos, 3, false );
+#endif
+	// GoldSrc mixes brightness as shown on the screen, Source stores it linear.
+	return GammaToLinear( lerp( LinearToGamma( dark ), LinearToGamma( bright ), 0.8f ) );
+}
+
+VS_OUTPUT main( const VS_INPUT v )
+{
+	VS_OUTPUT o = ( VS_OUTPUT )0;
+	bool bSkinning = SKINNING ? true : false;
+
+	float3 normal;
+	DecompressVertex_Normal( v.vNormal, normal );
+#if CHROME
+	// The converter writes models whose reference pose is zero, so a bone's matrix puts (0, 0, 0) at the bone's origin.
+	float shell = cChromeOrigin.w >= 0.0f ? 1.0f : 0.0f;		// -1: this is not a shell
+	float3 shellNormal = SKINNING ? UnpackNormal( DecompressBoneWeights( v.vBoneWeights ).xy * ( 32768.0f / 8191.0f ) - 1.0f ) : normal;
+	normal = lerp( UnpackNormal( v.vTexCoord ), shellNormal, shell );
+	float3 bonePos, unused;
+	SkinPositionAndNormal( bSkinning, float4( 0, 0, 0, 1 ), normal, v.vBoneWeights, v.vBoneIndices, bonePos, unused );
+#endif
+	float3 worldPos, worldNormal;
+	SkinPositionAndNormal( bSkinning, v.vPos, normal, v.vBoneWeights, v.vBoneIndices, worldPos, worldNormal );
+	worldNormal = normalize( worldNormal );
+
+#if CHROME
+	// 1006EBA0: the shell moves each vertex along the first normal it is drawn with, and uses that normal for the texture too.
+	worldPos += worldNormal * cChromeOrigin.w * shell;
+
+	// 10070AB0: one direction for each bone, from the eye to the bone's origin.
+	float3 look = normalize( bonePos - cChromeOrigin.xyz );
+	float3 up = normalize( cross( look, cViewRight.xyz ) );
+	float3 right = normalize( cross( look, up ) );
+	o.texCoord = ( float2( dot( worldNormal, right ), dot( worldNormal, up ) ) + 1.0f ) * 32.0f * cChromeScale.xy;
+#else
+	o.texCoord = v.vTexCoord;
+#endif
+
+	float4 projPos = mul( float4( worldPos, 1.0f ), cViewProj );
+	o.projPosSetup = projPos;
+	projPos.z = dot( float4( worldPos, 1.0f ), cViewProjZ );
+	o.projPos = projPos.xyz;
+	o.worldPos = worldPos;
+	o.fog = CalcFog( worldPos, projPos.xyz, DOWATERFOG );
+
+#if LIGHTING == 0
+	o.light = 1.0f;
+#elif LIGHTING == 1
+	o.light = DoLightingUnrolled( worldPos, worldNormal, float3( 0, 0, 0 ), false, true, false, NUM_LIGHTS ) * cViewRight.w;
+#else
+	o.light = FlatLight( worldPos ) * cViewRight.w;
+#endif
+	return o;
+}

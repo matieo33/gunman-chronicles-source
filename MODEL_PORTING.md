@@ -11,6 +11,16 @@ python -I tools/convert/model_to_source.py original-retail/rewolf converted/gunm
 python -I tools/convert/sprite_to_source.py original-retail/rewolf converted/gunman
 ```
 
+Some materials need our own shader. This builds it into `<mod folder>/bin` and `<mod folder>/shaders/fxc`:
+
+```powershell
+pwsh -File tools/build/build_shaders.ps1 -Out <mod folder>
+```
+
+Without the shader, convert the models with `--no-shader`: chrome then stays still, and flat shading becomes normal
+lighting. The choice cannot be left to the game: **verified** in Valve's viewer, a material whose shader is missing is
+not drawn at all.
+
 ## Decision: write the Source files directly
 
 | | A. Write MDL, VVD and VTX ourselves | B. Decompile to SMD and QC, compile with `studiomdl` |
@@ -40,7 +50,8 @@ Paths and names stay the same, in lower case: `models/foo.mdl` with `.vvd` and `
 | Two-way blends (279 sequences) | Pose parameter `blend0`, 0 to 1 |
 | Bone controllers, mouth | Pose parameters `controller0` to `controller3` and `mouth`, in the original's degrees, each driving a hidden sequence `gm_...` that runs by itself |
 | Skins | Same numbers. An equal number of additive skins follows, for render mode 5 |
-| Triangles, vertices, normals, texture coordinates | Same, one bone per vertex |
+| Triangles, vertices, normals, texture coordinates | Same, relative to their one bone as in the original. See [the shader](#chrome-flat-shading-and-the-glow-shell) for what the weights and chrome coordinates hold |
+| Models with one bone (131) | Get a second, unused bone `gm_unused`, since Source keeps no weights without one |
 | Textures | Same pixels. 444 are not a power of two in size: they get a border that repeats the edge, no scaling |
 | Texture file `namet.mdl`, sequence files `name01.mdl` | Merged. Retail needs one of the first kind and has none of the second |
 | Sprite frames, size, origin, orientation | Same. Index-alpha sprites get their transparency in the texture |
@@ -81,12 +92,71 @@ that mix frames and poses. That removes the difference: below 0.01 units everywh
 | 2 texture, 4 alpha | Same mode |
 | 3 glow, 5 additive | Same mode. See the limits for index-alpha sprites |
 
+## Chrome, flat shading and the glow shell
+
+The shader `GunmanModel` ([source](src/materialsystem/gunman)) draws what Source's own shaders cannot.
+
+**What the original does.** All **verified** in the machine code of the retail `hw.dll`:
+
+| Effect | Rule | Address |
+|---|---|---|
+| Chrome (55 models, 4% of all triangles) | For each bone, one direction from the eye to the bone's origin. With the view's right vector it gives two axes; the normal's share on each is the texture coordinate, 0 to 64 texels | 10070AB0 |
+| Flat shading (64 of 67 chrome textures, and one other in `w_aicore`) | Ambient light plus 0.8 times the directed light, whatever the normal | 10070550 |
+| Glow shell (`renderfx` 19) | After the normal model, the model again with `sprites/shellchrome.spr`, unlit, added, tinted with `rendercolor` | 10072F60 |
+| Its size | Each vertex moves `renderamt` x 0.05 units along the first normal it is drawn with | 1006EBA0, 1006EC0C |
+| Its texture | As chrome at a quarter of the scale, seen from a point that circles 4000 units away: `cos(2.2t)`, `sin(2.2t)`, `cos(0.33 x 2.2t)` | 1006ECC4, 1007375D |
+
+**Decision: how the game loads it.** **Verified** in SDK Base's `materialsystem.dll` (1006F8D8 to 1006FAB6) and by the
+viewer's module list: Source loads `game_shader_dx6.dll` up to the current DirectX level, then `game_shader_generic*.dll`,
+from the mod's `bin`. It does not do so if the mod's folder is called `hl2`, `episodic`, `ep2`, `portal`, `hl1`, `hl2mp`,
+`cstrike`, `cstrike_beta`, `dod`, `tf`, `tf_beta` or `lostcoast`.
+
+| Alternative | Why not |
+|---|---|
+| **`game_shader_dx9.dll` in the mod** | Chosen: the route Valve provides |
+| `game_shader_generic.dll` | Would work the same; the other name says what it needs |
+| Replace `VertexLitGeneric` | The engine refuses game shaders with the name of its own (10070A76) |
+| Move texture coordinates in the client code | Source's models are fixed in graphics memory; every chrome model would have to be drawn by us |
+| Source's `$envmap` | A different picture: a cube map instead of the original texture |
+
+**Decision: where the shader finds its data.** Source rounds normals of hardware-skinned models to about 1/63 and drops
+tangents (**verified**: `studiorender.dll` 10053530). So the converter writes:
+
+- vertices relative to their bone, so that a bone's matrix holds the bone's origin;
+- in chrome texture coordinates: the exact normal;
+- in the three weights, which all name the same bone: the shell's normal. Any weights that add up to 1 give the same position.
+
+**Decision: how it is compiled.** [compile_shaders.py](tools/build/compile_shaders.py) calls Microsoft's `fxc.exe`
+(Windows SDK) and writes the `.vcs` files. Valve's route through `shadercompile` also needs Perl scripts; it was not tried.
+
+The parameter is called `$flatshade` because `$flat` is a flag of Source's own, which never reaches a shader's parameter.
+
+**Glow shell in the game code.** The converter writes `materials/models/gunman_glowshell.vmt`. For an entity with
+`renderfx` 19, draw the model normally with full blend, then once more:
+
+```cpp
+// float color[3] = rendercolor / 255; m_glowShell = materials->FindMaterial( "models/gunman_glowshell", TEXTURE_GROUP_MODEL );
+modelrender->ForcedMaterialOverride( m_glowShell );
+render->SetColorModulation( color );
+render->SetBlend( MAX( renderamt, 1 ) / 255.0f );	// the shell's distance, not its transparency
+BaseClass::DrawModel( flags );
+modelrender->ForcedMaterialOverride( NULL );
+```
+
+Afterwards restore blend and colour. `studiorender.dll` hands both to the material (**verified**, 10003CA9 to 10003CE1).
+Two points are **assumed**, to check in the game: that the base class does not overwrite them, and that the model is drawn
+at all with a blend close to 0 (hence the 1). The material must be precached.
+
+**Our adaptation: light for flat shading.** Source has no single ambient and directed light. We take the darkest side of
+its ambient cube as "ambient", the brightest side plus the local lights as "ambient plus directed", and mix them 0.2 to
+0.8 in screen brightness.
+
 ## Limits
 
 | What | Effect | Way out |
 |---|---|---|
-| **Chrome** (55 models, 4% of all triangles) | The original's reflection moves with the view. Source has no such shader; the texture stays still, as seen from one fixed point: the player's eye for `v_` models, otherwise from the front | A custom shader. The materials are marked `// GoldSrc: chrome` |
-| **Flat shading** (texture flag on 64 of 67 chrome textures and on one other, in `w_aicore`) | The original lights these evenly, Source by normal | Same shader; marked `flat shaded` |
+| Chrome and flat shading under Source's projected flashlight | `GunmanModel` skips that pass, so such a light adds nothing to these textures | Extra pass in the shader |
+| Flat shading | Even, as in the original, but the amount of light comes from Source's lighting | See below |
 | Lighting formula | Source's `VertexLitGeneric`, not GoldSrc's. Not compared yet | Compare at fixed cameras |
 | Sprite pixels with alpha up to 0.25 | The original does not draw them, Source does, faintly. Matters for index-alpha sprites (36) | `$alphatest` does not mix with blending; custom shader |
 | Index-alpha sprites in render modes 3 and 5 (3 placed) | The original ignores the alpha, Source uses it | A second, opaque material |
@@ -106,6 +176,13 @@ pwsh -File tools/convert/build_pose_check.ps1
 python -I tools/convert/check_models.py original-retail/rewolf converted/gunman "C:\Program Files (x86)\Steam\steamapps\common\Source SDK Base 2013 Singleplayer\bin"
 ```
 
+```powershell
+python tools/convert/check_shader.py original-retail/rewolf converted/gunman <folder of build_shaders.ps1> "C:\Program Files (x86)\Steam\steamapps\common\Source SDK Base 2013 Singleplayer" build/shader_check
+```
+
+`check_shader.py` photographs models in Valve's viewer, with a texture whose colour is its coordinate, and compares each
+pixel with a picture calculated from the original file and the rules above. It opens viewer windows for about a minute.
+
 The checker reads the converted files back with its own reader and compares every value with the original. For poses,
 `pose_check.cpp` runs Valve's `bone_setup.cpp` on the converted file and our version of GoldSrc's published arithmetic
 on the original, and measures how far apart they put each vertex.
@@ -117,20 +194,29 @@ Results of 2026-12-23, all retail files:
 | Models without a difference | 300 of 300 |
 | Sequences, events, hitboxes, attachments, controllers | 1,652, 704, 2,549, 101, 93: identical |
 | Animation channels | 92,879, all copied byte for byte; 7 more hold a bone at zero |
-| Triangles | 151,597, in the original order; vertices within 0.0002 units, texture coordinates exact |
+| Triangles | 151,597, in the original order; vertices, normals and texture coordinates exact |
 | Texture pixels | 18,017,616 in 893 textures: identical |
 | Poses on whole frames (419,523 poses of all kinds) | Within 0.004 units |
 | Poses between frames, blends | Up to 1.7 units with Valve's code; below 0.01 with the game's change |
 | Poses with moved controllers | Within 0.011 units |
 | Sprites without a difference | 262 of 262: 1,591 frames, 8,413,248 pixels |
 | `soldier.mdl` split into a sequence file for the test | Same result as unsplit |
-| Ten deliberate errors in a converted file | All found |
+| Normals for the shader | Chrome within 0.0000002, glow shell within 0.0003 |
+| Models converted with `--no-shader` | 300 of 300 without a difference |
+| Fifteen deliberate errors in converted files | All found |
+| Chrome in the viewer, 6 pictures | Mean difference 1.5 to 2.6 of 255 |
+| Glow shell, 4 pictures, up to 54 bones, `renderamt` 255 | Mean difference 0.4 to 1.6 of 255 per layer |
+| Flat shading, 1 picture | Mean difference 1.2 of 255 from our adaptation |
+| Ten deliberate errors in the calculated pictures | All found |
 | Loading in Valve's model viewer (`hlmv`) | 299 of 299 with something to draw. The empty `null.mdl` is refused, and so is an empty model made with Valve's own compiler. Nine looked at on screen, correct by eye |
 
 **What this does not show**
 
 - Nothing has been shown in the game yet. Valve's viewer uses the same model and material libraries, but not the game's
   entity code.
+- The shader has run only in Valve's viewer: not with map lighting, fog, water, or several lights. Smaller shell sizes and
+  the game code above are untested, as the viewer always sets full blend. The shell's moment in time was fitted, because
+  the photograph's is unknown. No picture was compared with one from the original game.
 - Both sides of the pose check read the original through code written for this project. A misunderstanding of the old
   format shared by converter and checker would not appear, though it would look wrong in the viewer.
 - Sprites have not been seen on screen. That Source accepts textures whose size is not a power of two (36 sprites) was

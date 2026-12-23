@@ -1,0 +1,33 @@
+// Pixel shader of GunmanModel: texture times light and colour, then Source's fog.
+
+//	DYNAMIC: "PIXELFOGTYPE"					"0..1"
+//	DYNAMIC: "WRITEWATERFOGTODESTALPHA"		"0..1"
+//	DYNAMIC: "WRITE_DEPTH_TO_DESTALPHA"		"0..1"
+
+#define CONVERT_TO_SRGB 0
+#include "common_ps_fxc.h"
+#include "shader_constant_register_map.h"
+
+const float4 g_Modulation	: register( PSREG_DIFFUSE_MODULATION );
+const float4 g_EyePos		: register( PSREG_EYEPOS_SPEC_EXPONENT );
+const float4 g_FogParams	: register( PSREG_FOG_PARAMS );
+sampler BaseTexture			: register( s0 );
+
+struct PS_INPUT
+{
+	float2 texCoord		: TEXCOORD0;
+	float3 light		: TEXCOORD1;
+	float3 worldPos		: TEXCOORD2;
+	float3 projPos		: TEXCOORD3;
+};
+
+float4 main( PS_INPUT i ) : COLOR
+{
+	float4 color = tex2D( BaseTexture, i.texCoord ) * g_Modulation;
+	color.rgb *= i.light;
+	float fog = CalcPixelFogFactor( PIXELFOGTYPE, g_FogParams, g_EyePos.z, i.worldPos.z, i.projPos.z );
+#if WRITEWATERFOGTODESTALPHA && ( PIXELFOGTYPE == PIXEL_FOG_TYPE_HEIGHT )
+	color.a = fog;
+#endif
+	return FinalOutput( color, fog, PIXELFOGTYPE, TONEMAP_SCALE_LINEAR, WRITE_DEPTH_TO_DESTALPHA != 0 && WRITEWATERFOGTODESTALPHA == 0, i.projPos.z );
+}

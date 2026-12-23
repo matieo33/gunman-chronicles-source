@@ -1,11 +1,12 @@
 """Compare every converted model and sprite with the original files.
 
-  python -I check_models.py <retail rewolf folder> <converted mod folder> [SDK Base bin folder] [-v]
+  python -I check_models.py <retail rewolf folder> <converted mod folder> [SDK Base bin folder] [-v] [--no-shader]
 
 Everything is read back from disk with source_studio.py, which shares no code with the converters. With the bin folder
 (for tier0.dll) bone poses are compared too, through Valve's own bone code; build_pose_check.ps1 builds that part first,
 after build_game.ps1 has made its change.
--v lists every model in the pose table instead of the worst ones.
+-v lists every model in the pose table instead of the worst ones. --no-shader: the files were converted with that option.
+What the GunmanModel shader draws is compared by check_shader.py.
 """
 import math
 import os
@@ -25,7 +26,7 @@ import source_studio as ss
 from model_to_source import ACTIVITIES, Converter, models_in
 from sprite_to_source import sprites_in
 
-SHADERS = {"": "vertexlitgeneric", "_add": "unlitgeneric"}
+SHADER = "--no-shader" not in sys.argv
 KINDS = ("whole frames", "between frames", "between blends", "controllers", "all together")
 
 
@@ -50,6 +51,15 @@ def read_vmt(path):
     """(shader, {key: value}) in lower case, without comments."""
     words = re.findall(r'"([^"]*)"', re.sub(r"//.*", "", path.read_text()).lower())
     return words[0], dict(zip(words[1::2], words[2::2]))
+
+
+def unpack(x, y):
+    """The direction in two numbers from -1 to 1 (octahedral), as gunman_model_vs20.fxc reads it."""
+    z = 1.0 - abs(x) - abs(y)
+    if z < 0:
+        x, y = (1.0 - abs(y)) * (1 if x >= 0 else -1), (1.0 - abs(x)) * (1 if y >= 0 else -1)
+    size = math.sqrt(x * x + y * y + z * z)
+    return x / size, y / size, z / size
 
 
 # --- models -------------------------------------------------------------------------------------------------------------------
@@ -87,16 +97,22 @@ def check_bones(c, g, s, rel, out):
         c.same("added bone unused", (len(s.verts), len(g.hitboxes), len(g.attachments)), (0, 0, 0))
         return
     c.count["bones"] += len(g.bones)
+    if len(g.bones) == 1:                       # Source keeps no weights without a second bone. Nothing may use it.
+        extra = s.bones.pop()
+        c.count["second bones added"] += 1
+        c.same("second bone", (extra.name, extra.parent, extra.pos + extra.rot, extra.posscale + extra.rotscale),
+               ("gm_unused", 0, (0.0,) * 6, (0.0,) * 6))
+        c.same("second bone unused", [a for a in s.anims if 1 in ss.anim_channels(s, a)], [])
+        s.bonetable = [i for i in s.bonetable if i != 1]
     c.same("bones", [(b.name, b.parent) for b in s.bones], [(b.name, b.parent) for b in g.bones])
     c.same("bone values", [b.pos + b.rot for b in s.bones], [b.value for b in g.bones])
     c.same("bone scales", [b.posscale + b.rotscale for b in s.bones], [b.scale for b in g.bones])
     c.same("bone name table", sorted(s.bonetable), list(range(len(g.bones))))
     names = [s.bones[i].name.lower() for i in s.bonetable]
     c.same("bone name order", names, sorted(names))
-    for b, bind, o in zip(s.bones, gs.bind_pose(g.bones), g.bones):
+    for b, o in zip(s.bones, g.bones):
         c.near("bone quaternion", b.quat, gs.angle_quaternion(o.value[3:]), 1e-6)
-        inverse = tuple(b.posetobone[i:i + 4] for i in (0, 4, 8))
-        c.near("bone matrix times inverse", sum(gs.concat(bind, inverse), ()), (1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0), 1e-3)
+        c.same("reference pose", tuple(b.posetobone), (1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0))
     c.count["attachments"] += len(g.attachments)
     c.same("attachments", [(a.name, a.bone, a.local) for a in s.attachments],
            [(a.name or str(i), a.bone, (1, 0, 0, a.org[0], 0, 1, 0, a.org[1], 0, 0, 1, a.org[2]))
@@ -181,11 +197,29 @@ def check_geometry(c, g, s, rel, out):
             c.same(f"{m.name} skin slots", [e.material for e in n.meshes], [e.skinref for e in m.meshes])
             c.same(f"{m.name} back pointers", {e.back for e in n.meshes} - {0}, set())
             c.same(f"{m.name} vertex count", sum(e.numverts for e in n.meshes), n.numverts)
+            first_normal = {}                   # 1006EC0C: the shell uses the first normal each vertex is drawn with
+            for mesh in m.meshes:
+                for at in command_vertices(g, mesh):
+                    first_normal.setdefault(at[0], at[1])
             for mesh, e, v in zip(m.meshes, n.meshes, vtx, strict=True):
-                check_mesh(c, g, s, bind, m, mesh, n.vertexindex // 48 + e.vertexoffset, e.numverts, v)
+                check_mesh(c, g, s, bind, m, mesh, n.vertexindex // 48 + e.vertexoffset, e.numverts, v, first_normal)
 
 
-def check_mesh(c, g, s, bind, m, mesh, first, count, vtx):
+def command_vertices(g, mesh):
+    """The (vertex, normal, s, t) of a mesh in the order of its drawing commands, not of its triangles."""
+    at = mesh.triindex
+    while size := abs(struct.unpack_from("<h", g.data, at)[0]):
+        for k in range(size):
+            yield struct.unpack_from("<4h", g.data, at + 2 + 8 * k)
+        at += 2 + 8 * size
+
+
+def unit(v):
+    size = math.sqrt(sum(x * x for x in v))
+    return tuple(x / size for x in v)
+
+
+def check_mesh(c, g, s, bind, m, mesh, first, count, vtx, first_normal):
     corners = []
     for group in vtx.groups:
         for strip in group.strips:
@@ -198,7 +232,9 @@ def check_mesh(c, g, s, bind, m, mesh, first, count, vtx):
                 inside = strip.vertoffset <= i < strip.vertoffset + strip.numverts and w.orig < count
                 c.same("index inside its strip", inside, True)
                 v = s.verts[first + w.orig]
-                c.same("vertex bone", (v.numbones, v.bone[0], v.weight[0], w.numbones), (1, hardware[w.bone[0]], 1.0, 1))
+                c.same("vertex bones", (v.numbones, w.numbones, set(v.bone), {hardware[b] for b in w.bone}),
+                       (3, 3, {v.bone[0]}, {v.bone[0]}))
+                c.same("sum of the weights", (sum(v.weight), min(v.weight) >= 0), (1.0, True))
                 corners.append(v)
     c.count["triangles"] += len(mesh.tris)
     c.same("triangles", (len(corners), mesh.numtris), (3 * len(mesh.tris), mesh.numtris))
@@ -210,16 +246,21 @@ def check_mesh(c, g, s, bind, m, mesh, first, count, vtx):
         for (v, n, ts, tt), w in zip(tri, new):
             bone = w.bone[0]
             c.same("bone of a corner", bone, m.vertbone[v])
-            p = s.bones[bone].posetobone
-            inverse = (p[0:4], p[4:8], p[8:12])
-            c.near("vertex position", gs.transform(inverse, w.pos), m.verts[v], 2e-3)
-            c.near("normal", gs.rotate(inverse, w.normal), m.norms[n], 1e-4)
-            if not chrome:
+            c.same("vertex position", w.pos, m.verts[v])
+            c.same("normal", w.normal, m.norms[n])
+            shell = m.norms[first_normal[v]]
+            if any(shell):
+                c.near("normal of the glow shell", unpack(*(x * 32768 / 8191 - 1 for x in w.weight[:2])), unit(shell), 5e-4)
+            c.near("tangent times normal", [sum(x * y for x, y in zip(w.tangent[:3], w.normal))], [0.0], 1e-6)
+            if chrome and SHADER:
+                if any(m.norms[n]):
+                    c.near("normal in the texture coordinates", unpack(*w.uv), unit(m.norms[n]), 1e-6)
+            elif not chrome:
                 c.near("texture coordinate in pixels", (w.uv[0] * size[0], w.uv[1] * size[1]), (ts, tt), 1e-3)
-        a, b, d = (w.pos for w in new)
+        a, b, d = (gs.transform(bind[w.bone[0]], w.pos) for w in new)
         e1, e2 = [b[i] - a[i] for i in range(3)], [d[i] - a[i] for i in range(3)]
         cross = (e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0])
-        side = sum(x * sum(w.normal[i] for w in new) for i, x in enumerate(cross))
+        side = sum(x * sum(gs.rotate(bind[w.bone[0]], w.normal)[i] for w in new) for i, x in enumerate(cross))
         order = "clockwise" if side < 0 else "counter-clockwise" if side > 0 else "flat"
         c.count["corner order: " + order] += 1
 
@@ -237,8 +278,17 @@ def check_textures(c, g, s, rel, out):
         for suffix, k in (("", i), ("_add", n + i)):
             c.same("texture name", s.textures[k], s.textures[i] + suffix)
             shader, keys = read_vmt(out / "materials" / folder / (s.textures[k] + ".vmt"))
-            c.same("material", (shader, keys.get("$basetexture"), keys.get("$additive", "0")),
-                   (SHADERS[suffix], f"{folder}/{s.textures[i]}", "1" if suffix else "0"))
+            want = {"$basetexture": f"{folder}/{s.textures[i]}", "$model": "1"}
+            name = "unlitgeneric" if suffix else "vertexlitgeneric"
+            if suffix:
+                want["$additive"] = "1"
+            chrome, flat = t.flags & gs.CHROME, t.flags & gs.FLATSHADE and not suffix
+            if SHADER and (chrome or flat):
+                name = "gunmanmodel"
+                want |= {"$chrome": "1"} if chrome else {}
+                want |= {"$flatshade": "1"} if flat else {}
+                c.count["GunmanModel materials"] += 1
+            c.same("material", (shader, keys), (name, want))
         w, h, _, frames, _ = ss.read_vtf(out / "materials" / folder / (s.textures[i] + ".vtf"))
         c.same("texture size", (len(frames), w & (w - 1), h & (h - 1), w >= t.width, h >= t.height), (1, 0, 0, True, True))
         c.count["textures with border"] += (w, h) != (t.width, t.height)
@@ -341,13 +391,25 @@ def check_groups(job):
         read = gs.Studio(tmp / name)
         assert len(read.files) == 2 and all(s.group == 1 for s in read.sequences)
         for source, out in ((path, tmp / "a"), (tmp / name, tmp / "b")):
-            Converter(source, rel, out).run()
+            Converter(source, rel, out, SHADER).run()
         for suffix, sums in ((".mdl", 8), (".vvd", 8), (".dx90.vtx", 16)):
             a, b = (bytearray((tmp / k / rel.lower()).with_suffix(suffix).read_bytes()) for k in "ab")
             a[sums:sums + 4] = b[sums:sums + 4]     # the checksum covers the original files
             if a != b:
                 return False
     return True
+
+
+def check_glow_shell(retail, out):
+    """The shell's texture must be the sprite's picture, without the sprite's clamping at the edges."""
+    base = Path(out) / "materials/models/gunman_glowshell"
+    if not SHADER:
+        return not base.with_suffix(".vmt").exists()
+    f = (g := gs.Sprite(Path(retail) / "sprites/shellchrome.spr")).frames[0]
+    w, h, flags, frames, _ = ss.read_vtf(base.with_suffix(".vtf"))
+    pixels = b"".join(g.palette[3 * v:3 * v + 3] for v in f.pixels)
+    return (w, h, flags & 0xC, frames) == (f.width, f.height, 0, [pixels]) and read_vmt(base.with_suffix(".vmt")) == (
+        "gunmanmodel", {"$basetexture": "models/gunman_glowshell", "$model": "1", "$glowshell": "1"})
 
 
 def report(title, results, limit=20):
@@ -367,7 +429,7 @@ def report(title, results, limit=20):
 
 
 def main():
-    args = [a for a in sys.argv[1:] if a != "-v"]
+    args = [a for a in sys.argv[1:] if a not in ("-v", "--no-shader")]
     if len(args) not in (2, 3):
         sys.exit(__doc__)
     models = [(p, rel, args[1]) for p, rel in models_in(args[0])]
@@ -379,7 +441,9 @@ def main():
     split = next(j for j in models if Path(j[1]).name.lower() == "soldier.mdl")
     groups = check_groups(split)
     print(f"\nSequence group file (soldier.mdl split for this test): {'same result' if groups else 'FAILED'}")
-    ok &= groups
+    shell = check_glow_shell(args[0], args[1])
+    print(f"Glow shell material: {'correct' if shell else 'FAILED'}")
+    ok &= groups & shell
     if len(args) == 3:
         ok &= check_poses(models, args[2], "-v" in sys.argv)
     else:

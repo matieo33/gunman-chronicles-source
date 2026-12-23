@@ -1,10 +1,11 @@
 """Convert GoldSrc studio models (MDL v10) to Source models (MDL v48, VVD v4, VTX v7) with their materials.
 
-  python -I model_to_source.py <retail rewolf folder> <output mod folder> [name filter]
+  python -I model_to_source.py <retail rewolf folder> <output mod folder> [name filter] [--no-shader]
 
 Nothing is recompiled. Source stores animation in the same run-length encoding as GoldSrc, so the original animation
 bytes, bone values and scales are copied. Bones, sequences, events, hitboxes, attachments, body groups and skins keep
-their order and numbers. Reasons, additions and limits: MODEL_PORTING.md.
+their order and numbers. Chrome and flat-shaded textures use this project's shader GunmanModel; --no-shader writes Valve's
+shaders instead, for a game without game_shader_dx9.dll. Reasons, additions and limits: MODEL_PORTING.md.
 """
 import math
 import re
@@ -22,6 +23,7 @@ LOOPING, DELTA, AUTOPLAY, POST, HIDDEN = 0x1, 0x4, 0x8, 0x10, 0x400
 ANIM_POS, ANIM_ROT, ANIM_DELTA, ANIM_RAWROT2 = 0x04, 0x08, 0x10, 0x20
 BONE_USED = 0x40000 | 0x400 | 0x200 | 0x100     # bone merge, vertices, attachments, hitboxes
 MAX_STRIP_BONES = 53                            # studiomdl's limit for DirectX 9
+EXTRA_BONE = "gm_unused"                        # second bone of models that have one
 CONTROLLER_STEP = 15.0                          # degrees between the poses of a controller
 BLENDS = ("blend0", "blend1")
 MOUTH = "mouth"                                 # the name Source's client looks for
@@ -135,14 +137,18 @@ def multiply(p, q):
 
 # --- the converter --------------------------------------------------------------------------------------------------------
 class Converter:
-    def __init__(self, src, rel, out):
-        self.src, self.out = gs.Studio(src), Path(out)
+    def __init__(self, src, rel, out, shader=True):
+        self.src, self.out, self.shader = gs.Studio(src), Path(out), shader
         self.rel = rel.replace("\\", "/").lower()               # "models/foo.mdl"
         self.notes = []
         if not self.src.bones:                  # null.mdl, the original's invisible model. Valve's compiler never writes this.
             self.src.bones = [gs.NS(name="root", parent=-1, ctl=(-1,) * 6, value=(0.0,) * 6, scale=(0.0,) * 6)]
             self.src.anim_channels = lambda sequence, blend: [[None] * 6]
             self.notes.append("has no bones, one was added")
+        elif len(self.src.bones) == 1:          # Source stores no weights for these, and the glow shell's normal is in them
+            bones, channels = self.src.bones, self.src.anim_channels
+            self.src.bones = bones + [gs.NS(name=EXTRA_BONE, parent=0, ctl=(-1,) * 6, value=(0.0,) * 6, scale=(0.0,) * 6)]
+            self.src.anim_channels = lambda sequence, blend: channels(sequence, blend, 1) + [[None] * 6]
 
     def run(self):
         src = self.src
@@ -193,20 +199,25 @@ class Converter:
                                                                      (gs.FULLBRIGHT, "full bright")) if t.flags & bit)
             # The original draws models in render mode 5 without lighting: texture times renderamt, added.
             for suffix, shader, extra in (("", "VertexLitGeneric", ""), ("_add", "UnlitGeneric", '\t"$additive" "1"\n')):
+                chrome, flat = t.flags & gs.CHROME, t.flags & gs.FLATSHADE and not suffix
+                if self.shader and (chrome or flat):
+                    shader = "GunmanModel"
+                    extra += '\t"$chrome" "1"\n' * bool(chrome) + '\t"$flatshade" "1"\n' * bool(flat)
                 path.with_name(name + suffix + ".vmt").write_text(
                     f'{note}"{shader}"\n{{\n\t"$basetexture" "{folder}/{name}"\n\t"$model" "1"\n{extra}}}\n', newline="\n")
 
     # --- geometry ------------------------------------------------------------------------------------------------
     def meshes(self):
-        """Build the vertex list, and for each mesh its vertices and triangles."""
+        """Build the vertex list, and for each mesh its vertices and triangles.
+
+        Positions and normals stay relative to their bone, as in the original: the reference pose of the written model
+        has every bone at zero. The GunmanModel shader needs that, as it finds a bone's origin in the bone's matrix."""
         src = self.src
-        self.bind = gs.bind_pose(src.bones)
         self.vertices, self.models = [], []
         chrome_pose = None
         for part in src.bodyparts:
             for m in part.models:
                 first, meshes = len(self.vertices), []
-                pos = [gs.transform(self.bind[b], v) for b, v in zip(m.vertbone, m.verts)]
                 for mesh in m.meshes:
                     tex = src.skins[mesh.skinref] if src.skins else 0
                     chrome = src.textures[tex].flags & gs.CHROME
@@ -223,9 +234,12 @@ class Converter:
                             bone = m.vertbone[v]
                             if m.normbone[n] != bone:
                                 raise ValueError("vertex and normal use different bones")
-                            uv = (self.chrome_uv(chrome_pose[bone], m.norms[n]) if chrome else (s, t))
-                            self.vertices.append((bone, pos[v], gs.rotate(self.bind[bone], m.norms[n]),
-                                                  (uv[0] / cw, uv[1] / ch)))
+                            if chrome and self.shader:
+                                uv = octahedral(m.norms[n])     # the exact normal; Source rounds the ordinary one
+                            else:
+                                s, t = self.chrome_uv(chrome_pose[bone], m.norms[n]) if chrome else (s, t)
+                                uv = s / cw, t / ch
+                            self.vertices.append((bone, m.verts[v], m.norms[n], uv, m.norms[m.firstnorm[v]]))
                         # The original draws clockwise triangles as front faces, and so does Source: same order.
                         tris.append(tuple(seen[c] for c in tri))
                     meshes.append((mesh, start, len(seen), tris))
@@ -244,7 +258,7 @@ class Converter:
 
     def chrome_uv(self, bone, normal):
         """The original's chrome coordinates, frozen for one eye position: the player's own eye for v_ models, and
-        otherwise a viewer in front. Source has no shader that recomputes them from the view."""
+        otherwise a viewer in front. For --no-shader; the GunmanModel shader computes them from the view."""
         n = gs.rotate(bone, normal)
         if Path(self.rel).name.startswith("v_"):
             look, right = [bone[i][3] for i in range(3)], (0.0, -1.0, 0.0)
@@ -259,8 +273,11 @@ class Converter:
     def vvd(self):
         n = len(self.vertices)
         out = [struct.pack("<4s3i8i4i", b"IDSV", 4, self.checksum, 1, *[n] * 8, 0, 64, 64, 64 + 48 * n)]
-        out += [struct.pack("<3f4B8f", 1.0, 0.0, 0.0, b, 0, 0, 1, *p, *nrm, *uv) for b, p, nrm, uv in self.vertices]
-        for _, _, nrm, _ in self.vertices:      # tangents: any right angle to the normal, no material uses them
+        for b, p, nrm, uv, first in self.vertices:
+            # Three weights for the same bone: any three that add up to 1 are right. They carry the glow shell's normal.
+            w = [round((v + 1.0) * 8191.0) for v in octahedral(first)]
+            out.append(struct.pack("<3f4B8f", w[0] / 32768, w[1] / 32768, (32768 - w[0] - w[1]) / 32768, b, b, b, 3, *p, *nrm, *uv))
+        for _, _, nrm, _, _ in self.vertices:   # tangents: any right angle to the normal, no material uses them
             axis = (0.0, 0.0, 1.0) if abs(nrm[2]) < 0.9 else (1.0, 0.0, 0.0)
             out.append(struct.pack("<4f", *normalize(cross(axis, nrm)), 1.0))
         return b"".join(out)
@@ -304,7 +321,7 @@ class Converter:
             b.add("<6iB", nverts, 0, nidx, 0, len(strips), 25, 2)
             heads, v0, i0 = [], 0, 0
             for bones, verts, idx in strips:
-                heads.append(b.add("<4ihBii", len(idx), i0, len(verts), v0, 1, 1, len(bones), 0))
+                heads.append(b.add("<4ihBii", len(idx), i0, len(verts), v0, 3, 1, len(bones), 0))
                 v0, i0 = v0 + len(verts), i0 + len(idx)
             for head, (bones, _, _) in zip(heads, strips):
                 b.put(head + 23, "<i", len(b) - head)
@@ -313,7 +330,7 @@ class Converter:
             b.put(group + 4, "<i", len(b) - group)
             for bones, verts, _ in strips:
                 for v in verts:
-                    b.add("<4BH3b", 0, 1, 2, 1, v, bones[self.vertices[start + v][0]], 0, 0)
+                    b.add("<4BH3b", 0, 1, 2, 3, v, *[bones[self.vertices[start + v][0]]] * 3)
             b.put(group + 12, "<i", len(b) - group)
             v0 = 0
             for _, verts, idx in strips:
@@ -374,11 +391,9 @@ class Converter:
         # bones
         h["bones"] = len(src.bones), len(b)
         for i, bone in enumerate(src.bones):
-            m, at = self.bind[i], len(b)
-            inverse = [v for r in range(3) for v in (m[0][r], m[1][r], m[2][r],
-                                                     -(m[0][r] * m[0][3] + m[1][r] * m[1][3] + m[2][r] * m[2][3]))]
+            at = len(b)
             b.add("<i i6i 3f4f3f 3f3f 12f 4f 6i 32x", 0, bone.parent, *[-1] * 6, *bone.value[:3],
-                  *gs.angle_quaternion(bone.value[3:]), *bone.value[3:], *bone.scale, *inverse, *[0.0] * 4,
+                  *gs.angle_quaternion(bone.value[3:]), *bone.value[3:], *bone.scale, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, *[0.0] * 4,
                   BONE_USED, 0, 0, 0, 0, 1)
             b.string(at, at, bone.name)
             b.string(at + 176 + 0, at, "default")
@@ -526,6 +541,7 @@ class Converter:
         b.align()
 
     def bodyparts(self, b, h):
+        bind = gs.bind_pose(self.src.bones)
         src = self.src
         h["bodyparts"] = len(src.bodyparts), len(b)
         parts = [b.add("<4i", 0, len(p.models), p.base, 0) for p in src.bodyparts]
@@ -540,7 +556,7 @@ class Converter:
                   16 * first, 0, 0, 0, 0)
             for mesh, start, n, _ in meshes:
                 e = len(b)
-                pts = [v[1] for v in self.vertices[start:start + n]] or [(0.0, 0.0, 0.0)]
+                pts = [gs.transform(bind[v[0]], v[1]) for v in self.vertices[start:start + n]] or [(0.0, 0.0, 0.0)]
                 b.add("<9i3fi8i32x", mesh.skinref, at - e, n, start - first, 0, 0, 0, 0, meshid,
                       *(sum(p[i] for p in pts) / len(pts) for i in range(3)), 0, *[n] * 8)
                 meshid += 1
@@ -555,6 +571,13 @@ def normalize(v):
     return tuple(x / size for x in v)
 
 
+def octahedral(n):
+    """A direction as two numbers from -1 to 1. Undone in gunman_model_vs20.fxc."""
+    size = sum(abs(v) for v in n)
+    x, y, z = (v / size for v in n) if size > 1e-6 else (0.0, 0.0, 1.0)
+    return (x, y) if z >= 0 else (math.copysign(1.0 - abs(y), x), math.copysign(1.0 - abs(x), y))
+
+
 def models_in(game):
     """The models of a game folder. Files with only textures (nameT.mdl) belong to another model."""
     for p in sorted(Path(game).glob("models/**/*.[mM][dD][lL]")):
@@ -562,20 +585,34 @@ def models_in(game):
             yield p, p.relative_to(game).as_posix()
 
 
+def glow_shell(retail, out):
+    """The material of render effect 19. Not the sprite's own: the original repeats this texture, sprites are clamped."""
+    s = gs.Sprite(Path(retail) / "sprites" / "shellchrome.spr")
+    f = s.frames[0]
+    path = Path(out) / "materials" / "models" / "gunman_glowshell.vmt"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    vtf.write(path.with_suffix(".vtf"), f.width, f.height, [b"".join(s.palette[3 * v:3 * v + 3] for v in f.pixels)])
+    path.write_text('// GoldSrc: glow shell, render effect 19\n"GunmanModel"\n{\n\t"$basetexture" "models/gunman_glowshell"\n'
+                    '\t"$model" "1"\n\t"$glowshell" "1"\n}\n', newline="\n")
+
+
 def convert(job):
-    path, rel, out = job
+    path, rel, out, shader = job
     try:
-        return rel, Converter(path, rel, out).run(), None
+        return rel, Converter(path, rel, out, shader).run(), None
     except Exception as e:                      # reported and counted by main
         return rel, [], f"{type(e).__name__}: {e}"
 
 
 def main():
-    if len(sys.argv) not in (3, 4):
+    args = [a for a in sys.argv[1:] if a != "--no-shader"]
+    if len(args) not in (2, 3):
         sys.exit(__doc__)
-    want = sys.argv[3].lower() if len(sys.argv) == 4 else ""
-    jobs = [(p, rel, sys.argv[2]) for p, rel in models_in(sys.argv[1]) if want in rel.lower()]
+    want = args[2].lower() if len(args) == 3 else ""
+    jobs = [(p, rel, args[1], "--no-shader" not in sys.argv) for p, rel in models_in(args[0]) if want in rel.lower()]
     failed = 0
+    if "--no-shader" not in sys.argv:
+        glow_shell(args[0], args[1])
     with ProcessPoolExecutor() as pool:
         for rel, notes, error in pool.map(convert, jobs):
             for n in notes:
