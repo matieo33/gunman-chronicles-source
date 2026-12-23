@@ -71,6 +71,7 @@ rate, so use its `fps_max` default of 72.
 | 2026-12-23 | Runner again after the messages (`touch`, `change`, `save`) | Same numbers as in the table below |
 | 2026-12-23 | Short launches of `city2b`, `hud_autoswitch 0`: with the gauss pistol in the hand the knife is given, chosen with the key `1` and an attack, and swung | Health, menu, knife and swing on screen. The attack was a command, not a mouse click. The knife was given by command, **not** picked up in the map |
 | 2026-12-23 | Short launches of `city2b`: `impulse 101`, weapon choice by key and wheel command, customization menu, save and load, screen 1024x768 to 1280x720, then `city3a` | HUD, ammunition and crosshair right after each step. Once an exit with code 1 (bug 12), four repeats without. **Not** compared with the original on screen |
+| 2026-12-23 | `play.bat`: map as argument, Enter, `list`, `menu`, a wrong name, a game already running | Starts `city2b`, `city1a` and the main menu; refuses the last two with a message |
 
 ### Map logic without the game
 

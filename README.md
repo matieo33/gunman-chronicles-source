@@ -116,6 +116,9 @@ The last command copies the original's sounds, texts, HUD files and `vgui.dll` i
 python -I tools/convert/copy_data.py original-retail/rewolf C:\Dev\gunman_test
 ```
 
+To play, double-click `play.bat` and choose a map, or give it one: `play.bat city2b`. Steam has to be running. The mod folder
+(`C:\Dev\gunman_test`) stands at the top of the file.
+
 In the game, with `sv_cheats 1`: `gunman_ents [text]` lists the entities of the original code, and `gunman <command>` gives it
 a console command, for example `gunman give weapon_shotgun`. `noclip`, `god`, `notarget` and `kill` work as usual.
 
