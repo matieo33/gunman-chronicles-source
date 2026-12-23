@@ -227,7 +227,7 @@ Results of 2026-12-23, all retail files:
 | Flat shading, 1 picture | Mean difference 1.2 of 255 from our adaptation |
 | Ten deliberate errors in the calculated pictures | All found |
 | Loading in Valve's model viewer (`hlmv`) | 299 of 299 with something to draw. The empty `null.mdl` is refused, and so is an empty model made with Valve's own compiler. Nine looked at on screen, correct by eye |
-| The same after the vertices changed for the shader | 45 of 299 opened so far, all drawn; the run was not finished |
+| The same after the vertices changed for the shader | 299 of 299 drawn. Two needed another camera: a part of `computergibs` was seen edge-on, and the huge `mayanring` only shows from close by, with the old files too |
 
 **What this does not show**
 

@@ -60,7 +60,7 @@ rate, so use its `fps_max` default of 72.
 | 2026-12-23 | Models and sprites in the game: short launches of `city2a`, `rust1`, `west1` | No crash. Soldiers, monsters, crates and glow sprites appear and move, as bright as their surroundings by eye. **Not** compared with the original |
 | 2026-12-23 | Light on a model at each placed entity of all 72 maps, offline | Runs, all values in range. Says nothing about whether they are right |
 | 2026-12-23 | Shader for chrome, flat shading and glow shell: 11 pictures from Valve's viewer against pictures calculated from the original's rules (`check_shader.py`) | Mean difference at most 2.6 of 255. **Not** run in the game, **not** compared with the original's picture |
-| 2026-12-23 | All 300 models converted again with the data for the shader | No differences (file check). 45 of 299 opened in the viewer so far, all drawn |
+| 2026-12-23 | All 300 models converted again with the data for the shader | No differences (file check). All 299 with something to draw are drawn in Valve's viewer |
 
 ### Map logic without the game
 
