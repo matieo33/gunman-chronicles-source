@@ -73,7 +73,12 @@ src/game/server/gunman/
     gm_model.cpp             studio models,
     gm_sprite.cpp            and sprites
 src/game/shared/gunman/      collision trees, host for the player movement
-src/game/client/gunman/      view, texture animation, models with their light, sprites; later HUD, effects, customization menu
+src/game/client/gunman/      view, texture animation, models with their light, sprites
+    goldsrc/                 gunman_clientengine.dll: the client half of the engine, no Source code in it
+    gm_hud.cpp               connects it to Source: messages, commands, settings, input, view
+    gm_hud_draw.cpp          draws its pictures
+   |  the original engine interface (cdll_int.h)
+gunman_client.dll            the reconstructed client code (tools/client/build_client.py), with the original vgui.dll
 ```
 
 ### Decision: run the original server code as its own DLL
@@ -102,16 +107,37 @@ What it costs:
 - The reconstructed code stays outside Git, so building needs it.
 - 32-bit only, as the rest.
 
-For the later milestones this means: weapons, monsters and the tank already run. What is missing is the client side.
+For the later milestones this means: weapons, monsters and the tank already run. On the client, HUD, menus and the weapon in the hand run too; effects are missing.
 
 **Simplified in the engine layer so far**
 
 | Original | Now | When |
 |---|---|---|
 | Shots hit the hitboxes of a model's bones | They hit its bounding box | M9 |
-| Beams, effects, events, decals, HUD messages, CD music | Dropped before the client | M3, M8 |
+| Beams, effects, events, decals, CD music | Dropped before the client | M3, M8 |
 | At most 900 entities and 512 models | 2,048 each | Stays; only matters where the original would stop with an error |
 | Fatal errors end the game | Printed | Stays |
+
+### Decision: run the original client code too
+
+HUD, weapon selection, customization menu, view bob and the place of the weapon in the hand come from the original `cl_dll`, built as its
+own DLL. `goldsrc/` in the client folder gives it sprites, fonts, commands, settings and messages, following `hw.dll`. The server's
+messages reach it byte for byte.
+
+| Alternative | Why not |
+|---|---|
+| Rewriting `ammo.cpp`, `health.cpp` and the rest as Source HUD elements | About as much work, every line can differ, and nothing to compare with |
+| Rewriting the panels (customization menu, heat gauge, health frame) in Source's VGUI2 | They are VGUI 1 code; layout and fonts would have to be imitated |
+
+What it gives: the retail `client.dll` fits the same socket. Offline, both draw the same pictures, pixel by pixel.
+
+What it costs:
+
+- The original `vgui.dll` is needed. `copy_data.py` takes it from the owner's copy; it is never in Git.
+- The panels are laid out once for a screen size. When it changes, the client DLL is started again and told what it knew.
+- Commands and settings with the same name as Source's belong to the original while it runs. HL2's cheat settings keep their own value.
+- HL2's own HUD is hidden. If one of the DLLs is missing, a warning is printed and HL2's behaviour stays.
+- Left out so far: effects of firing (events), beams, sprites and lights made by the client code, spectator and multiplayer parts.
 
 ### Decision: the original movement code, unmodified
 

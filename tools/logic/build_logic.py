@@ -56,6 +56,27 @@ def prepare():
     stamp.touch()
 
 
+def spell(log, folder, where):
+    """Writes the class in front of the function names that the compiler complains about. Stops at any other error."""
+    found = set(re.findall(r"^(.+?)\((\d+)\): error C3867: \W(\w+)::(\w+)\W", log, re.M))
+    others = sorted({l for l in log.splitlines() if re.search(r": (fatal )?error ", l) and "C3867" not in l})
+    if others and not found:
+        print("\n".join(others[:60]))
+        sys.exit(f"{len(others)} errors, see {where}")
+    fixed = 0
+    for name, line, cls, func in found:
+        f = (folder / name).resolve()
+        lines = f.read_text(encoding="latin-1").split("\n")
+        new, n = re.subn(rf"(?<![\w:&])(?:\w+\s*::\s*)?{func}\b(?!\s*\()", f"&{cls}::{func}", lines[int(line) - 1])
+        if n:
+            fixed += 1
+            lines[int(line) - 1] = new
+            f.write_text("\n".join(lines), encoding="latin-1", newline="")
+        elif f"&{cls}::{func}" not in new:
+            sys.exit(f"{name}({line}): cannot place {cls}::{func} in {new.strip()}")
+    return fixed
+
+
 def main(out):
     sys.stdout.reconfigure(errors="replace")
     prepare()
@@ -70,21 +91,7 @@ def main(out):
         (WORK / "cl.rsp").write_text(" ".join(FLAGS + [f'/FI"{Path(__file__).with_name("vc6.h")}"', f'/Fo"{obj}\\\\"'] + todo))
         log = subprocess.run(["cl", f"@{WORK / 'cl.rsp'}"], shell=True, cwd=dlls, env=env, capture_output=True, text=True, errors="replace").stdout
         (WORK / "cl.log").write_text(log, encoding="utf-8")
-        found = set(re.findall(r"^(.+?)\((\d+)\): error C3867: \W(\w+)::(\w+)\W", log, re.M))
-        others = sorted({l for l in log.splitlines() if re.search(r": (fatal )?error ", l) and "C3867" not in l})
-        if others and not found:
-            print("\n".join(others[:60]))
-            sys.exit(f"{len(others)} errors, see {WORK / 'cl.log'}")
-        for name, line, cls, func in found:
-            f = (dlls / name).resolve()
-            lines = f.read_text(encoding="latin-1").split("\n")
-            new, n = re.subn(rf"(?<![\w:&])(?:\w+\s*::\s*)?{func}\b(?!\s*\()", f"&{cls}::{func}", lines[int(line) - 1])
-            if n:
-                fixed += 1
-                lines[int(line) - 1] = new
-                f.write_text("\n".join(lines), encoding="latin-1", newline="")
-            elif f"&{cls}::{func}" not in new:
-                sys.exit(f"{name}({line}): cannot place {cls}::{func} in {new.strip()}")
+        fixed += spell(log, dlls, WORK / "cl.log")
         todo = [f for f in files if not (obj / (Path(f).stem + ".obj")).exists()]
     if todo:
         sys.exit(f"still not compiled: {todo}")
