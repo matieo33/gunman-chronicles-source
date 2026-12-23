@@ -72,10 +72,10 @@ In the same commit as the change:
 
 - Build and check: see [README.md](README.md#building-the-game). The build script applies all changes to Valve's files itself. Add
   new source files to its lists, and never edit the SDK copy by hand.
-- The engine layer in `src/game/server/gunman/goldsrc/` contains no Source code. `src/game/shared/gunman/gm_hull.*` and
+- The engine layers in `src/game/server/gunman/goldsrc/` and `src/game/client/gunman/goldsrc/` contain no Source code. `src/game/shared/gunman/gm_hull.*` and
   `src/game/client/gunman/gm_light.*` don't either, so that tools can use them.
 - After a change to a converter, convert again; after a change to the format of the maps, all 72.
-- After a change to the engine layer, run the offline runner.
+- After a change to the engine layer, run the offline runner; after a change to its client half, the HUD test program ([README.md](README.md#checking-the-hud-without-the-game)).
 - Several agents: one branch and one worktree each, a separate SDK copy and test mod for each that builds, and no two on the same files.
   A new worktree lacks the folders that are not in Git (originals, reconstructed code, `build/`); read those from the main folder.
 - Run Python that reads game data with `python -I`. Run several conversions at once instead of one after the other.

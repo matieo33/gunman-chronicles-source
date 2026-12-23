@@ -46,6 +46,7 @@ are visible. HUD and the weapon in the hand run the original client code. Next a
   results in [MODEL_PORTING.md](MODEL_PORTING.md#chrome-flat-shading-and-the-glow-shell).
 - **2026-12-23:** The owner's first test (`city2a`, `city2b`). Fixed: view height and field of view, stuttering monsters, the soldier
   crawling back, overlapping texts, HL2's node graph message. Most of it was something `hw.dll` does and our layer did not, which the
-  comparison of the two DLLs cannot show. What remains is the HUD. Results in [TESTING.md](TESTING.md).
+  comparison of the two DLLs cannot show. What remained was the HUD. Results in [TESTING.md](TESTING.md).
 - **2026-12-23:** HUD, weapon selection, customization menu and the weapon in the hand. The original client code runs as its own DLL, as
   the server code does. Reasons in [SOURCE_COMPATIBILITY.md](SOURCE_COMPATIBILITY.md#decision-run-the-original-client-code-too).
+  Merged into `main` with the owner's word.
