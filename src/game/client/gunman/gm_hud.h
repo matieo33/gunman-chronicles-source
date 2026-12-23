@@ -17,5 +17,6 @@ void GM_HudDrawShutdown();
 
 // gm_model.cpp
 void GM_ShowViewModel( const GmClientView &view );
+void GM_SetLamp( const Vector &origin, float radius, int color );	// the flashlight; color 0: off
 
 #endif

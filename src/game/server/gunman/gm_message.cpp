@@ -45,3 +45,23 @@ void GM_SendPlayerState( CBasePlayer *player )
 	data[6] = now.waterlevel;
 	Send( player, GM_MESSAGE_STATE, s_model, data, sizeof( data ) );
 }
+
+void GM_SendLamp( CBasePlayer *player )
+{
+	static bool s_on;
+	GmLamp lamp;
+	V_memset( &lamp, 0, sizeof( lamp ) );
+	const bool on = GM_GetLamp( lamp );
+	if ( !on && !s_on )
+		return;
+	s_on = on;
+	CSingleUserRecipientFilter filter( player );		// not reliable: the next one comes in the next tick
+	UserMessageBegin( filter, "Gunman" );
+		WRITE_BYTE( GM_MESSAGE_LAMP );
+		WRITE_STRING( "" );
+		WRITE_BYTE( lamp.color );
+		WRITE_FLOAT( lamp.radius );
+		for ( int i = 0; i < 3; i++ )
+			WRITE_FLOAT( lamp.origin[i] );
+	MessageEnd();
+}

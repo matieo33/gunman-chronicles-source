@@ -139,6 +139,15 @@ void GM_SetCheat( GmCheat cheat, bool on )
 	}
 }
 
+void GM_MovePlayer( const float *origin )
+{
+	if ( !GM_PlayerJoined() )
+		return;
+	Copy( origin, g_edicts[1].v.origin );
+	Clear( g_edicts[1].v.velocity );
+	LinkEdict( &g_edicts[1], false );
+}
+
 void GM_PlayerKill()
 {
 	GmMath math;

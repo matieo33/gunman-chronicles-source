@@ -7,6 +7,7 @@
 //   run <ticks>            of 15 ms
 //   goto <classname>       to the first entity of that class that nobody carries
 //   look <pitch> <yaw>
+//   hunt <classname>       stand in front of the first living one, unhurt, keep aiming at it, and write down its health
 //   size <width> <height> another size of the screen
 //   shot <name>            write <name>.bmp
 //   anything else          a console command: +attack, slot1, weapon_fists, ...
@@ -22,6 +23,8 @@ static std::string s_root, s_out;
 static FILE *s_log;
 static int s_tick, s_width, s_height;
 static float s_angles[3];
+static int s_prey;							// the entity that is aimed at, or 0
+static float s_preyHealth;
 static const GmClientEngine *s_client;
 static std::map<std::string, int> s_commands;
 
@@ -207,8 +210,66 @@ static void Shot( const std::string &name )
 	fclose( f );
 }
 
+// Aims from the eyes at the middle of the prey, and tells when its health changes.
+static void Aim()
+{
+	const edict_t *e = GM_Entity( s_prey );
+	const entvars_t &v = GM_Entity( 1 )->v;
+	if ( e->free || e->v.health != s_preyHealth )
+	{
+		Log( "prey: health %.1f -> %.1f%s", s_preyHealth, e->free ? 0 : e->v.health, e->free ? ", gone" : "" );
+		s_preyHealth = e->free ? 0 : e->v.health;
+	}
+	if ( e->free )
+	{
+		s_prey = 0;
+		return;
+	}
+	float d[3];
+	for ( int i = 0; i < 3; i++ )
+		d[i] = ( e->v.absmin[i] + e->v.absmax[i] ) * 0.5f - v.origin[i] - v.view_ofs[i];
+	s_angles[0] = -atan2f( d[2], sqrtf( d[0] * d[0] + d[1] * d[1] ) ) * 57.29578f;
+	s_angles[1] = atan2f( d[1], d[0] ) * 57.29578f;
+}
+
+static void Hunt( const char *classname )
+{
+	edict_t *player = GM_Entity( 1 );
+	const float mins[3] = { -16, -16, -36 }, maxs[3] = { 16, 16, 36 };
+	for ( int i = 2; i < GM_EntityCount(); i++ )
+	{
+		edict_t *e = GM_Entity( i );
+		if ( e->free || strcmp( GM_String( e->v.classname ), classname ) || e->v.health <= 0 )
+			continue;
+		for ( int k = 0; k < 16; k++ )				// a free place with a free view
+		{
+			float middle[3], at[3];
+			for ( int n = 0; n < 3; n++ )
+				middle[n] = at[n] = ( e->v.absmin[n] + e->v.absmax[n] ) * 0.5f;
+			at[0] += cosf( k * 0.3926991f ) * 110;
+			at[1] += sinf( k * 0.3926991f ) * 110;
+			at[2] = e->v.absmin[2] + 40;
+			if ( Move( at, mins, maxs, at, 0, player, false ).startsolid )
+				continue;
+			const float point[3] = { 0, 0, 0 };
+			if ( Move( at, point, point, middle, 0, player, false ).ent != e )
+				continue;
+			Copy( at, player->v.origin );
+			LinkEdict( player, true );
+			GM_SetCheat( GM_CHEAT_GOD, true );
+			s_prey = i;
+			s_preyHealth = e->v.health;
+			Log( "prey: %s %d, health %.1f", classname, i, s_preyHealth );
+			return;
+		}
+	}
+	Log( "prey: no %s that can be reached", classname );
+}
+
 static void Tick()
 {
+	if ( s_prey )
+		Aim();
 	const entvars_t &v = GM_Entity( 1 )->v;
 	GmClientState state;
 	memset( &state, 0, sizeof( state ) );
@@ -346,6 +407,8 @@ int main( int argc, char **argv )
 			s_client->Resize( s_width, s_height );
 		else if ( sscanf( line, "shot %127s", word ) == 1 )
 			Shot( word );
+		else if ( sscanf( line, "hunt %127s", word ) == 1 )
+			Hunt( word );
 		else if ( sscanf( line, "goto %127s", word ) == 1 )
 		{
 			for ( int i = 2; i < GM_EntityCount(); i++ )

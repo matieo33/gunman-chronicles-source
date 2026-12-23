@@ -206,10 +206,9 @@ static float Normalize( float v[3] )
 	return length;
 }
 
-// StudioDynamicLight (10072340). Not here: moving lights (nothing makes them yet), and two flags in the model file that
-// no model of the game has.
+// StudioDynamicLight (10072340). Not here: two flags in the model file that no model of the game has.
 void CGmLight::Model( const float origin[3], bool fromBelow, const int *styles, const float skyColor[3], const float skyDirection[3],
-	GmModelLight &out ) const
+	GmModelLight &out, const GmMovingLight *moving, int movingCount ) const
 {
 	int rgb[3] = { 0, 0, 0 }, i;
 	float light[3] = { 0, 0, fromBelow ? 1.0f : -1.0f };
@@ -258,10 +257,30 @@ void CGmLight::Model( const float origin[3], bool fromBelow, const int *styles, 
 	total = rgb[2] > total ? (float)rgb[2] : total;
 	if ( total == 0 )
 		total = 1;
+	float color[3] = { (float)rgb[0], (float)rgb[1], (float)rgb[2] };
+	for ( i = 0; i < 3; i++ )
+		light[i] *= total;
+	for ( int n = 0; n < movingCount; n++ )			// 1007283B
+	{
+		float way[3];
+		for ( i = 0; i < 3; i++ )
+			way[i] = origin[i] - moving[n].origin[i];
+		const float distance = sqrtf( way[0] * way[0] + way[1] * way[1] + way[2] * way[2] ), add = moving[n].radius - distance;
+		if ( add <= 0 )
+			continue;
+		total += add;
+		for ( i = 0; i < 3; i++ )
+		{
+			light[i] += way[i] * ( distance > 1 ? add / distance : add );
+			color[i] += moving[n].color[i] * add / 256;
+		}
+	}
+	float most = color[0] > color[1] ? color[0] : color[1];
+	most = color[2] > most ? color[2] : most;
 	for ( i = 0; i < 3; i++ )
 	{
-		out.color[i] = rgb[0] + rgb[1] + rgb[2] ? rgb[i] / total : 1.0f;
-		light[i] *= total * 0.9f;					// v_direct
+		out.color[i] = most ? color[i] / most : 1.0f;
+		light[i] *= 0.9f;							// v_direct
 	}
 	out.shade = (int)Normalize( light );
 	out.ambient = (int)( total - out.shade );

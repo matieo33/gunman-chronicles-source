@@ -19,7 +19,7 @@ def main():
     jobs += [(game / "sound" / "sentences.txt", mod / "scripts" / "sentences.txt"),
              (game / "titles.txt", mod / "scripts" / "titles.txt")]
     data = [p for pattern in ("models/**/*.mdl", "sprites/**/*.spr", "maps/graphs/*", "sound/*.txt",
-                                     "sprites/*.txt", "gfx/vgui/**/*", "*_textscheme.txt")
+                                     "sprites/*.txt", "gfx/vgui/**/*", "*_textscheme.txt", "text/*.txt")
             for p in game.glob(pattern, case_sensitive=False) if p.is_file()]
     data += [game / "skill.cfg", game / "titles.txt", game / "decals.wad", game / "gfx.wad", game / "fonts.wad"]
     jobs += [(p, mod / "original" / p.relative_to(game).as_posix().lower()) for p in data]

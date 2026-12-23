@@ -7,6 +7,8 @@
 #include "engine/ivmodelrender.h"
 #include "gm_light.h"
 #include "gm_hud.h"
+#include "dlight.h"
+#include "iefx.h"
 #include "tier0/vprof.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -21,6 +23,7 @@ public:
 	C_GmModel();
 	virtual int DrawModel( int flags );
 	void ShowInHand( const GmClientView &view );
+	virtual RenderGroup_t GetRenderGroup() { return m_inHand ? RENDER_GROUP_VIEW_MODEL_OPAQUE : BaseClass::GetRenderGroup(); }
 	virtual void PostDataUpdate( DataUpdateType_t type );
 	virtual const QAngle &GetRenderAngles();
 	virtual bool Interpolate( float time );
@@ -40,6 +43,7 @@ private:
 	float m_flGmFrame, m_flGmFrameRate, m_flGmAnimTime;
 	int m_controllers, m_blending, m_transform, m_glide;
 	bool m_lightFromAbove;
+	bool m_inHand;						// Source asks for the group again every frame; in the wrong one the hand goes through walls
 
 	State m_now, m_before;				// what the server said last, and what it said before the time changed
 	float m_carriedUntil;				// something else moved it, for example a lift: it does not glide
@@ -64,7 +68,7 @@ C_GmModel::C_GmModel()
 {
 	m_flGmFrame = m_flGmFrameRate = m_flGmAnimTime = 0;
 	m_controllers = m_blending = m_transform = m_glide = 0;
-	m_lightFromAbove = false;
+	m_lightFromAbove = m_inHand = false;
 	V_memset( &m_now, 0, sizeof( m_now ) );
 	m_carriedUntil = -1;
 	m_before = m_now;
@@ -264,7 +268,7 @@ static ConVar gunman_skylight( "gunman_skylight", "0 0 0 0 0 0", FCVAR_REPLICATE
 class CGmModelLight : public CAutoGameSystem
 {
 public:
-	CGmModelLight() : CAutoGameSystem( "GunmanModelLight" ) {}
+	CGmModelLight() : CAutoGameSystem( "GunmanModelLight" ), m_lampUntil( 0 ) {}
 	virtual void LevelInitPreEntity()
 	{
 		CUtlBuffer file;
@@ -276,9 +280,16 @@ public:
 		if ( map && !m_light.Load( map, size ) )
 			Warning( "Gunman: %s has no light for models. Convert it again.\n", engine->GetLevelName() );
 	}
-	virtual void LevelShutdownPostEntity() { m_light.Clear(); }
+	virtual void LevelShutdownPostEntity()
+	{
+		m_light.Clear();
+		m_lampUntil = 0;
+	}
 
 	bool Begin( const Vector &origin, bool fromAbove );
+
+	GmMovingLight m_lamp;
+	float m_lampUntil;
 
 private:
 	CGmLight m_light;
@@ -295,7 +306,7 @@ bool CGmModelLight::Begin( const Vector &origin, bool fromAbove )
 	float sky[6] = { 0, 0, 0, 0, 0, 0 };
 	sscanf( gunman_skylight.GetString(), "%f %f %f %f %f %f", &sky[0], &sky[1], &sky[2], &sky[3], &sky[4], &sky[5] );
 	GmModelLight light;
-	m_light.Model( origin.Base(), fromAbove, styles, sky, sky + 3, light );
+	m_light.Model( origin.Base(), fromAbove, styles, sky, sky + 3, light, &m_lamp, m_lampUntil > gpGlobals->curtime );
 
 	// Exact for surfaces that face along an axis; Source blends between those for the others.
 	Vector cube[6];
@@ -313,6 +324,27 @@ bool CGmModelLight::Begin( const Vector &origin, bool fromAbove )
 	return true;
 }
 
+// The flashlight. The original puts a light without a direction where the player looks; the walls get it from Source's own
+// moving light, which fades in another way with the distance. At the brightest point the original adds the radius to the light
+// of the wall: 80 of 255. Measured with mat_fullbright 2 on a dark wall of rust1: 13 becomes 91 here.
+void GM_SetLamp( const Vector &origin, float radius, int color )
+{
+	s_modelLight.m_lampUntil = color ? gpGlobals->curtime + 0.2f : 0;		// 10009188
+	for ( int i = 0; i < 3; i++ )
+	{
+		s_modelLight.m_lamp.origin[i] = origin[i];
+		s_modelLight.m_lamp.color[i] = color;
+	}
+	s_modelLight.m_lamp.radius = radius;
+	dlight_t *light = effects->CL_AllocDlight( 1 );
+	light->flags = DLIGHT_NO_MODEL_ILLUMINATION;
+	light->origin = origin;
+	light->radius = color ? radius : 0;
+	light->color.r = light->color.g = light->color.b = (byte)( 255 * powf( color / 255.0f, 2.2f ) );
+	light->color.exponent = -1;
+	light->die = s_modelLight.m_lampUntil;
+}
+
 int C_GmModel::DrawModel( int flags )
 {
 	const C_BaseEntity *follow = GetFollowedEntity();
@@ -328,6 +360,7 @@ int C_GmModel::DrawModel( int flags )
 //-----------------------------------------------------------------------------
 void C_GmModel::ShowInHand( const GmClientView &view )
 {
+	m_inHand = true;
 	V_memset( &m_now, 0, sizeof( m_now ) );					// always from frame 0, no blending from the sequence before
 	m_now.sequence = view.sequence;
 	m_now.framerate = 1;

@@ -72,6 +72,13 @@ rate, so use its `fps_max` default of 72.
 | 2026-12-23 | Short launches of `city2b`, `hud_autoswitch 0`: with the gauss pistol in the hand the knife is given, chosen with the key `1` and an attack, and swung | Health, menu, knife and swing on screen. The attack was a command, not a mouse click. The knife was given by command, **not** picked up in the map |
 | 2026-12-23 | Short launches of `city2b`: `impulse 101`, weapon choice by key and wheel command, customization menu, save and load, screen 1024x768 to 1280x720, then `city3a` | HUD, ammunition and crosshair right after each step. Once an exit with code 1 (bug 12), four repeats without. **Not** compared with the original on screen |
 | 2026-12-23 | `play.bat`: map as argument, Enter, `list`, `menu`, a wrong name, a game already running | Starts `city2b`, `city1a` and the main menu; refuses the last two with a message |
+| 2026-12-23 | **Owner** plays `city1a`, `city2a`, `rebar2a`, tank and weapons | Movement, `city1a` and tank largely fine. Bugs 13 to 21 in [STATUS.md](STATUS.md#known-bugs-and-open-differences) |
+| 2026-12-23 | Six weapons fired at a bandit offline (`hunt` in `hudtest`), our server DLL and the retail one | Same damage at the same ticks. The fists were out of reach and the DML grenades were not thrown: not tested |
+| 2026-12-23 | Shotgun menu offline: from `impulse 101` and picked up in `rust1`, `west1`, `rebar2a`; four screen sizes | Pictures identical to the retail DLLs. That is why the missing text file only showed in the game |
+| 2026-12-23 | `rebar2a` with `fire chag`, and `city2a`, with our DLLs and the retail ones | The bandit bursts at tick 200 at the same place; the HUD is switched at the same ticks |
+| 2026-12-23 | Short launches of `rebar2a`, `rust1`, `city1b` with commands from outside | `impulse 101` works, also typed with the console open; shotgun menu with its words; three bandits solid and as bright as the room; the gunman of `city1b` tumbles; the shotgun stays in front of a wall at touching distance (a dark place) |
+| 2026-12-23 | Flashlight on a dark wall of `rust1`, `mat_fullbright 2` | 13 without, 91 with it at the brightest point; the original's sum gives 93. Only that point was measured, **not** compared with the original on screen |
+| 2026-12-23 | After these changes: runner `touch`, `change`, `save` on 72 maps; HUD of `city2b` at two sizes against the retail `client.dll` | Same numbers as in the table below; pictures identical |
 
 ### Map logic without the game
 

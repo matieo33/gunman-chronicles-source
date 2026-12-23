@@ -50,3 +50,6 @@ are visible. HUD and the weapon in the hand run the original client code. Next a
 - **2026-12-23:** HUD, weapon selection, customization menu and the weapon in the hand. The original client code runs as its own DLL, as
   the server code does. Reasons in [SOURCE_COMPATIBILITY.md](SOURCE_COMPATIBILITY.md#decision-run-the-original-client-code-too).
   Merged into `main` with the owner's word.
+- **2026-12-23:** The owner's second test. Fixed: weapon through walls, `impulse 101`, see-through and bright enemies, the words of the
+  customization menus; the flashlight was added. Two findings are the original's own behaviour. What is left of them are the effects
+  (flashes, tracers, explosions), which are not there yet. List in [STATUS.md](STATUS.md#known-bugs-and-open-differences).

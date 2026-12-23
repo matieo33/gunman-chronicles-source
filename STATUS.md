@@ -13,7 +13,8 @@ Updated 2026-12-23. Other files explain; this one only says where things stand.
 | **Checked** | Compared by a tool with the original's files, code or DLLs. The game on screen may still be wrong |
 | **Confirmed** | The owner played it and says it is right. Only the owner's word sets this |
 
-**Nothing is confirmed yet.** The owner played `city2a` and `city2b` on 2026-12-23: "surprisingly fine" apart from bugs 6 to 11 below.
+**Nothing is confirmed yet.** The owner played `city2a` and `city2b` on 2026-12-23: "surprisingly fine" apart from bugs 6 to 11 below. A second round
+the same day (`city1a`, `city2a`, `rebar2a`, tank and weapons): movement seems fine, `city1a` and the tank are largely fine; the rest is bugs 13 to 21.
 "Checked" is as far as agents can take a feature.
 
 ## Player and game rules
@@ -25,7 +26,7 @@ Updated 2026-12-23. Other files explain; this one only says where things stand.
 | Difficulty | Built | Taken from Source's `skill` at the start of a level. No menu for it that fits the game | |
 | Saving and loading | Partial | Checked offline on 72 maps, tried once in the game. The runner still finds differences on some maps | `city1a` on the train, `rust1` in a fight |
 | Level changes, maps remembering their state | Checked | Offline, all 72 maps. `rebar2k` to `rebar2e` is 1 unit off. In the game only `city1a` to `city1b` | `rust7a` and `rust7e`; the `rebar2` maps |
-| Flashlight | Missing | The original code switches it, no light is drawn | dark places in `rust1` |
+| Flashlight | Built | Key `F`. Place, reach and strength from `hw.dll`; it lights walls and models. On walls Source's own light fades differently towards the edge | dark places in `rust1` |
 
 ## Weapons
 
@@ -34,11 +35,11 @@ All eight weapons and the AI core run their original server code: damage, ammuni
 
 | Feature | State | Note | Test on |
 |---|---|---|---|
-| Fists and knife, gauss pistol, shotgun, minigun, beam gun, DML, DML grenades, chemical gun | Partial | Server side Built, never tried in the game. Hits are tested against a monster's bounding box, not its hitboxes: no head shots | any map, with `gunman give` |
-| Weapon in the hand, its animations | Built | Placed and swayed by the original client code, drawn by Source. Its flashes and sounds from animation events are Missing. Seen with knife, gauss pistol and minigun | knife in `city2b`; any map after `impulse 101` |
+| Fists and knife, gauss pistol, shotgun, minigun, beam gun, DML, DML grenades, chemical gun | Partial | Offline, gauss pistol, shotgun, minigun, beam gun, DML and chemical gun hurt a bandit, tick for tick as with the retail DLL; fists (out of reach) and DML grenades (not thrown) are not tested. With no flashes, tracers or impacts they look as if they did nothing. Hits are tested against a monster's bounding box, not its hitboxes: no head shots | any map, with `gunman give` |
+| Weapon in the hand, its animations | Built | Placed and swayed by the original client code, drawn by Source. Its flashes and sounds from animation events are Missing. Seen with knife, gauss pistol, minigun and shotgun | knife in `city2b`; any map after `impulse 101` |
 | Choosing a weapon: number keys, wheel, attack to choose, `hud_fastswitch` | Built | Original client code. A weapon that is picked up is drawn at once when the hand is empty or `hud_autoswitch` is 1, the original's default. That is done by the original's client, not its server | knife in `city2b` |
 | Muzzle flashes, shells, beams, tracers, bullet holes, shot sounds from client events | Missing | The original's `ev_hldm.cpp`; events are dropped at present | |
-| Customization menu | Built | Original client code, on the second mouse button. Seen for the gauss pistol only | any map after `impulse 101` |
+| Customization menu | Built | Original client code, on the second mouse button. Seen for gauss pistol and shotgun | any map after `impulse 101` |
 | Sniper zoom | Built | Messages and field of view arrive. Never tried | gauss pistol, setting SNIPER |
 | Rockets, grenades, chemical blobs in flight | Built | Model and path only; no trail, no explosion | any map, with `gunman give` |
 
@@ -54,7 +55,7 @@ All eight weapons and the AI core run their original server code: damage, ammuni
 | Speech and sentences | Built | Never listened to. Mouth movement not looked at | `city1a`, `city2a` |
 | Animation events on the client: flashes, sparks, sounds | Missing | | |
 | Blood, gibs | Partial | Gibs are ordinary models and should show; blood is Missing | `rust1` |
-| Tank | Partial | Driving code runs. Camera, turret display and effects Missing. Never tried in the game | `city3a`, `west5b`, `end1` |
+| Tank | Partial | Driving code runs. Largely fine for the owner on 2026-12-23. Its shots show no effects: Missing | `city3a`, `west5b`, `end1` |
 
 ## Maps
 
@@ -82,7 +83,7 @@ All eight weapons and the AI core run their original server code: damage, ammuni
 | "Explode" effect | Missing | | |
 | Beams, lasers | Missing | | |
 | Explosions, sparks, smoke, blood, other temporary effects | Missing | | |
-| Moving lights (flashes, explosions) | Missing | On walls and on models | |
+| Moving lights (flashes, explosions) | Missing | Only the flashlight is there | |
 
 ## Sound
 
@@ -115,6 +116,9 @@ Give each a number that is never used again. Move it to "Closed" with date and c
 | 4 | Some weapons have meaningless angles, in our DLL or in the retail one | Runner |
 | 5 | `rust6a` crashes in the runner when things are used that no player can use. The retail DLL does the same: not ours to fix | Runner |
 | 12 | One launch of `city2b` ended with exit code 1 around a change of the screen size, without a crash report. The mouse was moved in that window, so it may have been closed by hand. Four repeats were fine | Tool |
+| 19 | Gauss pistol: shots appear slightly off. The original starts them 5 units to the right of the eyes (`gausspistol.cpp`), so some offset is right. Not compared with the original on screen | Owner |
+| 20 | Guns, tank and explosive props show no flashes, tracers, smoke or explosions. The effects are Missing, see Drawing | Owner |
+| 21 | A gunman early on should tumble in zero gravity. In `city1a` the only one stands and salutes, also with the retail DLL. The tumbling one is in `city1b` (`gunman30`) and does tumble in the port. Which one was meant is open | Owner |
 
 **Closed**
 
@@ -126,7 +130,19 @@ Give each a number that is never used again. Move it to "Closed" with date and c
 | 9 | "Node Graph out of Date. Rebuilding...": HL2's own AI, which nothing uses here. Switched off | 2026-12-23 |
 | 10 | `city2b`: the soldier who crawls under the wall ends up in front of it again | 2026-12-23 |
 | 11 | Two screen texts on top of each other | 2026-12-23 |
+| 13 | The weapon in the hand goes through walls: Source sorted it among the ordinary models again every frame | 2026-12-23 |
+| 14 | `impulse 101` does nothing. The original reads `sv_cheats` only when a map starts (`world.cpp:509`), and what was typed in the open console was lost because the console pauses the game. `play.bat` now sets `sv_cheats 1` before the map | 2026-12-23 |
+| 15 | Enemies see-through or too bright: bandits ask for a skin their model lacks. The original then takes skin 0 (`hw.dll` 1007342F); ours showed one of the added see-through skins | 2026-12-23 |
+| 16 | No flashlight | 2026-12-23 |
+| 17 | Shotgun, beam gun and chemical gun cannot be customized: the menu opened without its words, because `text/configtext.txt` was not copied into the mod | 2026-12-23 |
 
-7 to 11 were found by the owner and are waiting for the owner's second look.
+**Not bugs: the original does it too**
+
+| # | What | How it was checked |
+|---|---|---|
+| 18 | `rebar2a`: an enemy near the lift always bursts. The map's trigger `chag` closes doors and a hurting field on him | Same tick, same place with the retail DLL |
+| 22 | `city2a`: the HUD goes away after a second when the map is started directly. The map switches it over; coming from `city1a`, where it was switched off, it goes on | Same messages with the retail server and client DLLs |
+
+7 to 11 and 13 to 17 were found by the owner and are waiting for the owner's second look.
 
 Questions about the original that nobody has answered yet are in [ROADMAP.md](ROADMAP.md#unresolved-questions).

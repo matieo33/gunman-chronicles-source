@@ -120,7 +120,8 @@ To play, double-click `play.bat` and choose a map, or give it one: `play.bat cit
 (`C:\Dev\gunman_test`) stands at the top of the file.
 
 In the game, with `sv_cheats 1`: `gunman_ents [text]` lists the entities of the original code, and `gunman <command>` gives it
-a console command, for example `gunman give weapon_shotgun`. `noclip`, `god`, `notarget` and `kill` work as usual.
+a console command, for example `gunman give weapon_shotgun`; `gunman_setpos x y z` moves the player (`setpos` does not).
+The original reads `sv_cheats` when a map starts: set it before `map`, as `play.bat` does, or `impulse 101` and `give` do nothing. `noclip`, `god`, `notarget` and `kill` work as usual.
 
 ### Checking the game code without the game
 

@@ -15,6 +15,12 @@ struct GmModelLight
 	float On( const float normal[3] ) const;
 };
 
+struct GmMovingLight
+{
+	float origin[3], radius;
+	int color[3];				// 0 to 255
+};
+
 class CGmLight
 {
 public:
@@ -25,7 +31,7 @@ public:
 
 	// styles: 64 brightnesses, 264 is normal. sky: color and direction of the sun. fromBelow: look at the ceiling.
 	void Model( const float origin[3], bool fromBelow, const int *styles, const float skyColor[3], const float skyDirection[3],
-		GmModelLight &out ) const;
+		GmModelLight &out, const GmMovingLight *moving = 0, int movingCount = 0 ) const;
 
 private:
 	bool Point( int node, const float start[3], const float end[3], const int *styles, int rgb[3] ) const;

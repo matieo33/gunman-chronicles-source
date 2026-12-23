@@ -49,7 +49,7 @@ Paths and names stay the same, in lower case: `models/foo.mdl` with `.vvd` and `
 | Activities | Same number, plus Half-Life's name, because Source's code looks them up by name |
 | Two-way blends (279 sequences) | Pose parameter `blend0`, 0 to 1 |
 | Bone controllers, mouth | Pose parameters `controller0` to `controller3` and `mouth`, in the original's degrees, each driving a hidden sequence `gm_...` that runs by itself |
-| Skins | Same numbers. An equal number of additive skins follows, for render mode 5 |
+| Skins | Same numbers. An equal number of additive skins follows, for render mode 5. The game must not show one of those for a skin number the original lacks |
 | Triangles, vertices, normals, texture coordinates | Same, relative to their one bone as in the original. See [the shader](#chrome-flat-shading-and-the-glow-shell) for what the weights and chrome coordinates hold |
 | Models with one bone (131) | Get a second, unused bone `gm_unused`, since Source keeps no weights without one |
 | Textures | Same pixels. 444 are not a power of two in size: they get a border that repeats the edge, no scaling |
@@ -70,7 +70,7 @@ The converter stores the data; these conversions belong in the code that shows a
 |---|---|
 | `sequence`, `body` | Unchanged |
 | `frame` (0 to 256) | Cycle = `frame / 256` |
-| `skin` | Unchanged; in render mode 5 add half of the model's number of skin families |
+| `skin` | A number the original model lacks is 0 (`hw.dll` 1007342F); in render mode 5 add half of the model's number of skin families |
 | `blending[0]` | `blend0` = value / 255. Always set it: an unset one stands in the middle in Source |
 | `controller[i]` | `controller<i>`: value / 255 of the range, or value / 256 if the parameter loops |
 | `mouth.mouthopen` | `mouth`: value / 64, at most 1. Source's client sets a parameter of this name itself |
@@ -104,7 +104,8 @@ are in the code.
 - **Glow sprites** keep their size on the screen, fade with distance and vanish behind the world and solid brushes.
 - **Light:** `gm_light.cpp` repeats the original's calculation. It looks at the light on the floor 2,048 units down, takes the direction
   from four more points around it, or uses the sun where the sky is in sight. 90% comes from that side and only the rest from
-  everywhere. Source's own model light is switched off: it is even from all sides and looked far too bright.
+  everywhere. Source's own model light is switched off: it is even from all sides and looked far too bright. The flashlight is added
+  as the original adds moving lights (1007283B).
 - `null.mdl` is not shown at all.
 
 ## Chrome, flat shading and the glow shell

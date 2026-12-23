@@ -133,6 +133,7 @@ void GM_DescribeEntity( int index, char *out, int size );			// class, name and t
 void GM_GetPlayerInfo( GmPlayerInfo &out );
 enum GmCheat { GM_CHEAT_GOD, GM_CHEAT_NOTARGET, GM_CHEAT_NOCLIP };
 void GM_SetCheat( GmCheat cheat, bool on );
+void GM_MovePlayer( const float *origin );
 
 // The entities themselves. The edict structure is the original one: include gm_internal.h to read it.
 int GM_EntityCount();

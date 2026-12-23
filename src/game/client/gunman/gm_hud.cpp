@@ -237,6 +237,12 @@ static void MessageForClient( bf_read &msg )
 		s_player.waterlevel = data[6];
 		Q_strncpy( s_player.model, name, sizeof( s_player.model ) );
 	}
+	else if ( type == 1 && size >= 17 )					// GM_MESSAGE_LAMP
+	{
+		float value[4];									// radius, place
+		V_memcpy( value, data + 1, sizeof( value ) );
+		GM_SetLamp( Vector( value[1], value[2], value[3] ), value[0], data[0] );
+	}
 	else if ( s_engine )
 		s_engine->Message( type, name, data, size );
 }

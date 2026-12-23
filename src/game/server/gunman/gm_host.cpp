@@ -483,8 +483,20 @@ bool GM_RunPlayerCommand( CBasePlayer *player, CUserCmd *cmd )
 {
 	if ( !GM_LevelRunning() )
 		return false;
-	if ( s_changing || engine->IsPaused() || player != Player() )
+	// The open console pauses the game. "impulse 101" typed there arrives before the pause ends; the original's console does not
+	// stop the commands of the player.
+	static int s_impulse;
+	if ( s_changing || player != Player() )
 		return true;
+	if ( engine->IsPaused() )
+	{
+		if ( cmd->impulse )
+			s_impulse = cmd->impulse;
+		return true;
+	}
+	if ( !cmd->impulse )
+		cmd->impulse = s_impulse;
+	s_impulse = 0;
 	if ( !GM_PlayerJoined() )
 		CGunmanPlayer::Join( player );
 	CGunmanPlayer::Command( player, cmd );
@@ -655,6 +667,7 @@ void CGunmanHost::FrameUpdatePostEntityThink()
 	}
 	CGunmanPlayer::Show( player );
 	GM_SendPlayerState( player );
+	GM_SendLamp( player );
 	GM_FrameShown();
 
 	const char *map, *landmark;
@@ -724,6 +737,13 @@ CON_COMMAND_F( gunman, "Give the original game code a console command, for examp
 {
 	if ( GM_PlayerJoined() )
 		GM_PlayerConsole( args.ArgS() );
+}
+
+CON_COMMAND_F( gunman_setpos, "Move the player: gunman_setpos x y z, the middle of the player", FCVAR_CHEAT )
+{
+	const float origin[3] = { (float)atof( args[1] ), (float)atof( args[2] ), (float)atof( args[3] ) };
+	if ( args.ArgC() == 4 )
+		GM_MovePlayer( origin );
 }
 
 CON_COMMAND_F( gunman_ents, "List the entities of the original game code: gunman_ents [part of a class or target name]", FCVAR_CHEAT )

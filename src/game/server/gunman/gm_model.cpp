@@ -109,11 +109,12 @@ void CGmModel::Update( const GmEntityInfo &info, bool isView )
 	Set( m_glide, info.carried ? 2 : info.step ? 1 : 0 );
 	Set( m_nBody, info.body );
 
-	// Skins of the second half have the same pictures, added to what is behind instead of covering it.
-	int skin = info.skin;
-	const int families = hdr ? hdr->numskinfamilies() : 0;
+	// A skin that the model does not have is skin 0 (1007342F); the bandits ask for one. Skins of the second half are not the
+	// original's: they have the same pictures, added to what is behind instead of covering it.
+	const int families = hdr ? hdr->numskinfamilies() : 0, skins = families > 1 ? families / 2 : 1;
+	int skin = info.skin >= 0 && info.skin < skins ? info.skin : 0;
 	if ( info.rendermode == 5 && families > 1 )
-		skin = ( skin >= 0 && skin < families / 2 ? skin : 0 ) + families / 2;
+		skin += skins;
 	Set( m_nSkin, skin );
 
 	// Without a render mode the model is solid, whatever the effect and the amount say.
