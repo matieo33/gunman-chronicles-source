@@ -49,3 +49,9 @@ rate, so use its `fps_max` default of 72.
 | 2026-12-23 | Parse all retail maps, models, sprites, WAVs, WADs | No errors |
 
 **Not tested yet:** neither the original game nor any Source build has been run in this project.
+| 2026-12-23 | `city1a`: 10,000 standing-player moves traced by Source against GoldSrc's algorithm | All agree within half a unit |
+| 2026-12-23 | `city1a`: 10,000 point traces, same method | 9,999 agree; one grazing trace misses in Source. **Open** |
+| 2026-12-23 | `city1a`: colour at 289 points in 4 views, original against Source | Median difference 2 of 255. A fifth view differs where the original hides distant rock behind its sky |
+| 2026-12-23 | `city1a`, `mayan1`, `rust1`, `west1`, `rebar2a`, `end2`: solid or empty at 3,000 random points each | All agree (file check, not in the engine) |
+
+The collision expectations come from our Python version of GoldSrc's trace, not from traces recorded in the running original.

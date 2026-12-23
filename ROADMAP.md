@@ -9,7 +9,7 @@ there is not enough data yet for dates.
 | M1 | **SDK spike**: build the unmodified SP branch, launch `mod_hl2`, test a save and a level transition | SDK Base, a compiler | S to M | Done, see [SOURCE_COMPATIBILITY.md](SOURCE_COMPATIBILITY.md) |
 | M2 | **Reference rig**: run the retail game, script input, record positions, timings and video | Runnable original | M | CD key prompt, old renderer |
 | M3 | **Asset pipeline**: textures, sprites, sounds, models | M1 | M | Animation events, special render modes |
-| M4 | **Map converter** on `city1a`, then all 72 maps | M1, M3 | **XL** | Collision hulls, visibility, lighting match |
+| M4 | **Map converter** on `city1a`, then all 72 maps | M1, M3 | **XL** | Prototype done; see [MAP_PORTING.md](MAP_PORTING.md) for open points |
 | M5 | **Movement**: port `pm_shared` | M1, M2; test map | M | Fixed ticks, hull differences |
 | M6 | Compatibility layer and core entities (triggers, doors, trains, breakables) | M1 | L | Firing order, saved state |
 | M7 | **Vertical slice: the City chapter** (6 maps) with menu, HUD basics, scripts, saves | M3 to M6 | L | First real integration |
@@ -25,8 +25,9 @@ exercises movement, scripts, speech, transitions and the firing range.
 
 ## Priorities now
 
-1. M4 prototype on one map: the largest unknown.
-2. M2: without measurements, "faithful" cannot be shown.
+1. M2: without measurements, "faithful" cannot be shown. The original runs and can be photographed at fixed spots
+   ([tools/compare](tools/compare)).
+2. M5: movement on the converted `city1a`.
 
 ## Risks
 

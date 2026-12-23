@@ -28,15 +28,38 @@ across transitions is required, not optional.
 | Collision | Must be generated | From brushes |
 | Editable in Hammer | No | Yes |
 
-**Recommendation: route A for the shipped maps**, because it alone keeps the original lighting, with route B's VMF
-output for inspection. **Hypothesis** until one map has been converted. [goldsrctosource](https://github.com/GameChaos/goldsrctosource)
-(MIT) reports 1:1 lighting conversion, which supports this, but also lists unfinished visibility, water, entities and
-sprites. Evaluate it, then extend it or write our own converter with it as a reference.
+**Decision: route A**, confirmed by the `city1a` prototype on 2026-12-23. It keeps the original lighting, visibility and
+invisible clip brushes, which route B loses or re-creates. The converter is our own ([tools/convert](tools/convert)).
+
+### How the converter works
+
+- **Copied:** vertices, edges, faces, visibility, lightmaps and entity text.
+- **Collision:** GoldSrc's player hull is the world already grown by the player's size. Each of its solid regions becomes a
+  player-clip brush shrunk by 16, 16 and 36 units, and Source grows it back when tracing. This includes clip brushes.
+  The visible solid regions become ordinary solid brushes.
+- **Player movement must trace the player-clip brushes only.** The original's player hull is open in about 3% of the
+  sampled places where visible geometry would block (mostly sky). Stock Source movement blocks there.
+- **Light:** `min(1023, light * 264 * 338 / 16384) / 1023`, read from the retail `hw.dll` at default settings. Textures
+  are unmodified: in the original, `texgamma` makes no measurable difference (OpenGL, windowed).
+- **Textures** that are not a power of two in size are enlarged, and their coordinates scaled to match.
+- **Physics block:** Source needs one to start a map. A small helper builds it with Valve's `vphysics.dll`. Unused by
+  the original's gameplay.
+
+### Differences found
+
+| Original behaviour | State |
+|---|---|
+| The sky is drawn as a box of `MaxRange * 0.577` units (2,596 in `city1a`) and hides everything farther away | Open: Source shows the distant geometry. Needs client code |
+| Trams face backwards along their track | Open: the prototype holds the starting angle, so the tram does not turn. Needs our own `func_tracktrain` |
+| `rendercolor` on brushes is ignored except in render mode 1 | Done in the converter |
+| Brushes in other render modes with no `renderamt` | Unknown: Source shows them, the original has not been checked |
+| Black view at the start of `rust1`, `west1` and `end2` | Not investigated |
+| Models, sprites, sounds, doors, triggers | Not converted; most entities are left out for now |
 
 **Known problems**
 
-- *Collision:* invisible clip brushes survive only in the clipnode hulls, not in the visible BSP tree. They have to be
-  rebuilt by comparing hulls. This is the hardest part.
+- *Collision:* invisible clip brushes survive only in the clipnode hulls, not in the visible BSP tree. They are
+  taken from the hulls. Solved for the standing player; the crouched and large hulls are not carried over yet.
 - *Light styles:* switchable and flickering lights use up to four lightmaps per face; Source supports the same number.
 - *Water:* `func_water` moves (51 uses) and the liquids behave differently in Source.
 - *Render modes:* thousands of entities use additive, texture or alpha-test modes; map each to a material variant.

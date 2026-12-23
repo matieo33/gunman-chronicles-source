@@ -2,7 +2,8 @@
 
 Updated 2026-12-23.
 
-**Current milestone:** M0 (research) and M1 (SDK spike) are done. Next is the M4 map conversion prototype. See [ROADMAP.md](ROADMAP.md).
+**Current milestone:** M0 (research) and M1 (SDK spike) are done. The M4 prototype works: `city1a`
+loads in Source with its original lighting and collision. Next are M2 (reference rig) and M5 (movement). See [ROADMAP.md](ROADMAP.md).
 
 | Area | Status |
 |---|---|
@@ -11,7 +12,8 @@ Updated 2026-12-23.
 | SDK audit | Done: structure, completeness, provenance. Not rebuilt |
 | Historical research | Done, except for the sources listed as unchecked in [RESEARCH.md](RESEARCH.md) |
 | Source branch | `singleplayer`, confirmed by M1: builds, runs, saves and changes level |
-| Source project, converters, game code | Not started |
+| Map converter | Prototype: `city1a` checked against the original; five other maps load |
+| Source project, model and sound converters, game code | Not started |
 
 ## Development machine
 
@@ -25,6 +27,7 @@ Updated 2026-12-23.
 | Valve's SDK source | `C:\Dev\source-sdk-2013-sp`, commit `77567eb` |
 | Visual C++ 6.0 | Not installed; only needed to rebuild the original DLLs |
 | WinDbg | Installed; `cdbX86.exe` debugs the 32-bit game |
+| Test mod and original clone | `C:\Dev\gunman_test`, `C:\Dev\gunman_original` (not in Git) |
 | Crowbar, disassembler | Not installed or not found |
 | Free space at the start | C: 10 GB, D: 88 GB, E: 37 GB |
 
@@ -34,3 +37,5 @@ Updated 2026-12-23.
   campaign. Inventory tools and first documentation written.
 - **2026-12-23:** M1 done. The unmodified SDK builds with VS2026 and passes the save and transition tests. The
   repository was made private.
+- **2026-12-23:** Map converter prototype. `city1a` compared with the running original at fixed cameras; light formula
+  read from the original renderer. Results in [TESTING.md](TESTING.md), method in [MAP_PORTING.md](MAP_PORTING.md).

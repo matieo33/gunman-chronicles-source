@@ -4,7 +4,7 @@ A preservation project: the original *Gunman Chronicles* (Rewolf Software / Sier
 Source engine. It is not a remaster or a reimagining. The original game is the specification, its executable is the
 behavioural reference, and its quirks are kept.
 
-**Status: research and planning. There is no playable port yet.** See [PROGRESS.md](PROGRESS.md).
+**Status: early prototypes. There is no playable port yet.** See [PROGRESS.md](PROGRESS.md).
 
 ## You need your own copy of the game
 
@@ -51,6 +51,22 @@ pwsh -File tools/sdk_spike/build_sdk.ps1 -Sdk C:\Dev\source-sdk-2013-sp
 
 ```powershell
 pwsh -File tools/sdk_spike/test_save_transition.ps1 -Sdk C:\Dev\source-sdk-2013-sp
+```
+
+## Converting a map
+
+The first command builds a small helper, once. The second writes the map and its textures into a Source mod folder.
+
+```powershell
+pwsh -File tools/convert/physics/build.ps1
+```
+
+```powershell
+python -I tools/convert/bsp_to_source.py original-retail/rewolf city1a C:\Dev\gunman_test "C:\Program Files (x86)\Steam\steamapps\common\Source SDK Base 2013 Singleplayer\bin"
+```
+
+```powershell
+python -I tools/convert/check_collision.py original-retail/rewolf/maps/CITY1A.bsp C:\Dev\gunman_test\maps\city1a.bsp 3000
 ```
 
 ## Documents
