@@ -6,7 +6,7 @@ The diary of the project and the state of the development machine. The state of 
 milestones in [ROADMAP.md](ROADMAP.md).
 
 **Current milestone:** M6 to M9 overlap. The complete original server code runs inside Source; monsters, items and sprites
-are visible. Next are testing by playing and the client side: weapon in the hand, effects, HUD.
+are visible. HUD and the weapon in the hand run the original client code. Next are testing by playing and effects.
 
 ## Development machine
 
@@ -47,3 +47,5 @@ are visible. Next are testing by playing and the client side: weapon in the hand
 - **2026-12-23:** The owner's first test (`city2a`, `city2b`). Fixed: view height and field of view, stuttering monsters, the soldier
   crawling back, overlapping texts, HL2's node graph message. Most of it was something `hw.dll` does and our layer did not, which the
   comparison of the two DLLs cannot show. What remains is the HUD. Results in [TESTING.md](TESTING.md).
+- **2026-12-23:** HUD, weapon selection, customization menu and the weapon in the hand. The original client code runs as its own DLL, as
+  the server code does. Reasons in [SOURCE_COMPATIBILITY.md](SOURCE_COMPATIBILITY.md#decision-run-the-original-client-code-too).

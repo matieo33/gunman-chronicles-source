@@ -6,6 +6,7 @@
 #include "istudiorender.h"
 #include "engine/ivmodelrender.h"
 #include "gm_light.h"
+#include "gm_hud.h"
 #include "tier0/vprof.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -19,6 +20,7 @@ public:
 
 	C_GmModel();
 	virtual int DrawModel( int flags );
+	void ShowInHand( const GmClientView &view );
 	virtual void PostDataUpdate( DataUpdateType_t type );
 	virtual const QAngle &GetRenderAngles();
 	virtual bool Interpolate( float time );
@@ -319,4 +321,52 @@ int C_GmModel::DrawModel( int flags )
 	if ( lit )
 		modelrender->SuppressEngineLighting( false );
 	return drawn;
+}
+
+//-----------------------------------------------------------------------------
+// The weapon in the hand. Only the client knows it. R_DrawViewModel (1002E890)
+//-----------------------------------------------------------------------------
+void C_GmModel::ShowInHand( const GmClientView &view )
+{
+	V_memset( &m_now, 0, sizeof( m_now ) );					// always from frame 0, no blending from the sequence before
+	m_now.sequence = view.sequence;
+	m_now.framerate = 1;
+	m_now.animtime = view.animtime;
+	m_now.origin.Init( view.modelorigin[0], view.modelorigin[1], view.modelorigin[2] );
+	m_now.angles.Init( view.modelangles[0], view.modelangles[1], view.modelangles[2] );
+	m_before = m_now;
+	m_sequenceTime = 0;
+	SetSequence( view.sequence );
+	m_nBody = view.body;
+	SetAbsOrigin( m_now.origin );
+	SetAbsAngles( m_now.angles );
+	InvalidateBoneCache();
+}
+
+void GM_ShowViewModel( const GmClientView &view )
+{
+	static CHandle<C_GmModel> s_shown;
+	static char s_name[64];
+	C_GmModel *model = s_shown;
+	if ( model && ( !view.model || Q_strcmp( view.model, s_name ) ) )
+	{
+		model->Release();
+		model = NULL;
+	}
+	if ( !view.model )
+		return;
+	if ( !model )
+	{
+		if ( modelinfo->GetModelIndex( view.model ) < 0 )
+			return;
+		model = new C_GmModel;
+		if ( !model->InitializeAsClientEntity( view.model, RENDER_GROUP_VIEW_MODEL_OPAQUE ) )
+		{
+			model->Release();
+			return;
+		}
+		Q_strncpy( s_name, view.model, sizeof( s_name ) );
+		s_shown = model;
+	}
+	model->ShowInHand( view );
 }

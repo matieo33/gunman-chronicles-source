@@ -1,6 +1,7 @@
 // First-person view: head bob and stair smoothing from the original client's view.cpp (V_CalcNormalRefdef).
 #include "cbase.h"
 #include "gm_view.h"
+#include "gm_hud.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -38,6 +39,8 @@ static float CalcBob( C_BasePlayer *player )
 
 void GM_CalcView( C_BasePlayer *player, Vector &eye )
 {
+	if ( GM_ClientView( player, eye ) )			// the original client DLL does all of this itself
+		return;
 	static float oldz, lasttime;
 
 	eye.z += CalcBob( player );

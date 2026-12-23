@@ -40,8 +40,6 @@ $changes = @(
     , @('game\server\client.cpp', "${t}const char *pCmd = args[0];`n`n$t// Is the client spawned yet?`n${t}if ( !pPlayer )`n$t${t}return;", "${t}extern bool GM_ClientCommand( const CCommand & );`n${t}const char *pCmd = args[0];`n`n$t// Is the client spawned yet?`n${t}if ( !pPlayer || GM_ClientCommand( args ) )`n$t${t}return;")
     # engine default, read from the running original; the client leans the view with it
     , @('game\shared\movevars_shared.cpp', '"sv_rollangle", "0"', '"sv_rollangle", "2"')
-    # cl_dll/input.cpp: the speed key walks at 0.3
-    , @('game\client\in_main.cpp', "$t// float spd;", "${t}static ConVar cl_movespeedkey( `"cl_movespeedkey`", `"0.3`" );`n${t}if ( in_speed.state & 1 ) { cmd->forwardmove *= cl_movespeedkey.GetFloat(); cmd->sidemove *= cl_movespeedkey.GetFloat(); cmd->upmove *= cl_movespeedkey.GetFloat(); }")
     # cl_dll/view.cpp: head bob and stairs
     , @('game\shared\baseplayer_shared.cpp', "$t${t}SmoothViewOnStairs( eyeOrigin );", "#ifdef CLIENT_DLL`n$t${t}extern void GM_CalcView( C_BasePlayer *, Vector & );`n$t${t}GM_CalcView( this, eyeOrigin );`n#endif")
     , @('game\shared\hl2\basehlcombatweapon_shared.cpp', '"cl_bob","0.002"', '"cl_bob","0.01"')
@@ -49,6 +47,14 @@ $changes = @(
     , @('game\client\message.cpp', "${t}float time = gpGlobals->curtime;`n`n${t}client_textmessage_t *pMessage = NULL;", "${t}float time = gpGlobals->curtime;`n${t}for ( i = 0; i < maxHUDMessages; i++ )`n$t${t}m_pMessages[i] = NULL;`n`n${t}client_textmessage_t *pMessage = NULL;")
     # the paths of HL2's own monsters: the original's monsters use the original's .nod files, which its DLL reads and makes itself
     , @('game\server\ai_networkmanager.cpp', "void CAI_NetworkManager::DelayedInit( void )`n{", "extern bool GM_LevelRunning();`nvoid CAI_NetworkManager::DelayedInit( void )`n{`n${t}if ( GM_LevelRunning() )`n${t}{`n$t${t}SetThink( NULL );`n$t${t}return;`n${t}}")
+    # the original client DLL, see src/game/client/gunman/gm_hud.cpp: its messages, its input, its field of view (the weapon in the hand has the same)
+    , @('game\shared\hl2\hl2_usermessages.cpp', "${t}usermessages->Register( `"Geiger`", 1 );", "${t}usermessages->Register( `"Gunman`", -1 );`n${t}usermessages->Register( `"Geiger`", 1 );")
+    , @('game\client\in_main.cpp', "${t}cmd->tick_count = gpGlobals->tickcount;`n`n${t}QAngle viewangles;", "${t}cmd->tick_count = gpGlobals->tickcount;`n`n${t}extern void GM_BeginMove( float, bool );`n${t}GM_BeginMove( input_sample_frametime, active );`n${t}QAngle viewangles;")
+    , @('game\client\in_main.cpp', "${t}m_flLastForwardMove = cmd->forwardmove;", "${t}extern void GM_EndMove( CUserCmd * );`n${t}GM_EndMove( cmd );`n${t}m_flLastForwardMove = cmd->forwardmove;")
+    , @('game\client\c_baseplayer.cpp', "float C_BasePlayer::GetFOV( void )`n{", "extern bool GM_GetFOV( float & );`nfloat C_BasePlayer::GetFOV( void )`n{`n${t}float gmfov;`n${t}if ( IsLocalPlayer() && GM_GetFOV( gmfov ) )`n$t${t}return gmfov;")
+    , @('game\client\view.cpp', "view.fovViewmodel = g_pClientMode->GetViewModelFOV() - flFOVOffset;", "view.fovViewmodel = view.fov;")
+    # HL2's own HUD stays away when the original's is there
+    , @('game\client\clientmode_shared.cpp', "${t}${t}m_pViewport->SetVisible( cl_drawhud.GetBool() );", "${t}${t}extern bool GM_HasHud();`n${t}${t}m_pViewport->SetVisible( cl_drawhud.GetBool() && !GM_HasHud() );")
     # studio_render.cpp: rotations between two frames and between two poses; Source's shortcut is up to 1.7 units off (MODEL_PORTING.md)
     , @('public\bone_setup.cpp', 'QuaternionBlend( q1, q2, s, q );', 'QuaternionSlerp( q1, q2, s, q );')
     , @('public\bone_setup.cpp', 'QuaternionBlend( q2[i], q1[i], s1, q3 );', 'QuaternionSlerp( q2[i], q1[i], s1, q3 );')
@@ -82,6 +88,9 @@ $lists = @{
     client = @("$shared\gm_hull.cpp`"$plain", "$t$t$t`$File$t`"gunman\gm_light.cpp`"$plain") +
         ('view', 'materials', 'model', 'sprite' | ForEach-Object { "$t$t$t`$File$t`"gunman\gm_$_.cpp`"" })
 }
+$lists.server += "$t$t$t`$File$t`"gunman\goldsrc\gm_hudstate.cpp`"$plain"
+$lists.server += "$t$t$t`$File$t`"gunman\gm_message.cpp`""
+$lists.client += 'hud', 'hud_draw' | ForEach-Object { "$t$t$t`$File$t`"gunman\gm_$_.cpp`"" }
 $regenerate = $false
 foreach ($side in 'server', 'client') {
     $f = "$src\game\$side\${side}_hl2.vpc"
@@ -133,3 +142,6 @@ foreach ($build in $builds) {
 if ($failed) { throw "see the logs in $logs" }
 if (-not (Test-Path "$repo\build\gunman_logic.dll")) { python -I "$repo\tools\logic\build_logic.py" }
 if ($Out) { Copy-Item "$repo\build\gunman_logic.dll" $Out -Force; "copied to $Out" }
+# The original client and its engine side; vgui.dll comes with tools/convert/copy_data.py
+if (-not (Test-Path "$repo\build\gunman_clientengine.dll")) { python -I "$repo\tools\client\build_client.py" }
+if ($Out) { Copy-Item "$repo\build\gunman_client.dll", "$repo\build\gunman_clientengine.dll" $Out -Force }

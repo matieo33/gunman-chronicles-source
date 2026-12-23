@@ -21,7 +21,7 @@ Updated 2026-12-23. Other files explain; this one only says where things stand.
 | Feature | State | Note | Test on |
 |---|---|---|---|
 | Running, jumping, crouching, ladders, swimming | Checked | 200 of 200 runs equal to the retail DLL, at 66.7 ticks a second. Eye height (64 units) and field of view (90) measured in the game; view bob and leaning are Built | any map; ladders `rust7b`, water `rust5a` |
-| Damage, health, armour, death | Built | The original code decides. No sign of it on screen without the HUD. Starting again after death not tried | `rust1` |
+| Damage, health, armour, death | Built | The original code decides. Starting again after death not tried | `rust1` |
 | Difficulty | Built | Taken from Source's `skill` at the start of a level. No menu for it that fits the game | |
 | Saving and loading | Partial | Checked offline on 72 maps, tried once in the game. The runner still finds differences on some maps | `city1a` on the train, `rust1` in a fight |
 | Level changes, maps remembering their state | Checked | Offline, all 72 maps. `rebar2k` to `rebar2e` is 1 unit off. In the game only `city1a` to `city1b` | `rust7a` and `rust7e`; the `rebar2` maps |
@@ -35,11 +35,11 @@ All eight weapons and the AI core run their original server code: damage, ammuni
 | Feature | State | Note | Test on |
 |---|---|---|---|
 | Fists and knife, gauss pistol, shotgun, minigun, beam gun, DML, DML grenades, chemical gun | Partial | Server side Built, never tried in the game. Hits are tested against a monster's bounding box, not its hitboxes: no head shots | any map, with `gunman give` |
-| Weapon in the hand, its animations | Missing | | |
-| Choosing a weapon with the number keys or the wheel | Missing | Needs the original's HUD. The original never draws a weapon by itself when it is picked up. Until then: `gunman weapon_fists` in the console (Checked offline: the knife is drawn, swings and breaks things) | knife in `city2b` |
+| Weapon in the hand, its animations | Built | Placed and swayed by the original client code, drawn by Source. Its flashes and sounds from animation events are Missing. Seen with knife, gauss pistol and minigun | knife in `city2b`; any map after `impulse 101` |
+| Choosing a weapon: number keys, wheel, attack to choose, `hud_fastswitch` | Built | Original client code. A weapon that is picked up is drawn at once when the hand is empty or `hud_autoswitch` is 1, the original's default. That is done by the original's client, not its server | knife in `city2b` |
 | Muzzle flashes, shells, beams, tracers, bullet holes, shot sounds from client events | Missing | The original's `ev_hldm.cpp`; events are dropped at present | |
-| Customization menu | Missing | The server accepts its commands (`cust_...`) | |
-| Sniper zoom | Missing | The message `SetFOV` is dropped | |
+| Customization menu | Built | Original client code, on the second mouse button. Seen for the gauss pistol only | any map after `impulse 101` |
+| Sniper zoom | Built | Messages and field of view arrive. Never tried | gauss pistol, setting SNIPER |
 | Rockets, grenades, chemical blobs in flight | Built | Model and path only; no trail, no explosion | any map, with `gunman give` |
 
 ## Monsters and characters
@@ -66,7 +66,7 @@ All eight weapons and the AI core run their original server code: damage, ammuni
 | Animated, scrolling and see-through textures | Built | | `rebar2a` to `rebar2l` |
 | Moving water | Built | Surface is flat; the original's waves are Missing, and so is the tint under water | `rust5a`, `mayan8` |
 | Sky | Partial | The original hides everything behind its sky box; here distant rock shows. The sky pictures themselves are converted | `city1a`, `west1` |
-| Cameras, fades, screen texts, shaking | Built | One text at a time, as in the original | `cinematic1` to `cinematic4`, `end2` |
+| Cameras, fades, screen texts, shaking | Built | Texts are drawn by the original client code since 2026-12-23, not looked at since | `cinematic1` to `cinematic4`, `end2` |
 | Flickering and switchable lights | Built | | |
 | Decals placed in maps (1,057) | Missing | | |
 | The five multiplayer maps | Partial | Converted. Multiplayer itself: see [ROADMAP.md](ROADMAP.md#open-decisions) | |
@@ -97,7 +97,7 @@ All eight weapons and the AI core run their original server code: damage, ammuni
 
 | Feature | State | Note |
 |---|---|---|
-| HUD: health, armour, ammunition, heat gauge, pickups, lock-on, tank | Missing | The original's messages are dropped. The original shows it from `city2a` on, says the owner |
+| HUD: health, armour, ammunition, heat gauge, pickups, lock-on, tank | Built | The original client code draws it. Checked offline against the retail `client.dll`: same pictures for all but lock-on and tank, which were never shown. With `map` typed in the console, ammunition of the weapon held before stays on screen: the original's code does that |
 | Main menu, options, loading pictures, intro | Missing | No source for the launcher |
 | Setting up a mod folder | Missing | No script; `C:\Dev\gunman_test` was made by hand |
 | Converting everything with one command | Missing | One script each for maps, models, sprites, data |
@@ -114,12 +114,13 @@ Give each a number that is never used again. Move it to "Closed" with date and c
 | 3 | `rust7d`: the player starts with another animation sequence than in the retail DLL (0 instead of 2) | Runner |
 | 4 | Some weapons have meaningless angles, in our DLL or in the retail one | Runner |
 | 5 | `rust6a` crashes in the runner when things are used that no player can use. The retail DLL does the same: not ours to fix | Runner |
-| 6 | No HUD in `city2a`, and the knife from `city2b` cannot be chosen with the keys | Owner |
+| 12 | One launch of `city2b` ended with exit code 1 around a change of the screen size, without a crash report. The mouse was moved in that window, so it may have been closed by hand. Four repeats were fine | Tool |
 
 **Closed**
 
 | # | What | Fixed |
 |---|---|---|
+| 6 | No HUD in `city2a`, and the knife from `city2b` cannot be chosen with the keys. The original client code runs now; the owner has not tried it yet | 2026-12-23 |
 | 7 | View too low: 57 units above the floor instead of 64, no view bob, and HL2's narrower field of view | 2026-12-23 |
 | 8 | Monsters stutter. After its first script a monster jerked ten times a second for the rest of the map; before that Source's smoothing was uneven | 2026-12-23 |
 | 9 | "Node Graph out of Date. Rebuilding...": HL2's own AI, which nothing uses here. Switched off | 2026-12-23 |

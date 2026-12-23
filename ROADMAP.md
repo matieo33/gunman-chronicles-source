@@ -29,7 +29,7 @@ exercises movement, scripts, speech, transitions and the firing range.
    ([tools/compare](tools/compare)).
 2. Playing the City maps in Source and fixing what turns up in the map logic (M6).
 3. M8 and M9: what models and sprites still lack in the game: glow shell, muzzle flashes and other animation events, beams,
-   temporary effects, decals, weapons in the player's hand, the HUD.
+   temporary effects, decals.
 
 ## Risks
 

@@ -4,7 +4,7 @@ A preservation project: the original *Gunman Chronicles* (Rewolf Software / Sier
 Source engine. It is not a remaster or a reimagining. The original game is the specification, its executable is the
 behavioural reference, and its quirks are kept.
 
-**Status: early. The maps run with their original logic, but there is no HUD, no weapon on screen and no menu yet.** Every feature
+**Status: early. The maps run with their original logic, but there are no weapon effects and no main menu yet.** Every feature
 with its state is in [STATUS.md](STATUS.md).
 
 ## You need your own copy of the game
@@ -95,17 +95,22 @@ The game loads them at the start of each level. What it does with them is in the
 ## Building the game
 
 Needs the built SDK from above and the reconstructed SDK in `sdk-decomps-gunman-chronicles`. The first command builds the
-original server code as `gunman_logic.dll`, the second Source's own `server.dll` and `client.dll`, and copies all three.
+original server code as `gunman_logic.dll`, the second the original client code as `gunman_client.dll` with its engine side
+`gunman_clientengine.dll`, the third Source's own `server.dll` and `client.dll`, and copies all five.
 
 ```powershell
 python -I tools/logic/build_logic.py
 ```
 
 ```powershell
+python -I tools/client/build_client.py
+```
+
+```powershell
 pwsh -File tools/build/build_game.ps1 -Out C:\Dev\gunman_test\bin
 ```
 
-The last command copies the original's sounds, texts and data files into the mod.
+The last command copies the original's sounds, texts, HUD files and `vgui.dll` into the mod.
 
 ```powershell
 python -I tools/convert/copy_data.py original-retail/rewolf C:\Dev\gunman_test
@@ -125,6 +130,15 @@ pwsh -File tools/logic/runner/build.ps1
 
 ```powershell
 python -I tools/logic/runner/run_all.py touch change save
+```
+
+### Checking the HUD without the game
+
+Runs server and client code together and writes pictures of the HUD. Give it our `gunman_client.dll` or the retail `client.dll`;
+the script commands are described at the top of `tools/client/harness/hudtest.cpp`.
+
+```powershell
+pwsh -File tools/client/harness/build.ps1
 ```
 
 ### Comparing movement with the retail game

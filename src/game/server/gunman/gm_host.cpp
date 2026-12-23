@@ -11,6 +11,7 @@
 #include "engine/IEngineSound.h"
 #include "tier1/snappy.h"
 #include "gm_host.h"
+#include "gm_message.h"
 #include "gm_proxy.h"
 #include "gm_model.h"
 #include "gm_sprite.h"
@@ -266,13 +267,6 @@ public:
 	int Byte() { return m_at < m_size ? m_data[m_at++] : 0; }
 	int Short() { int low = Byte(); return (short)( low | Byte() << 8 ); }
 	int Word() { return Short() & 0xffff; }
-	const char *String()							// there is always a 0 after the data
-	{
-		const char *text = (const char *)m_data + m_at;
-		m_at = MIN( m_at + Q_strlen( text ) + 1, m_size );
-		return text;
-	}
-	bool AtEnd() const { return m_at >= m_size; }
 
 private:
 	const unsigned char *m_data;
@@ -281,7 +275,7 @@ private:
 
 static void HostMessage( const GmMessage &m )
 {
-	enum { TEMPENTITY = 23, ROOMTYPE = 37, TEXTMESSAGE = 29 };
+	enum { TEMPENTITY = 23, INTERMISSION = 30, FINALE = 31, CUTSCENE = 34, WEAPONANIM = 35, ROOMTYPE = 37, CROSSHAIRANGLE = 47, TEXTMESSAGE = 29 };
 	CBasePlayer *player = Player();
 	if ( !player || !s_listening || m.entity > 1 )
 		return;
@@ -293,20 +287,8 @@ static void HostMessage( const GmMessage &m )
 		enginesound->SetRoomType( filter, r.Short() );
 	else if ( m.type == TEMPENTITY )
 	{
-		if ( r.Byte() != TEXTMESSAGE )
-			return;									// effects: not yet
-		hudtextparms_t t;
-		t.channel = r.Byte();
-		t.x = r.Short() / 8192.0f;
-		t.y = r.Short() / 8192.0f;
-		t.effect = r.Byte();
-		t.r1 = r.Byte(); t.g1 = r.Byte(); t.b1 = r.Byte(); t.a1 = r.Byte();
-		t.r2 = r.Byte(); t.g2 = r.Byte(); t.b2 = r.Byte(); t.a2 = r.Byte();
-		t.fadeinTime = r.Word() / 256.0f;
-		t.fadeoutTime = r.Word() / 256.0f;
-		t.holdTime = r.Word() / 256.0f;
-		t.fxTime = t.effect == 2 ? r.Word() / 256.0f : 0;
-		UTIL_HudMessage( player, t, r.String() );
+		if ( r.Byte() == TEXTMESSAGE )					// the others are effects: not yet
+			GM_SendMessage( player, m );
 	}
 	else if ( !Q_strcmp( m.name, "ScreenFade" ) )
 	{
@@ -334,20 +316,8 @@ static void HostMessage( const GmMessage &m )
 			WRITE_FLOAT( duration );
 		MessageEnd();
 	}
-	else if ( !Q_strcmp( m.name, "HudText" ) )
-	{
-		UserMessageBegin( filter, "HudText" );
-			WRITE_STRING( r.String() );
-		MessageEnd();
-	}
-	else if ( !Q_strcmp( m.name, "TextMsg" ) )
-	{
-		UserMessageBegin( filter, "TextMsg" );
-			WRITE_BYTE( r.Byte() );
-			for ( int i = 0; i < 5; i++ )
-				WRITE_STRING( r.AtEnd() ? "" : r.String() );
-		MessageEnd();
-	}
+	else if ( m.type >= 64 || m.type == WEAPONANIM || m.type == CROSSHAIRANGLE || m.type == INTERMISSION || m.type == FINALE || m.type == CUTSCENE )
+		GM_SendMessage( player, m );					// for the original client DLL
 }
 
 static void HostLightStyle( int style, const char *pattern )
@@ -394,6 +364,7 @@ void CGunmanPlayer::Join( CBasePlayer *player )
 {
 	float angles[3];
 	s_listening = true;
+	GM_ForgetPlayerState();
 	PlayWaiting();
 	GM_PlayerJoin( player->GetPlayerName(), angles );
 	player->SnapEyeAngles( QAngle( angles[0], angles[1], angles[2] ) );
@@ -683,6 +654,7 @@ void CGunmanHost::FrameUpdatePostEntityThink()
 			ShowEntity( i );
 	}
 	CGunmanPlayer::Show( player );
+	GM_SendPlayerState( player );
 	GM_FrameShown();
 
 	const char *map, *landmark;

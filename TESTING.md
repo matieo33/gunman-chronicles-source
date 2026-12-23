@@ -67,6 +67,10 @@ rate, so use its `fps_max` default of 72.
 | 2026-12-23 | `city2b` in the runner (`fire changerer,mss4 trooper1`), our DLL and the retail one | The soldier crawls from y -688 to -759, past the wall, and runs on to his next mark. The knife breaks four of four objects after `weapon_fists`, and does nothing before |
 | 2026-12-23 | Short launches of `city2a`, `rust1` (before) and `city2b` (after) | Eyes 57 units above the floor before, 64.0 after; field of view 75 before, 90 after; view bob within 1.3 units; no message about node graphs |
 | 2026-12-23 | Speed of a running soldier in `city2b` from frame to frame | Before: still for 0.1 s, then 26 units at once. After: half of the frames at 263 units a second, 95 % at or below 272. With Source's smoothing instead: up to 338 |
+| 2026-12-23 | HUD offline: our build of the client code against the retail `client.dll`, on `city2b`, 640x480 and 1024x768. Picking up, choosing and swinging the knife; all weapons, menu, customization menu, firing | Logs and pictures identical |
+| 2026-12-23 | Runner again after the messages (`touch`, `change`, `save`) | Same numbers as in the table below |
+| 2026-12-23 | Short launches of `city2b`, `hud_autoswitch 0`: with the gauss pistol in the hand the knife is given, chosen with the key `1` and an attack, and swung | Health, menu, knife and swing on screen. The attack was a command, not a mouse click. The knife was given by command, **not** picked up in the map |
+| 2026-12-23 | Short launches of `city2b`: `impulse 101`, weapon choice by key and wheel command, customization menu, save and load, screen 1024x768 to 1280x720, then `city3a` | HUD, ammunition and crosshair right after each step. Once an exit with code 1 (bug 12), four repeats without. **Not** compared with the original on screen |
 
 ### Map logic without the game
 
