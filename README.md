@@ -69,16 +69,42 @@ python -I tools/convert/bsp_to_source.py original-retail/rewolf city1a C:\Dev\gu
 python -I tools/convert/check_collision.py original-retail/rewolf/maps/CITY1A.bsp C:\Dev\gunman_test\maps\city1a.bsp 3000
 ```
 
+Several maps can be converted at the same time.
+
 ## Building the game
 
-Needs the built SDK from above and the reconstructed SDK in `sdk-decomps-gunman-chronicles`, whose movement code is
-compiled as it is.
+Needs the built SDK from above and the reconstructed SDK in `sdk-decomps-gunman-chronicles`. The first command builds the
+original server code as `gunman_logic.dll`, the second Source's own `server.dll` and `client.dll`, and copies all three.
+
+```powershell
+python -I tools/logic/build_logic.py
+```
 
 ```powershell
 pwsh -File tools/build/build_game.ps1 -Out C:\Dev\gunman_test\bin
 ```
 
-Footsteps need `sound/player` and `sound/materials.txt` from `original-retail/rewolf` in the mod's `sound` folder.
+The last command copies the original's sounds, texts and data files into the mod.
+
+```powershell
+python -I tools/convert/copy_data.py original-retail/rewolf C:\Dev\gunman_test
+```
+
+In the game, with `sv_cheats 1`: `gunman_ents [text]` lists the entities of the original code, and `gunman <command>` gives it
+a console command, for example `gunman give weapon_shotgun`. `noclip`, `god`, `notarget` and `kill` work as usual.
+
+### Checking the game code without the game
+
+The runner plays every map through our engine layer twice, with our build of the code and with the retail DLL, and compares
+the logs. Its modes are described at the top of `tools/logic/runner/runner.cpp`.
+
+```powershell
+pwsh -File tools/logic/runner/build.ps1
+```
+
+```powershell
+python -I tools/logic/runner/run_all.py touch change save
+```
 
 ### Comparing movement with the retail game
 
@@ -94,10 +120,14 @@ python -I tools/movement/make_test.py original-retail/rewolf/maps/CITY1A.bsp C:\
 build\reference.exe C:\Dev\gunman_original original-retail/rewolf/maps/CITY1A.bsp C:\Dev\gunman_test\city1a.mt build\city1a.log
 ```
 
-Then run `sv_cheats 1` and `gm_movetest city1a.mt` in the game on the converted map, and compare:
+Then play the same input through our engine layer and compare:
 
 ```powershell
-python -I tools/movement/compare.py C:\Dev\gunman_test\city1a.mt build\city1a.log C:\Dev\gunman_test\gm_movetest_out.txt
+build\runner.exe build\gunman_logic.dll original-retail city1a build\city1a.play play C:\Dev\gunman_test\city1a.mt
+```
+
+```powershell
+python -I tools/movement/compare.py C:\Dev\gunman_test\city1a.mt build\city1a.log build\city1a.play.txt
 ```
 
 ## Documents

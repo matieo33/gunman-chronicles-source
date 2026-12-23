@@ -1,4 +1,4 @@
-// Runs the original pm_shared.c, unmodified. It only knows its engine through one structure (playermove_t);
+// Runs the original pm_shared.c. It only knows its engine through one structure (playermove_t);
 // gm_pmhost.cpp fills that in, as hw.dll did. No Source or GoldSrc headers here, so either side can include it.
 #ifndef GM_PMHOST_H
 #define GM_PMHOST_H
@@ -22,12 +22,14 @@ struct GmEntity
 	int model;					// brush model number, or -1 for a box
 	int player;
 	float origin[3], angles[3], mins[3], maxs[3];
+	int contents;				// not 0: nothing solid but a volume of water, a ladder, ... (GM_WATER, ...)
+	int rendermode;
 };
 
 struct GmTouch
 {
 	int ent;
-	float normal[3], endpos[3], velocity[3];
+	float normal[3], endpos[3], velocity[3], fraction, dist;
 };
 
 struct GmPlayer
@@ -35,7 +37,9 @@ struct GmPlayer
 	// input
 	int index;
 	float time, viewangles[3], forwardmove, sidemove, upmove;
-	int msec, buttons, dead;
+	int msec, buttons, dead, deadflag;
+	float maxspeed;				// his own limit, 0 for none
+	const char *physinfo;		// "\\key\\value..." or null for what CBasePlayer::Spawn sets
 	// input and output. The origin is the centre of the hull, as in GoldSrc.
 	float origin[3], velocity[3], basevelocity[3], movedir[3], punchangle[3];
 	float viewheight, ducktime, fallvelocity, swimtime, gravity, friction, waterjumptime;
@@ -50,8 +54,8 @@ struct GmPlayer
 struct GmHost
 {
 	void ( *PlaySound )( int channel, const char *sample, float volume, float attenuation, int pitch );
-	// Name of the original texture between two points, or null
-	const char *( *TraceTexture )( const float start[3], const float end[3] );
+	// Name of the original texture between two points on an entity (its number in the list), or null
+	const char *( *TraceTexture )( int entity, const float start[3], const float end[3] );
 	int ( *RandomInt )( int low, int high );
 	char *( *LoadFile )( const char *path, int *length );	// freed with FreeFile
 	void ( *FreeFile )( char *data );
@@ -59,14 +63,15 @@ struct GmHost
 	double (*Seconds)( void );			// a clock that never goes back, not even on a new map or a loaded game
 };
 
-// Entity 0 must be the world.
+// Entity 0 must be the world. "ladders" are the volumes the player can climb.
 void GM_RunMovement( const GmHost &host, const CGmCollision &map, const GmMoveVars &vars, const GmEntity *ents, int count,
 	const GmEntity *ladders, int ladderCount, GmPlayer &player, bool server );
 
 // The original half height of a player: 36 standing, 18 crouched
 inline float GM_HalfHeight( int flags ) { return flags & GM_FL_DUCKING ? 18.0f : 36.0f; }
 
-// For the test tool: use another copy of the movement code, such as the one in the retail client.dll.
+// The movement code to run: the one in the server DLL, or for tests another copy, such as that in the retail client.dll.
+// Needed before GM_RunMovement.
 typedef void ( *GmMoveInit )( struct playermove_s * );
 typedef void ( *GmMoveRun )( struct playermove_s *, int server );
 void GM_SetMovementCode( GmMoveInit init, GmMoveRun run );

@@ -29,34 +29,83 @@ void CGmCollision::Clear()
 	delete[] m_data;
 	delete[] m_hull0;
 	m_data = 0;
+	m_size = 0;
 	m_hull0 = 0;
 	m_modelCount = 0;
 }
 
-// The lump: five (offset, size) pairs, then the original planes, nodes, clipnodes, leaves and models.
-bool CGmCollision::Load( const void *lump, int size )
+const void *CGmCollision::Lump( int number, int &size ) const
 {
+	const int *dir = (const int *)( m_data + 4 ) + number * 2;
+	size = m_data ? dir[1] : 0;
+	return m_data ? m_data + dir[0] : 0;
+}
+
+const void *GM_FindMap( const void *file, int size, int &mapSize )
+{
+	struct GameLump
+	{
+		char id[4];					// "LHMG": the number 'GMHL'
+		unsigned short flags, version;
+		int offset, length;
+	};
+	const char *data = (const char *)file;
+	mapSize = size;
+	if ( size >= 124 && *(const int *)data == 30 )
+		return data;
+	if ( size < 1036 || memcmp( data, "VBSP", 4 ) )
+		return 0;
+	const int *lump = (const int *)( data + 8 + 35 * 16 );		// LUMP_GAME_LUMP: offset, length
+	if ( lump[0] < 0 || lump[1] < 4 || lump[0] > size - lump[1] )
+		return 0;
+	const int count = *(const int *)( data + lump[0] );
+	const GameLump *entry = (const GameLump *)( data + lump[0] + 4 );
+	for ( int i = 0; i < count && ( i + 1 ) * (int)sizeof( GameLump ) + 4 <= lump[1]; i++, entry++ )
+	{
+		if ( !memcmp( entry->id, "LHMG", 4 ) && entry->offset > 0 && entry->length > 0 && entry->offset <= size - entry->length )
+		{
+			mapSize = entry->length;
+			return data + entry->offset;
+		}
+	}
+	return 0;
+}
+
+bool CGmCollision::Load( const void *bsp, int size )
+{
+	enum { LUMPS = 15, HEADER = 4 + LUMPS * 8 };
+	static const int number[5] = { 1, 5, 9, 10, 14 };		// planes, nodes, clipnodes, leaves, models
 	static const int unit[5] = { sizeof( GmPlane ), sizeof( GmNode ), sizeof( GmClipNode ), sizeof( GmLeaf ), sizeof( GmModel ) };
-	const int *dir = (const int *)lump;
+	const void *data[5];
 	int i, k, count[5];
 
 	Clear();
-	if ( size < 40 )
+	if ( size < HEADER || *(const int *)bsp != 30 )
 		return false;
+	const int *dir = (const int *)bsp + 1;
+	for ( i = 0; i < LUMPS; i++ )
+	{
+		if ( dir[i * 2] < 0 || dir[i * 2 + 1] < 0 || dir[i * 2] > size - dir[i * 2 + 1] )
+			return false;
+	}
+	m_data = new char[size];
+	m_size = size;
+	memcpy( m_data, bsp, size );
 	for ( i = 0; i < 5; i++ )
 	{
-		if ( dir[i * 2] < 40 || dir[i * 2 + 1] < 0 || dir[i * 2] > size - dir[i * 2 + 1] || dir[i * 2 + 1] % unit[i] )
+		data[i] = Lump( number[i], count[i] );
+		if ( count[i] % unit[i] )
+		{
+			Clear();
 			return false;
-		count[i] = dir[i * 2 + 1] / unit[i];
+		}
+		count[i] /= unit[i];
 	}
-
-	m_data = new char[size];
-	memcpy( m_data, lump, size );
-	m_planes = (const GmPlane *)( m_data + dir[0] );
-	const GmNode *nodes = (const GmNode *)( m_data + dir[2] );
-	m_clipnodes = (const GmClipNode *)( m_data + dir[4] );
-	const GmLeaf *leaves = (const GmLeaf *)( m_data + dir[6] );
-	m_models = (const GmModel *)( m_data + dir[8] );
+	m_planes = (const GmPlane *)data[0];
+	const GmNode *nodes = (const GmNode *)data[1];
+	m_clipnodes = (const GmClipNode *)data[2];
+	const GmLeaf *leaves = (const GmLeaf *)data[3];
+	m_models = (const GmModel *)data[4];
 	m_nodeCount = count[1];
 	m_clipCount = count[2];
 
@@ -155,8 +204,9 @@ int GM_HullContents( const GmHull &hull, int node, const float p[3] )
 	return node;
 }
 
-// PM_RecursiveHullCheck, checked against the machine code in the retail hw.dll (10058B70).
-static bool Check( const GmHull &hull, int num, float f1, float f2, const float p1[3], const float p2[3], GmTrace &trace )
+// PM_RecursiveHullCheck, checked against the machine code in the retail hw.dll (10058B70). SV_RecursiveHullCheck
+// is the same but for the length of the steps back.
+static bool Check( const GmHull &hull, int num, float f1, float f2, const float p1[3], const float p2[3], GmTrace &trace, double back )
 {
 	if ( num < 0 )
 	{
@@ -183,9 +233,9 @@ static bool Check( const GmHull &hull, int num, float f1, float f2, const float 
 	const GmPlane &plane = hull.planes[node.plane];
 	float t1 = PlaneDist( plane, p1 ), t2 = PlaneDist( plane, p2 );
 	if ( t1 >= 0 && t2 >= 0 )
-		return Check( hull, node.children[0], f1, f2, p1, p2, trace );
+		return Check( hull, node.children[0], f1, f2, p1, p2, trace, back );
 	if ( t1 < 0 && t2 < 0 )
-		return Check( hull, node.children[1], f1, f2, p1, p2, trace );
+		return Check( hull, node.children[1], f1, f2, p1, p2, trace, back );
 
 	float frac = (float)( ( t1 < 0 ? t1 + 0.03125 : t1 - 0.03125 ) / ( t1 - t2 ) );
 	if ( frac < 0 )
@@ -198,10 +248,10 @@ static bool Check( const GmHull &hull, int num, float f1, float f2, const float 
 	for ( i = 0; i < 3; i++ )
 		mid[i] = ( p2[i] - p1[i] ) * frac + p1[i];
 
-	if ( !Check( hull, node.children[side], f1, midf, p1, mid, trace ) )
+	if ( !Check( hull, node.children[side], f1, midf, p1, mid, trace, back ) )
 		return false;
 	if ( GM_HullContents( hull, node.children[side ^ 1], mid ) != GM_SOLID )
-		return Check( hull, node.children[side ^ 1], midf, f2, mid, p2, trace );
+		return Check( hull, node.children[side ^ 1], midf, f2, mid, p2, trace, back );
 	if ( trace.allsolid )
 		return false;
 
@@ -211,7 +261,7 @@ static bool Check( const GmHull &hull, int num, float f1, float f2, const float 
 
 	while ( GM_HullContents( hull, hull.first, mid ) == GM_SOLID )
 	{
-		frac = (float)( frac - 0.05 );
+		frac = (float)( frac - back );
 		if ( frac < 0 )
 			break;
 		midf = range * frac + f1;
@@ -229,7 +279,7 @@ void GM_TraceHull( const GmHull &hull, const float start[3], const float end[3],
 	trace.fraction = 1;
 	trace.allsolid = 1;
 	memcpy( trace.endpos, end, sizeof( trace.endpos ) );
-	Check( hull, hull.first, 0, 1, start, end, trace );
+	Check( hull, hull.first, 0, 1, start, end, trace, 0.05 );
 	if ( trace.allsolid )
 		trace.startsolid = 1;
 	if ( trace.startsolid )
@@ -239,4 +289,13 @@ void GM_TraceHull( const GmHull &hull, const float start[3], const float end[3],
 		for ( int i = 0; i < 3; i++ )
 			trace.endpos[i] = ( end[i] - start[i] ) * trace.fraction + start[i];
 	}
+}
+
+void GM_TraceHullServer( const GmHull &hull, const float start[3], const float end[3], GmTrace &trace )
+{
+	memset( &trace, 0, sizeof( trace ) );
+	trace.fraction = 1;
+	trace.allsolid = 1;
+	memcpy( trace.endpos, end, sizeof( trace.endpos ) );
+	Check( hull, hull.first, 0, 1, start, end, trace, 0.1 );
 }

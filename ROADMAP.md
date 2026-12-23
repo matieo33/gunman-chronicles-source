@@ -10,12 +10,12 @@ there is not enough data yet for dates.
 | M2 | **Reference rig**: run the retail game, script input, record positions, timings and video | Runnable original | M | CD key prompt, old renderer |
 | M3 | **Asset pipeline**: textures, sprites, sounds, models | M1 | M | Animation events, special render modes |
 | M4 | **Map converter** on `city1a`, then all 72 maps | M1, M3 | **XL** | Geometry, light and collision done for all 72; see [MAP_PORTING.md](MAP_PORTING.md) for open points |
-| M5 | **Movement**: port `pm_shared` | M1, M2; test map | M | Works on `city1a`; `func_water`, pushes and view bob still open |
-| M6 | Compatibility layer and core entities (triggers, doors, trains, breakables) | M1 | L | Firing order, saved state |
+| M5 | **Movement**: `pm_shared` | M1, M2; test map | M | Done; now runs inside the original server code (M6) |
+| M6 | **Map logic**: the original server code runs in Source, with every entity | M1 | L | Built and checked offline on all 72 maps; needs testing in the game |
 | M7 | **Vertical slice: the City chapter** (6 maps) with menu, HUD basics, scripts, saves | M3 to M6 | L | First real integration |
-| M8 | Weapons and the customization menu | M5, M6 | L | Client effects, beam gun |
-| M9 | AI core, then monsters in the order of [AI_REFERENCE.md](AI_REFERENCE.md) | M6, M8 | **XL** | Navigation, volume of work |
-| M10 | Tank | M5, M6, M8 | L | Hand-written collision on Source traces |
+| M8 | Weapons and the customization menu: **client side only**, the server side runs since M6 | M5, M6 | L | Client effects, beam gun |
+| M9 | Monsters: show them, with real hitboxes and bone positions; the AI itself runs since M6 | M3, M6 | L | Hitboxes, animation events, attachments |
+| M10 | Tank: view and models; the driving code runs since M6 | M3, M6 | M | Camera, client effects |
 | M11 | Chapters in order: Mayan, Rust, West, Rebar, End | M7 to M10 | XL | Rebar's branching state |
 | M12 | Menus, intro, music, options | M7 | M | No source for the launcher |
 | M13 | Full playthroughs on three difficulties, discrepancy list closed | All | L | |
@@ -27,14 +27,15 @@ exercises movement, scripts, speech, transitions and the firing range.
 
 1. M2: without measurements, "faithful" cannot be shown. The original runs and can be photographed at fixed spots
    ([tools/compare](tools/compare)).
-2. M6: doors, triggers and trains, so that a level can be played through.
+2. Playing the City maps in Source and fixing what turns up in the map logic (M6).
+3. M3: models and sprites. Monsters, items and weapons already act on the server but cannot be seen yet.
 
 ## Risks
 
 | Risk | Effect | Response |
 |---|---|---|
-| Source's own traces differ from the original's | AI and shots behave differently | Player solved with the original trees; use them for AI too |
-| Fixed ticks change timing | Fire rates, AI, tank feel | Measure in M2; test tick rates; keep original think times |
+| Source's own traces differ from the original's | AI and shots behave differently | Solved: the original code only sees the original collision trees |
+| Fixed ticks change timing | Fire rates, AI, tank feel | The code runs as if the original were locked at 66.7 frames a second; measure in M2 whether that matters |
 | Converted lighting looks different | Fails the visual goal | Compare screenshots at fixed cameras from the first map |
 | Wrong reference data | Port of a modified campaign | Convert only from `original-retail/` |
 | Licensing of ported code | Repository could be taken down | Private for now; decide before a public release |
@@ -42,7 +43,7 @@ exercises movement, scripts, speech, transitions and the firing range.
 ## Open decisions
 
 1. **Campaign baseline.** Retail is the default. The demo levels in `gamedata/` are not part of the retail campaign.
-2. **Publishing ported game logic.** Code translated from the reconstructed SDK derives from Rewolf's and Valve's work,
+2. **Publishing the game code.** `gunman_logic.dll` is built from the reconstructed SDK, which derives from Rewolf's and Valve's work,
    and the source branch has no licence. The repository has been private since 2026-12-23. Decide again before any
    public release.
 3. **Multiplayer.** The five multiplayer maps and the game rules exist. Suggested: after the campaign, because the
@@ -51,6 +52,7 @@ exercises movement, scripts, speech, transitions and the firing range.
 ## Unresolved questions
 
 - Does save/restore work on the `master` branch in practice?
+- Why does the player start `rust7d` with another animation sequence in the retail DLL (2) than in our build (0)?
 - What did the original CD audio contain, and which track played where?
 - Are the 42 sounds missing from retail really silent in the original game?
 - Which parts of the menus live in `gunman.exe` only?

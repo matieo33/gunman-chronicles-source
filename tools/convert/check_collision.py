@@ -74,11 +74,11 @@ def near_surface(bsp, hull, p, model, r=0.06):
 
 def main(old, new, count):
     a, b, rng = goldsrc.Bsp(old), SourceBsp(new), random.Random(1)
-    # The player's trees must have arrived byte for byte.
-    copied = len(b.trees) >= 40 and all(
+    # What the game code reads must have arrived byte for byte.
+    copied = len(b.trees) >= 124 and b.trees[:4] == a.data[:4] and all(
         b.trees[ofs:ofs + size] == a.lump(k)
-        for k, (ofs, size) in zip((1, 5, 9, 10, 14), struct.iter_unpack("<ii", b.trees[:40])))
-    print(f"original collision trees: {'identical' if copied else 'DIFFERENT'}")
+        for k, (ofs, size) in enumerate(struct.iter_unpack("<ii", b.trees[4:124])) if k not in (2, 8))
+    print(f"original entities, planes and trees: {'identical' if copied else 'DIFFERENT'}")
 
     # The brushes, for point traces
     none, agree, edge, wrong = (0, 0, 0), 0, 0, {"solid only in Source": [], "solid only in the original": []}

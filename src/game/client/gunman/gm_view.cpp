@@ -5,6 +5,10 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+// The client only shows where the original game has moved the player. HL2's movement code must not guess ahead of it.
+extern bool g_bForceCLPredictOff;
+static struct CGmNoPrediction { CGmNoPrediction() { g_bForceCLPredictOff = true; } } s_noPrediction;
+
 // Defined with HL2's weapons, with the original's values
 static ConVarRef cl_bob( "cl_bob" ), cl_bobcycle( "cl_bobcycle" ), cl_bobup( "cl_bobup" );
 

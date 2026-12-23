@@ -26,8 +26,8 @@ static playermove_t s_pm;			// about 380 KB
 static movevars_t s_vars;
 static const GmHost *s_host;
 static const CGmCollision *s_map;
-static GmMoveInit s_init = PM_Init;
-static GmMoveRun s_run = PM_Move;
+static GmMoveInit s_init;
+static GmMoveRun s_run;
 static bool s_ready;
 
 // Player hulls by "usehull": standing, crouched, point, large. The map file has them in another order.
@@ -111,6 +111,8 @@ static void ToOriginal( const GmTrace &in, int ent, pmtrace_t &out )
 	out.ent = ent;
 }
 
+static bool IsVolume( const physent_t &pe ) { return pe.model && pe.solid == SOLID_NOT && pe.skin; }
+
 static pmtrace_t PlayerTrace( vec3_t start, vec3_t end, int flags, int ignore )
 {
 	GmTrace best, trace;
@@ -122,7 +124,7 @@ static pmtrace_t PlayerTrace( vec3_t start, vec3_t end, int flags, int ignore )
 	{
 		if ( i > 0 && ( flags & PM_WORLD_ONLY ) )
 			break;
-		if ( i == ignore || ( ( flags & PM_GLASS_IGNORE ) && s_pm.physents[i].rendermode ) )
+		if ( i == ignore || IsVolume( s_pm.physents[i] ) || ( ( flags & PM_GLASS_IGNORE ) && s_pm.physents[i].rendermode ) )
 			continue;
 		TraceEntity( &s_pm.physents[i], s_pm.usehull, start, end, trace );
 		if ( trace.fraction < best.fraction )
@@ -142,6 +144,8 @@ static int TestPlayerPosition( vec3_t pos, pmtrace_t *out )
 		*out = PlayerTrace( s_pm.origin, pos, PM_NORMAL, -1 );
 	for ( int i = 0; i < s_pm.numphysent; i++ )
 	{
+		if ( IsVolume( s_pm.physents[i] ) )
+			continue;
 		GmTrace trace;
 		TraceEntity( &s_pm.physents[i], s_pm.usehull, pos, pos, trace );
 		if ( trace.startsolid )
@@ -156,8 +160,19 @@ static int PointContents( vec3_t p, int *real )
 	int contents = s_map->GetHull( 0, 0, hull ) ? GM_HullContents( hull, hull.first, p ) : CONTENTS_EMPTY;
 	if ( real )
 		*real = contents;
-	// Currents (-9 to -14) count as water. func_water belongs here too, once that entity exists.
-	return contents <= -9 && contents >= -14 ? CONTENTS_WATER : contents;
+	if ( contents <= -9 && contents >= -14 )			// currents
+		contents = CONTENTS_WATER;
+	if ( contents == CONTENTS_SOLID )
+		return contents;
+	for ( int i = 1; i < s_pm.numphysent; i++ )			// func_water and the like
+	{
+		const physent_t &pe = s_pm.physents[i];
+		float local[3] = { p[0] - pe.origin[0], p[1] - pe.origin[1], p[2] - pe.origin[2] };
+		if ( pe.solid == SOLID_NOT && pe.model && s_map->GetHull( ModelNumber( &pe ), 0, hull )
+			&& GM_HullContents( hull, hull.first, local ) != CONTENTS_EMPTY )
+			return pe.skin;
+	}
+	return contents;
 }
 
 static int TruePointContents( vec3_t p ) { int c; PointContents( p, &c ); return c; }
@@ -204,7 +219,10 @@ static pmtrace_t *TraceLine( float *start, float *end, int, int usehull, int ign
 	return &trace;
 }
 
-static const char *TraceTexture( int, vec3_t start, vec3_t end ) { return s_host->TraceTexture( start, end ); }
+static const char *TraceTexture( int ground, vec3_t start, vec3_t end )
+{
+	return ground >= 0 && ground < s_pm.numphysent && s_pm.physents[ground].model ? s_host->TraceTexture( ground, start, end ) : NULL;
+}
 static void PlaySoundIt( int channel, const char *sample, float volume, float attenuation, int, int pitch )
 {
 	s_host->PlaySound( channel, sample, volume, attenuation, pitch );
@@ -220,8 +238,28 @@ static void StuckTouch( int ent, pmtrace_t *trace )
 	}
 }
 
-// Physics info: "hl" is 1 and "slj" (long jump) 0, as CBasePlayer::Spawn leaves them.
-static const char *InfoValue( const char *, const char *key ) { return !strcmp( key, "hl" ) ? "1" : key[0] == 's' ? "0" : ""; }
+// Physics info: \key\value\key\value
+static const char *InfoValue( const char *info, const char *key )
+{
+	static char value[64];
+	size_t length = strlen( key );
+	for ( const char *p = info; p && *p == '\\'; )
+	{
+		const char *v = strchr( p + 1, '\\' );
+		if ( !v )
+			break;
+		const char *end = strchr( v + 1, '\\' );
+		if ( !end )
+			end = v + strlen( v );
+		if ( (size_t)( v - p - 1 ) == length && !strncmp( p + 1, key, length ) )
+		{
+			_snprintf( value, sizeof( value ) - 1, "%.*s", (int)( end - v - 1 ), v + 1 );
+			return value;
+		}
+		p = end;
+	}
+	return "";
+}
 
 static long RandomLongIt( long low, long high ) { return s_host->RandomInt( low, high ); }
 static float RandomFloatIt( float low, float high ) { return low + ( high - low ) * s_host->RandomInt( 0, 32767 ) / 32767.0f; }
@@ -276,9 +314,9 @@ static char *ReadLine( byte *file, int size, int *pos, char *out, int outSize )
 
 void GM_SetMovementCode( GmMoveInit init, GmMoveRun run )
 {
+	s_ready = s_ready && init == s_init;
 	s_init = init;
 	s_run = run;
-	s_ready = false;
 }
 
 static void Fill( physent_t &pe, const GmEntity &e, int number )
@@ -288,7 +326,9 @@ static void Fill( physent_t &pe, const GmEntity &e, int number )
 	pe.model = e.model >= 0 ? (struct model_s *)(size_t)( e.model + 1 ) : NULL;
 	pe.player = e.player;
 	pe.info = number;
-	pe.solid = e.model >= 0 ? SOLID_BSP : SOLID_BBOX;
+	pe.solid = e.contents ? SOLID_NOT : e.model >= 0 ? SOLID_BSP : SOLID_BBOX;
+	pe.skin = e.contents;
+	pe.rendermode = e.rendermode;
 	VectorCopy( e.origin, pe.origin );
 	VectorCopy( e.angles, pe.angles );
 	VectorCopy( e.mins, pe.mins );
@@ -388,12 +428,14 @@ void GM_RunMovement( const GmHost &host, const CGmCollision &map, const GmMoveVa
 	s_pm.friction = pl.friction;
 	s_pm.oldbuttons = pl.oldbuttons;
 	s_pm.waterjumptime = pl.waterjumptime;
-	s_pm.dead = s_pm.deadflag = pl.dead;
+	s_pm.dead = pl.dead;
+	s_pm.deadflag = pl.deadflag;
 	s_pm.movetype = pl.movetype;
 	s_pm.waterlevel = pl.waterlevel;
 	s_pm.onground = -1;
 	s_pm.maxspeed = vars.maxspeed;
-	s_pm.clientmaxspeed = 0;			// no limit of his own: Gunman never sets one
+	s_pm.clientmaxspeed = pl.maxspeed;
+	_snprintf( s_pm.physinfo, sizeof( s_pm.physinfo ) - 1, "%s", pl.physinfo ? pl.physinfo : "\\slj\\0\\hl\\1" );
 
 	memset( &s_pm.cmd, 0, sizeof( s_pm.cmd ) );
 	s_pm.cmd.msec = (byte)pl.msec;
@@ -441,6 +483,7 @@ void GM_RunMovement( const GmHost &host, const CGmCollision &map, const GmMoveVa
 	pl.movetype = s_pm.movetype;
 	pl.waterlevel = s_pm.waterlevel;
 	pl.watertype = s_pm.watertype;
+	pl.deadflag = s_pm.deadflag;
 	pl.ground = s_pm.onground;
 	pl.touches = 0;
 	for ( i = 0; i < s_pm.numtouch && pl.touches < 32; i++ )
@@ -449,6 +492,8 @@ void GM_RunMovement( const GmHost &host, const CGmCollision &map, const GmMoveVa
 		t.ent = s_pm.touchindex[i].ent;
 		VectorCopy( s_pm.touchindex[i].plane.normal, t.normal );
 		VectorCopy( s_pm.touchindex[i].endpos, t.endpos );
+		t.fraction = s_pm.touchindex[i].fraction;
+		t.dist = s_pm.touchindex[i].plane.dist;
 		VectorCopy( s_pm.touchindex[i].deltavelocity, t.velocity );
 	}
 }

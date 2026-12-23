@@ -3,7 +3,8 @@ Builds the Gunman game DLLs: the SDK of build_sdk.ps1 (run that first) plus src/
 
   pwsh -File build_game.ps1 [-Sdk C:\Dev\source-sdk-2013-sp] [-Out C:\Dev\gunman_test\bin] [-Jobs 12]
 
-Gunman's movement code is compiled from sdk-decomps-gunman-chronicles as it is; this repository holds no copy of it.
+The game itself is gunman_logic.dll, built from sdk-decomps-gunman-chronicles by tools/logic/build_logic.py. The Source
+DLLs only need a few of its headers; this repository holds no copy of them.
 #>
 param([string]$Sdk = 'C:\Dev\source-sdk-2013-sp', [string]$Out, [int]$Jobs = 12)
 $ErrorActionPreference = 'Stop'
@@ -19,63 +20,65 @@ function Copy-Changed($From, $To) {
 }
 Get-ChildItem "$repo\src" -Recurse -File | ForEach-Object { Copy-Changed $_.FullName "$src$($_.FullName.Substring("$repo\src".Length))" }
 $original = "$repo\sdk-decomps-gunman-chronicles"
-foreach ($f in 'pm_shared\pm_shared.c', 'pm_shared\pm_math.c', 'pm_shared\pm_shared.h', 'pm_shared\pm_defs.h', 'pm_shared\pm_info.h', 'pm_shared\pm_movevars.h',
-    'pm_shared\pm_debug.h', 'pm_shared\pm_materials.h', 'common\mathlib.h', 'common\const.h', 'common\usercmd.h', 'common\pmtrace.h') {
+foreach ($f in 'pm_shared\pm_math.c', 'pm_shared\pm_shared.h', 'pm_shared\pm_defs.h', 'pm_shared\pm_info.h', 'pm_shared\pm_movevars.h',
+    'common\mathlib.h', 'common\const.h', 'common\usercmd.h', 'common\pmtrace.h') {
     Copy-Changed "$original\$f" "$src\game\shared\gunman\original\$(Split-Path $f -Leaf)"
 }
+$goldsrc = "$src\game\server\gunman\goldsrc\original"
+foreach ($f in (Get-ChildItem "$original\engine" -File -Filter *.h | ForEach-Object { "engine\$($_.Name)" }) + 'common\const.h', 'common\in_buttons.h', 'common\usercmd.h', 'common\cvardef.h', 'common\crc.h') {
+    Copy-Changed "$original\$f" "$goldsrc\engine\$(Split-Path $f -Leaf)"
+}
+foreach ($f in 'crc.h', 'const.h') { Copy-Changed "$original\common\$f" "$goldsrc\common\$f" }
 
 # Changes to Valve's files: file, old text, new text. Every one is a value or a hook from the original game.
 $t = "`t"
 $changes = @(
-    # movement: use ours
-    , @('game\shared\hl2\hl_gamemovement.cpp', "#ifndef PORTAL$t// Portal inherits", "#if 0 // Gunman exposes gm_gamemovement.cpp instead$t// Portal inherits")
-    , @('game\server\player.h', "friend class CHL2GameMovement;", "friend class CHL2GameMovement; friend class CGunmanGameMovement;")
-    , @('game\client\c_baseplayer.h', "friend class CHL2GameMovement;", "friend class CHL2GameMovement; friend class CGunmanGameMovement;")
-    # engine defaults, read from the running original
-    , @('game\shared\movevars_shared.cpp', "DEFAULT_GRAVITY_STRING$t`"600`"", "DEFAULT_GRAVITY_STRING$t`"800`"")
-    , @('game\shared\movevars_shared.cpp', '"sv_bounce","0"', '"sv_bounce","1"')
-    , @('game\shared\movevars_shared.cpp', '"sv_maxvelocity","3500"', '"sv_maxvelocity","2000"')
+    # the original game runs the player; see src/game/server/gunman/gm_host.h
+    , @('game\server\player.h', "friend class CHL2GameMovement;", "friend class CHL2GameMovement; friend class CGunmanPlayer;")
+    , @('game\server\player.cpp', "${t}m_touchedPhysObject = false;", "${t}extern bool GM_RunPlayerCommand( CBasePlayer *, CUserCmd * );`n${t}if ( GM_RunPlayerCommand( this, ucmd ) )`n$t${t}return;`n${t}m_touchedPhysObject = false;")
+    , @('game\server\player.cpp', "void CBasePlayer::CommitSuicide( bool bExplode /*= false*/, bool bForce /*= false*/ )`n{", "extern bool GM_KillPlayer();`nvoid CBasePlayer::CommitSuicide( bool bExplode /*= false*/, bool bForce /*= false*/ )`n{`n${t}if ( GM_KillPlayer() )`n$t${t}return;")
+    , @('game\server\client.cpp', "${t}const char *pCmd = args[0];`n`n$t// Is the client spawned yet?`n${t}if ( !pPlayer )`n$t${t}return;", "${t}extern bool GM_ClientCommand( const CCommand & );`n${t}const char *pCmd = args[0];`n`n$t// Is the client spawned yet?`n${t}if ( !pPlayer || GM_ClientCommand( args ) )`n$t${t}return;")
+    # engine default, read from the running original; the client leans the view with it
     , @('game\shared\movevars_shared.cpp', '"sv_rollangle", "0"', '"sv_rollangle", "2"')
-    # dlls/player.h
-    , @('game\shared\shareddefs.h', '922.5f //', '1024.0f //')
-    , @('game\shared\shareddefs.h', '526.5f //', '580.0f //')
-    , @('game\shared\shareddefs.h', "FLOATING_OBJECT${t}173 //", "FLOATING_OBJECT${t}200 //")
-    , @('game\shared\shareddefs.h', "MIN_BOUNCE_SPEED$t${t}173", "MIN_BOUNCE_SPEED$t${t}200")
-    , @('game\shared\shareddefs.h', '303.0f //', '350.0f //')
-    # eye heights above the feet: 12 above the centre of a crouched player, 8 below that of a dead one
-    , @('game\shared\gamerules.cpp', "Vector( 0, 0, 28 ),$t$t$t//VEC_DUCK_VIEW", "Vector( 0, 0, 30 ),$t$t$t//VEC_DUCK_VIEW")
-    , @('game\shared\gamerules.cpp', "Vector( 0, 0, 14 )$t$t$t//VEC_DEAD", "Vector( 0, 0, 28 )$t$t$t//VEC_DEAD")
     # cl_dll/input.cpp: the speed key walks at 0.3
     , @('game\client\in_main.cpp', "$t// float spd;", "${t}static ConVar cl_movespeedkey( `"cl_movespeedkey`", `"0.3`" );`n${t}if ( in_speed.state & 1 ) { cmd->forwardmove *= cl_movespeedkey.GetFloat(); cmd->sidemove *= cl_movespeedkey.GetFloat(); cmd->upmove *= cl_movespeedkey.GetFloat(); }")
     # cl_dll/view.cpp: head bob and stairs
     , @('game\shared\baseplayer_shared.cpp', "$t${t}SmoothViewOnStairs( eyeOrigin );", "#ifdef CLIENT_DLL`n$t${t}extern void GM_CalcView( C_BasePlayer *, Vector & );`n$t${t}GM_CalcView( this, eyeOrigin );`n#endif")
     , @('game\shared\hl2\basehlcombatweapon_shared.cpp', '"cl_bob","0.002"', '"cl_bob","0.01"')
-    # no physics body for the player: it would push him out of places that are open in the original
-    , @('game\server\props.cpp', '"sv_turbophysics", "0"', '"sv_turbophysics", "1"')
-    , @('game\shared\obstacle_pushaway.cpp', '"sv_turbophysics", "0"', '"sv_turbophysics", "1"')
 )
-foreach ($c in $changes) {
-    $f = "$src\$($c[0])"
-    $enc = [Text.Encoding]::Latin1
-    $text = [IO.File]::ReadAllText($f, $enc)
-    # done already: the new text is there and the old text is gone (or is part of the new)
-    if ($text.Contains($c[2]) -and (-not $text.Contains($c[1]) -or $c[2].Contains($c[1]))) { continue }
-    if (-not $text.Contains($c[1])) { throw "$($c[0]) does not contain: $($c[1])" }
-    [IO.File]::WriteAllText($f, $text.Replace($c[1], $c[2]), $enc)
+# Always start from Valve's own text, so that a change that is gone from the list above is gone from the build too.
+$enc = [Text.Encoding]::Latin1
+$files = @($changes | ForEach-Object { $_[0].Replace('\', '/') }) +
+    @(git -C $Sdk diff --name-only HEAD -- src/game 2>$null | Where-Object { $_ -like '*.cpp' -or $_ -like '*.h' } | ForEach-Object { $_.Substring(4) }) | Sort-Object -Unique
+$temp = New-TemporaryFile
+foreach ($name in $files) {
+    cmd /c "git -C `"$Sdk`" show `"HEAD:src/$name`" > `"$temp`""
+    if ($LASTEXITCODE) { throw "cannot read the original $name" }
+    $text = [IO.File]::ReadAllText($temp, $enc).Replace("`r`n", "`n")
+    foreach ($c in $changes) {
+        if ($c[0].Replace('\', '/') -ne $name) { continue }
+        if (-not $text.Contains($c[1])) { throw "$name does not contain: $($c[1])" }
+        $text = $text.Replace($c[1], $c[2])
+    }
+    if ([IO.File]::ReadAllText("$src\$name", $enc) -cne $text) { [IO.File]::WriteAllText("$src\$name", $text, $enc) }
 }
+Remove-Item $temp
 
 # x87 math, like the original; the SDK compiles everything as C++ unless told otherwise
 $plain = "`n$t$t$t{`n$t$t$t$t`$Configuration`n$t$t$t$t{`n$t$t$t$t$t`$Compiler`n$t$t$t$t$t{`n$t$t$t$t$t$t`$Create/UsePrecompiledHeader $t`"Not Using Precompiled Headers`"`n$t$t$t$t$t$t`$AdditionalOptions $t`"/arch:IA32`"`n$t$t$t$t$t}`n$t$t$t$t}`n$t$t$t}"
-$shared = 'gm_gamemovement.cpp', 'gm_hull.cpp', 'gm_pmhost.cpp', 'original\pm_shared.c', 'original\pm_math.c' | ForEach-Object {
-    "$t$t$t`$File$t`"`$SRCDIR\game\shared\gunman\$_`"$(if ($_ -like '*.c') { $plain.Replace('/arch:IA32', '/arch:IA32 /TC') } elseif ($_ -ne 'gm_gamemovement.cpp') { $plain })"
+$shared = "$t$t$t`$File$t`"`$SRCDIR\game\shared\gunman"
+$lists = @{
+    server = @("$shared\gm_hull.cpp`"$plain", "$shared\gm_pmhost.cpp`"$plain", "$shared\original\pm_math.c`"$($plain.Replace('/arch:IA32', '/arch:IA32 /TC'))") +
+        ('client', 'engine', 'physics', 'save', 'services', 'world' | ForEach-Object { "$t$t$t`$File$t`"gunman\goldsrc\gm_$_.cpp`"$plain" }) +
+        ('host', 'proxy' | ForEach-Object { "$t$t$t`$File$t`"gunman\gm_$_.cpp`"" })
+    client = 'view', 'materials' | ForEach-Object { "$t$t$t`$File$t`"gunman\gm_$_.cpp`"" }
 }
-$own = @{ server = 'gm_func_ladder.cpp', 'gm_movetest.cpp'; client = , 'gm_view.cpp' }
 $regenerate = $false
 foreach ($side in 'server', 'client') {
     $f = "$src\game\$side\${side}_hl2.vpc"
     $text = [IO.File]::ReadAllText($f)
     $clean = [regex]::Replace($text, '(?s)\r?\n[^\n]*// Gunman begin.*?// Gunman end', '')
-    $list = ($shared + ($own[$side] | ForEach-Object { "$t$t$t`$File$t`"gunman\$_`"" })) -join "`n"
+    $list = $lists[$side] -join "`n"
     $line = "`"`$SRCDIR\game\shared\hl2\hl_gamemovement.h`""
     if (-not $clean.Contains($line)) { throw "$f does not look as expected" }
     $new = $clean.Replace($line, "$line`n$t$t$t// Gunman begin`n$list`n$t$t$t// Gunman end")
@@ -93,16 +96,31 @@ if ($regenerate) {
 $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
 $msbuild = & $vswhere -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -latest -find MSBuild\Current\Bin\MSBuild.exe | Select-Object -First 1
 if (-not $msbuild) { throw 'No Visual Studio C++ tools found' }
-$env:_CL_ = "/WX- /Zc:strictStrings- /Zc:threadSafeInit- /Zc:sizedDealloc- /MP$Jobs /I`"$repo\tools\sdk_spike\compat`""
+$env:_CL_ = "/WX- /Zc:strictStrings- /Zc:threadSafeInit- /Zc:sizedDealloc- /MP$([Math]::Max(1, $Jobs / 2)) /I`"$repo\tools\sdk_spike\compat`""
+# Sources that are gone from this repository
+foreach ($f in 'server\gunman\gm_func_ladder', 'server\gunman\gm_movetest', 'shared\gunman\gm_gamemovement', 'shared\gunman\original\pm_shared') {
+    Remove-Item "$src\game\$f.cpp", "$src\game\$f.h", "$src\game\$f.c" -ErrorAction Ignore -Exclude pm_shared.h
+}
 $logs = New-Item -ItemType Directory -Force "$Sdk\build_logs"
-foreach ($side in 'server', 'client') {
+# Both at once; each takes the environment it is started with.
+$builds = foreach ($side in 'server', 'client') {
     $env:_LINK_ = 'legacy_stdio_definitions.lib /SAFESEH:NO /WX:NO'
     if ($side -eq 'client') { $env:_LINK_ += ' /FORCE:MULTIPLE' }        # see build_sdk.ps1
     $log = "$logs\gunman_$side.log"
-    & $msbuild "$src\game\$side\${side}_hl2.vcxproj" /p:Configuration=Release /p:Platform=Win32 /p:PlatformToolset=v145 /p:WindowsTargetPlatformVersion=10.0 /p:PreferredToolArchitecture=x64 /nologo /v:m *> $log
-    if ($LASTEXITCODE) { Select-String $log -Pattern 'error [A-Z]+\d+' | ForEach-Object Line | Sort-Object -Unique | Select-Object -First 25; throw "$side failed, see $log" }
-    $bad = Select-String $log -Pattern 'LNK(4006|2001|2019)' | Where-Object Line -notmatch '_hypot'
+    $process = Start-Process $msbuild -NoNewWindow -PassThru -RedirectStandardOutput $log -ArgumentList "`"$src\game\$side\${side}_hl2.vcxproj`"",
+        '/p:Configuration=Release', '/p:Platform=Win32', '/p:PlatformToolset=v145', '/p:WindowsTargetPlatformVersion=10.0', '/p:PreferredToolArchitecture=x64', '/nologo', '/v:m', '/nr:false'
+    $null = $process.Handle                                              # or its exit code is lost
+    @{ side = $side; log = $log; process = $process }
+}
+foreach ($build in $builds) {
+    $build.process.WaitForExit()
+    $side = $build.side
+    if ($build.process.ExitCode) { Select-String $build.log -Pattern 'error [A-Z]+\d+' | ForEach-Object Line | Sort-Object -Unique | Select-Object -First 25; $failed = $true; continue }
+    $bad = Select-String $build.log -Pattern 'LNK(4006|2001|2019)' | Where-Object Line -notmatch '_hypot'
     if ($bad) { throw "Unexpected linker conflict: $($bad[0].Line)" }
     "built $side"
     if ($Out) { Copy-Item "$Sdk\game\mod_hl2\bin\$side.dll" $Out -Force }
 }
+if ($failed) { throw "see the logs in $logs" }
+if (-not (Test-Path "$repo\build\gunman_logic.dll")) { python -I "$repo\tools\logic\build_logic.py" }
+if ($Out) { Copy-Item "$repo\build\gunman_logic.dll" $Out -Force; "copied to $Out" }

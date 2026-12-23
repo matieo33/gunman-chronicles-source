@@ -91,6 +91,22 @@ class Bsp:
         return self.leaves[-1 - node][0] if hull == 0 else node
 
 
+def without_pixels(bsp):
+    """The map file as the original game code needs it: no light, and only names and sizes of the textures."""
+    raw = bsp.lump(2)
+    count = struct.unpack_from("<i", raw)[0]
+    offsets, names = [], b""
+    for ofs in struct.unpack_from(f"<{count}i", raw, 4):
+        offsets.append(ofs if ofs < 0 else 4 + 4 * count + len(names))
+        names += b"" if ofs < 0 else raw[ofs:ofs + 24] + bytes(16)
+    head, body = struct.pack("<i", 30), b""
+    for i in range(15):
+        data = {2: struct.pack(f"<{count + 1}i", count, *offsets) + names, 8: b""}.get(i, bsp.lump(i))
+        head += struct.pack("<ii", 124 + len(body), len(data))
+        body += data + bytes(-len(data) % 4)
+    return head + body
+
+
 def f32(v):
     return struct.unpack("<f", struct.pack("<f", v))[0]
 
