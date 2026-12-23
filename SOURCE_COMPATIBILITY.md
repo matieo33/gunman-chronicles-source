@@ -2,8 +2,8 @@
 
 ## 1. Engine branch
 
-**Recommendation: Source SDK 2013, `singleplayer` branch, running on Source SDK Base 2013 Singleplayer.** Confirm it
-with the spike in [ROADMAP.md](ROADMAP.md) (M1) before building on it.
+**Recommendation: Source SDK 2013, `singleplayer` branch, running on Source SDK Base 2013 Singleplayer.** The M1
+spike on 2026-12-23 confirmed that it builds, runs, saves and changes level (below).
 
 | | SDK 2013 `singleplayer` | SDK 2013 `master` (TF2 based) | Source 2006/2007, Alien Swarm, CS:GO |
 |---|---|---|---|
@@ -11,7 +11,7 @@ with the spike in [ROADMAP.md](ROADMAP.md) (M1) before building on it.
 | Saves, level transitions | What HL2 and the episodes are built on | **Open:** Mapbase's maintainer describes the TF2 SDK as lacking direct single-player support | |
 | Stability | Frozen; game code last synced in 2015 | Changes with TF2, last on 2026-12-15 | Obsolete, or no full single-player base |
 | Architecture | 32-bit | 64-bit | |
-| Compiler | VS2013 by default | VS2022 (v143), Windows SDK, Python 3.13 | |
+| Compiler | VS2013 by default; **verified** with VS2026 (v145) | VS2022 (v143), Windows SDK, Python 3.13 | |
 | Map limits (`bspfile.h`) | 8,192 brushes, 12,288 texinfos | 32,768 of each | |
 
 A 67-map campaign with persistent level transitions makes save/restore the deciding requirement. A frozen engine is
@@ -22,9 +22,35 @@ also an advantage for a preservation project.
 - 32-bit, and old compiler defaults. [Mapbase](https://github.com/mapbase-source/source-sdk-2013) is built on this
   branch and its build scripts handle VS2015 to VS2022. We can study those scripts, but should not adopt Mapbase itself:
   it changes gameplay behaviour and adds features.
-- Players may have to select the SDK Base's `upcoming` Steam beta (reported in Valve's issue 844).
+- Players must select the SDK Base's `upcoming` Steam beta. **Verified:** on the default branch (build 267858) the game
+  crashes in `CSteamAPIContext::Init`, because that `steam_api.dll` lacks interfaces the SDK code asks for. Build 397216
+  (`upcoming`) works.
 - Smaller brush and texinfo limits, which direct map conversion may hit (section 4).
 
+**M1 spike result (2026-12-23)**
+
+Commit `77567eb`, built with VS2026 v145 and run on SDK Base build 397216. Scripts: [tools/sdk_spike](tools/sdk_spike).
+
+| Check | Result |
+|---|---|
+| `client.dll` and `server.dll` build, load and run a map | Pass |
+| Save and load restore position, health, weapon and an entity's value | Pass |
+| Level transition moves the player by the landmark offset and carries the weapon and a physics prop | Pass |
+| A save made after a transition loads in a new process, and the first map still remembers its state | Pass |
+
+Not covered: characters crossing a transition, scripted scenes, large maps, long play sessions, other machines, and
+the same tests on `master`. HL2's own maps were not run; the SDK Base does not include them.
+
+Building with v145 needs these changes, all applied by `build_sdk.ps1`:
+
+- `Panel.h`: one base class made public. Newer compilers enforce the access rule; the memory layout is the same.
+- `memoverride.cpp`: Valve's version from `master`, because the C runtime internals it hooks changed in VS2015.
+- Outside the source: warnings not treated as errors, a `typeinfo.h` shim, `legacy_stdio_definitions.lib`,
+  `/SAFESEH:NO`, a new assembler path, and `/FORCE:MULTIPLE` on the client for a duplicate `hypot` in Valve's
+  prebuilt `particles.lib`.
+
+The prebuilt libraries come from older compilers, so crashes inside particles, `matsys_controls` or `choreoobjects` should
+first be checked against this mix. VS2013 remains the fallback but needs a Microsoft account to download.
 **Way out:** keep game code independent of the branch. Mapbase's open pull request 558 builds SP and MP from one code
 base, so moving later is plausible if Valve updates single-player.
 

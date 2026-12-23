@@ -39,6 +39,20 @@ python -I tools/inventory/gunman_inventory.py original-retail/rewolf sdk-decomps
 
 The second command should report `3667 streams, 3639 files, 0 trailing bytes`.
 
+## Building and testing the Source SDK
+
+Needs the C++ tools of Visual Studio 2026, and Source SDK Base 2013 Singleplayer from Steam with the `upcoming` beta
+selected (Properties, Game Versions & Betas). The first command clones and builds Valve's SDK; the second opens the
+game and checks saves and level transitions.
+
+```powershell
+pwsh -File tools/sdk_spike/build_sdk.ps1 -Sdk C:\Dev\source-sdk-2013-sp
+```
+
+```powershell
+pwsh -File tools/sdk_spike/test_save_transition.ps1 -Sdk C:\Dev\source-sdk-2013-sp
+```
+
 ## Documents
 
 - [RESEARCH.md](RESEARCH.md): earlier projects, the recompilation, the code's provenance

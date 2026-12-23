@@ -6,7 +6,7 @@ there is not enough data yet for dates.
 | # | Milestone | Needs | Size | Main risk |
 |---|---|---|---|---|
 | M0 | Research, repository, inventory | | S | Done |
-| M1 | **SDK spike**: build the unmodified SP branch, launch `mod_hl2`, test a save and a level transition | Decisions below, SDK Base, a compiler | S to M | Toolchain; may overturn the branch choice |
+| M1 | **SDK spike**: build the unmodified SP branch, launch `mod_hl2`, test a save and a level transition | SDK Base, a compiler | S to M | Done, see [SOURCE_COMPATIBILITY.md](SOURCE_COMPATIBILITY.md) |
 | M2 | **Reference rig**: run the retail game, script input, record positions, timings and video | Runnable original | M | CD key prompt, old renderer |
 | M3 | **Asset pipeline**: textures, sprites, sounds, models | M1 | M | Animation events, special render modes |
 | M4 | **Map converter** on `city1a`, then all 72 maps | M1, M3 | **XL** | Collision hulls, visibility, lighting match |
@@ -25,9 +25,8 @@ exercises movement, scripts, speech, transitions and the firing range.
 
 ## Priorities now
 
-1. M1: everything else depends on the branch choice holding.
-2. M4 prototype on one map: the largest unknown.
-3. M2: without measurements, "faithful" cannot be shown.
+1. M4 prototype on one map: the largest unknown.
+2. M2: without measurements, "faithful" cannot be shown.
 
 ## Risks
 
@@ -36,16 +35,15 @@ exercises movement, scripts, speech, transitions and the firing range.
 | Map collision cannot be rebuilt exactly | Player and AI get stuck or fall through | Prototype early; fall back to VMF with fixes per map |
 | Fixed ticks change timing | Fire rates, AI, tank feel | Measure in M2; test tick rates; keep original think times |
 | Converted lighting looks different | Fails the visual goal | Compare screenshots at fixed cameras from the first map |
-| SP branch cannot be built with a current compiler | Delay | Install VS2013 or v143 tools beside VS2026 |
 | Wrong reference data | Port of a modified campaign | Convert only from `original-retail/` |
-| Licensing of ported code | Repository could be taken down | Decide before M5 |
+| Licensing of ported code | Repository could be taken down | Private for now; decide before a public release |
 
 ## Open decisions
 
 1. **Campaign baseline.** Retail is the default. The demo levels in `gamedata/` are not part of the retail campaign.
 2. **Publishing ported game logic.** Code translated from the reconstructed SDK derives from Rewolf's and Valve's work,
-   and the source branch has no licence. The repository is public. Options: accept the risk knowingly, make it private
-   during development, or reimplement from written behaviour notes.
+   and the source branch has no licence. The repository has been private since 2026-12-23. Decide again before any
+   public release.
 3. **Multiplayer.** The five multiplayer maps and the game rules exist. Suggested: after the campaign, because the
    recommended branch targets single-player.
 
