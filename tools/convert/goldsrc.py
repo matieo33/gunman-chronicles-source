@@ -92,7 +92,7 @@ class Bsp:
 
 
 def without_pixels(bsp):
-    """The map file as the original game code needs it: no light, and only names and sizes of the textures."""
+    """The map file as the original game code and the light on models need it: only names and sizes of the textures."""
     raw = bsp.lump(2)
     count = struct.unpack_from("<i", raw)[0]
     offsets, names = [], b""
@@ -101,7 +101,7 @@ def without_pixels(bsp):
         names += b"" if ofs < 0 else raw[ofs:ofs + 24] + bytes(16)
     head, body = struct.pack("<i", 30), b""
     for i in range(15):
-        data = {2: struct.pack(f"<{count + 1}i", count, *offsets) + names, 8: b""}.get(i, bsp.lump(i))
+        data = {2: struct.pack(f"<{count + 1}i", count, *offsets) + names}.get(i, bsp.lump(i))
         head += struct.pack("<ii", 124 + len(body), len(data))
         body += data + bytes(-len(data) % 4)
     return head + body

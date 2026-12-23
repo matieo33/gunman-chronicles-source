@@ -35,6 +35,7 @@ invisible clip brushes, which route B loses or re-creates. The converter is our 
 
 - **Copied:** vertices, edges, faces, visibility and lightmaps.
 - **Entities and collision:** the original map, without its texture pictures, is stored in the converted one (game lump `GMHL`).
+  Its light data is what lights the models.
   The original game code reads its entities, collision trees and visibility from there. Source's own entity list only holds
   the world and the player start.
 - **Materials:** one per texture and way of drawing: lit, blended, added, plain colour, or unlit liquid. `+` textures are

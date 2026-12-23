@@ -8,13 +8,13 @@ there is not enough data yet for dates.
 | M0 | Research, repository, inventory | | S | Done |
 | M1 | **SDK spike**: build the unmodified SP branch, launch `mod_hl2`, test a save and a level transition | SDK Base, a compiler | S to M | Done, see [SOURCE_COMPATIBILITY.md](SOURCE_COMPATIBILITY.md) |
 | M2 | **Reference rig**: run the retail game, script input, record positions, timings and video | Runnable original | M | CD key prompt, old renderer |
-| M3 | **Asset pipeline**: textures, sprites, sounds, models | M1 | M | Models, sprites and textures converted and checked offline, see [MODEL_PORTING.md](MODEL_PORTING.md). Open: chrome shader, sound loops |
+| M3 | **Asset pipeline**: textures, sprites, sounds, models | M1 | M | Models, sprites and textures converted, checked offline and shown in the game, see [MODEL_PORTING.md](MODEL_PORTING.md). Open: chrome shader, sound loops |
 | M4 | **Map converter** on `city1a`, then all 72 maps | M1, M3 | **XL** | Geometry, light and collision done for all 72; see [MAP_PORTING.md](MAP_PORTING.md) for open points |
 | M5 | **Movement**: `pm_shared` | M1, M2; test map | M | Done; now runs inside the original server code (M6) |
 | M6 | **Map logic**: the original server code runs in Source, with every entity | M1 | L | Built and checked offline on all 72 maps; needs testing in the game |
 | M7 | **Vertical slice: the City chapter** (6 maps) with menu, HUD basics, scripts, saves | M3 to M6 | L | First real integration |
 | M8 | Weapons and the customization menu: **client side only**, the server side runs since M6 | M5, M6 | L | Client effects, beam gun |
-| M9 | Monsters: show them, with real hitboxes and bone positions; the AI itself runs since M6 | M3, M6 | L | Hitboxes, animation events, attachments |
+| M9 | Monsters: shown since 2026-12-23; next real hitboxes and bone positions; the AI itself runs since M6 | M3, M6 | L | Hitboxes, animation events, attachments |
 | M10 | Tank: view and models; the driving code runs since M6 | M3, M6 | M | Camera, client effects |
 | M11 | Chapters in order: Mayan, Rust, West, Rebar, End | M7 to M10 | XL | Rebar's branching state |
 | M12 | Menus, intro, music, options | M7 | M | No source for the launcher |
@@ -28,8 +28,8 @@ exercises movement, scripts, speech, transitions and the firing range.
 1. M2: without measurements, "faithful" cannot be shown. The original runs and can be photographed at fixed spots
    ([tools/compare](tools/compare)).
 2. Playing the City maps in Source and fixing what turns up in the map logic (M6).
-3. M9: showing the converted models and sprites (M3). Monsters, items and weapons already act on the server but cannot be
-   seen yet.
+3. M8 and M9: what models and sprites still lack in the game: chrome, muzzle flashes and other animation events, beams,
+   temporary effects, decals, weapons in the player's hand, the HUD.
 
 ## Risks
 

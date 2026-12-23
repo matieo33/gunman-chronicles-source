@@ -69,9 +69,11 @@ gunman_logic.dll             the reconstructed server code, unmodified (tools/lo
 src/game/server/gunman/
     goldsrc/                 our engine layer: edicts, traces, physics, movement, visibility, saves; no Source code in it
     gm_host.cpp              connects it to Source: frames, input, level changes, saved games, sounds, messages
-    gm_proxy.cpp             one Source entity per brush model on screen, a puppet without behaviour
+    gm_proxy.cpp             one Source entity per original entity on screen, a puppet without behaviour: brush models here,
+    gm_model.cpp             studio models,
+    gm_sprite.cpp            and sprites
 src/game/shared/gunman/      collision trees, host for the player movement
-src/game/client/gunman/      view, texture animation; later HUD, effects, customization menu
+src/game/client/gunman/      view, texture animation, models with their light, sprites; later HUD, effects, customization menu
 ```
 
 ### Decision: run the original server code as its own DLL
@@ -100,7 +102,7 @@ What it costs:
 - The reconstructed code stays outside Git, so building needs it.
 - 32-bit only, as the rest.
 
-For the later milestones this means: weapons, monsters and the tank already run. What is missing is showing them.
+For the later milestones this means: weapons, monsters and the tank already run. What is missing is the client side.
 
 **Simplified in the engine layer so far**
 
@@ -108,7 +110,7 @@ For the later milestones this means: weapons, monsters and the tank already run.
 |---|---|---|
 | Shots hit the hitboxes of a model's bones | They hit its bounding box | M9 |
 | `GetBonePosition`, `GetAttachment` | Return the entity's origin | M9 |
-| Effects, events, sprites, models, decals, HUD messages, CD music | Dropped before the client | M3, M8 |
+| Beams, effects, events, decals, HUD messages, CD music | Dropped before the client | M3, M8 |
 | At most 900 entities and 512 models | 2,048 each | Stays; only matters where the original would stop with an error |
 | Fatal errors end the game | Printed | Stays |
 

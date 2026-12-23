@@ -74,8 +74,9 @@ $shared = "$t$t$t`$File$t`"`$SRCDIR\game\shared\gunman"
 $lists = @{
     server = @("$shared\gm_hull.cpp`"$plain", "$shared\gm_pmhost.cpp`"$plain", "$shared\original\pm_math.c`"$($plain.Replace('/arch:IA32', '/arch:IA32 /TC'))") +
         ('client', 'engine', 'physics', 'save', 'services', 'world' | ForEach-Object { "$t$t$t`$File$t`"gunman\goldsrc\gm_$_.cpp`"$plain" }) +
-        ('host', 'proxy' | ForEach-Object { "$t$t$t`$File$t`"gunman\gm_$_.cpp`"" })
-    client = 'view', 'materials' | ForEach-Object { "$t$t$t`$File$t`"gunman\gm_$_.cpp`"" }
+        ('host', 'proxy', 'model', 'sprite' | ForEach-Object { "$t$t$t`$File$t`"gunman\gm_$_.cpp`"" })
+    client = @("$shared\gm_hull.cpp`"$plain", "$t$t$t`$File$t`"gunman\gm_light.cpp`"$plain") +
+        ('view', 'materials', 'model', 'sprite' | ForEach-Object { "$t$t$t`$File$t`"gunman\gm_$_.cpp`"" })
 }
 $regenerate = $false
 foreach ($side in 'server', 'client') {

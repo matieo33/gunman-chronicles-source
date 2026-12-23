@@ -63,7 +63,7 @@ The converter stores the data; these conversions belong in the code that shows a
 | `blending[0]` | `blend0` = value / 255. Always set it: an unset one stands in the middle in Source |
 | `controller[i]` | `controller<i>`: value / 255 of the range, or value / 256 if the parameter loops |
 | `mouth.mouthopen` | `mouth`: value / 64, at most 1. Source's client sets a parameter of this name itself |
-| `angles` | **Reported**, to check in the game: the engine negates the pitch of models |
+| `angles` | Pitch negated: **verified** in `hw.dll` (1006EEE4) |
 
 Render mode 5 on models, used by 25 placed entities, ignores alpha and lighting in the original: texture times
 `renderamt`, added to the picture (**verified** in `hw.dll`). The additive skins do this.
@@ -81,13 +81,30 @@ that mix frames and poses. That removes the difference: below 0.01 units everywh
 | 2 texture, 4 alpha | Same mode |
 | 3 glow, 5 additive | Same mode. See the limits for index-alpha sprites |
 
+### How the game does it
+
+`gm_model.cpp` and `gm_sprite.cpp`, on the server and the client, follow the machine code of the retail `hw.dll`. The addresses
+are in the code.
+
+- **Animation:** the server sends the original's own numbers, and the client works out the frame, the 0.2 second fade between
+  sequences and the glide of heads and turrets as the original did. Source's own animation clock is not used.
+- **Movement:** monsters move ten times a second and are shown gliding between the places. Source's interpolation does that.
+- **Attached models** (`MOVETYPE_FOLLOW`) take over the other model's bones. Sprites can stand at an attachment.
+- **Glow sprites** keep their size on the screen, fade with distance and vanish behind the world and solid brushes.
+- **Light:** `gm_light.cpp` repeats the original's calculation. It looks at the light on the floor 2,048 units down, takes the direction
+  from four more points around it, or uses the sun where the sky is in sight. 90% comes from that side and only the rest from
+  everywhere. Source's own model light is switched off: it is even from all sides and looked far too bright.
+- `null.mdl` is not shown at all.
+
 ## Limits
 
 | What | Effect | Way out |
 |---|---|---|
 | **Chrome** (55 models, 4% of all triangles) | The original's reflection moves with the view. Source has no such shader; the texture stays still, as seen from one fixed point: the player's eye for `v_` models, otherwise from the front | A custom shader. The materials are marked `// GoldSrc: chrome` |
 | **Flat shading** (texture flag on 64 of 67 chrome textures and on one other, in `w_aicore`) | The original lights these evenly, Source by normal | Same shader; marked `flat shaded` |
-| Lighting formula | Source's `VertexLitGeneric`, not GoldSrc's. Not compared yet | Compare at fixed cameras |
+| Light on slanted surfaces | The formula is the original's for surfaces facing along an axis; Source blends between those six for all others | The same custom shader |
+| Light from muzzle flashes, explosions and similar | None on models yet | With the effects (M8) |
+| Glow shell, "explode" and animation events | Not shown yet | M8, M9 |
 | Sprite pixels with alpha up to 0.25 | The original does not draw them, Source does, faintly. Matters for index-alpha sprites (36) | `$alphatest` does not mix with blending; custom shader |
 | Index-alpha sprites in render modes 3 and 5 (3 placed) | The original ignores the alpha, Source uses it | A second, opaque material |
 | Three death sequences of `soldier.mdl`, four sequences of the bandits | The original holds one bone at position zero. The stored steps allow 0.001 units | None needed |
@@ -129,9 +146,8 @@ Results of 2026-12-23, all retail files:
 
 **What this does not show**
 
-- Nothing has been shown in the game yet. Valve's viewer uses the same model and material libraries, but not the game's
-  entity code.
+- What the game does with the files was seen in three short launches only, and not compared with the running original.
 - Both sides of the pose check read the original through code written for this project. A misunderstanding of the old
   format shared by converter and checker would not appear, though it would look wrong in the viewer.
-- Sprites have not been seen on screen. That Source accepts textures whose size is not a power of two (36 sprites) was
+- Few sprites have been seen on screen. That Source accepts textures whose size is not a power of two (36 sprites) was
   seen on a model in the viewer.

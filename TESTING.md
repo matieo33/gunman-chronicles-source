@@ -57,6 +57,8 @@ rate, so use its `fps_max` default of 72.
 | 2026-12-23 | All 300 models and 262 sprites converted: every stored value and pixel against the original | No differences (file check); details in [MODEL_PORTING.md](MODEL_PORTING.md#checks) |
 | 2026-12-23 | Bone poses of all models at 419,523 samples, with the game's version of Valve's bone code | All within 0.01 units (offline, not in the game) |
 | 2026-12-23 | All models opened in Valve's model viewer | 299 of 300 load; the empty `null.mdl` does not |
+| 2026-12-23 | Models and sprites in the game: short launches of `city2a`, `rust1`, `west1` | No crash. Soldiers, monsters, crates and glow sprites appear and move, as bright as their surroundings by eye. **Not** compared with the original |
+| 2026-12-23 | Light on a model at each placed entity of all 72 maps, offline | Runs, all values in range. Says nothing about whether they are right |
 
 ### Map logic without the game
 
@@ -108,7 +110,11 @@ The original runs at up to 72 frames per second, Source at 66.7 ticks. Any effec
 | Cameras, fades, texts | `cinematic1` to `cinematic4`, `end2` |
 | Conveyors, animated and see-through textures | `rebar2a` to `rebar2l` |
 
-Not visible yet: monsters, items, weapons, sprites, beams, decals and the HUD. Monsters are there and attack all the same; `notarget` keeps
-them quiet.
+| Monsters, people, items: place, movement, animation, brightness | `city2a`, `rust1`, `west1`, then any map |
+| Lights with a glow, flames, smoke | `city2a`, `rust1` |
+| Things carried by others, turning heads and turrets | `city2a`, `west1` |
+
+Not visible yet: beams, muzzle flashes, explosions, blood, decals, the weapon in your hand and the HUD. Chrome does not move with
+the view. `notarget` keeps monsters quiet.
 
 The collision expectations of the `city1a` trace test come from our Python version of GoldSrc's trace, not from traces recorded in the running original.

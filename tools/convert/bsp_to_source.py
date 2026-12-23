@@ -5,7 +5,7 @@
 Nothing is recompiled: faces, texture alignment, lightmaps and visibility are carried over as they are.
 Collision is kept in two forms:
   SOLID brushes   one per solid region of the visible tree, with bevels, for Source's own traces (shots, sight, physics)
-  GMHL game lump  the original map file without its light and texture pixels. The original game code runs on this: it
+  GMHL game lump  the original map file without its texture pixels. The original game code runs on this: it
                   reads the entities from it and traces through its collision trees. See src/game/server/gunman.
 """
 import math

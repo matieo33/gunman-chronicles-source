@@ -52,7 +52,7 @@ def convert_sprite(src, rel, out):
     origin = -f0.origin[0] / f0.width, f0.origin[1] / f0.height
     path.with_suffix(".vmt").write_text(
         f'// GoldSrc: texture format {FORMATS[spr.texformat]}\n"Sprite"\n{{\n\t"$basetexture" "{name}"\n'
-        f'\t"$spriteorientation" "{ORIENTATIONS[spr.type]}"\n\t"$spriteorigin" "[ {origin[0]:.6f} {origin[1]:.6f} ]"\n}}\n',
+        f'\t"$spriteorientation" "{ORIENTATIONS[spr.type]}"\n\t"$spriteorigin" "[ {origin[0]:.6f} {origin[1]:.6f} ]"\n\t"$ignorevertexcolors" "0"\n}}\n',
         newline="\n")
 
 

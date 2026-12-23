@@ -8,11 +8,13 @@ LINK_ENTITY_TO_CLASS( gunman_proxy, CGmProxy );
 
 IMPLEMENT_SERVERCLASS_ST( CGmProxy, DT_GmProxy )
 	SendPropFloat( SENDINFO( m_flScroll ), 0, SPROP_NOSCALE ),
+	SendPropBool( SENDINFO( m_blocksGlow ) ),
 END_SEND_TABLE()
 
 CGmProxy::CGmProxy()
 {
 	m_flScroll = 0;
+	m_blocksGlow = false;
 	m_submodel = 0;
 	m_isView = false;
 }
@@ -24,12 +26,60 @@ int CGmProxy::UpdateTransmitState()
 	return BaseClass::UpdateTransmitState();
 }
 
-void CGmProxy::Update( const GmEntityInfo &info, bool isView )
+int GM_SourceRenderFx( int fx )
+{
+	switch ( fx )
+	{
+	case 17: return kRenderFxNone;						// a dead player, which only chooses his colours
+	case 18: return kRenderFxExplode;
+	case 19: return kRenderFxGlowShell;
+	case 20: return kRenderFxClampMinScale;
+	}
+	return fx;
+}
+
+// "newer": it has a new time to glide to, even if it stayed where it was
+void GM_Place( CBaseEntity *shown, const GmEntityInfo &info, bool newer )
 {
 	const Vector origin( info.origin[0], info.origin[1], info.origin[2] );
 	const QAngle angles( info.angles[0], info.angles[1], info.angles[2] );
-	const bool visible = IsVisible( info );
+	if ( !IsEntityPositionReasonable( origin ) || !IsEntityQAngleReasonable( angles ) )
+		return;
+	if ( origin != shown->GetAbsOrigin() || angles != shown->GetAbsAngles() )
+	{
+		if ( info.jumped )
+			shown->IncrementInterpolationFrame();
+		shown->SetAbsOrigin( origin );
+		shown->SetAbsAngles( angles );
+		newer = true;
+	}
+	if ( newer )
+		shown->SetSimulationTime( gpGlobals->curtime );
+}
 
+void GM_Color( CBaseEntity *shown, int mode, int fx, int r, int g, int b, int a )
+{
+	const color32 old = shown->GetRenderColor();
+	if ( shown->GetRenderMode() != mode )
+		shown->SetRenderMode( (RenderMode_t)mode );
+	if ( old.r != r || old.g != g || old.b != b || old.a != a )
+		shown->SetRenderColor( r, g, b, a );
+	if ( shown->m_nRenderFX != fx )
+		shown->m_nRenderFX = fx;
+}
+
+void GM_SetVisible( CBaseEntity *shown, bool visible )
+{
+	if ( visible != shown->IsEffectActive( EF_NODRAW ) )
+		return;
+	if ( visible )
+		shown->RemoveEffects( EF_NODRAW );
+	else
+		shown->AddEffects( EF_NODRAW );
+}
+
+void CGmProxy::Update( const GmEntityInfo &info, bool isView )
+{
 	if ( info.submodel && info.submodel != m_submodel )
 	{
 		m_submodel = info.submodel;
@@ -46,21 +96,14 @@ void CGmProxy::Update( const GmEntityInfo &info, bool isView )
 	const MoveType_t moveType = info.pusher ? MOVETYPE_PUSH : MOVETYPE_NONE;	// the client's view asks for this
 	if ( GetMoveType() != moveType )
 		SetMoveType( moveType );
-	if ( ( origin != GetAbsOrigin() || angles != GetAbsAngles() ) && IsEntityPositionReasonable( origin ) && IsEntityQAngleReasonable( angles ) )
-	{
-		if ( info.jumped )
-			IncrementInterpolationFrame();
-		SetAbsOrigin( origin );
-		SetAbsAngles( angles );
-		SetSimulationTime( gpGlobals->curtime );
-	}
+	GM_Place( this, info, false );
 
 	// As hw.dll draws brush entities (10031B30): modes 0 and 4 are opaque, 1 is a plain colour, 5 adds, the others blend.
 	// The materials of the converted map take care of the kind of blending.
-	bool shown = visible;
+	bool shown = info.submodel > 0 && !info.nodraw;
 	int amount = clamp( info.renderamt, 0, 255 );
 	RenderMode_t mode = kRenderTransTexture;
-	int fx = info.renderfx;
+	int fx = GM_SourceRenderFx( info.renderfx );
 	if ( info.rendermode == 0 || info.rendermode == 4 )
 	{
 		if ( info.rendermode == 4 && !amount && !fx )
@@ -69,27 +112,13 @@ void CGmProxy::Update( const GmEntityInfo &info, bool isView )
 		amount = 255;
 		fx = kRenderFxNone;
 	}
-	color32 color = { 255, 255, 255, (byte)amount };
 	if ( info.rendermode == 1 )
-	{
-		color.r = info.color[0];
-		color.g = info.color[1];
-		color.b = info.color[2];
-	}
-	const color32 old = GetRenderColor();
-	if ( GetRenderMode() != mode )
-		SetRenderMode( mode );
-	if ( old.r != color.r || old.g != color.g || old.b != color.b || old.a != color.a )
-		SetRenderColor( color.r, color.g, color.b, color.a );
-	if ( m_nRenderFX != fx )
-		m_nRenderFX = fx;
-	if ( shown == IsEffectActive( EF_NODRAW ) )
-	{
-		if ( shown )
-			RemoveEffects( EF_NODRAW );
-		else
-			AddEffects( EF_NODRAW );
-	}
+		GM_Color( this, mode, fx, info.color[0], info.color[1], info.color[2], amount );
+	else
+		GM_Color( this, mode, fx, 255, 255, 255, amount );
+	GM_SetVisible( this, shown );
+	if ( m_blocksGlow != info.blocksGlow )
+		m_blocksGlow = info.blocksGlow;
 
 	// The rest is for the material proxies in client/gunman/gm_materials.cpp
 	const int frame = info.frame != 0;

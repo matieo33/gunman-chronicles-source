@@ -83,7 +83,7 @@ python -I tools/convert/model_to_source.py original-retail/rewolf C:\Dev\gunman_
 python -I tools/convert/sprite_to_source.py original-retail/rewolf C:\Dev\gunman_test
 ```
 
-The game does not show them yet.
+The game loads them at the start of each level. What it does with them is in the same document.
 
 ## Building the game
 

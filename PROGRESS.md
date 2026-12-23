@@ -4,7 +4,7 @@ Updated 2026-12-23.
 
 **Current milestone:** M6 (map logic). The complete original server code runs inside Source, checked offline on all 72 maps
 and started briefly in the game (`city1a`, `city1b`, `rust1`); testing by playing comes next. Models and sprites (M3) are
-converted and checked offline, but not connected to the game yet. See [ROADMAP.md](ROADMAP.md).
+converted and visible in the game. See [ROADMAP.md](ROADMAP.md).
 
 | Area | Status |
 |---|---|
@@ -18,7 +18,8 @@ converted and checked offline, but not connected to the game yet. See [ROADMAP.m
 | Player movement | Part of the above; 200 of 200 test runs equal to the retail DLL |
 | Sounds, texts, fades | Played by Source; not yet compared with the original by ear or eye |
 | Model and sprite converters | All 300 models and 262 sprites convert; no differences in the offline check. Chrome does not move with the view |
-| Models, sprites, decals, HUD, weapon and effect drawing | Nothing is shown in the game yet |
+| Models and sprites in the game | Monsters, items, scenery and sprites are drawn, animated and lit after the original renderer. Seen in three short launches, not compared with the original |
+| Beams, effects, decals, HUD, weapon in the hand | Nothing is shown yet |
 
 ## Development machine
 
@@ -51,3 +52,5 @@ converted and checked offline, but not connected to the game yet. See [ROADMAP.m
   [SOURCE_COMPATIBILITY.md](SOURCE_COMPATIBILITY.md), results in [TESTING.md](TESTING.md).
 - **2026-12-23:** Models and sprites. Source files are written directly, with the original animation bytes. Method, limits and
   results in [MODEL_PORTING.md](MODEL_PORTING.md).
+- **2026-12-23:** Models and sprites appear in the game. Animation, glow and light follow the machine code of `hw.dll`. The converted
+  maps now keep the original light data for this, so all 72 were converted again.

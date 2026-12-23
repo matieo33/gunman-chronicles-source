@@ -104,12 +104,21 @@ bool GM_LoadGame( const char *data, int size );							// then GM_LevelStart with
 struct GmEntityInfo
 {
 	int submodel;				// number of the brush model, 0 for anything else
+	GmModelType kind;
+	int model;					// its number for GM_ModelName
+	bool beam;					// a line between two points; the other fields then mean other things
 	float origin[3], angles[3];
 	int rendermode, renderamt, renderfx, color[3];
 	bool pusher;				// moves like a door or a train
 	bool jumped;				// don't show it gliding to its new place
 	bool nodraw;
-	float frame;
+	bool step;					// moves ten times a second and is shown gliding from place to place, like a monster
+	bool blocksGlow;			// hides the glow sprites behind it
+	bool lightFromAbove;		// hangs from the ceiling and is lit like it, not like the floor
+	int sequence, body, skin, controller[4], blending[2];
+	float frame, framerate, scale, mins[3], maxs[3];
+	float animtime, age;		// when frame was right, and how long ago that is
+	int follow;					// the entity it is attached to, or 0
 };
 struct GmPlayerInfo
 {

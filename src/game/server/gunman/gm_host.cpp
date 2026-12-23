@@ -12,6 +12,8 @@
 #include "tier1/snappy.h"
 #include "gm_host.h"
 #include "gm_proxy.h"
+#include "gm_model.h"
+#include "gm_sprite.h"
 #include "gunman/gm_hull.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -19,7 +21,8 @@
 
 static const int MAX_PROXIES = 2048;				// as many as the engine layer has entities
 
-static CHandle<CGmProxy> s_proxies[MAX_PROXIES];
+static EHANDLE s_proxies[MAX_PROXIES];				// all of them are IGmShown
+static CUtlVector<char> s_usable;					// for each model number: 0 not asked yet, 1 there, -1 missing
 static CUtlVector<GmSound> s_waiting;				// looping sounds that began before the player was there
 static CUtlVector<CUtlString> s_waitingNames;
 static CUtlVector<CUtlString> s_sentences;			// names in the order of sentences.txt, as the DLL numbers them
@@ -72,20 +75,80 @@ static double HostSeconds() { return Plat_FloatTime(); }
 //-----------------------------------------------------------------------------
 // Sounds
 //-----------------------------------------------------------------------------
-static CGmProxy *Proxy( int entity )
+CBaseEntity *GM_ShownEntity( int entity )
+{
+	if ( entity == 1 )
+		return Player();
+	return entity > 1 && entity < MAX_PROXIES ? s_proxies[entity].Get() : NULL;
+}
+
+// Whether there is a converted file for a model or sprite. Loads it, too.
+static bool IsUsable( int model )
+{
+	const GmModelType kind = GM_ModelKind( model );
+	if ( kind != GM_MODEL_STUDIO && kind != GM_MODEL_SPRITE )
+		return false;
+	while ( s_usable.Count() <= model )
+		s_usable.AddToTail( 0 );
+	if ( !s_usable[model] )
+	{
+		char name[MAX_PATH], path[MAX_PATH];
+		Q_strncpy( name, GM_ModelName( model ), sizeof( name ) );
+		Q_strlower( name );
+		Q_FixSlashes( name, '/' );
+		Q_strncpy( path, name, sizeof( path ) );
+		if ( kind == GM_MODEL_SPRITE )
+		{
+			Q_snprintf( path, sizeof( path ), "materials/%s", name );
+			Q_SetExtension( path, ".vmt", sizeof( path ) );
+		}
+		// null.mdl is the original's way to show nothing
+		const bool there = Q_stricmp( name, "models/null.mdl" ) && filesystem->FileExists( path, "GAME" );
+		s_usable[model] = there ? 1 : -1;
+		if ( there )
+			engine->PrecacheModel( name, true );
+		else
+			DevMsg( "Gunman: nothing to show for %s\n", name );
+	}
+	return s_usable[model] > 0;
+}
+
+// The entity that shows an original one. It is made when it is first needed, and again when a brush model, a studio
+// model and a sprite take each other's place, because Source needs a different class for each.
+static CBaseEntity *Proxy( int entity, GmEntityInfo &info )
 {
 	if ( entity <= 1 || entity >= MAX_PROXIES )
 		return NULL;
-	if ( !s_proxies[entity] )
+	if ( info.kind != GM_MODEL_BRUSH && !IsUsable( info.model ) )
+		info.kind = GM_MODEL_NONE;
+	const GmModelType kind = info.kind;
+	CBaseEntity *old = s_proxies[entity];
+	if ( old && ( kind == GM_MODEL_NONE || dynamic_cast<IGmShown *>( old )->Kind() == kind ) )
+		return old;
+
+	const char *name = kind == GM_MODEL_STUDIO ? "gunman_model" : kind == GM_MODEL_SPRITE ? "gunman_sprite" : "gunman_proxy";
+	CBaseEntity *proxy = CBaseEntity::CreateNoSpawn( name, ToVector( info.origin ), QAngle( info.angles[0], info.angles[1], info.angles[2] ) );
+	if ( !proxy )
+		return NULL;
+	proxy->AddEffects( EF_NODRAW );
+	DispatchSpawn( proxy );
+	s_proxies[entity] = proxy;
+	if ( old )
 	{
-		CGmProxy *proxy = static_cast<CGmProxy *>( CBaseEntity::CreateNoSpawn( "gunman_proxy", vec3_origin, vec3_angle ) );
-		if ( !proxy )
-			return NULL;
-		proxy->AddEffects( EF_NODRAW );
-		DispatchSpawn( proxy );
-		s_proxies[entity] = proxy;
+		if ( entity == s_viewEntity && Player() )
+			Player()->SetViewEntity( proxy );
+		UTIL_Remove( old );
 	}
-	return s_proxies[entity];
+	return proxy;
+}
+
+static CBaseEntity *ShowEntity( int entity )
+{
+	GmEntityInfo info;
+	CBaseEntity *proxy = GM_GetEntityInfo( entity, info ) ? Proxy( entity, info ) : NULL;
+	if ( proxy )
+		dynamic_cast<IGmShown *>( proxy )->Update( info, entity == s_viewEntity );
+	return proxy;
 }
 
 static void HostPrecacheSound( const char *sample )
@@ -106,13 +169,8 @@ static void Play( const GmSound &s )
 	int entity = 0;
 	if ( s.entity == 1 )
 		entity = 1;
-	else if ( CGmProxy *proxy = Proxy( s.entity ) )
-	{
+	else if ( CBaseEntity *proxy = ShowEntity( s.entity ) )
 		entity = proxy->entindex();
-		GmEntityInfo info;
-		if ( GM_GetEntityInfo( s.entity, info ) )
-			proxy->Update( info, s.entity == s_viewEntity );
-	}
 
 	if ( s.ambient )
 	{
@@ -330,6 +388,7 @@ void CGunmanPlayer::Join( CBasePlayer *player )
 	player->VPhysicsDestroyObject();				// a body in Source's physics would push back
 	player->m_takedamage = DAMAGE_NO;
 	player->AddSolidFlags( FSOLID_NOT_SOLID );
+	player->m_Local.m_iHideHUD |= HIDEHUD_CROSSHAIR;	// HL2's; the original's own HUD comes later
 	s_noclip = s_god = s_notarget = false;
 	s_viewEntity = 1;
 	Show( player );
@@ -402,7 +461,7 @@ void CGunmanPlayer::Show( CBasePlayer *player )
 	CBaseEntity *ground = NULL;
 	if ( p.ground >= 0 )
 	{
-		ground = p.ground < MAX_PROXIES ? (CBaseEntity *)s_proxies[p.ground] : NULL;
+		ground = p.ground < MAX_PROXIES ? s_proxies[p.ground].Get() : NULL;
 		if ( !ground )
 			ground = GetContainingEntity( INDEXENT( 0 ) );
 	}
@@ -429,13 +488,9 @@ void CGunmanPlayer::Show( CBasePlayer *player )
 	{
 		const int old = s_viewEntity;
 		s_viewEntity = view.viewentity;
-		GmEntityInfo info;
-		CGmProxy *proxy = GM_GetEntityInfo( s_viewEntity, info ) ? Proxy( s_viewEntity ) : NULL;
-		if ( proxy )
-			proxy->Update( info, true );
-		player->SetViewEntity( proxy );				// NULL: his own eyes
-		if ( old > 1 && old < MAX_PROXIES && s_proxies[old] && GM_GetEntityInfo( old, info ) )
-			s_proxies[old]->Update( info, false );
+		player->SetViewEntity( ShowEntity( s_viewEntity ) );	// NULL: his own eyes
+		if ( old > 1 && old < MAX_PROXIES && s_proxies[old] )
+			ShowEntity( old );
 	}
 }
 
@@ -524,6 +579,9 @@ bool CGunmanHost::StartEngine()
 	return false;
 }
 
+// Color and direction of the sun, for the light on models. The entity light_environment sets them.
+static ConVar gunman_skylight( "gunman_skylight", "0 0 0 0 0 0", FCVAR_REPLICATED | FCVAR_DONTRECORD | FCVAR_HIDDEN );
+
 void CGunmanHost::SyncCvars()						// what the player can set in Source's menus and console
 {
 	static ConVarRef cheats( "sv_cheats" ), dev( "developer" );
@@ -531,6 +589,13 @@ void CGunmanHost::SyncCvars()						// what the player can set in Source's menus 
 		GM_SetEngineCvar( "sv_cheats", cheats.GetString() );
 	if ( Q_atoi( GM_EngineCvar( "developer" ) ) != dev.GetInt() )
 		GM_SetEngineCvar( "developer", dev.GetString() );
+
+	char sky[256];
+	Q_snprintf( sky, sizeof( sky ), "%g %g %g %g %g %g", Q_atof( GM_EngineCvar( "sv_skycolor_r" ) ), Q_atof( GM_EngineCvar( "sv_skycolor_g" ) ),
+		Q_atof( GM_EngineCvar( "sv_skycolor_b" ) ), Q_atof( GM_EngineCvar( "sv_skyvec_x" ) ), Q_atof( GM_EngineCvar( "sv_skyvec_y" ) ),
+		Q_atof( GM_EngineCvar( "sv_skyvec_z" ) ) );
+	if ( Q_strcmp( sky, gunman_skylight.GetString() ) )
+		gunman_skylight.SetValue( sky );
 }
 
 void CGunmanHost::LevelInitPostEntity()
@@ -555,6 +620,7 @@ void CGunmanHost::LevelInitPostEntity()
 	s_waitingNames.Purge();
 	for ( int i = 0; i < MAX_PROXIES; i++ )
 		s_proxies[i] = NULL;
+	s_usable.Purge();
 
 	char *file = ReadWhole( path, "GAME", &size );
 	const void *original = file ? GM_FindMap( file, size, mapSize ) : NULL;
@@ -572,6 +638,8 @@ void CGunmanHost::LevelInitPostEntity()
 		}
 		if ( !GM_LevelStart( map, original, mapSize, how ) )
 			Warning( "Gunman: %s did not start\n", map );
+		for ( int i = 1; GM_ModelName( i )[0]; i++ )		// load everything now and not in the middle of the game
+			IsUsable( i );
 	}
 	delete[] file;
 	s_loaded.Purge();
@@ -596,8 +664,9 @@ void CGunmanHost::FrameUpdatePostEntityThink()
 	for ( int i = 2; i < count; i++ )
 	{
 		GmEntityInfo info;
-		if ( GM_GetEntityInfo( i, info ) && ( s_proxies[i] || CGmProxy::IsVisible( info ) ) && Proxy( i ) )
-			s_proxies[i]->Update( info, i == s_viewEntity );
+		if ( s_proxies[i] || ( GM_GetEntityInfo( i, info ) && !info.nodraw && !info.beam
+			&& ( info.submodel > 0 || IsUsable( info.model ) ) ) )
+			ShowEntity( i );
 	}
 	CGunmanPlayer::Show( player );
 

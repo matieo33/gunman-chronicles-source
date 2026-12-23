@@ -5,13 +5,47 @@
 #include "materialsystem/imaterialvar.h"
 #include "materialsystem/imaterialproxy.h"
 #include "mathlib/vmatrix.h"
+#include "collisionutils.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
 IMPLEMENT_CLIENTCLASS_DT( C_GmProxy, DT_GmProxy, CGmProxy )
 	RecvPropFloat( RECVINFO( m_flScroll ) ),
+	RecvPropBool( RECVINFO( m_blocksGlow ) ),
 END_RECV_TABLE()
+
+static CUtlVector<C_GmProxy *> s_brushes;
+
+C_GmProxy::C_GmProxy() : m_flScroll( 0 ), m_blocksGlow( false ) { s_brushes.AddToTail( this ); }
+C_GmProxy::~C_GmProxy() { s_brushes.FindAndRemove( this ); }
+
+// 100749E0: the sight may end up to 8 units before the sprite
+bool GM_GlowBlocked( const Vector &from, const Vector &to )
+{
+	const float distance = ( to - from ).Length();
+	Ray_t ray;
+	ray.Init( from, to );
+	trace_t trace;
+	CTraceFilterWorldOnly worldOnly;
+	enginetrace->TraceRay( ray, MASK_SOLID, &worldOnly, &trace );
+	if ( ( 1 - trace.fraction ) * distance > 8 )
+		return true;
+	for ( int i = 0; i < s_brushes.Count(); i++ )
+	{
+		C_GmProxy *brush = s_brushes[i];
+		if ( !brush->m_blocksGlow || brush->IsDormant() || !brush->GetModel() )
+			continue;
+		Vector mins, maxs;
+		brush->CollisionProp()->WorldSpaceSurroundingBounds( &mins, &maxs );
+		if ( !IsBoxIntersectingRay( mins, maxs, from, to - from ) )
+			continue;
+		enginetrace->ClipRayToEntity( ray, MASK_SOLID, brush, &trace );
+		if ( ( 1 - trace.fraction ) * distance > 8 )
+			return true;
+	}
+	return false;
+}
 
 class CGmMaterialProxy : public IMaterialProxy
 {
