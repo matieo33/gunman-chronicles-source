@@ -69,6 +69,9 @@ bool GM_GetEntityInfo( int index, GmEntityInfo &out )
 	const entvars_t &v = ent->v;
 	const char *model = GM_ModelName( v.modelindex );
 	out.submodel = model[0] == '*' ? atoi( model + 1 ) : 0;
+	out.kind = GM_ModelKind( v.modelindex );
+	out.model = v.modelindex;
+	out.beam = ( v.flags & FL_CUSTOMENTITY ) != 0;
 	Copy( v.origin, out.origin );
 	Copy( v.angles, out.angles );
 	out.rendermode = v.rendermode;
@@ -79,7 +82,25 @@ bool GM_GetEntityInfo( int index, GmEntityInfo &out )
 	out.pusher = v.movetype == MOVETYPE_PUSH;
 	out.jumped = ( v.effects & EF_NOINTERP ) != 0;
 	out.nodraw = ( v.effects & EF_NODRAW ) != 0;
+	out.lightFromAbove = ( v.effects & EF_INVLIGHT ) != 0;
+	// The second half: AddToFullPack in dlls/client.cpp asks the client for the same with EFLAG_SLERP
+	out.step = v.movetype == MOVETYPE_STEP || ( v.animtime != 0 && v.velocity[0] == 0 && v.velocity[1] == 0 && v.velocity[2] == 0 );
+	out.blocksGlow = v.solid == SOLID_BSP && v.rendermode == 0;
+	out.sequence = v.sequence;
+	out.body = v.body;
+	out.skin = v.skin;
+	for ( int i = 0; i < 4; i++ )
+		out.controller[i] = v.controller[i];
+	for ( int i = 0; i < 2; i++ )
+		out.blending[i] = v.blending[i];
 	out.frame = v.frame;
+	out.framerate = v.framerate;
+	out.scale = v.scale;
+	Copy( v.mins, out.mins );
+	Copy( v.maxs, out.maxs );
+	out.animtime = v.animtime;
+	out.age = (float)( sv.time - v.animtime );
+	out.follow = v.movetype == MOVETYPE_FOLLOW && v.aiment ? IndexOf( v.aiment ) : 0;
 	return true;
 }
 

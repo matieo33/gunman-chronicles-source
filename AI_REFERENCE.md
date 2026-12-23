@@ -1,7 +1,8 @@
 # Enemies, characters and AI
 
 From the server code (**Code**) and retail maps (**Verified**). Health is easy / medium / hard from the retail
-`Skill.cfg`. This is an index for porting; the detailed specification of each monster is written when it is ported.
+`Skill.cfg`. The original code runs unchanged, so nothing here has to be ported: this is a
+reference for testing.
 
 ## AI model
 
@@ -49,15 +50,6 @@ A blank health cell means the value was not extracted, not that it is missing. `
 whether it is called.
 
 **Quirk:** beak health is read from `sk_tube_h` (`gamerules.cpp:169`). The `sk_beak_h*` values (30 / 40 / 50) are dead.
-
-## Port order
-
-1. Core: conditions, schedules, tasks, node graph, senses, relationships, damage groups
-2. `monster_generic`, `monster_furniture`, `scripted_sequence`: the first maps depend on them
-3. Humans: unarmed, gunman, bandit
-4. Rust robots, then dinosaurs, then the alien family
-5. Fliers, sentries, chopper, tank
-6. Tube queen, renesaur, end boss
 
 ## Check for every monster
 

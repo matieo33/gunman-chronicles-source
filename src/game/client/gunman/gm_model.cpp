@@ -1,0 +1,285 @@
+// Client side of server/gunman/gm_model.h: moves the bones of a studio model as the renderer in hw.dll did.
+#include "cbase.h"
+#include "c_baseanimating.h"
+#include "bone_setup.h"
+#include "filesystem.h"
+#include "istudiorender.h"
+#include "engine/ivmodelrender.h"
+#include "gm_light.h"
+#include "tier0/vprof.h"
+
+// memdbgon must be the last include file in a .cpp file!!!
+#include "tier0/memdbgon.h"
+
+class C_GmModel : public C_BaseAnimating
+{
+public:
+	DECLARE_CLASS( C_GmModel, C_BaseAnimating );
+	DECLARE_CLIENTCLASS();
+
+	C_GmModel();
+	virtual int DrawModel( int flags );
+	virtual void PostDataUpdate( DataUpdateType_t type );
+	virtual const QAngle &GetRenderAngles();
+	virtual ShadowType_t ShadowCastType() { return SHADOWS_NONE; }		// the original has none
+	virtual void DoAnimationEvents( CStudioHdr * ) {}						// not yet: muzzle flashes, sparks, sounds
+	virtual void StandardBlendingRules( CStudioHdr *hdr, Vector pos[], Quaternion q[], float time, int boneMask );
+	virtual void BuildTransformations( CStudioHdr *hdr, Vector *pos, Quaternion q[], const matrix3x4_t &camera, int boneMask,
+		CBoneBitList &computed );
+
+private:
+	struct State { int sequence; float frame, framerate, animtime; unsigned controllers, blending; };
+	float Frame( CStudioHdr *hdr, float time );
+	void PoseParameters( CStudioHdr *hdr, float time, float *pose );
+
+	float m_flGmFrame, m_flGmFrameRate, m_flGmAnimTime;
+	int m_controllers, m_blending, m_transform;
+	bool m_lightFromAbove;
+
+	State m_now, m_before;				// what the server said last, and what it said before the time changed
+	int m_oldSequence;					// the sequence that is being left,
+	float m_sequenceTime, m_oldFrame;	// since when, and the frame it was left at
+	int m_modelIndexSeen;
+	QAngle m_renderAngles;
+};
+
+IMPLEMENT_CLIENTCLASS_DT( C_GmModel, DT_GmModel, CGmModel )
+	RecvPropFloat( RECVINFO( m_flGmFrame ) ),
+	RecvPropFloat( RECVINFO( m_flGmFrameRate ) ),
+	RecvPropFloat( RECVINFO( m_flGmAnimTime ) ),
+	RecvPropInt( RECVINFO( m_controllers ) ),
+	RecvPropInt( RECVINFO( m_blending ) ),
+	RecvPropInt( RECVINFO( m_transform ) ),
+	RecvPropBool( RECVINFO( m_lightFromAbove ) ),
+END_RECV_TABLE()
+
+C_GmModel::C_GmModel()
+{
+	m_flGmFrame = m_flGmFrameRate = m_flGmAnimTime = 0;
+	m_controllers = m_blending = m_transform = 0;
+	m_lightFromAbove = false;
+	V_memset( &m_now, 0, sizeof( m_now ) );
+	m_before = m_now;
+	m_oldSequence = 0;
+	m_sequenceTime = m_oldFrame = 0;
+	m_modelIndexSeen = -1;
+}
+
+// As R_UpdateLatchedVars (10073BD0) and R_ResetLatched (10073CB0)
+void C_GmModel::PostDataUpdate( DataUpdateType_t type )
+{
+	BaseClass::PostDataUpdate( type );
+	const State state = { GetSequence(), m_flGmFrame, m_flGmFrameRate, m_flGmAnimTime, (unsigned)m_controllers, (unsigned)m_blending };
+	if ( type == DATA_UPDATE_CREATED || GetModelIndex() != m_modelIndexSeen )
+	{
+		m_modelIndexSeen = GetModelIndex();
+		m_now = m_before = state;
+		m_sequenceTime = 0;
+		return;
+	}
+	if ( state.animtime != m_now.animtime )
+		m_before = m_now;
+	if ( state.sequence != m_now.sequence )
+	{
+		m_oldSequence = m_now.sequence;
+		m_sequenceTime = state.animtime;
+	}
+	m_now = state;
+}
+
+const QAngle &C_GmModel::GetRenderAngles()
+{
+	m_renderAngles = GetAbsAngles();
+	m_renderAngles.x = -m_renderAngles.x;		// 1006EEE4: up and down are the other way round for studio models only
+	return m_renderAngles;
+}
+
+static mstudioanimdesc_t &Animation( CStudioHdr *hdr, int sequence )
+{
+	return hdr->pAnimdesc( hdr->iRelativeAnim( sequence, hdr->pSeqdesc( sequence ).anim( 0, 0 ) ) );
+}
+
+// StudioEstimateFrame (1006F1C0). A frame number of the sequence.
+float C_GmModel::Frame( CStudioHdr *hdr, float time )
+{
+	const mstudioanimdesc_t &animation = Animation( hdr, m_now.sequence );
+	const int frames = animation.numframes;
+	if ( frames <= 1 )
+		return 0;
+	double f = m_now.frame * ( frames - 1 ) / 256.0;
+	if ( time > m_now.animtime )
+		f += ( (double)time - m_now.animtime ) * m_now.framerate * animation.fps;
+	if ( hdr->pSeqdesc( m_now.sequence ).flags & STUDIO_LOOPING )
+	{
+		f = fmod( f, frames - 1.0 );
+		return (float)( f < 0 ? f + frames - 1 : f );
+	}
+	return (float)clamp( f, 0.0, frames - 1.001 );
+}
+
+static float Cycle( CStudioHdr *hdr, int sequence, float frame )
+{
+	const int frames = Animation( hdr, sequence ).numframes;
+	return frames > 1 ? frame / ( frames - 1 ) : 0;
+}
+
+// The turning of heads and turrets is shown gliding from the last value to the new one (1006D270, 1006EF80).
+void C_GmModel::PoseParameters( CStudioHdr *hdr, float time, float *pose )
+{
+	float d = 1;
+	if ( m_now.animtime >= m_before.animtime + 0.01f )
+		d = MIN( ( time - m_now.animtime ) / 0.1f, 2.0f );
+
+	GetPoseParameters( hdr, pose );				// this stays for the mouth, which Source moves with the voice
+	for ( int i = 0; i < hdr->GetNumPoseParameters(); i++ )
+	{
+		const mstudioposeparamdesc_t &parameter = hdr->pPoseParameter( i );
+		const char *name = parameter.pszName();
+		if ( !Q_strnicmp( name, "controller", 10 ) )
+		{
+			const int shift = ( name[10] - '0' & 3 ) * 8;
+			const int before = m_before.controllers >> shift & 255, now = m_now.controllers >> shift & 255;
+			if ( !parameter.loop )
+				pose[i] = clamp( ( before * ( 1 - d ) + now * d ) / 255.0f, 0.0f, 1.0f );
+			else
+			{
+				float value;
+				if ( abs( now - before ) > 128 )			// the short way round
+					value = ( before + 128 ) % 256 * ( 1 - d ) + ( now + 128 ) % 256 * d - 128;
+				else
+					value = before * ( 1 - d ) + now * d;
+				value = fmod( value / 256.0f, 1.0f );
+				pose[i] = value < 0 ? value + 1 : value;
+			}
+		}
+		else if ( !Q_strnicmp( name, "blend", 5 ) )
+		{
+			const int shift = ( name[5] - '0' & 1 ) * 8;
+			pose[i] = clamp( ( ( m_before.blending >> shift & 255 ) * ( 1 - d ) + ( m_now.blending >> shift & 255 ) * d ) / 255.0f, 0.0f, 1.0f );
+		}
+	}
+}
+
+// StudioSetupBones (1006F3C0)
+void C_GmModel::StandardBlendingRules( CStudioHdr *hdr, Vector pos[], Quaternion q[], float time, int boneMask )
+{
+	VPROF( "C_GmModel::StandardBlendingRules" );
+	if ( !hdr || !hdr->SequencesAvailable() || hdr->GetNumSeq() < 1 )
+		return;
+	if ( m_now.sequence < 0 || m_now.sequence >= hdr->GetNumSeq() )
+		m_now.sequence = 0;
+
+	float pose[MAXSTUDIOPOSEPARAM];
+	PoseParameters( hdr, time, pose );
+	const float frame = Frame( hdr, time );
+
+	IBoneSetup setup( hdr, boneMask, pose );
+	setup.InitPose( pos, q );
+	setup.AccumulatePose( pos, q, m_now.sequence, Cycle( hdr, m_now.sequence, frame ), 1.0f, time, NULL );
+	if ( m_sequenceTime && m_sequenceTime + 0.2f > time && m_oldSequence >= 0 && m_oldSequence < hdr->GetNumSeq() )
+	{
+		const float weight = clamp( 1 - ( time - m_sequenceTime ) / 0.2f, 0.0f, 1.0f );
+		setup.AccumulatePose( pos, q, m_oldSequence, Cycle( hdr, m_oldSequence, m_oldFrame ), weight, time, NULL );
+	}
+	else
+		m_oldFrame = frame;
+	setup.CalcAutoplaySequences( pos, q, time, NULL );		// controllers and mouth
+}
+
+// R_StudioFxTransform (1001A830): now and then a hologram is stretched or shifted for one frame.
+void C_GmModel::BuildTransformations( CStudioHdr *hdr, Vector *pos, Quaternion q[], const matrix3x4_t &camera, int boneMask,
+	CBoneBitList &computed )
+{
+	BaseClass::BuildTransformations( hdr, pos, q, camera, boneMask, computed );
+	if ( !m_transform || IsEffectActive( EF_BONEMERGE ) )
+		return;
+	const int stretch = random->RandomInt( 0, 49 ) == 0 ? random->RandomInt( 0, 1 ) * 2 : -1;
+	const int shift = stretch < 0 && random->RandomInt( 0, 49 ) == 0 ? random->RandomInt( 0, 2 ) : -1;
+	if ( stretch < 0 && shift < 0 )
+		return;
+	const float scale = random->RandomFloat( 1.0f, 1.484f ), offset = random->RandomFloat( -10.0f, 10.0f );
+	float middle[MAXSTUDIOBONES];							// of each bone's root, before the change
+	for ( int i = 0; i < hdr->numbones(); i++ )
+	{
+		if ( !( hdr->boneFlags( i ) & boneMask ) )
+			continue;
+		matrix3x4_t &bone = GetBoneForWrite( i );
+		if ( shift >= 0 )
+		{
+			bone[shift][3] += offset;
+			continue;
+		}
+		const int parent = hdr->boneParent( i );
+		middle[i] = parent < 0 ? bone[stretch][3] : middle[parent];
+		for ( int k = 0; k < 3; k++ )
+			bone[stretch][k] *= scale;
+		bone[stretch][3] = middle[i] + ( bone[stretch][3] - middle[i] ) * scale;
+	}
+}
+
+//-----------------------------------------------------------------------------
+// Light. Source would light a model evenly, with the light of the room; the original looks at the floor below it.
+//-----------------------------------------------------------------------------
+static ConVar gunman_skylight( "gunman_skylight", "0 0 0 0 0 0", FCVAR_REPLICATED | FCVAR_DONTRECORD | FCVAR_HIDDEN );
+
+class CGmModelLight : public CAutoGameSystem
+{
+public:
+	CGmModelLight() : CAutoGameSystem( "GunmanModelLight" ) {}
+	virtual void LevelInitPreEntity()
+	{
+		CUtlBuffer file;
+		int size = 0;
+		m_light.Clear();
+		if ( !filesystem->ReadFile( engine->GetLevelName(), "GAME", file ) )
+			return;
+		const void *map = GM_FindMap( file.Base(), file.TellPut(), size );
+		if ( map && !m_light.Load( map, size ) )
+			Warning( "Gunman: %s has no light for models. Convert it again.\n", engine->GetLevelName() );
+	}
+	virtual void LevelShutdownPostEntity() { m_light.Clear(); }
+
+	bool Begin( const Vector &origin, bool fromAbove );
+
+private:
+	CGmLight m_light;
+};
+static CGmModelLight s_modelLight;
+
+bool CGmModelLight::Begin( const Vector &origin, bool fromAbove )
+{
+	if ( !m_light.IsLoaded() )
+		return false;
+	int styles[64];
+	for ( int i = 0; i < 64; i++ )
+		styles[i] = (int)( engine->LightStyleValue( i ) * 264.0f + 0.5f );
+	float sky[6] = { 0, 0, 0, 0, 0, 0 };
+	sscanf( gunman_skylight.GetString(), "%f %f %f %f %f %f", &sky[0], &sky[1], &sky[2], &sky[3], &sky[4], &sky[5] );
+	GmModelLight light;
+	m_light.Model( origin.Base(), fromAbove, styles, sky, sky + 3, light );
+
+	// Exact for surfaces that face along an axis; Source blends between those for the others.
+	Vector cube[6];
+	for ( int i = 0; i < 6; i++ )
+	{
+		float normal[3] = { 0, 0, 0 };
+		normal[i >> 1] = i & 1 ? -1.0f : 1.0f;
+		const float value = light.On( normal );
+		for ( int k = 0; k < 3; k++ )
+			cube[i][k] = powf( value * light.color[k], 2.2f );
+	}
+	g_pStudioRender->SetAmbientLightColors( cube );
+	g_pStudioRender->SetLocalLights( 0, NULL );
+	modelrender->SuppressEngineLighting( true );
+	return true;
+}
+
+int C_GmModel::DrawModel( int flags )
+{
+	const C_BaseEntity *follow = GetFollowedEntity();
+	const bool lit = s_modelLight.Begin( follow ? follow->GetAbsOrigin() : GetAbsOrigin(), m_lightFromAbove );
+	const int drawn = BaseClass::DrawModel( flags );
+	if ( lit )
+		modelrender->SuppressEngineLighting( false );
+	return drawn;
+}

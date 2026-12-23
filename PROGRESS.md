@@ -2,23 +2,11 @@
 
 Updated 2026-12-23.
 
-**Current milestone:** M6 (map logic). The complete original server code runs inside Source, checked offline on all 72 maps
-and started briefly in the game (`city1a`, `city1b`, `rust1`); testing by playing comes next. Models and sprites (M3) are
-converted and checked offline, but not connected to the game yet. See [ROADMAP.md](ROADMAP.md).
+The diary of the project and the state of the development machine. The state of each feature is in [STATUS.md](STATUS.md), the
+milestones in [ROADMAP.md](ROADMAP.md).
 
-| Area | Status |
-|---|---|
-| Environment audit | Done |
-| Retail baseline and inventory | Done |
-| SDK audit | Done: structure, completeness, provenance. Not rebuilt |
-| Historical research | Done, except for the sources listed as unchecked in [RESEARCH.md](RESEARCH.md) |
-| Source branch | `singleplayer`, confirmed by M1: builds, runs, saves and changes level |
-| Map converter | All 72 maps convert, with all entities; `city1a` checked against the original, nine others loaded with the first version |
-| Map logic, AI, weapons (server side) | Original code running in Source; compared with the retail DLL offline |
-| Player movement | Part of the above; 200 of 200 test runs equal to the retail DLL |
-| Sounds, texts, fades | Played by Source; not yet compared with the original by ear or eye |
-| Model and sprite converters | All 300 models and 262 sprites convert; no differences in the offline check. Chrome does not move with the view |
-| Models, sprites, decals, HUD, weapon and effect drawing | Nothing is shown in the game yet |
+**Current milestone:** M6 to M9 overlap. The complete original server code runs inside Source; monsters, items and sprites
+are visible. Next are testing by playing and the client side: weapon in the hand, effects, HUD.
 
 ## Development machine
 
@@ -51,3 +39,8 @@ converted and checked offline, but not connected to the game yet. See [ROADMAP.m
   [SOURCE_COMPATIBILITY.md](SOURCE_COMPATIBILITY.md), results in [TESTING.md](TESTING.md).
 - **2026-12-23:** Models and sprites. Source files are written directly, with the original animation bytes. Method, limits and
   results in [MODEL_PORTING.md](MODEL_PORTING.md).
+- **2026-12-23:** Models and sprites appear in the game. Animation, glow and light follow the machine code of `hw.dll`. The converted
+  maps now keep the original light data for this, so all 72 were converted again.
+- **2026-12-23:** [CLAUDE.md](CLAUDE.md) and [STATUS.md](STATUS.md) added, so that every agent starts from the same rules and the same list.
+- **2026-12-23:** Own shader for chrome, flat shading and the glow shell. It needs a new build step and newly converted models. Reasons and
+  results in [MODEL_PORTING.md](MODEL_PORTING.md#chrome-flat-shading-and-the-glow-shell).

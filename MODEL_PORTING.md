@@ -74,7 +74,7 @@ The converter stores the data; these conversions belong in the code that shows a
 | `blending[0]` | `blend0` = value / 255. Always set it: an unset one stands in the middle in Source |
 | `controller[i]` | `controller<i>`: value / 255 of the range, or value / 256 if the parameter loops |
 | `mouth.mouthopen` | `mouth`: value / 64, at most 1. Source's client sets a parameter of this name itself |
-| `angles` | The engine negates the pitch of models (**verified**, `hw.dll` 1006EEE4) |
+| `angles` | Pitch negated: **verified** in `hw.dll` (1006EEE4) |
 
 Render mode 5 on models, used by 25 placed entities, ignores alpha and lighting in the original: texture times
 `renderamt`, added to the picture (**verified** in `hw.dll`). The additive skins do this.
@@ -91,6 +91,21 @@ that mix frames and poses. That removes the difference: below 0.01 units everywh
 | 0 normal | `kRenderTransTexture`. The original blends by default (`gl_spriteblend 1`); Source's normal mode is opaque |
 | 2 texture, 4 alpha | Same mode |
 | 3 glow, 5 additive | Same mode. See the limits for index-alpha sprites |
+
+### How the game does it
+
+`gm_model.cpp` and `gm_sprite.cpp`, on the server and the client, follow the machine code of the retail `hw.dll`. The addresses
+are in the code.
+
+- **Animation:** the server sends the original's own numbers, and the client works out the frame, the 0.2 second fade between
+  sequences and the glide of heads and turrets as the original did. Source's own animation clock is not used.
+- **Movement:** monsters move ten times a second and are shown gliding between the places. Source's interpolation does that.
+- **Attached models** (`MOVETYPE_FOLLOW`) take over the other model's bones. Sprites can stand at an attachment.
+- **Glow sprites** keep their size on the screen, fade with distance and vanish behind the world and solid brushes.
+- **Light:** `gm_light.cpp` repeats the original's calculation. It looks at the light on the floor 2,048 units down, takes the direction
+  from four more points around it, or uses the sun where the sky is in sight. 90% comes from that side and only the rest from
+  everywhere. Source's own model light is switched off: it is even from all sides and looked far too bright.
+- `null.mdl` is not shown at all.
 
 ## Chrome, flat shading and the glow shell
 
@@ -149,15 +164,18 @@ at all with a blend close to 0 (hence the 1). The material must be precached.
 
 **Our adaptation: light for flat shading.** Source has no single ambient and directed light. We take the darkest side of
 its ambient cube as "ambient", the brightest side plus the local lights as "ambient plus directed", and mix them 0.2 to
-0.8 in screen brightness.
+0.8 in screen brightness. In the game, `gm_light.cpp` fills that cube with the original's light.
 
 ## Limits
 
 | What | Effect | Way out |
 |---|---|---|
 | Chrome and flat shading under Source's projected flashlight | `GunmanModel` skips that pass, so such a light adds nothing to these textures | Extra pass in the shader |
-| Flat shading | Even, as in the original, but the amount of light comes from Source's lighting | See below |
-| Lighting formula | Source's `VertexLitGeneric`, not GoldSrc's. Not compared yet | Compare at fixed cameras |
+| Flat shading | Even, as in the original. When the light comes at a slant it is up to about a quarter too dark: the shader only sees the light on six sides, and none of them shows it in full | Give the shader the original's two numbers |
+| Light on slanted surfaces | The formula is the original's for surfaces facing along an axis; Source blends between those six for all others | The same custom shader |
+| Light from muzzle flashes, explosions and similar | None on models yet | With the effects (M8) |
+| Glow shell | The material is ready, the game code does not use it yet | See above; M8 |
+| "Explode" effect and animation events | Not shown yet | M8, M9 |
 | Sprite pixels with alpha up to 0.25 | The original does not draw them, Source does, faintly. Matters for index-alpha sprites (36) | `$alphatest` does not mix with blending; custom shader |
 | Index-alpha sprites in render modes 3 and 5 (3 placed) | The original ignores the alpha, Source uses it | A second, opaque material |
 | Three death sequences of `soldier.mdl`, four sequences of the bandits | The original holds one bone at position zero. The stored steps allow 0.001 units | None needed |
@@ -209,15 +227,15 @@ Results of 2026-12-23, all retail files:
 | Flat shading, 1 picture | Mean difference 1.2 of 255 from our adaptation |
 | Ten deliberate errors in the calculated pictures | All found |
 | Loading in Valve's model viewer (`hlmv`) | 299 of 299 with something to draw. The empty `null.mdl` is refused, and so is an empty model made with Valve's own compiler. Nine looked at on screen, correct by eye |
+| The same after the vertices changed for the shader | 45 of 299 opened so far, all drawn; the run was not finished |
 
 **What this does not show**
 
-- Nothing has been shown in the game yet. Valve's viewer uses the same model and material libraries, but not the game's
-  entity code.
+- What the game does with the files was seen in three short launches only, and not compared with the running original.
 - The shader has run only in Valve's viewer: not with map lighting, fog, water, or several lights. Smaller shell sizes and
   the game code above are untested, as the viewer always sets full blend. The shell's moment in time was fitted, because
   the photograph's is unknown. No picture was compared with one from the original game.
 - Both sides of the pose check read the original through code written for this project. A misunderstanding of the old
   format shared by converter and checker would not appear, though it would look wrong in the viewer.
-- Sprites have not been seen on screen. That Source accepts textures whose size is not a power of two (36 sprites) was
+- Few sprites have been seen on screen. That Source accepts textures whose size is not a power of two (36 sprites) was
   seen on a model in the viewer.

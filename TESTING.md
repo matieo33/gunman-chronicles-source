@@ -57,6 +57,10 @@ rate, so use its `fps_max` default of 72.
 | 2026-12-23 | All 300 models and 262 sprites converted: every stored value and pixel against the original | No differences (file check); details in [MODEL_PORTING.md](MODEL_PORTING.md#checks) |
 | 2026-12-23 | Bone poses of all models at 419,523 samples, with the game's version of Valve's bone code | All within 0.01 units (offline, not in the game) |
 | 2026-12-23 | All models opened in Valve's model viewer | 299 of 300 load; the empty `null.mdl` does not |
+| 2026-12-23 | Models and sprites in the game: short launches of `city2a`, `rust1`, `west1` | No crash. Soldiers, monsters, crates and glow sprites appear and move, as bright as their surroundings by eye. **Not** compared with the original |
+| 2026-12-23 | Light on a model at each placed entity of all 72 maps, offline | Runs, all values in range. Says nothing about whether they are right |
+| 2026-12-23 | Shader for chrome, flat shading and glow shell: 11 pictures from Valve's viewer against pictures calculated from the original's rules (`check_shader.py`) | Mean difference at most 2.6 of 255. **Not** run in the game, **not** compared with the original's picture |
+| 2026-12-23 | All 300 models converted again with the data for the shader | No differences (file check). 45 of 299 opened in the viewer so far, all drawn |
 
 ### Map logic without the game
 
@@ -98,17 +102,9 @@ The original runs at up to 72 frames per second, Source at 66.7 ticks. Any effec
 
 ### To check by playing
 
-| What | Where |
-|---|---|
-| Opening ride, speech, first level changes | `city1a`, `city1b` |
-| Doors, buttons, lifts, breakables, ladders | City maps; `rust7b` for ladders |
-| Moving water | `rust5a`, `mayan8` |
-| Going back to an earlier map: doors and dead things stay as they were | `rust7a` and `rust7e`, the `rebar2` maps |
-| Saving in the middle of a ride or a script | `city1a`, `rust1` |
-| Cameras, fades, texts | `cinematic1` to `cinematic4`, `end2` |
-| Conveyors, animated and see-through textures | `rebar2a` to `rebar2l` |
+What to try and on which map is in [STATUS.md](STATUS.md). The owner does this; agents check code and data and only make short
+launches to see that something starts. In the console, `sv_cheats 1` first, then `notarget` keeps monsters quiet.
 
-Not visible yet: monsters, items, weapons, sprites, beams, decals and the HUD. Monsters are there and attack all the same; `notarget` keeps
-them quiet.
+### Limits of the trace test
 
 The collision expectations of the `city1a` trace test come from our Python version of GoldSrc's trace, not from traces recorded in the running original.
