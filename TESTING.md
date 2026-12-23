@@ -38,7 +38,6 @@ rate, so use its `fps_max` default of 72.
 
 - Converter: entity count, face count, bounds and texture names equal to the source map
 - Models: sequence count, frames, rate and events equal to `sequences.csv`
-- Movement: replay recorded input through the ported code and compare positions
 
 ## Results
 
@@ -48,10 +47,37 @@ rate, so use its `fps_max` default of 72.
 | 2026-12-23 | Local DLLs against retail hashes | Both identical |
 | 2026-12-23 | Parse all retail maps, models, sprites, WAVs, WADs | No errors |
 
-**Not tested yet:** neither the original game nor any Source build has been run in this project.
 | 2026-12-23 | `city1a`: 10,000 standing-player moves traced by Source against GoldSrc's algorithm | All agree within half a unit |
 | 2026-12-23 | `city1a`: 10,000 point traces, same method | 9,999 agree; one grazing trace misses in Source. **Open** |
 | 2026-12-23 | `city1a`: colour at 289 points in 4 views, original against Source | Median difference 2 of 255. A fifth view differs where the original hides distant rock behind its sky |
 | 2026-12-23 | `city1a`, `mayan1`, `rust1`, `west1`, `rebar2a`, `end2`: solid or empty at 3,000 random points each | All agree (file check, not in the engine) |
+| 2026-12-23 | All 72 retail maps converted: collision trees, and solid or empty at 1,000 points each | Trees identical, 72,000 of 72,000 points agree (file check) |
+| 2026-12-23 | Movement in the Source game against the retail `client.dll`, 200 runs on 5 maps | 199 runs match on every tick; see below |
 
-The collision expectations come from our Python version of GoldSrc's trace, not from traces recorded in the running original.
+### Movement test
+
+`tools/movement/reference.cpp` loads the retail `client.dll`, which contains the player movement, and feeds it scripted
+and random input: running, stopping, jumping, crouching, falls, ladders and water. The console command `gm_movetest` plays
+the same file in the Source game. Position, velocity, ground and crouch state, view height and landing punch are compared
+on every 15 ms tick. A run fails at the first difference above 0.01 units.
+
+| Map | Ticks | Runs equal | Largest difference |
+|---|---|---|---|
+| `city1a` | 15,899 | 40 of 40 | 0.0004 |
+| `rust7b` (3 ladders) | 14,621 | 40 of 40 | 0.0017 |
+| `mayan8` (ladder, water) | 15,778 | 40 of 40 | 0.0003 |
+| `west2` (2 ladders) | 15,286 | 40 of 40 | 0.0003 |
+| `rust5a` (water) | 15,740 | **39 of 40** | 0.0004 before the split |
+
+The `rust5a` run splits at a corner where rounding decides: moving its start by less than 0.001 units makes the retail
+code give our result.
+
+What this does not show:
+
+- The world around the retail movement code (traces, entity list) is our own `gm_pmhost.cpp` on both sides. A mistake in
+  it would not appear. Its trace follows the disassembled `hw.dll`, but no walk recorded in the running original has been compared.
+- Moving entities, `func_water`, conveyors and pushes are not covered. Nor are view bob, stair smoothing and sounds.
+- The original runs at up to 72 frames per second, Source at 66.7 ticks. Both sides of the test use 15 ms, so any effect
+  of frame length on the original's movement is not measured.
+
+The collision expectations of the `city1a` trace test come from our Python version of GoldSrc's trace, not from traces recorded in the running original.

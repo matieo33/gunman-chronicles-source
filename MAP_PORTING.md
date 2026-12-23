@@ -34,11 +34,9 @@ invisible clip brushes, which route B loses or re-creates. The converter is our 
 ### How the converter works
 
 - **Copied:** vertices, edges, faces, visibility, lightmaps and entity text.
-- **Collision:** GoldSrc's player hull is the world already grown by the player's size. Each of its solid regions becomes a
-  player-clip brush shrunk by 16, 16 and 36 units, and Source grows it back when tracing. This includes clip brushes.
-  The visible solid regions become ordinary solid brushes.
-- **Player movement must trace the player-clip brushes only.** The original's player hull is open in about 3% of the
-  sampled places where visible geometry would block (mostly sky). Stock Source movement blocks there.
+- **Player collision:** the original collision trees are stored in the map unchanged (game lump `GMHL`), and our movement
+  code traces them with GoldSrc's algorithm. This covers clip brushes and all hull sizes.
+- **Solid brushes** are built from the visible tree, for what Source traces itself: shots, sight and physics.
 - **Light:** `min(1023, light * 264 * 338 / 16384) / 1023`, read from the retail `hw.dll` at default settings. Textures
   are unmodified: in the original, `texgamma` makes no measurable difference (OpenGL, windowed).
 - **Textures** that are not a power of two in size are enlarged, and their coordinates scaled to match.
@@ -56,14 +54,16 @@ invisible clip brushes, which route B loses or re-creates. The converter is our 
 | Black view at the start of `rust1`, `west1` and `end2` | Not investigated |
 | Models, sprites, sounds, doors, triggers | Not converted; most entities are left out for now |
 
+**All 72 retail maps** convert. In each, the collision trees are identical to the original and 1,000 of 1,000 sampled
+points agree. The most brushes in one map is 2,470 (`rust4a`), against a limit of 8,192. This is a check of the files:
+ten of the 72 have been loaded in the game, and only `city1a` has been compared with the original by eye.
+
 **Known problems**
 
-- *Collision:* invisible clip brushes survive only in the clipnode hulls, not in the visible BSP tree. They are
-  taken from the hulls. Solved for the standing player; the crouched and large hulls are not carried over yet.
 - *Light styles:* switchable and flickering lights use up to four lightmaps per face; Source supports the same number.
 - *Water:* `func_water` moves (51 uses) and the liquids behave differently in Source.
 - *Render modes:* thousands of entities use additive, texture or alpha-test modes; map each to a material variant.
-- *Ladders:* 161 `func_ladder` brushes, handled by our own movement code.
+- *Ladders:* `func_ladder` (161 uses) works through the original movement code.
 
 ## Textures
 

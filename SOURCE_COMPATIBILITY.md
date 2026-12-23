@@ -74,12 +74,35 @@ src/game/client/gunman/    HUD, client events, customization menu, view
 
 | System | Approach | Reason |
 |---|---|---|
-| Movement | Own `CGameMovement` class ported from `pm_shared.c` | HL2's differs in jumping, ducking and ladders |
+| Movement | The original `pm_shared.c`, unmodified, behind a `CGameMovement` class | See below |
 | Monsters | Port `CBaseMonster` over `CBaseCombatCharacter`, not `CAI_BaseNPC` | Schedules, conditions, node use and timing differ |
 | Physics | GoldSrc push, toss and bounce rules; no VPhysics for gameplay | The original has no rigid bodies |
 | Weapons | Own base class; keep HL2 weapon code out | The customization menu and `Customize()` are unique |
 | Triggers and logic | Reimplement `SUB_UseTargets`, `multi_manager`, masters, `killtarget` | Source I/O has different ordering and activators |
 | Tank | Port `vehicletank*.cpp`; not `CPropVehicleDriveable` | It is hand-written collision and slide code |
+
+### Decision: compile the original movement code unmodified
+
+`pm_shared.c` reaches its engine only through one structure, `playermove_t`. We fill in that structure
+(`gm_pmhost.cpp`) and call the original function.
+
+- **Rewriting it as a `CGameMovement` class** would be more usual in Source, but every changed line could change the feel.
+- **Adjusting HL2's movement** would never match: jumping, crouching, ladders and edge friction work differently.
+- **Consequences:** the file stays outside Git, so building needs the reconstructed SDK. It is built with x87 math, like
+  the retail DLL. Maps without the original collision data fall back to HL2's movement.
+
+### Decision: keep the original collision trees
+
+GoldSrc maps hold one collision tree per player size, with clip brushes included. The converter copies them unchanged,
+and `gm_hull.cpp` traces them with GoldSrc's algorithm.
+
+- **Player-clip brushes** made from the trees worked for the standing player. Adding the crouched size gave 8,838 to 12,559
+  brushes on `west1`, `west2`, `rust5a` and `frontier`, above Source's limit of 8,192. Merging pieces saved too little.
+- **Consequences:** exact for every size, with no map near a limit, and usable for monsters later. Source's own systems do
+  not see clip brushes, so anything that must respect them has to trace through our code.
+
+The other changes to Valve's files are values and hooks, listed with their reasons in
+[build_game.ps1](tools/build/build_game.ps1).
 
 ## 3. Differences that must be handled
 
@@ -87,7 +110,7 @@ src/game/client/gunman/    HUD, client events, customization menu, view
 |---|---|---|---|
 | Time step | Variable frames; `fps_max` 72 | Fixed ticks; SDK default `DEFAULT_TICK_INTERVAL` (0.015 s) | **High:** think timing, fire rates, tank |
 | Gravity and movement | See below | HL2 defaults differ | Medium, well specified |
-| Collision | Precomputed clipnode hulls | Swept boxes against brushes | **High:** snagging, slopes, tight gaps |
+| Collision | Precomputed clipnode hulls | Swept boxes against brushes | Solved for the player: original trees kept |
 | Hull origin | Player origin at the centre (−36 to 36, eyes at +28) | Origin at the feet | Medium: affects every offset |
 | Lighting | Lightmaps, overbright, texture gamma | Different gamma and lightmap encoding | **High** for appearance |
 | Rendering | Palette textures, additive sprites, no HDR | Shader-based | Medium |
@@ -99,8 +122,8 @@ src/game/client/gunman/    HUD, client events, customization menu, view
 
 **Verified** engine defaults, read from cvar tables in retail `hw.dll`: `sv_gravity` 800, `sv_maxspeed` 320,
 `sv_accelerate` 10, `sv_airaccelerate` 10, `sv_wateraccelerate` 10, `sv_waterfriction` 1, `edgefriction` 2,
-`sv_stopspeed` 100, `sv_stepsize` 18, `sv_maxvelocity` 2000, `sv_bounce` 1, `sv_rollangle` 2.0, `sv_rollspeed` 200,
-`fps_max` 72. `sv_friction` was not recovered by the script. Configuration or code can override any of these at run time.
+`sv_friction` 4, `sv_stopspeed` 100, `sv_stepsize` 18, `sv_maxvelocity` 2000, `sv_bounce` 1, `sv_rollangle` 2.0, `sv_rollspeed` 200,
+`fps_max` 72. Most were also read from the running game's console. Configuration or code can override any of these at run time.
 
 **Code**, `pm_shared.c`: jump velocity is `sqrt(2 * 800 * 45)`, a constant that ignores the current gravity; ducking
 takes 0.4 s; the maximum safe fall speed is 580 and the fatal one 1024; the climb speed cap is 200.
@@ -116,8 +139,8 @@ Worst retail maps against Source limits.
 | Faces | 9,924 (`rust4a`) | 65,536 | Fits before any subdivision |
 | World extent | ±4,064 units | ±16,384 | Fits |
 | Textures in one map | 171 (`rust4a`) | 2,048 | Fits |
-| Brushes, if rebuilt from solid leaves | **Open** | 8,192 | Measure in the prototype |
-| Texinfos | **Open** | 12,288 | Measure in the prototype |
+| Brushes, from solid leaves | 2,470 (`rust4a`) | 8,192 | Fits |
+| Texinfos | 5,141 (`frontier`) | 12,288 | Fits |
 
 ## 5. Quirks to keep
 

@@ -4,7 +4,7 @@
   (run the converted map in Source with trace_command.cpp built in, and enter gunman_trace)
   python -I trace_test.py check <original.bsp> <mod folder>     compares traceout.txt
 
-Half of the moves are point traces against solid brushes, half are standing-player moves against the hull brushes.
+All are point traces against the solid brushes. Player movement is tested by tools/movement.
 """
 import random
 import sys
@@ -79,7 +79,7 @@ def make(bsp, folder):
         pts = bsp.face_points(rng.choice(faces))
         w = [rng.random() for _ in pts]
         a = [sum(p[i] * k for p, k in zip(pts, w)) / sum(w) + rng.uniform(-70, 70) for i in range(3)]
-        hull, reach = len(moves) & 1, rng.choice((16, 64, 256))
+        hull, reach = 0, rng.choice((16, 64, 256))
         if bsp.contents(hull, a, 0) == SOLID and rng.random() < 0.9:
             continue
         moves.append(f"{hull} " + " ".join(f"{v:.3f}" for v in a + [v + rng.uniform(-reach, reach) for v in a]))
@@ -92,7 +92,7 @@ def check(bsp, folder):
     if len(moves) != len(answers):
         sys.exit(f"{len(moves)} moves but {len(answers)} answers")
     failed = 0
-    for hull, label in ((0, "point"), (1, "standing player")):
+    for hull, label in ((0, "point"),):
         tracer, count, blocked, bad = Tracer(bsp, hull), 0, 0, []
         for move, answer in zip(moves, answers):
             if int(move[0]) != hull:

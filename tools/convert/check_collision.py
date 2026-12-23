@@ -13,7 +13,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import goldsrc
 
-SOLID, PLAYERCLIP = 0x1, 0x10000
+SOLID = 0x1
 
 
 class SourceBsp:
@@ -27,6 +27,9 @@ class SourceBsp:
         self.leafbrushes = [b[0] for b in table(17, "<H")]
         self.brushes, self.sides = table(18, "<3i"), table(19, "<Hhhh")
         self.models = table(14, "<9f3i")
+        game = raw[lump(35)[0]:sum(lump(35))]
+        count, name, _, _, start, size = struct.unpack_from("<i4sHHii", game)
+        self.trees = raw[start:start + size] if count == 1 and name == b"LHMG" else b""
 
     def stuck(self, p, ext, mask, model=0):
         """Walk the tree with the box, as the engine does, and test the brushes of each leaf reached."""
@@ -71,39 +74,34 @@ def near_surface(bsp, hull, p, model, r=0.06):
 
 def main(old, new, count):
     a, b, rng = goldsrc.Bsp(old), SourceBsp(new), random.Random(1)
-    tests = [("point traces", 0, SOLID), ("standing player, all brushes", 1, SOLID | PLAYERCLIP),
-             ("standing player, hull brushes only", 1, PLAYERCLIP), ("crouched player, all brushes", 3, SOLID | PLAYERCLIP),
-             ("large monster, solid brushes only", 2, SOLID)]
-    failed = False
-    verts = a.vertices
-    for label, hull, mask in tests:
-        ext, tally = goldsrc.HULL_EXTENTS[hull], {"agree": 0, "edge": 0, "extra": [], "missing": []}
-        for i in range(count):
-            model = 0 if i % 4 else rng.randrange(len(a.models))
-            m = a.models[model]
-            if i % 2 or model:                     # half anywhere in the bounds, half close to real geometry
-                p = tuple(rng.uniform(m[k] - 40, m[3 + k] + 40) for k in range(3))
-            else:
-                v = rng.choice(verts)
-                p = tuple(v[k] + rng.uniform(-48, 48) for k in range(3))
-            want, got = a.contents(hull, p, model) == goldsrc.SOLID, b.stuck(p, ext, mask, model)
-            if want == got:
-                tally["agree"] += 1
-            elif near_surface(a, hull, p, model):
-                tally["edge"] += 1
-            else:
-                tally["extra" if got else "missing"].append((model, tuple(round(v, 1) for v in p)))
-        bad = len(tally["extra"]) + len(tally["missing"])
-        print(f"{label}: {tally['agree']} of {count} agree, {tally['edge']} on a surface, "
-              f"{len(tally['extra'])} solid only in Source, {len(tally['missing'])} solid only in the original")
-        for k in ("extra", "missing"):
-            if tally[k]:
-                print(f"   {k}: {tally[k][:4]}")
-        # Our player movement will trace the hull brushes alone, so only these two must match. The other lines show what
-        # stock Source traces would add: visible geometry blocks in places where GoldSrc's player hull is open.
-        if bad and label in ("point traces", "standing player, hull brushes only"):
-            failed = True
-    return failed
+    # The player's trees must have arrived byte for byte.
+    copied = len(b.trees) >= 40 and all(
+        b.trees[ofs:ofs + size] == a.lump(k)
+        for k, (ofs, size) in zip((1, 5, 9, 10, 14), struct.iter_unpack("<ii", b.trees[:40])))
+    print(f"original collision trees: {'identical' if copied else 'DIFFERENT'}")
+
+    # The brushes, for point traces
+    none, agree, edge, wrong = (0, 0, 0), 0, 0, {"solid only in Source": [], "solid only in the original": []}
+    for i in range(count):
+        model = 0 if i % 4 else rng.randrange(len(a.models))
+        m = a.models[model]
+        if i % 2 or model:                         # half anywhere in the bounds, half close to real geometry
+            p = tuple(rng.uniform(m[k] - 40, m[3 + k] + 40) for k in range(3))
+        else:
+            v = rng.choice(a.vertices)
+            p = tuple(v[k] + rng.uniform(-48, 48) for k in range(3))
+        want, got = a.contents(0, p, model) == goldsrc.SOLID, b.stuck(p, none, SOLID, model)
+        if want == got:
+            agree += 1
+        elif near_surface(a, 0, p, model):
+            edge += 1
+        else:
+            wrong["solid only in Source" if got else "solid only in the original"].append((model, tuple(round(v, 1) for v in p)))
+    print(f"point traces: {agree} of {count} agree, {edge} on a surface")
+    for k, v in wrong.items():
+        if v:
+            print(f"   {len(v)} {k}: {v[:4]}")
+    return not copied or any(wrong.values())
 
 
 if __name__ == "__main__":

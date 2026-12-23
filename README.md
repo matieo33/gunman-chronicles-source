@@ -69,6 +69,37 @@ python -I tools/convert/bsp_to_source.py original-retail/rewolf city1a C:\Dev\gu
 python -I tools/convert/check_collision.py original-retail/rewolf/maps/CITY1A.bsp C:\Dev\gunman_test\maps\city1a.bsp 3000
 ```
 
+## Building the game
+
+Needs the built SDK from above and the reconstructed SDK in `sdk-decomps-gunman-chronicles`, whose movement code is
+compiled as it is.
+
+```powershell
+pwsh -File tools/build/build_game.ps1 -Out C:\Dev\gunman_test\bin
+```
+
+Footsteps need `sound/player` and `sound/materials.txt` from `original-retail/rewolf` in the mod's `sound` folder.
+
+### Comparing movement with the retail game
+
+```powershell
+pwsh -File tools/movement/build.ps1
+```
+
+```powershell
+python -I tools/movement/make_test.py original-retail/rewolf/maps/CITY1A.bsp C:\Dev\gunman_test\city1a.mt
+```
+
+```powershell
+build\reference.exe C:\Dev\gunman_original original-retail/rewolf/maps/CITY1A.bsp C:\Dev\gunman_test\city1a.mt build\city1a.log
+```
+
+Then run `sv_cheats 1` and `gm_movetest city1a.mt` in the game on the converted map, and compare:
+
+```powershell
+python -I tools/movement/compare.py C:\Dev\gunman_test\city1a.mt build\city1a.log C:\Dev\gunman_test\gm_movetest_out.txt
+```
+
 ## Documents
 
 - [RESEARCH.md](RESEARCH.md): earlier projects, the recompilation, the code's provenance

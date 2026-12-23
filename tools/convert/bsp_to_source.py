@@ -3,11 +3,10 @@
   python -I bsp_to_source.py <retail rewolf folder> <map name> <output mod folder> <SDK Base bin folder>
 
 Nothing is recompiled: faces, texture alignment, lightmaps and visibility are carried over as they are.
-Collision (Source needs brushes, GoldSrc only stores trees) is rebuilt in two sets:
-  SOLID        one brush per solid region of the visible tree, with bevels, for traces of any size
-  PLAYERCLIP   one brush per solid region of the player hull. GoldSrc regions are already grown by the
-               player's size, so their planes are moved back by that size; Source grows them again when it
-               traces. This includes the clip brushes, which exist nowhere else.
+Collision is kept in two forms:
+  SOLID brushes   one per solid region of the visible tree, with bevels, for Source's own traces (shots, sight, physics)
+  GMHL game lump  the original collision trees, unchanged. The game code traces players through them, so clip brushes
+                  and all three GoldSrc hull sizes are exact. See src/game/shared/gunman/gm_hull.h.
 """
 import math
 import struct
@@ -22,7 +21,8 @@ import convex
 import goldsrc
 import vtf
 
-C_SOLID, C_PLAYERCLIP = 0x1, 0x10000
+C_SOLID, C_WATER, C_SLIME = 0x1, 0x20, 0x10
+LEAF_CONTENTS = {goldsrc.SOLID: C_SOLID, -3: C_WATER, -4: C_SLIME}
 SURF_SKY2D, SURF_SKY, SURF_NODRAW, SURF_NOLIGHT = 0x2, 0x4, 0x80, 0x400
 LEAF_SKY2D = 0x4
 LIMITS = {"brushes": 8192, "sides": 65536, "planes": 65536, "leafbrushes": 65536, "leaves": 65536, "texinfo": 12288}
@@ -33,7 +33,7 @@ DISPLAY_GAMMA = 2.2
 GOLDSRC_LIGHT = [min(1023, i * 264 * 338 >> 14) / 1023 for i in range(256)]
 # Entity classes that Source's stock server can show for now; game entities come with the game code.
 KEEP = {"worldspawn", "info_player_start", "info_landmark", "light", "light_spot", "light_environment",
-        "func_wall", "func_illusionary", "func_tracktrain", "path_track"}
+        "func_wall", "func_illusionary", "func_tracktrain", "path_track", "func_ladder"}
 
 
 def rgbexp(r, g, b):
@@ -62,8 +62,9 @@ class Converter:
         self.src = goldsrc.Bsp(goldsrc.find(self.game / "maps", name + ".bsp"))
         self.planes, self.plane_ids = [], {}
         self.brushes, self.sides, self.stats = [], [], {}
-        lo = [min(v[i] for v in self.src.vertices) - 256 for i in range(3)]
-        hi = [max(v[i] for v in self.src.vertices) + 256 for i in range(3)]
+        world = self.src.models[0]                 # can be larger than what is drawn
+        lo = [min(world[i], min(v[i] for v in self.src.vertices)) - 256 for i in range(3)]
+        hi = [max(world[3 + i], max(v[i] for v in self.src.vertices)) + 256 for i in range(3)]
         self.world_box = convex.box(lo, hi)
 
     # --- planes -------------------------------------------------------------------------------------
@@ -228,28 +229,26 @@ class Converter:
         return self.clip_texinfo
 
     # --- trees and collision ------------------------------------------------------------------------
-    def cells(self, hull, model):
-        """All (leaf reference, contents, convex region) of one hull's tree."""
+    def cells(self, model):
+        """All (leaf reference, contents, convex region) of one model's visible tree."""
         src = self.src
-        tree = src.nodes if hull == 0 else src.clipnodes
-        stack = [((None, 0), src.models[model][9 + hull], self.model_box(hull, model))]
+        if model == 0:
+            box = self.world_box
+        else:
+            m = src.models[model]
+            box = convex.box([m[i] - 8 for i in range(3)], [m[3 + i] + 8 for i in range(3)])
+        stack = [((None, 0), src.models[model][9], box)]
         while stack:
             ref, node, solid = stack.pop()
             if solid is None:
                 continue
             if node < 0:
-                yield ref, src.leaves[-1 - node][0] if hull == 0 else node, solid
+                yield ref, src.leaves[-1 - node][0], solid
                 continue
-            n = tree[node]
+            n = src.nodes[node]
             front, back = convex.split(solid, src.planes[n[0]])
             stack.append(((node, 1), n[2], back))
             stack.append(((node, 0), n[1], front))
-
-    def model_box(self, hull, model):
-        if model == 0:
-            return self.world_box
-        m, e = self.src.models[model], goldsrc.HULL_EXTENTS[hull]
-        return convex.box([m[i] - e[i] - 8 for i in range(3)], [m[3 + i] + e[i] + 8 for i in range(3)])
 
     def add_brush(self, planes, contents):
         """planes: (normal, distance, texinfo, bevel)"""
@@ -267,12 +266,12 @@ class Converter:
         sky_faces = {i for i, f in enumerate(src.faces) if self.tex_kind[src.texinfo[f[4]][8]][0] == "sky"}
         children = [[n[1], n[2]] for n in src.nodes]
         for i, l in enumerate(src.leaves):
-            self.leafs.append([C_SOLID if l[0] == goldsrc.SOLID else 0, i - 1 if 0 < i <= vis_leaves else -1,
+            self.leafs.append([LEAF_CONTENTS.get(l[0], 0), i - 1 if 0 < i <= vis_leaves else -1,
                                0 if i == 0 else 1, 0, l[2:8], l[8], l[9]])
             leaf_brushes.append([])
-        solid_count = clip_count = 0
+        solid_count = 0
         for m in range(len(src.models)):
-            for (parent, side), contents, solid in self.cells(0, m):
+            for (parent, side), contents, solid in self.cells(m):
                 if contents != goldsrc.SOLID:
                     continue
                 # GoldSrc shares one solid leaf; Source needs one per region to hold its brush.
@@ -293,20 +292,6 @@ class Converter:
                 plane, kids = plane - 1, kids[::-1]
             self.nodes.append(struct.pack("<i2i3h3hHHhh", plane, *kids,
                                           *n[3:9], n[9], n[10], 0, 0))
-        self.children = children
-        ext = goldsrc.HULL_EXTENTS[1]
-        for m in range(len(src.models)):
-            for _, contents, solid in self.cells(1, m):
-                if contents != goldsrc.SOLID:
-                    continue
-                planes = [(pl[:3], pl[3] - sum(abs(pl[i]) * ext[i] for i in range(3)), self.clip_texinfo, 0) for pl, _ in solid]
-                if len(planes) == 6:               # keep the engine from treating it as a plain box: it may be inside out
-                    planes.append(planes[0])
-                b = self.add_brush(planes, C_PLAYERCLIP)
-                clip_count += 1
-                for leaf in self.leaves_touching(src.models[m][9], solid):
-                    leaf_brushes[leaf].append(b)
-                    self.leafs[leaf][0] |= C_PLAYERCLIP
         # Which leaves can see sky decides whether the engine draws it.
         for i, l in enumerate(self.leafs[:len(src.leaves)]):
             marks = src.marksurfaces[l[5]:l[5] + l[6]]
@@ -324,23 +309,7 @@ class Converter:
             self.leafbrushes += brushes
         for i, m in enumerate(src.models):
             self.models.append(struct.pack("<9f3i", *m[:9], m[9], m[14], m[15]))
-        self.stats.update({"solid brushes": solid_count, "player hull brushes": clip_count, "leaf brush entries": len(self.leafbrushes)})
-
-    def leaves_touching(self, head, solid):
-        out, stack = [], [head]
-        pts = convex.points(solid)
-        while stack:
-            node = stack.pop()
-            if node < 0:
-                out.append(-1 - node)
-                continue
-            a, b, c, d = self.src.planes[self.src.nodes[node][0]]
-            dist = [p[0] * a + p[1] * b + p[2] * c - d for p in pts]
-            if max(dist) >= -0.1:
-                stack.append(self.children[node][0])
-            if min(dist) <= 0.1:
-                stack.append(self.children[node][1])
-        return out
+        self.stats.update({"solid brushes": solid_count, "leaf brush entries": len(self.leafbrushes)})
 
     # --- visibility and ambient light ---------------------------------------------------------------
     def pvs_row(self, leaf):
@@ -482,6 +451,15 @@ class Converter:
         self.stats["entities left out"] = dropped
         return ("".join(out)).encode("latin-1") + b"\0"
 
+    def hulls(self):
+        """The original planes, nodes, clipnodes, leaves and models behind a table of (offset, size)."""
+        head, body = b"", b""
+        for lump in (1, 5, 9, 10, 14):
+            raw = self.src.lump(lump)
+            head += struct.pack("<ii", 40 + len(body), len(raw))
+            body += raw + bytes(-len(raw) % 4)
+        return head + body
+
     # --- output -------------------------------------------------------------------------------------
     def convert(self):
         src = self.src
@@ -513,7 +491,7 @@ class Converter:
             15: (DUMMY_LIGHT, 0),
             16: (join(struct.pack("<H", m) for m in src.marksurfaces), 0),
             17: (join(struct.pack("<H", b) for b in self.leafbrushes), 0), 18: (join(self.brushes), 0), 19: (join(self.sides), 0),
-            20: (struct.pack("<4i", 0, 0, 0, 1), 0), 21: (bytes(12), 0), 29: (self.physics(), 0), 30: (join(normals), 0), 31: (join(indices), 0),
+            20: (struct.pack("<4i", 0, 0, 0, 1), 0), 21: (bytes(12), 0), 35: (bytes(20) + self.hulls(), 0), 29: (self.physics(), 0), 30: (join(normals), 0), 31: (join(indices), 0),
             43: (names, 0), 44: (join(table), 0), 46: (b"\xff\xff" * len(self.leafs), 0),
             52: (amb_index, 0), 56: (amb, 1), 59: (bytes(4), 0),
         }
@@ -522,6 +500,8 @@ class Converter:
             data, version = lumps.get(i, (b"", 0))
             body += bytes(-len(body) % 4)
             head += struct.pack("<iii4x", base + len(body) if data else 0, len(data), version)
+            if i == 35:                            # one entry: id, flags, version, place in the file, size
+                data = struct.pack("<i4sHHii", 1, b"LHMG", 0, 1, base + len(body) + 20, len(data) - 20) + data[20:]
             body += data
         head += struct.pack("<i", 1)
         path = self.out / "maps" / (self.name.lower() + ".bsp")

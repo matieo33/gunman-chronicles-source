@@ -1,0 +1,56 @@
+// First-person view: head bob and stair smoothing from the original client's view.cpp (V_CalcNormalRefdef).
+#include "cbase.h"
+#include "gm_view.h"
+
+// memdbgon must be the last include file in a .cpp file!!!
+#include "tier0/memdbgon.h"
+
+// Defined with HL2's weapons, with the original's values
+static ConVarRef cl_bob( "cl_bob" ), cl_bobcycle( "cl_bobcycle" ), cl_bobup( "cl_bobup" );
+
+static float CalcBob( C_BasePlayer *player )
+{
+	static double bobtime;
+	static float bob, lasttime;
+
+	if ( !player->GetGroundEntity() || gpGlobals->curtime == lasttime )
+		return bob;			// keeps its last value in the air
+	lasttime = gpGlobals->curtime;
+
+	const float length = cl_bobcycle.GetFloat(), up = cl_bobup.GetFloat();
+	bobtime += gpGlobals->frametime;
+	float cycle = bobtime - (int)( bobtime / length ) * length;
+	cycle /= length;
+	if ( cycle < up )
+		cycle = M_PI * cycle / up;
+	else
+		cycle = M_PI + M_PI * ( cycle - up ) / ( 1.0 - up );
+
+	Vector velocity = player->GetAbsVelocity();
+	bob = velocity.Length2D() * cl_bob.GetFloat();
+	bob = bob * 0.3 + bob * 0.7 * sin( cycle );
+	bob = clamp( bob, -7.0f, 4.0f );
+	return bob;
+}
+
+void GM_CalcView( C_BasePlayer *player, Vector &eye )
+{
+	static float oldz, lasttime;
+
+	eye.z += CalcBob( player );
+
+	// Steps up are smoothed at 150 units a second, steps down not at all. The original works with the centre of the
+	// player, which also moves when crouching.
+	float z = player->GetAbsOrigin().z + ( player->GetFlags() & FL_DUCKING ? 18 : 36 );
+	if ( player->GetGroundEntity() && player->GetGroundEntity()->GetMoveType() != MOVETYPE_PUSH && z - oldz > 0 )
+	{
+		float steptime = MAX( gpGlobals->curtime - lasttime, 0.0f );
+		oldz = MIN( oldz + steptime * 150, z );
+		if ( z - oldz > 18 )
+			oldz = z - 18;
+		eye.z += oldz - z;
+	}
+	else
+		oldz = z;
+	lasttime = gpGlobals->curtime;
+}

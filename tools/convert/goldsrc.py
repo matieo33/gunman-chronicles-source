@@ -32,6 +32,7 @@ class Bsp:
             ofs, size = lump[i]
             return data[ofs:ofs + size]
 
+        self.lump = raw
         self.entities = parse_entities(raw(0).rstrip(b"\0").decode("latin-1"))
         self.planes = [p[:4] for p in table(1, "<4fi")]
         self.vertices = table(3, "<3f")

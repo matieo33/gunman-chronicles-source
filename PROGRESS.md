@@ -2,8 +2,8 @@
 
 Updated 2026-12-23.
 
-**Current milestone:** M0 (research) and M1 (SDK spike) are done. The M4 prototype works: `city1a`
-loads in Source with its original lighting and collision. Next are M2 (reference rig) and M5 (movement). See [ROADMAP.md](ROADMAP.md).
+**Current milestone:** M0 (research) and M1 (SDK spike) are done. All 72 maps convert (M4,
+geometry only), and the original player movement runs in Source (M5). Next are M2 (reference rig) and M6 (core entities). See [ROADMAP.md](ROADMAP.md).
 
 | Area | Status |
 |---|---|
@@ -12,8 +12,9 @@ loads in Source with its original lighting and collision. Next are M2 (reference
 | SDK audit | Done: structure, completeness, provenance. Not rebuilt |
 | Historical research | Done, except for the sources listed as unchecked in [RESEARCH.md](RESEARCH.md) |
 | Source branch | `singleplayer`, confirmed by M1: builds, runs, saves and changes level |
-| Map converter | Prototype: `city1a` checked against the original; five other maps load |
-| Source project, model and sound converters, game code | Not started |
+| Map converter | All 72 maps convert, without most entities; `city1a` checked against the original, nine others loaded |
+| Player movement | Original code running in Source; 199 of 200 test runs equal to the retail DLL |
+| Model and sound converters, other game code | Not started |
 
 ## Development machine
 
@@ -39,3 +40,5 @@ loads in Source with its original lighting and collision. Next are M2 (reference
   repository was made private.
 - **2026-12-23:** Map converter prototype. `city1a` compared with the running original at fixed cameras; light formula
   read from the original renderer. Results in [TESTING.md](TESTING.md), method in [MAP_PORTING.md](MAP_PORTING.md).
+- **2026-12-23:** Movement. The original `pm_shared.c` runs unmodified in the Source game on the original collision trees.
+  Reasons in [SOURCE_COMPATIBILITY.md](SOURCE_COMPATIBILITY.md), results in [TESTING.md](TESTING.md).

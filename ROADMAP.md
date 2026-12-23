@@ -9,8 +9,8 @@ there is not enough data yet for dates.
 | M1 | **SDK spike**: build the unmodified SP branch, launch `mod_hl2`, test a save and a level transition | SDK Base, a compiler | S to M | Done, see [SOURCE_COMPATIBILITY.md](SOURCE_COMPATIBILITY.md) |
 | M2 | **Reference rig**: run the retail game, script input, record positions, timings and video | Runnable original | M | CD key prompt, old renderer |
 | M3 | **Asset pipeline**: textures, sprites, sounds, models | M1 | M | Animation events, special render modes |
-| M4 | **Map converter** on `city1a`, then all 72 maps | M1, M3 | **XL** | Prototype done; see [MAP_PORTING.md](MAP_PORTING.md) for open points |
-| M5 | **Movement**: port `pm_shared` | M1, M2; test map | M | Fixed ticks, hull differences |
+| M4 | **Map converter** on `city1a`, then all 72 maps | M1, M3 | **XL** | Geometry, light and collision done for all 72; see [MAP_PORTING.md](MAP_PORTING.md) for open points |
+| M5 | **Movement**: port `pm_shared` | M1, M2; test map | M | Works on `city1a`; `func_water`, pushes and view bob still open |
 | M6 | Compatibility layer and core entities (triggers, doors, trains, breakables) | M1 | L | Firing order, saved state |
 | M7 | **Vertical slice: the City chapter** (6 maps) with menu, HUD basics, scripts, saves | M3 to M6 | L | First real integration |
 | M8 | Weapons and the customization menu | M5, M6 | L | Client effects, beam gun |
@@ -27,13 +27,13 @@ exercises movement, scripts, speech, transitions and the firing range.
 
 1. M2: without measurements, "faithful" cannot be shown. The original runs and can be photographed at fixed spots
    ([tools/compare](tools/compare)).
-2. M5: movement on the converted `city1a`.
+2. M6: doors, triggers and trains, so that a level can be played through.
 
 ## Risks
 
 | Risk | Effect | Response |
 |---|---|---|
-| Map collision cannot be rebuilt exactly | Player and AI get stuck or fall through | Prototype early; fall back to VMF with fixes per map |
+| Source's own traces differ from the original's | AI and shots behave differently | Player solved with the original trees; use them for AI too |
 | Fixed ticks change timing | Fire rates, AI, tank feel | Measure in M2; test tick rates; keep original think times |
 | Converted lighting looks different | Fails the visual goal | Compare screenshots at fixed cameras from the first map |
 | Wrong reference data | Port of a modified campaign | Convert only from `original-retail/` |
@@ -53,5 +53,4 @@ exercises movement, scripts, speech, transitions and the firing range.
 - Does save/restore work on the `master` branch in practice?
 - What did the original CD audio contain, and which track played where?
 - Are the 42 sounds missing from retail really silent in the original game?
-- How many brushes and texinfos does direct conversion produce?
 - Which parts of the menus live in `gunman.exe` only?
