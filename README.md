@@ -71,6 +71,20 @@ python -I tools/convert/check_collision.py original-retail/rewolf/maps/CITY1A.bs
 
 Several maps can be converted at the same time.
 
+## Converting models and sprites
+
+Both commands convert everything, in a few seconds. How to check the result is in [MODEL_PORTING.md](MODEL_PORTING.md#checks).
+
+```powershell
+python -I tools/convert/model_to_source.py original-retail/rewolf C:\Dev\gunman_test
+```
+
+```powershell
+python -I tools/convert/sprite_to_source.py original-retail/rewolf C:\Dev\gunman_test
+```
+
+The game does not show them yet.
+
 ## Building the game
 
 Needs the built SDK from above and the reconstructed SDK in `sdk-decomps-gunman-chronicles`. The first command builds the
@@ -136,6 +150,7 @@ python -I tools/movement/compare.py C:\Dev\gunman_test\city1a.mt build\city1a.lo
 - [GAME_INVENTORY.md](GAME_INVENTORY.md): files, formats, how the supplied copy differs from retail
 - [ENTITY_REFERENCE.md](ENTITY_REFERENCE.md), [WEAPONS.md](WEAPONS.md), [AI_REFERENCE.md](AI_REFERENCE.md)
 - [MAP_PORTING.md](MAP_PORTING.md): maps and asset conversion
+- [MODEL_PORTING.md](MODEL_PORTING.md): models and sprites
 - [SOURCE_COMPATIBILITY.md](SOURCE_COMPATIBILITY.md): branch decision, architecture, GoldSrc versus Source
 - [ROADMAP.md](ROADMAP.md), [TESTING.md](TESTING.md), [PROGRESS.md](PROGRESS.md)
 

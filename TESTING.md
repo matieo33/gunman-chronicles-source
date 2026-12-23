@@ -37,7 +37,6 @@ rate, so use its `fps_max` default of 72.
 ## Automatic checks to build
 
 - Converter: entity count, face count, bounds and texture names equal to the source map
-- Models: sequence count, frames, rate and events equal to `sequences.csv`
 
 ## Results
 
@@ -55,6 +54,9 @@ rate, so use its `fps_max` default of 72.
 | 2026-12-23 | Map logic of all 72 maps: our build against the retail server DLL | See below |
 | 2026-12-23 | 282 arrivals through level changes, offline | Player lands exactly on the offset of the landmark in 281; `rebar2k` to `rebar2e` is 1 unit off. **Open** |
 | 2026-12-23 | First start in the Source game: `city1a`, saving, loading, `rust1` | Ran without a crash; the opening train carries the player, goes on after loading, and leads into `city1b` |
+| 2026-12-23 | All 300 models and 262 sprites converted: every stored value and pixel against the original | No differences (file check); details in [MODEL_PORTING.md](MODEL_PORTING.md#checks) |
+| 2026-12-23 | Bone poses of all models at 419,523 samples, with the game's version of Valve's bone code | All within 0.01 units (offline, not in the game) |
+| 2026-12-23 | All models opened in Valve's model viewer | 299 of 300 load; the empty `null.mdl` does not |
 
 ### Map logic without the game
 

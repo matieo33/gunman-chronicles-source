@@ -3,7 +3,8 @@
   python -I check_models.py <retail rewolf folder> <converted mod folder> [SDK Base bin folder] [-v]
 
 Everything is read back from disk with source_studio.py, which shares no code with the converters. With the bin folder
-(for tier0.dll) bone poses are compared too, through Valve's own bone code; build_pose_check.ps1 builds that part first.
+(for tier0.dll) bone poses are compared too, through Valve's own bone code; build_pose_check.ps1 builds that part first,
+after build_game.ps1 has made its change.
 -v lists every model in the pose table instead of the worst ones.
 """
 import math
@@ -287,13 +288,13 @@ def check_sprite(job):
 
 # --- poses and sequence groups ------------------------------------------------------------------------------------------
 def check_poses(jobs, bindir, everything):
-    """Run Valve's bone code over all models, with its own blending and with the original's (slerp)."""
+    """Run Valve's bone code over all models, as Valve wrote it and as build_game.ps1 changes it."""
     build = Path(__file__).resolve().parents[2] / "build"
     env = dict(os.environ, PATH=os.environ["PATH"] + os.pathsep + bindir)
     jobs = sorted(jobs, key=lambda j: -j[0].stat().st_size)
     parts = min(os.cpu_count() or 1, len(jobs))
     ok = True
-    for exe, title in (("pose_check", "Source's own blending"), ("pose_check_slerp", "with slerp, as in GoldSrc")):
+    for exe, title in (("pose_check", "Source's own blending"), ("pose_check_game", "with the game's change (slerp, as in GoldSrc)")):
         def run(k):
             lst = Path(folder) / f"{k}.txt"
             lst.write_text("".join(f"{p}\t{Path(out) / rel.lower()}\n" for p, rel, out in jobs[k::parts]))
@@ -310,7 +311,7 @@ def check_poses(jobs, bindir, everything):
                   f"models over 0.01: {over[0]}, 0.1: {over[1]}, 1: {over[2]}")
             for x in v if everything else ():
                 print(f"      {x[0]:.4f} {x[1]} {x[2]}")
-            if exe == "pose_check_slerp" or k == 0:
+            if exe == "pose_check_game" or k == 0:
                 ok &= v[0][0] < 0.02
     return ok
 

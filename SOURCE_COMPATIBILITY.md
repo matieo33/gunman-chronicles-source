@@ -140,8 +140,8 @@ The other changes to Valve's files are values and hooks, listed with their reaso
 | Collision | Precomputed clipnode hulls | Swept boxes against brushes | Solved: original trees kept |
 | Hull origin | Player origin at the centre (−36 to 36, eyes at +28) | Origin at the feet | Medium: affects every offset |
 | Lighting | Lightmaps, overbright, texture gamma | Different gamma and lightmap encoding | **High** for appearance |
-| Rendering | Palette textures, additive sprites, no HDR | Shader-based | Medium |
-| Animation | Bone controllers, two-way blends, events by frame | Pose parameters, events by cycle | Medium |
+| Rendering | Palette textures, additive sprites, no HDR | Shader-based. No match for chrome, flat-shaded models and the sprites' alpha cutoff of 0.25 | Medium |
+| Animation | Bone controllers, two-way blends, events by frame | Pose parameters, events by cycle; a shortcut for mixing rotations | Data solved: same numbers kept, original mixing restored ([MODEL_PORTING.md](MODEL_PORTING.md)) |
 | Sound | Engine attenuation, `env_sound` room types, sentences | Soundscapes, DSP presets, sentences still exist | Medium |
 | Client events | `.sc` events handled in `client.dll` | Temp entities and effect dispatch | Medium |
 | Menus and launcher | Custom `gunman.exe` and VGUI1 | GameUI and VGUI2 | **High:** no source for the launcher |

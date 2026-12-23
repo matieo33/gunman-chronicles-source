@@ -56,7 +56,7 @@ invisible clip brushes, which route B loses or re-creates. The converter is our 
 | Brushes in other render modes with no `renderamt` | Invisible, as in `hw.dll` |
 | Liquid surfaces wave | Open: drawn flat |
 | Black view at the start of `rust1`, `west1` and `end2` | The game moves the player elsewhere; `rust1` now starts inside the right place, the others have not been looked at again |
-| Models, sprites, decals | Not shown yet |
+| Models, sprites, decals | Not shown yet. Models and sprites are converted |
 
 **All 72 retail maps** convert. In each, the collision trees are identical to the original and 1,000 of 1,000 sampled
 points agree. The most brushes in one map is 2,470 (`rust4a`), against a limit of 8,192. This is a check of the files:
@@ -73,16 +73,13 @@ WAD3 to VTF/VMT, scripted. 85 of the 1,061 names used are not power-of-two in si
 the texture coordinates, without visible change. `{` is alpha-test, `!` is liquid, `+` is animated or toggled, `~` emits
 light. Keep mipmaps and filtering close to the original; no upscaling.
 
-## Models
+## Models and sprites
 
-304 studio v10 files to SMD and QC, then `studiomdl`. Crowbar decompiles GoldSrc models. The exact frame rates, event
-frames, hitboxes, attachments and activity numbers are in `docs/data/models.csv` and `sequences.csv`; use them as an
-automatic check after conversion. Chrome, additive and flat-shaded textures need matching materials.
+300 models and 262 sprites, converted by our own tools. See [MODEL_PORTING.md](MODEL_PORTING.md).
 
-## Sounds and sprites
+## Sounds
 
 - WAVs are copied as they are. The 321 with cue points have not been checked for correct looping.
-- Sprites become animated VTFs. Facing modes (parallel: 259, oriented or other: 3) need separate handling.
 - `sentences.txt` drives much of the dialogue. Keep the names and grouping.
 
 ## Pipeline rules

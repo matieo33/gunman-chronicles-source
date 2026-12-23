@@ -23,7 +23,7 @@ python -I tools/convert/sprite_to_source.py original-retail/rewolf converted/gun
 
 **Route A.** It works because Source inherited GoldSrc's animation format: the same run-length encoding, default values
 and scales. B's changes would have to be found and undone one by one. Its compiler served only as a reference for the
-file layout. Crowbar, considered for B in [MAP_PORTING.md](MAP_PORTING.md), is not needed.
+file layout. Crowbar is not needed.
 
 ## What becomes what
 
@@ -70,8 +70,8 @@ Render mode 5 on models, used by 25 placed entities, ignores alpha and lighting 
 
 **Blending between frames.** Source mixes rotations with a shortcut (`QuaternionBlend`), GoldSrc with `QuaternionSlerp`.
 In 74 models a vertex is off by more than 0.01 units at some moment between two frames, at most by 1.7 units.
-Replacing the first function with the second in the game's `bone_setup.cpp` removes the difference: below 0.01 units
-everywhere. This is a change to game code and is recommended.
+[build_game.ps1](tools/build/build_game.ps1) puts the second function into the game's `bone_setup.cpp`, at the two places
+that mix frames and poses. That removes the difference: below 0.01 units everywhere.
 
 **Sprites**
 
@@ -96,6 +96,8 @@ everywhere. This is a change to game code and is recommended.
 
 ## Checks
 
+The pose part compares Valve's bone code as written and as the game uses it, so build the game first (see [README.md](README.md)).
+
 ```powershell
 pwsh -File tools/convert/build_pose_check.ps1
 ```
@@ -118,7 +120,7 @@ Results of 2026-12-23, all retail files:
 | Triangles | 151,597, in the original order; vertices within 0.0002 units, texture coordinates exact |
 | Texture pixels | 18,017,616 in 893 textures: identical |
 | Poses on whole frames (419,523 poses of all kinds) | Within 0.004 units |
-| Poses between frames, blends | Up to 1.7 units; below 0.01 with slerp |
+| Poses between frames, blends | Up to 1.7 units with Valve's code; below 0.01 with the game's change |
 | Poses with moved controllers | Within 0.011 units |
 | Sprites without a difference | 262 of 262: 1,591 frames, 8,413,248 pixels |
 | `soldier.mdl` split into a sequence file for the test | Same result as unsplit |

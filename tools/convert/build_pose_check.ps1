@@ -1,5 +1,5 @@
-# Builds build\pose_check.exe from Valve's bone code, and build\pose_check_slerp.exe, the same with one function replaced:
-# QuaternionSlerp (what GoldSrc uses between frames) instead of QuaternionBlend. Used by check_models.py.
+# Builds build\pose_check.exe from Valve's own bone_setup.cpp, and build\pose_check_game.exe from the file as it is in the SDK
+# folder, which tools/build/build_game.ps1 changes for the game. Used by check_models.py.
 param([string]$Sdk = 'C:\Dev\source-sdk-2013-sp\src')
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path "$PSScriptRoot\..\..").Path
@@ -11,15 +11,19 @@ $defines = 'NDEBUG', 'RAD_TELEMETRY_DISABLED', 'WIN32', '_WIN32', 'COMPILER_MSVC
 $options = '/nologo /O2 /EHsc /MT /W0 /MP /Zc:strictStrings- /Zc:threadSafeInit- /Zc:sizedDealloc- /Zc:forScope /TP /permissive ' +
     (($defines | ForEach-Object { "/D$_" }) -join ' ') + " /I`"$root\tools\sdk_spike\compat`"" +
     ((@('common', 'public', 'public\tier0', 'public\tier1') | ForEach-Object { " /I`"$Sdk\$_`"" }) -join '')
-$sources = "`"$PSScriptRoot\pose_check.cpp`" " + ((@('bone_setup', 'studio', 'collisionutils') | ForEach-Object { "`"$Sdk\public\$_.cpp`"" }) -join ' ')
+$sources = "`"$PSScriptRoot\pose_check.cpp`" " + ((@('studio', 'collisionutils') | ForEach-Object { "`"$Sdk\public\$_.cpp`"" }) -join ' ')
 $link = "/link /SAFESEH:NO /LIBPATH:`"$Sdk\lib\public`" tier0.lib tier1.lib tier2.lib vstdlib.lib mathlib.lib legacy_stdio_definitions.lib user32.lib"
-foreach ($v in @(@('pose_check', ''), @('pose_check_slerp', '/DQuaternionBlend=QuaternionSlerp'))) {
-    $work = "$root\build\$($v[0])"
+foreach ($name in 'pose_check', 'pose_check_game') {
+    $work = "$root\build\$name"
     New-Item -ItemType Directory -Force $work | Out-Null
-    Set-Content "$work\build.cmd" "@call `"$vs\VC\Auxiliary\Build\vcvarsall.bat`" x64_x86 >nul`r`n@cl $options $($v[1]) /Fe..\$($v[0]).exe $sources $link"
+    if ($name -eq 'pose_check') {
+        cmd /c "git -C `"$Sdk`" show HEAD:./public/bone_setup.cpp > `"$work\bone_setup.cpp`""
+        if ($LASTEXITCODE) { throw 'cannot read the original bone_setup.cpp' }
+    } else { Copy-Item "$Sdk\public\bone_setup.cpp" $work -Force }
+    Set-Content "$work\build.cmd" "@call `"$vs\VC\Auxiliary\Build\vcvarsall.bat`" x64_x86 >nul`r`n@cl $options /Fe..\$name.exe bone_setup.cpp $sources $link"
     Push-Location $work
     try {
         cmd /c .\build.cmd
-        if ($LASTEXITCODE) { throw "$($v[0]) did not compile" }
+        if ($LASTEXITCODE) { throw "$name did not compile" }
     } finally { Pop-Location }
 }

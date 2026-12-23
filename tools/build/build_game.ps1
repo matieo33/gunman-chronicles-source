@@ -45,10 +45,14 @@ $changes = @(
     # cl_dll/view.cpp: head bob and stairs
     , @('game\shared\baseplayer_shared.cpp', "$t${t}SmoothViewOnStairs( eyeOrigin );", "#ifdef CLIENT_DLL`n$t${t}extern void GM_CalcView( C_BasePlayer *, Vector & );`n$t${t}GM_CalcView( this, eyeOrigin );`n#endif")
     , @('game\shared\hl2\basehlcombatweapon_shared.cpp', '"cl_bob","0.002"', '"cl_bob","0.01"')
+    # studio_render.cpp: rotations between two frames and between two poses; Source's shortcut is up to 1.7 units off (MODEL_PORTING.md)
+    , @('public\bone_setup.cpp', 'QuaternionBlend( q1, q2, s, q );', 'QuaternionSlerp( q1, q2, s, q );')
+    , @('public\bone_setup.cpp', 'QuaternionBlend( q2[i], q1[i], s1, q3 );', 'QuaternionSlerp( q2[i], q1[i], s1, q3 );')
 )
 # Always start from Valve's own text, so that a change that is gone from the list above is gone from the build too.
+# In src/public only the file named here: build_sdk.ps1 has its own changes there.
 $enc = [Text.Encoding]::Latin1
-$files = @($changes | ForEach-Object { $_[0].Replace('\', '/') }) +
+$files = @('public/bone_setup.cpp') + @($changes | ForEach-Object { $_[0].Replace('\', '/') }) +
     @(git -C $Sdk diff --name-only HEAD -- src/game 2>$null | Where-Object { $_ -like '*.cpp' -or $_ -like '*.h' } | ForEach-Object { $_.Substring(4) }) | Sort-Object -Unique
 $temp = New-TemporaryFile
 foreach ($name in $files) {

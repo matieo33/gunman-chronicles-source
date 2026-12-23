@@ -3,7 +3,8 @@
 Updated 2026-12-23.
 
 **Current milestone:** M6 (map logic). The complete original server code runs inside Source, checked offline on all 72 maps
-and started briefly in the game (`city1a`, `city1b`, `rust1`); testing by playing comes next. Models and sprites (M3) are being worked on separately. See [ROADMAP.md](ROADMAP.md).
+and started briefly in the game (`city1a`, `city1b`, `rust1`); testing by playing comes next. Models and sprites (M3) are
+converted and checked offline, but not connected to the game yet. See [ROADMAP.md](ROADMAP.md).
 
 | Area | Status |
 |---|---|
@@ -16,7 +17,8 @@ and started briefly in the game (`city1a`, `city1b`, `rust1`); testing by playin
 | Map logic, AI, weapons (server side) | Original code running in Source; compared with the retail DLL offline |
 | Player movement | Part of the above; 200 of 200 test runs equal to the retail DLL |
 | Sounds, texts, fades | Played by Source; not yet compared with the original by ear or eye |
-| Models, sprites, decals, HUD, weapon and effect drawing | Nothing is shown yet |
+| Model and sprite converters | All 300 models and 262 sprites convert; no differences in the offline check. Chrome does not move with the view |
+| Models, sprites, decals, HUD, weapon and effect drawing | Nothing is shown in the game yet |
 
 ## Development machine
 
@@ -31,7 +33,7 @@ and started briefly in the game (`city1a`, `city1b`, `rust1`); testing by playin
 | Visual C++ 6.0 | Not installed; only needed to rebuild the original DLLs |
 | WinDbg | Installed; `cdbX86.exe` debugs the 32-bit game |
 | Test mod and original clone | `C:\Dev\gunman_test`, `C:\Dev\gunman_original` (not in Git) |
-| Crowbar, disassembler | Not installed or not found |
+| Crowbar, disassembler | Not installed or not found; Crowbar is not needed |
 | Free space at the start | C: 10 GB, D: 88 GB, E: 37 GB |
 
 ## Log
@@ -47,3 +49,5 @@ and started briefly in the game (`city1a`, `city1b`, `rust1`); testing by playin
 - **2026-12-23:** Map logic. The original server code runs unmodified as its own DLL on an engine layer written after `hw.dll`;
   Source shows the result. This replaced the separate movement port of the same day. Reasons in
   [SOURCE_COMPATIBILITY.md](SOURCE_COMPATIBILITY.md), results in [TESTING.md](TESTING.md).
+- **2026-12-23:** Models and sprites. Source files are written directly, with the original animation bytes. Method, limits and
+  results in [MODEL_PORTING.md](MODEL_PORTING.md).
