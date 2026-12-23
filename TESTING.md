@@ -46,38 +46,67 @@ rate, so use its `fps_max` default of 72.
 | 2026-12-23 | Retail unpack against its manifest | 3,639 of 3,639 files identical |
 | 2026-12-23 | Local DLLs against retail hashes | Both identical |
 | 2026-12-23 | Parse all retail maps, models, sprites, WAVs, WADs | No errors |
-
 | 2026-12-23 | `city1a`: 10,000 standing-player moves traced by Source against GoldSrc's algorithm | All agree within half a unit |
 | 2026-12-23 | `city1a`: 10,000 point traces, same method | 9,999 agree; one grazing trace misses in Source. **Open** |
 | 2026-12-23 | `city1a`: colour at 289 points in 4 views, original against Source | Median difference 2 of 255. A fifth view differs where the original hides distant rock behind its sky |
 | 2026-12-23 | `city1a`, `mayan1`, `rust1`, `west1`, `rebar2a`, `end2`: solid or empty at 3,000 random points each | All agree (file check, not in the engine) |
 | 2026-12-23 | All 72 retail maps converted: collision trees, and solid or empty at 1,000 points each | Trees identical, 72,000 of 72,000 points agree (file check) |
-| 2026-12-23 | Movement in the Source game against the retail `client.dll`, 200 runs on 5 maps | 199 runs match on every tick; see below |
+| 2026-12-23 | Player movement through our engine layer: our build against the retail server DLL, 200 runs on 5 maps | All 200 match on every tick; largest difference 0.0021 units |
+| 2026-12-23 | Map logic of all 72 maps: our build against the retail server DLL | See below |
+| 2026-12-23 | 282 arrivals through level changes, offline | Player lands exactly on the offset of the landmark in 281; `rebar2k` to `rebar2e` is 1 unit off. **Open** |
+| 2026-12-23 | First start in the Source game: `city1a`, saving, loading, `rust1` | Ran without a crash; the opening train carries the player, goes on after loading, and leads into `city1b` |
 
-### Movement test
+### Map logic without the game
 
-`tools/movement/reference.cpp` loads the retail `client.dll`, which contains the player movement, and feeds it scripted
-and random input: running, stopping, jumping, crouching, falls, ladders and water. The console command `gm_movetest` plays
-the same file in the Source game. Position, velocity, ground and crouch state, view height and landing punch are compared
-on every 15 ms tick. A run fails at the first difference above 0.01 units.
+[tools/logic/runner](tools/logic/runner) plays each original map through our engine layer. It touches every trigger, uses
+every button, takes every level change, and saves and loads. It does this with our build and with the retail DLL, and logs every entity,
+sound, message and console variable.
 
-| Map | Ticks | Runs equal | Largest difference |
-|---|---|---|---|
-| `city1a` | 15,899 | 40 of 40 | 0.0004 |
-| `rust7b` (3 ladders) | 14,621 | 40 of 40 | 0.0017 |
-| `mayan8` (ladder, water) | 15,778 | 40 of 40 | 0.0003 |
-| `west2` (2 ladders) | 15,286 | 40 of 40 | 0.0003 |
-| `rust5a` (water) | 15,740 | **39 of 40** | 0.0004 before the split |
+| Mode | Runs to the end | Same log |
+|---|---|---|
+| `touch`: triggers, and what a player can press | 72 of 72 | 50 |
+| `300`: also uses what a player cannot | 71 of 72 | 36 |
+| `change`: every level change and back | 72 of 72 | 63 |
+| `save`: save, load, go on | 72 of 72 | 62 |
 
-The `rust5a` run splits at a corner where rounding decides: moving its start by less than 0.001 units makes the retail
-code give our result.
+- `rust6a` crashes in mode `300`, in both DLLs at the same place: something is used there that no player can use.
+- For the other logs the first difference was read. Most are the last digit of a number, the sign of a zero, or random numbers drawn in
+  another order, after which the two runs drift apart. That is what another compiler causes.
+- **Open:** in `rust7d` the player starts with another animation sequence (0 in our build, 2 in the retail DLL), and some weapons have
+  meaningless angles, in one DLL or the other. Neither is explained.
+- The converted maps give byte-identical logs to the original ones in mode `touch`.
 
 What this does not show:
 
-- The world around the retail movement code (traces, entity list) is our own `gm_pmhost.cpp` on both sides. A mistake in
-  it would not appear. Its trace follows the disassembled `hw.dll`, but no walk recorded in the running original has been compared.
-- Moving entities, `func_water`, conveyors and pushes are not covered. Nor are view bob, stair smoothing and sounds.
-- The original runs at up to 72 frames per second, Source at 66.7 ticks. Both sides of the test use 15 ms, so any effect
-  of frame length on the original's movement is not measured.
+- The engine layer is the same on both sides, so a mistake in it stays hidden. It follows the disassembled `hw.dll`, but nothing in it has been
+  compared with a recording of the running original.
+- What Source shows and plays: brush positions, sounds, texts, fades.
+- Later differences in a log, once it has drifted apart.
+
+### Movement test
+
+`tools/movement/reference.cpp` plays scripted and random input through the retail `client.dll`: running, stopping, jumping,
+crouching, falls, ladders and water. The runner's mode `play` plays the same input through the server DLL. Every 15 ms tick is compared; a
+run fails at the first difference above 0.01 units.
+
+On maps with water the two references themselves differ: the original server slows a swimming player once more, which its
+client does not know. There the retail server DLL is the one to compare with.
+
+The original runs at up to 72 frames per second, Source at 66.7 ticks. Any effect of frame length is not measured.
+
+### To check by playing
+
+| What | Where |
+|---|---|
+| Opening ride, speech, first level changes | `city1a`, `city1b` |
+| Doors, buttons, lifts, breakables, ladders | City maps; `rust7b` for ladders |
+| Moving water | `rust5a`, `mayan8` |
+| Going back to an earlier map: doors and dead things stay as they were | `rust7a` and `rust7e`, the `rebar2` maps |
+| Saving in the middle of a ride or a script | `city1a`, `rust1` |
+| Cameras, fades, texts | `cinematic1` to `cinematic4`, `end2` |
+| Conveyors, animated and see-through textures | `rebar2a` to `rebar2l` |
+
+Not visible yet: monsters, items, weapons, sprites, beams, decals and the HUD. Monsters are there and attack all the same; `notarget` keeps
+them quiet.
 
 The collision expectations of the `city1a` trace test come from our Python version of GoldSrc's trace, not from traces recorded in the running original.

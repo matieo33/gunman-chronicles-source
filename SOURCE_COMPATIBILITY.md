@@ -60,36 +60,63 @@ Sources: [Valve SDK](https://github.com/ValveSoftware/source-sdk-2013),
 
 ## 2. Architecture
 
-Port the original logic onto a thin GoldSrc compatibility layer. Do not re-express it with HL2's gameplay classes:
-HL2's AI, weapons and movement each bring their own behaviour, and removing it is harder than not inheriting it.
+The original server code is not ported. It runs as it is, on a small copy of the engine it was written for, and Source
+shows what it does.
 
 ```
-src/game/shared/gunman/    movement (from pm_shared), weapons, game rules
+gunman_logic.dll             the reconstructed server code, unmodified (tools/logic/build_logic.py)
+   |  the original engine interface (eiface.h)
 src/game/server/gunman/
-    compat/                think timing, activator semantics, damage, traces, sound
-    ai/                    CBaseMonster schedules and tasks, node graph
-    monsters/ entities/ vehicles/
-src/game/client/gunman/    HUD, client events, customization menu, view
+    goldsrc/                 our engine layer: edicts, traces, physics, movement, visibility, saves; no Source code in it
+    gm_host.cpp              connects it to Source: frames, input, level changes, saved games, sounds, messages
+    gm_proxy.cpp             one Source entity per brush model on screen, a puppet without behaviour
+src/game/shared/gunman/      collision trees, host for the player movement
+src/game/client/gunman/      view, texture animation; later HUD, effects, customization menu
 ```
 
-| System | Approach | Reason |
+### Decision: run the original server code as its own DLL
+
+The original talks to its engine only through two function tables. `goldsrc/` fills them in, following the machine code of the
+retail `hw.dll`, so every entity, trigger, monster, weapon and the tank run their original code.
+
+| Alternative | Why not |
+|---|---|
+| HL2's entities of the same name | Different order of firing, blocking, timing and flags; hundreds of small differences to find one by one |
+| Rewriting the code as Source classes | Well over 100,000 lines where every changed line can change behaviour, and no way to compare it with the retail DLL |
+| Compiling it into `server.dll` | Hundreds of class names collide with HL2's; the 1998 code needs its own compiler settings |
+
+What it gives:
+
+- The retail DLL fits the same socket. Both can play the same input, and any difference is a bug in the rebuild or in the test.
+- Bugs of the original stay in, including those nobody has noticed.
+- Saved games and level transitions are written by the original code into its own format; Source's saved game carries them as one block.
+
+What it costs:
+
+- Two worlds. Source's physics, AI, triggers and damage do not know the original's entities. Anything new made with Source's tools
+  would need a bridge.
+- The Source player is a puppet too: Source's own movement, health and weapons are switched off on converted maps.
+- Whatever `hw.dll` did has to be right in our layer. A mistake there affects both DLLs in the comparison and stays hidden.
+- The reconstructed code stays outside Git, so building needs it.
+- 32-bit only, as the rest.
+
+For the later milestones this means: weapons, monsters and the tank already run. What is missing is showing them.
+
+**Simplified in the engine layer so far**
+
+| Original | Now | When |
 |---|---|---|
-| Movement | The original `pm_shared.c`, unmodified, behind a `CGameMovement` class | See below |
-| Monsters | Port `CBaseMonster` over `CBaseCombatCharacter`, not `CAI_BaseNPC` | Schedules, conditions, node use and timing differ |
-| Physics | GoldSrc push, toss and bounce rules; no VPhysics for gameplay | The original has no rigid bodies |
-| Weapons | Own base class; keep HL2 weapon code out | The customization menu and `Customize()` are unique |
-| Triggers and logic | Reimplement `SUB_UseTargets`, `multi_manager`, masters, `killtarget` | Source I/O has different ordering and activators |
-| Tank | Port `vehicletank*.cpp`; not `CPropVehicleDriveable` | It is hand-written collision and slide code |
+| Shots hit the hitboxes of a model's bones | They hit its bounding box | M9 |
+| `GetBonePosition`, `GetAttachment` | Return the entity's origin | M9 |
+| Effects, events, sprites, models, decals, HUD messages, CD music | Dropped before the client | M3, M8 |
+| At most 900 entities and 512 models | 2,048 each | Stays; only matters where the original would stop with an error |
+| Fatal errors end the game | Printed | Stays |
 
-### Decision: compile the original movement code unmodified
+### Decision: the original movement code, unmodified
 
-`pm_shared.c` reaches its engine only through one structure, `playermove_t`. We fill in that structure
-(`gm_pmhost.cpp`) and call the original function.
-
-- **Rewriting it as a `CGameMovement` class** would be more usual in Source, but every changed line could change the feel.
-- **Adjusting HL2's movement** would never match: jumping, crouching, ladders and edge friction work differently.
-- **Consequences:** the file stays outside Git, so building needs the reconstructed SDK. It is built with x87 math, like
-  the retail DLL. Maps without the original collision data fall back to HL2's movement.
+The DLL's own `pm_shared.c` moves the player. Rewriting it as a `CGameMovement` class or adjusting HL2's movement would change
+the feel: jumping, crouching, ladders and edge friction work differently. It is built with x87 math, like the retail DLL.
+Client prediction is off; it has no use in a single-player game. Maps without original data use HL2's movement.
 
 ### Decision: keep the original collision trees
 
@@ -98,8 +125,8 @@ and `gm_hull.cpp` traces them with GoldSrc's algorithm.
 
 - **Player-clip brushes** made from the trees worked for the standing player. Adding the crouched size gave 8,838 to 12,559
   brushes on `west1`, `west2`, `rust5a` and `frontier`, above Source's limit of 8,192. Merging pieces saved too little.
-- **Consequences:** exact for every size, with no map near a limit, and usable for monsters later. Source's own systems do
-  not see clip brushes, so anything that must respect them has to trace through our code.
+- **Consequences:** exact for every size, with no map near a limit, and the same data serves monsters, shots and triggers.
+  Source's own systems do not see clip brushes.
 
 The other changes to Valve's files are values and hooks, listed with their reasons in
 [build_game.ps1](tools/build/build_game.ps1).
@@ -110,7 +137,7 @@ The other changes to Valve's files are values and hooks, listed with their reaso
 |---|---|---|---|
 | Time step | Variable frames; `fps_max` 72 | Fixed ticks; SDK default `DEFAULT_TICK_INTERVAL` (0.015 s) | **High:** think timing, fire rates, tank |
 | Gravity and movement | See below | HL2 defaults differ | Medium, well specified |
-| Collision | Precomputed clipnode hulls | Swept boxes against brushes | Solved for the player: original trees kept |
+| Collision | Precomputed clipnode hulls | Swept boxes against brushes | Solved: original trees kept |
 | Hull origin | Player origin at the centre (−36 to 36, eyes at +28) | Origin at the feet | Medium: affects every offset |
 | Lighting | Lightmaps, overbright, texture gamma | Different gamma and lightmap encoding | **High** for appearance |
 | Rendering | Palette textures, additive sprites, no HDR | Shader-based | Medium |
@@ -118,7 +145,7 @@ The other changes to Valve's files are values and hooks, listed with their reaso
 | Sound | Engine attenuation, `env_sound` room types, sentences | Soundscapes, DSP presets, sentences still exist | Medium |
 | Client events | `.sc` events handled in `client.dll` | Temp entities and effect dispatch | Medium |
 | Menus and launcher | Custom `gunman.exe` and VGUI1 | GameUI and VGUI2 | **High:** no source for the launcher |
-| Save/restore | `TYPEDESCRIPTION`, including wrong field types | Data descriptions | Medium |
+| Save/restore | `TYPEDESCRIPTION`, including wrong field types | Data descriptions | Solved: the original writes its own block |
 
 **Verified** engine defaults, read from cvar tables in retail `hw.dll`: `sv_gravity` 800, `sv_maxspeed` 320,
 `sv_accelerate` 10, `sv_airaccelerate` 10, `sv_wateraccelerate` 10, `sv_waterfriction` 1, `edgefriction` 2,
@@ -151,5 +178,4 @@ The code marks 183 server and 36 client places of odd retail behaviour with `// 
 - `hatchetfish.cpp:170`: a missing `break` plays the second sight sound right after the first.
 - `darttrap.cpp:315`: a random pick of 0 to 2 is tested against cases 1 to 3.
 
-Each needs a decision when ported: reproduce it exactly, or reproduce its *effect* where Source cannot survive the
-original operation (the global time write, for example). Record deviations in [TESTING.md](TESTING.md).
+Running the original code keeps all of them. Record deviations in [TESTING.md](TESTING.md).

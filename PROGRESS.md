@@ -2,8 +2,8 @@
 
 Updated 2026-12-23.
 
-**Current milestone:** M0 (research) and M1 (SDK spike) are done. All 72 maps convert (M4,
-geometry only), and the original player movement runs in Source (M5). Next are M2 (reference rig) and M6 (core entities). See [ROADMAP.md](ROADMAP.md).
+**Current milestone:** M6 (map logic). The complete original server code runs inside Source, checked offline on all 72 maps
+and started briefly in the game (`city1a`, `city1b`, `rust1`); testing by playing comes next. Models and sprites (M3) are being worked on separately. See [ROADMAP.md](ROADMAP.md).
 
 | Area | Status |
 |---|---|
@@ -12,9 +12,11 @@ geometry only), and the original player movement runs in Source (M5). Next are M
 | SDK audit | Done: structure, completeness, provenance. Not rebuilt |
 | Historical research | Done, except for the sources listed as unchecked in [RESEARCH.md](RESEARCH.md) |
 | Source branch | `singleplayer`, confirmed by M1: builds, runs, saves and changes level |
-| Map converter | All 72 maps convert, without most entities; `city1a` checked against the original, nine others loaded |
-| Player movement | Original code running in Source; 199 of 200 test runs equal to the retail DLL |
-| Model and sound converters, other game code | Not started |
+| Map converter | All 72 maps convert, with all entities; `city1a` checked against the original, nine others loaded with the first version |
+| Map logic, AI, weapons (server side) | Original code running in Source; compared with the retail DLL offline |
+| Player movement | Part of the above; 200 of 200 test runs equal to the retail DLL |
+| Sounds, texts, fades | Played by Source; not yet compared with the original by ear or eye |
+| Models, sprites, decals, HUD, weapon and effect drawing | Nothing is shown yet |
 
 ## Development machine
 
@@ -42,3 +44,6 @@ geometry only), and the original player movement runs in Source (M5). Next are M
   read from the original renderer. Results in [TESTING.md](TESTING.md), method in [MAP_PORTING.md](MAP_PORTING.md).
 - **2026-12-23:** Movement. The original `pm_shared.c` runs unmodified in the Source game on the original collision trees.
   Reasons in [SOURCE_COMPATIBILITY.md](SOURCE_COMPATIBILITY.md), results in [TESTING.md](TESTING.md).
+- **2026-12-23:** Map logic. The original server code runs unmodified as its own DLL on an engine layer written after `hw.dll`;
+  Source shows the result. This replaced the separate movement port of the same day. Reasons in
+  [SOURCE_COMPATIBILITY.md](SOURCE_COMPATIBILITY.md), results in [TESTING.md](TESTING.md).

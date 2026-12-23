@@ -6,17 +6,19 @@ generated: [docs/data/entities.csv](docs/data/entities.csv).
 **Verified, retail maps:** 36,502 entities in 72 maps, using 192 classes. The server code links 359 class names, and
 every class used in a map has code. The other 167 are created at run time, are aliases, or are unused. A further 79 names
 exist only in leftover Half-Life sources that the project file does not compile (`agrunt.cpp`, `nihilanth.cpp` and
-similar); **do not port those**.
+similar).
 
-## By port effort
+All of these entities run their original code; see [SOURCE_COMPATIBILITY.md](SOURCE_COMPATIBILITY.md), section 2.
+
+## Groups
 
 Counts are placements in retail maps.
 
 ### Compile-time or static
 `light` (9,345), `light_spot` (1,347), `light_environment` (76), `info_node` (5,077), `infodecal` (1,057).
-With converted lightmaps, named lights still need their switchable styles. Nodes feed the ported node graph.
+Nodes feed the original node graph.
 
-### Half-Life classes to match closely
+### Half-Life classes
 `func_wall` (1,828), `func_wall_toggle` (354), `func_illusionary` (580), `func_breakable` (808), `func_pushable` (88),
 `func_door` (318), `func_door_rotating` (167), `func_button` (162), `func_rot_button` (35), `func_train` (177),
 `func_tracktrain` (5), `func_rotating` (107), `func_pendulum` (21), `func_conveyor` (16), `func_water` (51),
@@ -24,8 +26,7 @@ With converted lightmaps, named lights still need their switchable styles. Nodes
 (546), `multisource` (28), `ambient_generic` (1,436), `env_sound` (472), `scripted_sequence` (738),
 `scripted_sentence` (236), `monstermaker` (408).
 
-Source has classes with many of these names, but **the same name does not mean the same behaviour**. Gunman also changed
-some of them; for example, `monstermaker` spawns weapons and ammo in `mayan0a`. Compare each with its file first.
+Gunman changed some of them; for example, `monstermaker` spawns weapons and ammo in `mayan0a`.
 
 ### Gunman's own
 
@@ -41,13 +42,5 @@ some of them; for example, `monstermaker` spawns weapons and ammo in `mayan0a`. 
 
 Class names are matched with their original spelling and capitals (`weapon_SPchemicalgun`, `ammo_minigunClip`), and the
 misspelt `guass_bolt` is the real class name.
-
-## Behaviour to specify before porting triggers
-
-- `SUB_UseTargets`: delay, `killtarget`, and firing order when several entities share a name
-- `USE_TOGGLE`, `USE_ON`, `USE_OFF` and `USE_SET` handling per class
-- masters (`multisource`) and locked sounds
-- activator and caller passing through `multi_manager` and `trigger_relay`
-- which state is saved, and which entities move across a transition (`trigger_transition`, `FCAP_ACROSS_TRANSITION`)
 
 Monsters are in [AI_REFERENCE.md](AI_REFERENCE.md), pickups and weapons in [WEAPONS.md](WEAPONS.md).

@@ -1,0 +1,685 @@
+// See gm_host.h
+#include "cbase.h"
+#include "player.h"
+#include "usercmd.h"
+#include "in_buttons.h"
+#include "igamesystem.h"
+#include "filesystem.h"
+#include "utlbuffer.h"
+#include "isaverestore.h"
+#include "shake.h"
+#include "engine/IEngineSound.h"
+#include "tier1/snappy.h"
+#include "gm_host.h"
+#include "gm_proxy.h"
+#include "gunman/gm_hull.h"
+
+// memdbgon must be the last include file in a .cpp file!!!
+#include "tier0/memdbgon.h"
+
+static const int MAX_PROXIES = 2048;				// as many as the engine layer has entities
+
+static CHandle<CGmProxy> s_proxies[MAX_PROXIES];
+static CUtlVector<GmSound> s_waiting;				// looping sounds that began before the player was there
+static CUtlVector<CUtlString> s_waitingNames;
+static CUtlVector<CUtlString> s_sentences;			// names in the order of sentences.txt, as the DLL numbers them
+static char s_gamedir[MAX_PATH];
+static char s_changeTo[64];							// the map that Source is loading because the original asked for it
+static CUtlVector<char> s_loaded;					// a saved game on its way in
+static bool s_listening;							// the player is there to see and hear, from the moment he joins
+static bool s_changing, s_noclip, s_god, s_notarget;
+static int s_viewEntity;
+
+static CBasePlayer *Player() { return UTIL_PlayerByIndex( 1 ); }
+static Vector ToVector( const float v[3] ) { return Vector( v[0], v[1], v[2] ); }
+
+//-----------------------------------------------------------------------------
+// Files
+//-----------------------------------------------------------------------------
+static char *ReadWhole( const char *path, const char *pathID, int *length )
+{
+	FileHandle_t file = filesystem->Open( path, "rb", pathID );
+	if ( !file )
+		return NULL;
+	*length = filesystem->Size( file );
+	char *data = new char[*length + 1];
+	*length = filesystem->Read( data, *length, file );
+	data[*length] = 0;
+	filesystem->Close( file );
+	return data;
+}
+
+// The original's data files live in the folder "original" of the mod, because Source has other files with the same
+// names. Only the node graphs that the DLL writes itself are outside of it.
+static char *HostLoadFile( const char *path, int *length )
+{
+	*length = 0;
+	char full[MAX_PATH];
+	if ( !Q_strnicmp( path, "maps", 4 ) )
+	{
+		char *data = ReadWhole( path, "MOD", length );
+		if ( data )
+			return data;
+	}
+	Q_snprintf( full, sizeof( full ), "original/%s", path );
+	return ReadWhole( full, "MOD", length );
+}
+static void HostFreeFile( char *data ) { delete[] data; }
+
+static void HostPrint( const char *text ) { DevMsg( "%s", text ); }
+static double HostSeconds() { return Plat_FloatTime(); }
+
+//-----------------------------------------------------------------------------
+// Sounds
+//-----------------------------------------------------------------------------
+static CGmProxy *Proxy( int entity )
+{
+	if ( entity <= 1 || entity >= MAX_PROXIES )
+		return NULL;
+	if ( !s_proxies[entity] )
+	{
+		CGmProxy *proxy = static_cast<CGmProxy *>( CBaseEntity::CreateNoSpawn( "gunman_proxy", vec3_origin, vec3_angle ) );
+		if ( !proxy )
+			return NULL;
+		proxy->AddEffects( EF_NODRAW );
+		DispatchSpawn( proxy );
+		s_proxies[entity] = proxy;
+	}
+	return s_proxies[entity];
+}
+
+static void HostPrecacheSound( const char *sample )
+{
+	if ( sample[0] && sample[0] != '!' )
+		enginesound->PrecacheSound( sample, true );
+}
+
+static void Play( const GmSound &s )
+{
+	enum { STOP = 1 << 5, VOLUME = 1 << 6, PITCH = 1 << 7 };			// flags of the original engine
+	const int flags = ( s.flags & STOP ? SND_STOP : 0 ) | ( s.flags & VOLUME ? SND_CHANGE_VOL : 0 ) | ( s.flags & PITCH ? SND_CHANGE_PITCH : 0 );
+	const float volume = clamp( s.volume, 0.0f, 1.0f );
+	const soundlevel_t level = ATTN_TO_SNDLVL( s.attenuation );
+	const Vector origin = ToVector( s.origin );
+
+	// Sounds of one entity and channel replace each other, so every entity that makes a sound needs its own number.
+	int entity = 0;
+	if ( s.entity == 1 )
+		entity = 1;
+	else if ( CGmProxy *proxy = Proxy( s.entity ) )
+	{
+		entity = proxy->entindex();
+		GmEntityInfo info;
+		if ( GM_GetEntityInfo( s.entity, info ) )
+			proxy->Update( info, s.entity == s_viewEntity );
+	}
+
+	if ( s.ambient )
+	{
+		engine->EmitAmbientSound( entity, origin, s.sample, volume, level, flags, s.pitch );
+		return;
+	}
+	CPASFilter near_( origin );
+	CReliableBroadcastRecipientFilter all;
+	CRecipientFilter &filter = s.channel == CHAN_STATIC || ( s.flags & STOP ) ? (CRecipientFilter &)all : (CRecipientFilter &)near_;
+	if ( s.sample[0] == '!' )
+	{
+		const int number = Q_atoi( s.sample + 1 );
+		const int index = number >= 0 && number < s_sentences.Count() ? engine->SentenceIndexFromName( s_sentences[number] ) : -1;
+		if ( index < 0 )
+			DevWarning( "Gunman: no sentence %s\n", s.sample );
+		else
+			enginesound->EmitSentenceByIndex( filter, entity, s.channel, index, volume, level, flags, s.pitch, 0, &origin );
+	}
+	else
+		enginesound->EmitSound( filter, entity, s.channel, s.sample, volume, level, flags, s.pitch, 0, &origin );
+}
+
+static void HostPlaySound( const GmSound &s )
+{
+	if ( s_listening )
+		Play( s );
+	else if ( s.ambient )							// the original engine tells these to everyone who joins later
+	{
+		s_waiting.AddToTail( s );
+		s_waitingNames.AddToTail( CUtlString( s.sample ) );
+	}
+}
+
+static void PlayWaiting()
+{
+	for ( int i = 0; i < s_waiting.Count(); i++ )
+	{
+		GmSound s = s_waiting[i];
+		s.sample = s_waitingNames[i];
+		Play( s );
+	}
+	s_waiting.Purge();
+	s_waitingNames.Purge();
+}
+
+static void LoadSentenceNames()						// as SENTENCEG_Init in dlls/sound.cpp counts them
+{
+	int length;
+	s_sentences.Purge();
+	char *text = HostLoadFile( "sound/sentences.txt", &length );
+	for ( char *p = text; p && *p; )
+	{
+		char *end = p + strcspn( p, "\n" );
+		const bool more = *end != 0;
+		*end = 0;
+		while ( *p && *p <= ' ' )
+			p++;
+		if ( V_isalpha( *p ) )
+		{
+			char *name = p;
+			while ( *p && *p != ' ' )
+				p++;
+			if ( *p )
+			{
+				*p = 0;
+				s_sentences.AddToTail( CUtlString( name ) );
+			}
+		}
+		p = more ? end + 1 : end;
+	}
+	HostFreeFile( text );
+}
+
+//-----------------------------------------------------------------------------
+// Messages for the original client
+//-----------------------------------------------------------------------------
+class CGmReader
+{
+public:
+	CGmReader( const GmMessage &m ) : m_data( m.data ), m_size( m.size ), m_at( 0 ) {}
+	int Byte() { return m_at < m_size ? m_data[m_at++] : 0; }
+	int Short() { int low = Byte(); return (short)( low | Byte() << 8 ); }
+	int Word() { return Short() & 0xffff; }
+	const char *String()							// there is always a 0 after the data
+	{
+		const char *text = (const char *)m_data + m_at;
+		m_at = MIN( m_at + Q_strlen( text ) + 1, m_size );
+		return text;
+	}
+	bool AtEnd() const { return m_at >= m_size; }
+
+private:
+	const unsigned char *m_data;
+	int m_size, m_at;
+};
+
+static void HostMessage( const GmMessage &m )
+{
+	enum { TEMPENTITY = 23, ROOMTYPE = 37, TEXTMESSAGE = 29 };
+	CBasePlayer *player = Player();
+	if ( !player || !s_listening || m.entity > 1 )
+		return;
+	CSingleUserRecipientFilter filter( player );
+	filter.MakeReliable();
+	CGmReader r( m );
+
+	if ( m.type == ROOMTYPE )
+		enginesound->SetRoomType( filter, r.Short() );
+	else if ( m.type == TEMPENTITY )
+	{
+		if ( r.Byte() != TEXTMESSAGE )
+			return;									// effects: not yet
+		hudtextparms_t t;
+		t.channel = r.Byte();
+		t.x = r.Short() / 8192.0f;
+		t.y = r.Short() / 8192.0f;
+		t.effect = r.Byte();
+		t.r1 = r.Byte(); t.g1 = r.Byte(); t.b1 = r.Byte(); t.a1 = r.Byte();
+		t.r2 = r.Byte(); t.g2 = r.Byte(); t.b2 = r.Byte(); t.a2 = r.Byte();
+		t.fadeinTime = r.Word() / 256.0f;
+		t.fadeoutTime = r.Word() / 256.0f;
+		t.holdTime = r.Word() / 256.0f;
+		t.fxTime = t.effect == 2 ? r.Word() / 256.0f : 0;
+		UTIL_HudMessage( player, t, r.String() );
+	}
+	else if ( !Q_strcmp( m.name, "ScreenFade" ) )
+	{
+		const int duration = r.Word(), hold = r.Word(), flags = r.Word();
+		int source = ( flags & 1 ? FFADE_OUT : FFADE_IN ) | FFADE_PURGE;		// the original knows one fade at a time
+		if ( flags & 2 )
+			source |= FFADE_MODULATE;
+		if ( flags & 4 )
+			source |= FFADE_STAYOUT;
+		UserMessageBegin( filter, "Fade" );
+			WRITE_SHORT( duration >> ( 12 - SCREENFADE_FRACBITS ) );
+			WRITE_SHORT( hold >> ( 12 - SCREENFADE_FRACBITS ) );
+			WRITE_SHORT( source );
+			for ( int i = 0; i < 4; i++ )
+				WRITE_BYTE( r.Byte() );
+		MessageEnd();
+	}
+	else if ( !Q_strcmp( m.name, "ScreenShake" ) )
+	{
+		const float amplitude = r.Word() / 4096.0f, duration = r.Word() / 4096.0f, frequency = r.Word() / 256.0f;
+		UserMessageBegin( filter, "Shake" );
+			WRITE_BYTE( SHAKE_START );
+			WRITE_FLOAT( amplitude );
+			WRITE_FLOAT( frequency );
+			WRITE_FLOAT( duration );
+		MessageEnd();
+	}
+	else if ( !Q_strcmp( m.name, "HudText" ) )
+	{
+		UserMessageBegin( filter, "HudText" );
+			WRITE_STRING( r.String() );
+		MessageEnd();
+	}
+	else if ( !Q_strcmp( m.name, "TextMsg" ) )
+	{
+		UserMessageBegin( filter, "TextMsg" );
+			WRITE_BYTE( r.Byte() );
+			for ( int i = 0; i < 5; i++ )
+				WRITE_STRING( r.AtEnd() ? "" : r.String() );
+		MessageEnd();
+	}
+}
+
+static void HostLightStyle( int style, const char *pattern )
+{
+	engine->LightStyle( style, pattern );
+}
+static void HostDecal( const char *, const float *, int, int ) {}		// needs converted decals
+static void HostEntityFreed( int entity )
+{
+	if ( entity > 1 && entity < MAX_PROXIES && s_proxies[entity] )
+	{
+		UTIL_Remove( s_proxies[entity] );
+		s_proxies[entity] = NULL;
+	}
+}
+
+static void HostServerCommand( const char *line )
+{
+	DevMsg( "Gunman: server command %s\n", line );
+	engine->ServerCommand( UTIL_VarArgs( "%s\n", line ) );
+}
+static void HostClientCommand( const char *line )
+{
+	if ( Player() && Q_strnicmp( line, "cd ", 3 ) )			// there is no CD
+		engine->ClientCommand( Player()->edict(), "%s", line );
+}
+static void HostCvarChanged( const char *, const char * ) {}
+
+static const GmEngineHost s_host = { s_gamedir, HostLoadFile, HostFreeFile, HostPrint, HostSeconds, HostPrecacheSound, HostPlaySound,
+	HostMessage, HostLightStyle, HostDecal, HostEntityFreed, HostServerCommand, HostClientCommand, HostCvarChanged };
+
+//-----------------------------------------------------------------------------
+// The player
+//-----------------------------------------------------------------------------
+class CGunmanPlayer									// a friend of CBasePlayer
+{
+public:
+	static void Join( CBasePlayer *player );
+	static void Command( CBasePlayer *player, CUserCmd *cmd );
+	static void Show( CBasePlayer *player );
+};
+
+void CGunmanPlayer::Join( CBasePlayer *player )
+{
+	float angles[3];
+	s_listening = true;
+	PlayWaiting();
+	GM_PlayerJoin( player->GetPlayerName(), angles );
+	player->SnapEyeAngles( QAngle( angles[0], angles[1], angles[2] ) );
+	player->VPhysicsDestroyObject();				// a body in Source's physics would push back
+	player->m_takedamage = DAMAGE_NO;
+	player->AddSolidFlags( FSOLID_NOT_SOLID );
+	s_noclip = s_god = s_notarget = false;
+	s_viewEntity = 1;
+	Show( player );
+}
+
+static void MirrorCheat( GmCheat cheat, bool now, bool &before )
+{
+	if ( now != before )
+		GM_SetCheat( cheat, now );
+	before = now;
+}
+
+void CGunmanPlayer::Command( CBasePlayer *player, CUserCmd *cmd )
+{
+	// Source's own console commands only change Source's player
+	MirrorCheat( GM_CHEAT_NOCLIP, player->GetMoveType() == MOVETYPE_NOCLIP, s_noclip );
+	MirrorCheat( GM_CHEAT_GOD, ( player->GetFlags() & FL_GODMODE ) != 0, s_god );
+	MirrorCheat( GM_CHEAT_NOTARGET, ( player->GetFlags() & FL_NOTARGET ) != 0, s_notarget );
+
+	// While the client hasn't heard yet of a turn that the game made, his angles are old.
+	QAngle angles = cmd->viewangles;
+	if ( player->pl.fixangle == FIXANGLE_ABSOLUTE )
+		angles = player->pl.v_angle;
+	else if ( player->pl.fixangle == FIXANGLE_RELATIVE )
+		angles += player->pl.anglechange;
+	if ( !angles.IsValid() || !IsEntityQAngleReasonable( angles ) )
+		angles = vec3_angle;
+	player->pl.v_angle = angles;
+
+	GmCommand c;
+	V_memset( &c, 0, sizeof( c ) );
+	c.msec = (int)( TICK_INTERVAL * 1000.0f + 0.5f );
+	c.buttons = cmd->buttons & 0x7fff;				// the same bits in both engines up to IN_ALT1
+	c.impulse = cmd->impulse;
+	c.forwardmove = cmd->forwardmove;
+	c.sidemove = cmd->sidemove;
+	c.upmove = cmd->upmove;
+	for ( int i = 0; i < 3; i++ )
+		c.viewangles[i] = angles[i];
+	GM_PlayerCommand( c );
+
+	player->m_nButtons = cmd->buttons;
+	player->m_Local.m_nOldButtons = cmd->buttons;
+	player->m_nTickBase++;
+}
+
+void CGunmanPlayer::Show( CBasePlayer *player )
+{
+	GmPlayerInfo p;
+	GM_GetPlayerInfo( p );
+
+	// GoldSrc's origin is the middle of the player, Source's is between the feet.
+	const float half = p.ducked ? 18 : 36;
+	const Vector origin = ToVector( p.origin ) - Vector( 0, 0, half ), velocity = ToVector( p.velocity );
+	if ( ( origin - player->GetAbsOrigin() ).Length() > 64 + velocity.Length() * TICK_INTERVAL * 2 )
+		player->IncrementInterpolationFrame();		// a teleport
+	player->SetAbsOrigin( origin );
+	player->SetAbsVelocity( velocity );
+	player->SetLocalAngles( QAngle( 0, player->pl.v_angle.y, 0 ) );
+	player->SetViewOffset( Vector( 0, 0, p.viewheight + half ) );
+	player->m_Local.m_vecPunchAngle = QAngle( p.punchangle[0], p.punchangle[1], p.punchangle[2] );
+	player->m_Local.m_vecPunchAngleVel = vec3_angle;
+	player->m_Local.m_bDucked = p.ducked;
+	if ( p.ducked )
+		player->AddFlag( FL_DUCKING );
+	else
+		player->RemoveFlag( FL_DUCKING );
+	player->SetHealth( MAX( (int)p.health, 1 ) );	// the original player can be dead, Source's stays alive
+
+	CBaseEntity *ground = NULL;
+	if ( p.ground >= 0 )
+	{
+		ground = p.ground < MAX_PROXIES ? (CBaseEntity *)s_proxies[p.ground] : NULL;
+		if ( !ground )
+			ground = GetContainingEntity( INDEXENT( 0 ) );
+	}
+	if ( ground != player->GetGroundEntity() )
+		player->SetGroundEntity( ground );
+
+	const GmPlayerView view = GM_TakePlayerView();
+	if ( view.fixangle == 2 )
+	{
+		if ( player->pl.fixangle == FIXANGLE_ABSOLUTE )
+			player->pl.v_angle.y += view.angles[1];
+		else
+		{
+			if ( player->pl.fixangle == FIXANGLE_NONE )
+				player->pl.anglechange.Init();
+			player->pl.fixangle = FIXANGLE_RELATIVE;
+			player->pl.anglechange.y += view.angles[1];
+		}
+	}
+	else if ( view.fixangle )
+		player->SnapEyeAngles( QAngle( view.angles[0], view.angles[1], view.angles[2] ) );
+
+	if ( view.viewentity != s_viewEntity )
+	{
+		const int old = s_viewEntity;
+		s_viewEntity = view.viewentity;
+		GmEntityInfo info;
+		CGmProxy *proxy = GM_GetEntityInfo( s_viewEntity, info ) ? Proxy( s_viewEntity ) : NULL;
+		if ( proxy )
+			proxy->Update( info, true );
+		player->SetViewEntity( proxy );				// NULL: his own eyes
+		if ( old > 1 && old < MAX_PROXIES && s_proxies[old] && GM_GetEntityInfo( old, info ) )
+			s_proxies[old]->Update( info, false );
+	}
+}
+
+bool GM_RunPlayerCommand( CBasePlayer *player, CUserCmd *cmd )
+{
+	if ( !GM_LevelRunning() )
+		return false;
+	if ( s_changing || engine->IsPaused() || player != Player() )
+		return true;
+	if ( !GM_PlayerJoined() )
+		CGunmanPlayer::Join( player );
+	CGunmanPlayer::Command( player, cmd );
+	return true;
+}
+
+bool GM_ClientCommand( const CCommand &args )
+{
+	if ( !GM_PlayerJoined() )
+		return false;
+	GM_PlayerConsole( args.GetCommandString() );
+	return true;
+}
+
+bool GM_KillPlayer()
+{
+	if ( !GM_PlayerJoined() )
+		return false;
+	GM_PlayerKill();
+	return true;
+}
+
+//-----------------------------------------------------------------------------
+// Levels and frames
+//-----------------------------------------------------------------------------
+class CGunmanHost : public CAutoGameSystemPerFrame, public ISaveRestoreBlockHandler
+{
+public:
+	CGunmanHost() : CAutoGameSystemPerFrame( "GunmanHost" ) {}
+
+	virtual bool Init()
+	{
+		g_pGameSaveRestoreBlockSet->AddBlockHandler( this );
+		return true;
+	}
+	virtual void Shutdown()
+	{
+		GM_LevelEnd();
+		g_pGameSaveRestoreBlockSet->RemoveBlockHandler( this );
+	}
+	virtual void LevelInitPostEntity();
+	virtual void LevelShutdownPreEntity();
+	virtual void FrameUpdatePostEntityThink();
+
+	// Saved games: one block with everything the original writes into its own
+	virtual const char *GetBlockName() { return "Gunman"; }
+	virtual void PreSave( CSaveRestoreData * ) {}
+	virtual void Save( ISave *save );
+	virtual void WriteSaveHeaders( ISave * ) {}
+	virtual void PostSave() {}
+	virtual void PreRestore() { s_loaded.Purge(); }
+	virtual void ReadRestoreHeaders( IRestore * ) {}
+	virtual void Restore( IRestore *restore, bool );
+	virtual void PostRestore() {}
+
+private:
+	bool StartEngine();
+	void SyncCvars();
+};
+static CGunmanHost s_gunmanHost;
+
+bool CGunmanHost::StartEngine()
+{
+	if ( GM_EngineReady() )
+		return true;
+	engine->GetGameDir( s_gamedir, sizeof( s_gamedir ) );
+	CSysModule *module = Sys_LoadModule( CUtlString( UTIL_VarArgs( "%s\\bin\\gunman_logic.dll", s_gamedir ) ) );
+	if ( !module )
+	{
+		Warning( "Gunman: cannot load %s\\bin\\gunman_logic.dll\n", s_gamedir );
+		return false;
+	}
+	LoadSentenceNames();
+	if ( GM_EngineInit( &s_host, module ) )
+		return true;
+	Warning( "Gunman: the game DLL did not start\n" );
+	return false;
+}
+
+void CGunmanHost::SyncCvars()						// what the player can set in Source's menus and console
+{
+	static ConVarRef cheats( "sv_cheats" ), dev( "developer" );
+	if ( Q_atoi( GM_EngineCvar( "sv_cheats" ) ) != cheats.GetInt() )
+		GM_SetEngineCvar( "sv_cheats", cheats.GetString() );
+	if ( Q_atoi( GM_EngineCvar( "developer" ) ) != dev.GetInt() )
+		GM_SetEngineCvar( "developer", dev.GetString() );
+}
+
+void CGunmanHost::LevelInitPostEntity()
+{
+	char map[64], path[MAX_PATH];
+	int size = 0, mapSize = 0;
+	Q_strncpy( map, STRING( gpGlobals->mapname ), sizeof( map ) );
+	Q_snprintf( path, sizeof( path ), "maps/%s.bsp", map );
+
+	GmStart how = GM_START_NEW;
+	if ( gpGlobals->eLoadType == MapLoad_LoadGame && s_loaded.Count() )
+		how = GM_START_LOAD;
+	else if ( s_changeTo[0] && !Q_stricmp( s_changeTo, map ) )
+	{
+		how = GM_START_CHANGE;
+		Q_strncpy( map, s_changeTo, sizeof( map ) );	// spelled as the game spells it
+	}
+	s_changeTo[0] = 0;
+	s_changing = s_listening = false;
+	s_viewEntity = 1;
+	s_waiting.Purge();
+	s_waitingNames.Purge();
+	for ( int i = 0; i < MAX_PROXIES; i++ )
+		s_proxies[i] = NULL;
+
+	char *file = ReadWhole( path, "GAME", &size );
+	const void *original = file ? GM_FindMap( file, size, mapSize ) : NULL;
+	if ( !original )
+		Warning( "%s has no Gunman data: running HL2's game code\n", path );
+	else if ( StartEngine() )
+	{
+		static ConVarRef skill( "skill" );
+		SyncCvars();
+		GM_SetEngineCvar( "skill", skill.GetString() );		// both engines keep it in their saved games
+		if ( how == GM_START_LOAD && !GM_LoadGame( s_loaded.Base(), s_loaded.Count() ) )
+		{
+			Warning( "Gunman: the saved game is damaged, starting the map again\n" );
+			how = GM_START_NEW;
+		}
+		if ( !GM_LevelStart( map, original, mapSize, how ) )
+			Warning( "Gunman: %s did not start\n", map );
+	}
+	delete[] file;
+	s_loaded.Purge();
+}
+
+void CGunmanHost::LevelShutdownPreEntity()
+{
+	s_listening = false;
+	GM_LevelEnd();
+}
+
+void CGunmanHost::FrameUpdatePostEntityThink()
+{
+	CBasePlayer *player = Player();
+	// The original doesn't run a level before the player is in it.
+	if ( !player || !GM_PlayerJoined() || s_changing || engine->IsPaused() )
+		return;
+	SyncCvars();
+	GM_Frame( TICK_INTERVAL );
+
+	const int count = MIN( GM_EntityCount(), MAX_PROXIES );
+	for ( int i = 2; i < count; i++ )
+	{
+		GmEntityInfo info;
+		if ( GM_GetEntityInfo( i, info ) && ( s_proxies[i] || CGmProxy::IsVisible( info ) ) && Proxy( i ) )
+			s_proxies[i]->Update( info, i == s_viewEntity );
+	}
+	CGunmanPlayer::Show( player );
+
+	const char *map, *landmark;
+	if ( !GM_ChangePending( &map, &landmark ) )
+		return;
+	if ( !engine->IsMapValid( map ) )
+	{
+		Warning( "Gunman: level change to %s, but there is no such map\n", map );
+		GM_CancelChange();
+		return;
+	}
+	Q_strncpy( s_changeTo, map, sizeof( s_changeTo ) );
+	s_changing = true;
+	GM_StoreLevel();
+	engine->ChangeLevel( s_changeTo, NULL );
+}
+
+void CGunmanHost::Save( ISave *save )
+{
+	std::vector<char> data;
+	if ( GM_PlayerJoined() )
+		GM_SaveGame( data );
+	int size = (int)data.size(), packed = 0;
+	CUtlVector<char> buffer;
+	if ( size )
+	{
+		size_t length = 0;
+		buffer.SetCount( snappy::MaxCompressedLength( size ) );
+		snappy::RawCompress( &data[0], size, buffer.Base(), &length );
+		packed = (int)length;
+	}
+	save->WriteInt( &size );
+	save->WriteInt( &packed );
+	if ( packed )
+		save->WriteData( buffer.Base(), packed );
+	DevMsg( "Gunman: saved %d bytes in %d\n", size, packed );
+}
+
+void CGunmanHost::Restore( IRestore *restore, bool )
+{
+	const int size = restore->ReadInt();
+	const int packed = restore->ReadInt();
+	s_loaded.Purge();
+	if ( size <= 0 || packed <= 0 || size > 64 * 1024 * 1024 || packed > size * 2 )
+		return;
+	CUtlVector<char> data;
+	data.SetCount( packed );
+	restore->ReadData( data.Base(), packed, packed );
+	size_t length = 0;
+	if ( !snappy::GetUncompressedLength( data.Base(), packed, &length ) || (int)length != size )
+	{
+		Warning( "Gunman: the saved game is damaged\n" );
+		return;
+	}
+	s_loaded.SetCount( size );
+	if ( !snappy::RawUncompress( data.Base(), packed, s_loaded.Base() ) )
+	{
+		Warning( "Gunman: cannot unpack the saved game\n" );
+		s_loaded.Purge();
+	}
+}
+
+//-----------------------------------------------------------------------------
+// For testing
+//-----------------------------------------------------------------------------
+CON_COMMAND_F( gunman, "Give the original game code a console command, for example: gunman give weapon_shotgun", FCVAR_CHEAT )
+{
+	if ( GM_PlayerJoined() )
+		GM_PlayerConsole( args.ArgS() );
+}
+
+CON_COMMAND_F( gunman_ents, "List the entities of the original game code: gunman_ents [part of a class or target name]", FCVAR_CHEAT )
+{
+	for ( int i = 0; i < GM_EntityCount(); i++ )
+	{
+		GmEntityInfo info;
+		char line[256];
+		if ( !GM_GetEntityInfo( i, info ) )
+			continue;
+		GM_DescribeEntity( i, line, sizeof( line ) );
+		if ( args.ArgC() < 2 || Q_stristr( line, args[1] ) )
+			Msg( "%4d %s at %.0f %.0f %.0f\n", i, line, info.origin[0], info.origin[1], info.origin[2] );
+	}
+}

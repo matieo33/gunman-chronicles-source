@@ -1,7 +1,7 @@
 // Plays a movement test file through the player movement in the retail client.dll, on the original map.
 //   reference <game folder with vgui.dll> <original map> <test file> <output file> [rebuilt]
-// "rebuilt" uses pm_shared.c as we compile it instead of the retail machine code. The output has the format of the
-// game's gm_movetest command, so the two can be compared line by line (compare.py).
+// "rebuilt" uses pm_shared.c as we compile it instead of the retail machine code. The output has the format of
+// "runner ... play" (tools/logic/runner), so the two can be compared line by line (compare.py).
 #include <windows.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -10,6 +10,9 @@
 #include <vector>
 #include "gm_hull.h"
 #include "gm_pmhost.h"
+
+extern "C" void PM_Init( struct playermove_s * );			// pm_shared.c as we compile it
+extern "C" void PM_Move( struct playermove_s *, int server );
 
 static std::string s_game;
 
@@ -27,7 +30,7 @@ static char *Read( const char *path, int *length )
 	return data;
 }
 static void HostSound( int, const char *, float, float, int ) {}
-static const char *HostTexture( const float *, const float * ) { return NULL; }
+static const char *HostTexture( int, const float *, const float * ) { return NULL; }
 static int HostRandom( int low, int ) { return low; }
 static char *HostLoad( const char *path, int *length ) { return Read( ( s_game + "\\rewolf\\" + path ).c_str(), length ); }
 static void HostFree( char *data ) { delete[] data; }
@@ -62,27 +65,21 @@ int main( int argc, char **argv )
 		GM_SetMovementCode( init, run );
 	}
 
+	else
+		GM_SetMovementCode( PM_Init, PM_Move );
+
 	int size, i;
 	char *bsp = Read( argv[2], &size );
 	if ( !bsp || *(int *)bsp != 30 )
 		return puts( "not a GoldSrc map" ), 2;
-	const int *lumps = (int *)( bsp + 4 );
-	static const int wanted[5] = { 1, 5, 9, 10, 14 };
-	std::vector<char> trees( 40 );
-	for ( i = 0; i < 5; i++ )
-	{
-		int entry[2] = { (int)trees.size(), lumps[wanted[i] * 2 + 1] };
-		trees.insert( trees.end(), bsp + lumps[wanted[i] * 2], bsp + lumps[wanted[i] * 2] + entry[1] );
-		memcpy( &trees[i * 8], entry, 8 );
-	}
 	CGmCollision map;
-	if ( !map.Load( &trees[0], (int)trees.size() ) )
+	if ( !map.Load( bsp, size ) )
 		return puts( "bad collision data" ), 2;
 
-	// The same entities as the converted map has so far
+	// Only what does not move; the runner removes the rest too
 	std::vector<GmEntity> ents( 1 ), ladders;
 	memset( &ents[0], 0, sizeof( GmEntity ) );
-	std::string text( bsp + lumps[0], lumps[1] );
+	std::string text( bsp + ( (int *)bsp )[1], ( (int *)bsp )[2] );
 	for ( size_t at = 0; ( at = text.find( '{', at ) ) != std::string::npos; at++ )
 	{
 		std::string e = text.substr( at, text.find( '}', at ) - at ), name = Value( e, "classname" ), model = Value( e, "model" );

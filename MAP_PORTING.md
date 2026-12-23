@@ -33,9 +33,12 @@ invisible clip brushes, which route B loses or re-creates. The converter is our 
 
 ### How the converter works
 
-- **Copied:** vertices, edges, faces, visibility, lightmaps and entity text.
-- **Player collision:** the original collision trees are stored in the map unchanged (game lump `GMHL`), and our movement
-  code traces them with GoldSrc's algorithm. This covers clip brushes and all hull sizes.
+- **Copied:** vertices, edges, faces, visibility and lightmaps.
+- **Entities and collision:** the original map, without its texture pictures, is stored in the converted one (game lump `GMHL`).
+  The original game code reads its entities, collision trees and visibility from there. Source's own entity list only holds
+  the world and the player start.
+- **Materials:** one per texture and way of drawing: lit, blended, added, plain colour, or unlit liquid. `+` textures are
+  animated and switched, `scroll` textures move with their conveyor, as in the original renderer.
 - **Solid brushes** are built from the visible tree, for what Source traces itself: shots, sight and physics.
 - **Light:** `min(1023, light * 264 * 338 / 16384) / 1023`, read from the retail `hw.dll` at default settings. Textures
   are unmodified: in the original, `texgamma` makes no measurable difference (OpenGL, windowed).
@@ -48,11 +51,12 @@ invisible clip brushes, which route B loses or re-creates. The converter is our 
 | Original behaviour | State |
 |---|---|
 | The sky is drawn as a box of `MaxRange * 0.577` units (2,596 in `city1a`) and hides everything farther away | Open: Source shows the distant geometry. Needs client code |
-| Trams face backwards along their track | Open: the prototype holds the starting angle, so the tram does not turn. Needs our own `func_tracktrain` |
+| Trams face backwards along their track | Done: the original code moves them |
 | `rendercolor` on brushes is ignored except in render mode 1 | Done in the converter |
-| Brushes in other render modes with no `renderamt` | Unknown: Source shows them, the original has not been checked |
-| Black view at the start of `rust1`, `west1` and `end2` | Not investigated |
-| Models, sprites, sounds, doors, triggers | Not converted; most entities are left out for now |
+| Brushes in other render modes with no `renderamt` | Invisible, as in `hw.dll` |
+| Liquid surfaces wave | Open: drawn flat |
+| Black view at the start of `rust1`, `west1` and `end2` | The game moves the player elsewhere; `rust1` now starts inside the right place, the others have not been looked at again |
+| Models, sprites, decals | Not shown yet |
 
 **All 72 retail maps** convert. In each, the collision trees are identical to the original and 1,000 of 1,000 sampled
 points agree. The most brushes in one map is 2,470 (`rust4a`), against a limit of 8,192. This is a check of the files:
@@ -61,9 +65,7 @@ ten of the 72 have been loaded in the game, and only `city1a` has been compared 
 **Known problems**
 
 - *Light styles:* switchable and flickering lights use up to four lightmaps per face; Source supports the same number.
-- *Water:* `func_water` moves (51 uses) and the liquids behave differently in Source.
-- *Render modes:* thousands of entities use additive, texture or alpha-test modes; map each to a material variant.
-- *Ladders:* `func_ladder` (161 uses) works through the original movement code.
+- *Water:* `func_water` moves (51 uses) and works through the original code, but Source does not tint the view under water.
 
 ## Textures
 
@@ -79,7 +81,7 @@ automatic check after conversion. Chrome, additive and flat-shaded textures need
 
 ## Sounds and sprites
 
-- WAVs should load as they are; keep the sample rates. Check the 321 with cue points for correct looping.
+- WAVs are copied as they are. The 321 with cue points have not been checked for correct looping.
 - Sprites become animated VTFs. Facing modes (parallel: 259, oriented or other: 3) need separate handling.
 - `sentences.txt` drives much of the dialogue. Keep the names and grouping.
 

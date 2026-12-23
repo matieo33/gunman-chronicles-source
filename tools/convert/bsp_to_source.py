@@ -5,8 +5,8 @@
 Nothing is recompiled: faces, texture alignment, lightmaps and visibility are carried over as they are.
 Collision is kept in two forms:
   SOLID brushes   one per solid region of the visible tree, with bevels, for Source's own traces (shots, sight, physics)
-  GMHL game lump  the original collision trees, unchanged. The game code traces players through them, so clip brushes
-                  and all three GoldSrc hull sizes are exact. See src/game/shared/gunman/gm_hull.h.
+  GMHL game lump  the original map file without its light and texture pixels. The original game code runs on this: it
+                  reads the entities from it and traces through its collision trees. See src/game/server/gunman.
 """
 import math
 import struct
@@ -31,9 +31,11 @@ LIMITS = {"brushes": 8192, "sides": 65536, "planes": 65536, "leafbrushes": 65536
 # Source multiplies in linear light, so the result is converted with display gamma 2.2.
 DISPLAY_GAMMA = 2.2
 GOLDSRC_LIGHT = [min(1023, i * 264 * 338 >> 14) / 1023 for i in range(256)]
-# Entity classes that Source's stock server can show for now; game entities come with the game code.
-KEEP = {"worldspawn", "info_player_start", "info_landmark", "light", "light_spot", "light_environment",
-        "func_wall", "func_illusionary", "func_tracktrain", "path_track", "func_ladder"}
+# How the original engine draws a brush entity depends on its render mode (hw.dll, 10031B30 and 10030900). Only modes 0
+# and 4 use the lightmap; the others show the plain texture, blended. Source takes this from the material, so a texture
+# gets one material per way it is used. Liquids never have light.
+LIT, BLEND, ADD, COLOR = "", "@blend", "@add", "@color"
+MODES = {"0": LIT, "1": COLOR, "2": BLEND, "3": BLEND, "4": LIT, "5": ADD}
 
 
 def rgbexp(r, g, b):
@@ -82,53 +84,84 @@ class Converter:
 
     # --- materials ----------------------------------------------------------------------------------
     def materials(self):
+        """One material for every pair of (texture, way of drawing) that a face uses."""
         src = self.src
         wads = goldsrc.Wads(goldsrc.find(self.game, w) for w in self.wad_names())
-        names = [t[0].lower() if t else None for t in src.textures]
-        self.texdata, self.texnames, self.tex_kind = [], [], []
-        used = {ti[8] for ti in src.texinfo}
-        for i, name in enumerate(names):
-            if name is None or i not in used:
-                self.tex_kind.append((None, 64, 64))
-                continue
-            embedded = src.textures[i][3]
-            load = lambda n: embedded if n == name and embedded else wads.get(n)
-            chain = [name]
-            if name[0] == "+" and name[1].isdigit():
-                chain = [n for n in (f"+{d}{name[2:]}" for d in range(10)) if n in wads.entries]
-            kind = "sky" if name == "sky" else "tool" if name in ("origin", "clip", "trigger", "aaatrigger", "null") else "world"
-            w, h = src.textures[i][1:3]
-            masked = name[0] == "{"
-            file = "gunman/" + name.replace("{", "mask_").replace("!", "liquid_").replace("+", "anim_").replace("~", "glow_")
-            frames = []
-            for n in chain:
-                fw, fh, idx, pal = load(n)
-                if (fw, fh) != (w, h):
-                    raise ValueError(f"{n}: animation frames differ in size")
-                pal = pal.ljust(768, b"\0")
-                colors = [pal[3 * k:3 * k + 3] for k in range(256)]
-                if masked:
-                    colors = [c + b"\xff" for c in colors]
-                    colors[255] = b"\0\0\0\0"
-                frames.append(b"".join(colors[v] for v in idx))
-            ch = 4 if masked else 3
-            nw, nh = vtf.next_pow2(w), vtf.next_pow2(h)
-            frames = [vtf.resize(w, h, f, ch, nw, nh) for f in frames]
-            refl = vtf.write(self.out / "materials" / (file + ".vtf"), nw, nh, frames, alpha=masked)
-            body = f'"LightmappedGeneric"\n{{\n\t"$basetexture" "{file}"\n'
-            if masked:
-                body += '\t"$alphatest" "1"\n\t"$alphatestreference" "0.5"\n'
-            if len(frames) > 1:
-                body += ('\t"Proxies"\n\t{\n\t\t"AnimatedTexture"\n\t\t{\n\t\t\t"animatedtexturevar" "$basetexture"\n'
-                         '\t\t\t"animatedtextureframenumvar" "$frame"\n\t\t\t"animatedtextureframerate" "10"\n\t\t}\n\t}\n')
-            (self.out / "materials" / (file + ".vmt")).write_text(body + "}\n")
-            if kind == "sky":
-                file = "tools/toolsskybox"
-            self.tex_kind.append((kind, w, h))
-            self.tex_kind[-1] += (len(self.texdata),)
-            self.texnames.append(file)
-            self.texdata.append(struct.pack("<3f5i", *refl, len(self.texdata), nw, nh, nw, nh))
+        self.texdata, self.texnames, self.tex_kind, self.tex_ids = [], [], [], {}
+        mode = {}
+        for ent in src.entities:
+            keys = dict(ent)
+            if keys.get("model", "").startswith("*"):
+                mode[int(keys["model"][1:])] = MODES[keys.get("rendermode", "0")]
+        for i, t in enumerate(src.textures):
+            name = t[0].lower() if t else None
+            self.tex_kind.append((None if name is None else "sky" if name == "sky" else
+                                  "tool" if name in ("origin", "clip", "trigger", "aaatrigger", "null") else "world",
+                                  *(t[1:3] if t else (64, 64))))
+        self.face_way = [LIT] * len(src.faces)
+        for m, model in enumerate(src.models):
+            for f in range(model[14], model[14] + model[15]):
+                texture = src.texinfo[src.faces[f][4]][8]
+                if self.tex_kind[texture][0] == "world":
+                    way = mode.get(m, LIT)
+                    self.face_way[f] = BLEND if way == LIT and src.textures[texture][0][0] == "!" else way
+        used = {(ti[8], LIT) for ti in src.texinfo} | {(src.texinfo[f[4]][8], w) for f, w in zip(src.faces, self.face_way)}
+        images = {}
+        for i, way in sorted(used):
+            if self.tex_kind[i][0] is not None:
+                if i not in images:
+                    images[i] = self.image(i, wads)
+                self.material(i, way, *images[i])
         self.stats["materials"] = len(self.texdata)
+
+    def image(self, i, wads):
+        """Write the texture with all its frames; returns (file, reflectivity, normal frames, alternate frames)."""
+        name, w, h, embedded = self.src.textures[i]
+        name = name.lower()
+        load = lambda n: embedded if n == name and embedded else wads.get(n)
+        chain, other = [name], []
+        if name[0] == "+":                         # +0..+9 and +a..+j: an entity shows the other row while its frame is not 0
+            rows = [[n for n in (f"+{c}{name[2:]}" for c in row) if n in wads.entries] for row in ("0123456789", "abcdefghij")]
+            chain, other = rows if name[1].isdigit() else rows[::-1]
+        masked = name[0] == "{"
+        file = "gunman/" + name.replace("{", "mask_").replace("!", "liquid_").replace("+", "anim_").replace("~", "glow_")
+        frames = []
+        for n in chain + other:
+            fw, fh, idx, pal = load(n)
+            if (fw, fh) != (w, h):
+                raise ValueError(f"{n}: animation frames differ in size")
+            pal = pal.ljust(768, b"\0")
+            colors = [pal[3 * k:3 * k + 3] for k in range(256)]
+            if masked:
+                colors = [c + b"\xff" for c in colors]
+                colors[255] = b"\0\0\0\0"
+            frames.append(b"".join(colors[v] for v in idx))
+        nw, nh = vtf.next_pow2(w), vtf.next_pow2(h)
+        frames = [vtf.resize(w, h, f, 4 if masked else 3, nw, nh) for f in frames]
+        refl = vtf.write(self.out / "materials" / (file + ".vtf"), nw, nh, frames, alpha=masked)
+        return file, refl, len(chain), len(other)
+
+    def material(self, i, way, file, refl, frames, other):
+        kind, w, h = self.tex_kind[i]
+        base, file = file, file + way
+        lines = [f'"$basetexture" "{"vgui/white" if way == COLOR else base}"']
+        if base.startswith("gunman/mask_") and way != COLOR:
+            lines += ['"$alphatest" "1"', '"$alphatestreference" "0.5"']
+        if way == ADD:
+            lines.append('"$additive" "1"')
+        proxies = []
+        if frames + other > 1 and way != COLOR:
+            proxies.append(f'"GunmanFrames" {{ "frames" "{frames}" "other" "{other}" }}')
+        if base.startswith("gunman/scroll"):
+            proxies.append(f'"GunmanScroll" {{ "width" "{w}" }}')
+        if proxies:
+            lines += ['"Proxies"', "{", *("\t" + p for p in proxies), "}"]
+        shader = "UnlitGeneric" if way else "LightmappedGeneric"
+        (self.out / "materials" / (file + ".vmt")).write_text(f'"{shader}"\n{{\n' + "".join(f"\t{l}\n" for l in lines) + "}\n")
+        self.tex_ids[i, way] = len(self.texdata)
+        self.texnames.append("tools/toolsskybox" if kind == "sky" else file)
+        nw, nh = vtf.next_pow2(w), vtf.next_pow2(h)
+        self.texdata.append(struct.pack("<3f5i", *refl, len(self.texdata), nw, nh, nw, nh))
 
     def wad_names(self):
         wad = dict(self.src.entities[0]).get("wad", "")
@@ -150,17 +183,19 @@ class Converter:
     # --- faces and light ----------------------------------------------------------------------------
     def surfaces(self):
         src = self.src
-        self.texinfo = []
-        for ti in src.texinfo:
-            kind = self.tex_kind[ti[8]]
-            if kind[0] is None:
+        self.texinfo, ids = [], {}
+        for t, way in sorted({(f[4], w) for f, w in zip(src.faces, self.face_way)}):
+            ti = src.texinfo[t]
+            kind, w, h = self.tex_kind[ti[8]]
+            if kind is None:
                 raise ValueError("texinfo without a texture")
-            flags = {"sky": SURF_SKY | SURF_SKY2D | SURF_NOLIGHT, "tool": SURF_NODRAW | SURF_NOLIGHT}.get(kind[0], 0)
+            flags = {"sky": SURF_SKY | SURF_SKY2D | SURF_NOLIGHT, "tool": SURF_NODRAW | SURF_NOLIGHT}.get(kind, SURF_NOLIGHT if way else 0)
             light = [v / 16 for v in ti[:8]]
             # The engine divides by the size of the resized image, so the coordinates grow with it.
-            sx, sy = (vtf.next_pow2(n) / n for n in kind[1:3])
+            sx, sy = vtf.next_pow2(w) / w, vtf.next_pow2(h) / h
             tex = [v * sx for v in ti[:4]] + [v * sy for v in ti[4:8]]
-            self.texinfo.append(struct.pack("<16f2i", *tex, *light, flags, kind[3]))
+            ids[t, way] = len(self.texinfo)
+            self.texinfo.append(struct.pack("<16f2i", *tex, *light, flags, self.tex_ids[ti[8], way]))
         self.clip_texinfo = len(self.texinfo)
         self.texdata.append(struct.pack("<3f5i", 0, 0, 0, len(self.texnames), 64, 64, 64, 64))
         self.texnames.append("tools/toolsplayerclip")
@@ -168,7 +203,7 @@ class Converter:
 
         self.lighting, self.faces, self.face_geo = bytearray(), [], []
         used_light = 0
-        for f in src.faces:
+        for f, way in zip(src.faces, self.face_way):
             pts = src.face_points(f)
             n = src.planes[f[0]]
             n, d = (n[:3], n[3]) if not f[1] else (tuple(-v for v in n[:3]), -n[3])
@@ -177,6 +212,8 @@ class Converter:
             s0, t0, w, h = src.face_luxels(f)
             if kind != "world":
                 styles, out_ofs, lux = [255] * 4, -1, (0, 0, 0, 0)
+            elif way:
+                styles, out_ofs, lux = [255] * 4, -1, (s0, t0, w - 1, h - 1)
             else:
                 lux = (s0, t0, w - 1, h - 1)
                 if max(w, h) > 32:
@@ -203,10 +240,10 @@ class Converter:
                 b = tuple(pts[i + 1][k] - pts[0][k] for k in range(3))
                 area = [x + y for x, y in zip(area, convex.cross(a, b))]
             pid = self.plane(n, d)
-            self.faces.append(struct.pack("<HBBihhhh4Bif2i2iiHHI", pid, pid & 1, 1, f[2], f[3], f[4], -1, -1,
+            self.faces.append(struct.pack("<HBBihhhh4Bif2i2iiHHI", pid, pid & 1, 1, f[2], f[3], ids[f[4], way], -1, -1,
                                           *styles, out_ofs, convex.dot(area, area) ** 0.5 / 2,
                                           lux[0], lux[1], lux[2], lux[3], -1, 0, 0, 0))
-            self.face_geo.append((n, d, pts, f[4]))
+            self.face_geo.append((n, d, pts, ids[f[4], way]))
         self.stats["light bytes used"] = f"{used_light} of {len(src.lighting)}"
         self.faces_on = {}
         for i, (n, d, _, _) in enumerate(self.face_geo):
@@ -426,39 +463,13 @@ class Converter:
 
     # --- entities -----------------------------------------------------------------------------------
     def entities(self):
-        out, dropped = [], {}
-        for ent in self.src.entities:
-            keys = dict(ent)
-            cls = keys.get("classname")
-            if cls not in KEEP:
-                dropped[cls] = dropped.get(cls, 0) + 1
-                continue
-            if cls == "func_tracktrain":           # Source splits "speed" into the current and the driving speed
-                keys["startspeed"] = keys.get("speed", "100")
-                keys["speed"] = "0"
-                # GoldSrc trams run backwards ("the train actually points west"), Source's don't. Until the game code
-                # has its own, hold the angle: right on the first stretch, but the tram won't turn with the track.
-                keys["spawnflags"] = str(int(keys.get("spawnflags", "0")) | 16)
-            keys.pop("wad", None)
-            # GoldSrc uses a brush's colour only in render mode 1 (its conveyors even store their speed there).
-            if keys.get("model", "").startswith("*") and keys.get("rendermode", "0") != "1":
-                keys.pop("rendercolor", None)
-            # Until the game code exists: HL2's client crashes on the title, and nothing would end the darkness.
-            keys.pop("gametitle", None)
-            keys.pop("startdark", None)
-            out.append("{\n" + "".join(f'"{k}" "{v}"\n' for k, v in keys.items()) + "}\n")
-        self.stats["entities kept"] = len(out)
-        self.stats["entities left out"] = dropped
-        return ("".join(out)).encode("latin-1") + b"\0"
-
-    def hulls(self):
-        """The original planes, nodes, clipnodes, leaves and models behind a table of (offset, size)."""
-        head, body = b"", b""
-        for lump in (1, 5, 9, 10, 14):
-            raw = self.src.lump(lump)
-            head += struct.pack("<ii", 40 + len(body), len(raw))
-            body += raw + bytes(-len(raw) % 4)
-        return head + body
+        """What Source itself needs. All entities of the game stay in the original text inside the GMHL lump."""
+        world = dict(self.src.entities[0])
+        start = next(e for e in map(dict, self.src.entities) if e.get("classname") == "info_player_start")
+        keep = [{"classname": "worldspawn", **{k: world[k] for k in ("skyname", "message") if world.get(k)}},
+                {"classname": "info_player_start", "origin": start["origin"]}]
+        self.stats["entities of the game"] = len(self.src.entities)
+        return "".join("{\n" + "".join(f'"{k}" "{v}"\n' for k, v in e.items()) + "}\n" for e in keep).encode("latin-1") + b"\0"
 
     # --- output -------------------------------------------------------------------------------------
     def convert(self):
@@ -491,7 +502,7 @@ class Converter:
             15: (DUMMY_LIGHT, 0),
             16: (join(struct.pack("<H", m) for m in src.marksurfaces), 0),
             17: (join(struct.pack("<H", b) for b in self.leafbrushes), 0), 18: (join(self.brushes), 0), 19: (join(self.sides), 0),
-            20: (struct.pack("<4i", 0, 0, 0, 1), 0), 21: (bytes(12), 0), 35: (bytes(20) + self.hulls(), 0), 29: (self.physics(), 0), 30: (join(normals), 0), 31: (join(indices), 0),
+            20: (struct.pack("<4i", 0, 0, 0, 1), 0), 21: (bytes(12), 0), 35: (bytes(20) + goldsrc.without_pixels(self.src), 0), 29: (self.physics(), 0), 30: (join(normals), 0), 31: (join(indices), 0),
             43: (names, 0), 44: (join(table), 0), 46: (b"\xff\xff" * len(self.leafs), 0),
             52: (amb_index, 0), 56: (amb, 1), 59: (bytes(4), 0),
         }

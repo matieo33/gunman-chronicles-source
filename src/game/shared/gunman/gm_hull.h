@@ -36,11 +36,13 @@ struct GmTrace
 class CGmCollision
 {
 public:
-	CGmCollision() : m_data( 0 ), m_hull0( 0 ), m_modelCount( 0 ) {}
+	CGmCollision() : m_data( 0 ), m_size( 0 ), m_hull0( 0 ), m_modelCount( 0 ) {}
 	~CGmCollision() { Clear(); }
 
 	void Clear();
-	bool Load( const void *lump, int size );	// copies what it needs; false when the data is damaged
+	// The original map file, or the part of it that the converter keeps. False when it is damaged.
+	bool Load( const void *bsp, int size );
+	const void *Lump( int number, int &size ) const;
 	bool IsLoaded() const { return m_modelCount > 0; }
 	int ModelCount() const { return m_modelCount; }
 
@@ -51,6 +53,7 @@ public:
 
 private:
 	char *m_data;
+	int m_size;
 	GmClipNode *m_hull0;
 	const GmPlane *m_planes;
 	const GmClipNode *m_clipnodes;
@@ -58,6 +61,9 @@ private:
 	const struct GmModel *m_models;
 	int m_modelCount;
 };
+
+// The original map inside a file: a converted map (the GMHL game lump), or an original map itself. Null if there is none.
+const void *GM_FindMap( const void *file, int size, int &mapSize );
 
 // A box as a hull, for entities without a brush model.
 struct GmBoxHull
@@ -70,7 +76,10 @@ struct GmBoxHull
 
 int GM_HullContents( const GmHull &hull, int node, const float p[3] );
 
-// Move a point through a hull. Fraction is 0 when the start is in solid.
+// Move a point through a hull, as the player movement does it: fraction is 0 when the start is in solid.
 void GM_TraceHull( const GmHull &hull, const float start[3], const float end[3], GmTrace &trace );
+// The same for everything else on the server. The engine has a second copy of the code for that: it steps back
+// further when it ends up inside a wall, and leaves the fraction alone when the start is in solid.
+void GM_TraceHullServer( const GmHull &hull, const float start[3], const float end[3], GmTrace &trace );
 
 #endif
