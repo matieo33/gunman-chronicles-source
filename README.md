@@ -1,0 +1,64 @@
+# Gunman Chronicles: Source Engine port
+
+A preservation project: the original *Gunman Chronicles* (Rewolf Software / Sierra, 2000), running on Valve's
+Source engine. It is not a remaster or a reimagining. The original game is the specification, its executable is the
+behavioural reference, and its quirks are kept.
+
+**Status: research and planning. There is no playable port yet.** See [PROGRESS.md](PROGRESS.md).
+
+## You need your own copy of the game
+
+No game files are in this repository. Anything derived from them (converted maps, models, textures, sounds) must also
+stay out of it. The tools read your own retail disc.
+
+## Local layout
+
+| Path | In Git | Content |
+|---|---|---|
+| `tools/` | yes | Our tools |
+| `docs/data/` | yes | Generated metadata: names, counts, hashes. No game content |
+| `original-retail/` | **no** | Clean unpack of the retail installer. **The reference for all conversion work** |
+| `gamedata/` | **no** | The supplied game folder. Not pristine: see [GAME_INVENTORY.md](GAME_INVENTORY.md) |
+| `sdk-decomps-gunman-chronicles/` | **no** | Game code reference: [FWGS/sdk-decomps](https://github.com/FWGS/sdk-decomps), branch `gunman-chronicles`, commit `44166ef` |
+
+## Setup
+
+Python 3.8 or newer, standard library only. From the repository root:
+
+```powershell
+git clone --branch gunman-chronicles https://github.com/FWGS/sdk-decomps.git sdk-decomps-gunman-chronicles
+```
+
+```powershell
+python -I tools/inventory/verify_retail.py "<disc>/rewolf/install.exe" docs/data/retail_manifest.csv --extract=original-retail
+```
+
+```powershell
+python -I tools/inventory/gunman_inventory.py original-retail/rewolf sdk-decomps-gunman-chronicles docs/data
+```
+
+The second command should report `3667 streams, 3639 files, 0 trailing bytes`.
+
+## Documents
+
+- [RESEARCH.md](RESEARCH.md): earlier projects, the recompilation, the code's provenance
+- [GAME_INVENTORY.md](GAME_INVENTORY.md): files, formats, how the supplied copy differs from retail
+- [ENTITY_REFERENCE.md](ENTITY_REFERENCE.md), [WEAPONS.md](WEAPONS.md), [AI_REFERENCE.md](AI_REFERENCE.md)
+- [MAP_PORTING.md](MAP_PORTING.md): maps and asset conversion
+- [SOURCE_COMPATIBILITY.md](SOURCE_COMPATIBILITY.md): branch decision, architecture, GoldSrc versus Source
+- [ROADMAP.md](ROADMAP.md), [TESTING.md](TESTING.md), [PROGRESS.md](PROGRESS.md)
+
+### Evidence labels
+
+| Label | Meaning |
+|---|---|
+| **Verified** | Checked here, against files or tool output |
+| **Code** | Read in the reconstructed game code |
+| **Reported** | Stated by a third party, not checked here |
+| **Hypothesis** | Our expectation, untested |
+| **Open** | Unknown |
+
+## Legal
+
+*Gunman Chronicles* belongs to its rights holders. This project is not affiliated with or endorsed by them or Valve.
+Source SDK code, once added, stays under Valve's non-commercial Source 1 SDK License.

@@ -1,0 +1,106 @@
+# Source compatibility
+
+## 1. Engine branch
+
+**Recommendation: Source SDK 2013, `singleplayer` branch, running on Source SDK Base 2013 Singleplayer.** Confirm it
+with the spike in [ROADMAP.md](ROADMAP.md) (M1) before building on it.
+
+| | SDK 2013 `singleplayer` | SDK 2013 `master` (TF2 based) | Source 2006/2007, Alien Swarm, CS:GO |
+|---|---|---|---|
+| Single-player game projects | **Verified:** ships `mod_hl2` and `mod_episodic` | **Verified:** ships only `mod_tf` and `mod_hl2mp`; HL2 code is present | Not examined in detail |
+| Saves, level transitions | What HL2 and the episodes are built on | **Open:** Mapbase's maintainer describes the TF2 SDK as lacking direct single-player support | |
+| Stability | Frozen; game code last synced in 2015 | Changes with TF2, last on 2026-12-15 | Obsolete, or no full single-player base |
+| Architecture | 32-bit | 64-bit | |
+| Compiler | VS2013 by default | VS2022 (v143), Windows SDK, Python 3.13 | |
+| Map limits (`bspfile.h`) | 8,192 brushes, 12,288 texinfos | 32,768 of each | |
+
+A 67-map campaign with persistent level transitions makes save/restore the deciding requirement. A frozen engine is
+also an advantage for a preservation project.
+
+**Costs, stated plainly**
+
+- 32-bit, and old compiler defaults. [Mapbase](https://github.com/mapbase-source/source-sdk-2013) is built on this
+  branch and its build scripts handle VS2015 to VS2022. We can study those scripts, but should not adopt Mapbase itself:
+  it changes gameplay behaviour and adds features.
+- Players may have to select the SDK Base's `upcoming` Steam beta (reported in Valve's issue 844).
+- Smaller brush and texinfo limits, which direct map conversion may hit (section 4).
+
+**Way out:** keep game code independent of the branch. Mapbase's open pull request 558 builds SP and MP from one code
+base, so moving later is plausible if Valve updates single-player.
+
+Sources: [Valve SDK](https://github.com/ValveSoftware/source-sdk-2013),
+[issue 844](https://github.com/ValveSoftware/source-sdk-2013/issues/844),
+[Mapbase PR 558](https://github.com/mapbase-source/source-sdk-2013/pull/558).
+
+## 2. Architecture
+
+Port the original logic onto a thin GoldSrc compatibility layer. Do not re-express it with HL2's gameplay classes:
+HL2's AI, weapons and movement each bring their own behaviour, and removing it is harder than not inheriting it.
+
+```
+src/game/shared/gunman/    movement (from pm_shared), weapons, game rules
+src/game/server/gunman/
+    compat/                think timing, activator semantics, damage, traces, sound
+    ai/                    CBaseMonster schedules and tasks, node graph
+    monsters/ entities/ vehicles/
+src/game/client/gunman/    HUD, client events, customization menu, view
+```
+
+| System | Approach | Reason |
+|---|---|---|
+| Movement | Own `CGameMovement` class ported from `pm_shared.c` | HL2's differs in jumping, ducking and ladders |
+| Monsters | Port `CBaseMonster` over `CBaseCombatCharacter`, not `CAI_BaseNPC` | Schedules, conditions, node use and timing differ |
+| Physics | GoldSrc push, toss and bounce rules; no VPhysics for gameplay | The original has no rigid bodies |
+| Weapons | Own base class; keep HL2 weapon code out | The customization menu and `Customize()` are unique |
+| Triggers and logic | Reimplement `SUB_UseTargets`, `multi_manager`, masters, `killtarget` | Source I/O has different ordering and activators |
+| Tank | Port `vehicletank*.cpp`; not `CPropVehicleDriveable` | It is hand-written collision and slide code |
+
+## 3. Differences that must be handled
+
+| Area | Original | Source | Risk |
+|---|---|---|---|
+| Time step | Variable frames; `fps_max` 72 | Fixed ticks; SDK default `DEFAULT_TICK_INTERVAL` (0.015 s) | **High:** think timing, fire rates, tank |
+| Gravity and movement | See below | HL2 defaults differ | Medium, well specified |
+| Collision | Precomputed clipnode hulls | Swept boxes against brushes | **High:** snagging, slopes, tight gaps |
+| Hull origin | Player origin at the centre (−36 to 36, eyes at +28) | Origin at the feet | Medium: affects every offset |
+| Lighting | Lightmaps, overbright, texture gamma | Different gamma and lightmap encoding | **High** for appearance |
+| Rendering | Palette textures, additive sprites, no HDR | Shader-based | Medium |
+| Animation | Bone controllers, two-way blends, events by frame | Pose parameters, events by cycle | Medium |
+| Sound | Engine attenuation, `env_sound` room types, sentences | Soundscapes, DSP presets, sentences still exist | Medium |
+| Client events | `.sc` events handled in `client.dll` | Temp entities and effect dispatch | Medium |
+| Menus and launcher | Custom `gunman.exe` and VGUI1 | GameUI and VGUI2 | **High:** no source for the launcher |
+| Save/restore | `TYPEDESCRIPTION`, including wrong field types | Data descriptions | Medium |
+
+**Verified** engine defaults, read from cvar tables in retail `hw.dll`: `sv_gravity` 800, `sv_maxspeed` 320,
+`sv_accelerate` 10, `sv_airaccelerate` 10, `sv_wateraccelerate` 10, `sv_waterfriction` 1, `edgefriction` 2,
+`sv_stopspeed` 100, `sv_stepsize` 18, `sv_maxvelocity` 2000, `sv_bounce` 1, `sv_rollangle` 2.0, `sv_rollspeed` 200,
+`fps_max` 72. `sv_friction` was not recovered by the script. Configuration or code can override any of these at run time.
+
+**Code**, `pm_shared.c`: jump velocity is `sqrt(2 * 800 * 45)`, a constant that ignores the current gravity; ducking
+takes 0.4 s; the maximum safe fall speed is 580 and the fatal one 1024; the climb speed cap is 200.
+
+## 4. Capacity check
+
+Worst retail maps against Source limits.
+
+| Resource | Worst case | Limit (SP branch) | |
+|---|---|---|---|
+| Entities that are not lights, nodes, decals or the world | 643 (`city3a`) | 2,048 edicts, runtime spawns included | Fits |
+| Brush models | 191 (`rebar2l`) | 1,024 | Fits |
+| Faces | 9,924 (`rust4a`) | 65,536 | Fits before any subdivision |
+| World extent | ±4,064 units | ±16,384 | Fits |
+| Textures in one map | 171 (`rust4a`) | 2,048 | Fits |
+| Brushes, if rebuilt from solid leaves | **Open** | 8,192 | Measure in the prototype |
+| Texinfos | **Open** | 12,288 | Measure in the prototype |
+
+## 5. Quirks to keep
+
+The code marks 183 server and 36 client places of odd retail behaviour with `// sic` (FWGS's count). Examples:
+
+- `gamerules.cpp:169`: beak health is read from `sk_tube_h`, so the `sk_beak_h*` values in `Skill.cfg` do nothing.
+- `func_tank.cpp:1295`: a chained assignment sets the global game time to 1.0.
+- `hatchetfish.cpp:170`: a missing `break` plays the second sight sound right after the first.
+- `darttrap.cpp:315`: a random pick of 0 to 2 is tested against cases 1 to 3.
+
+Each needs a decision when ported: reproduce it exactly, or reproduce its *effect* where Source cannot survive the
+original operation (the global time write, for example). Record deviations in [TESTING.md](TESTING.md).

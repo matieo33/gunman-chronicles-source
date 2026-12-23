@@ -1,0 +1,52 @@
+# Original game data: copyrighted, never publish
+/gamedata/
+/original-retail/
+
+# Third-party code reference without a licence; fetch it from upstream (README)
+/sdk-decomps-gunman-chronicles/
+
+# Converted game content and builds
+/build/
+/converted/
+/game/
+
+# Safety net: original and converted game formats, wherever they end up
+*.[Bb][Ss][Pp]
+*.[Mm][Dd][Ll]
+*.[Ss][Pp][Rr]
+*.[Ww][Aa][Dd]
+*.[Ww][Aa][Vv]
+*.[Mm][Pp]3
+*.[Bb][Ii][Kk]
+*.[Aa][Vv][Ii]
+*.[Vv][Tt][Ff]
+*.[Vv][Tt][Xx]
+*.[Vv][Vv][Dd]
+*.[Pp][Hh][Yy]
+*.[Vv][Pp][Kk]
+*.[Ii][Ss][Oo]
+*.[Dd][Ll][Ll]
+*.[Ee][Xx][Ee]
+
+# Compiler and IDE output
+*.obj
+*.pdb
+*.ilk
+*.idb
+*.exp
+*.lib
+*.tlog
+*.log
+.vs/
+*.user
+*.suo
+*.sdf
+*.opensdf
+ipch/
+
+# Local
+__pycache__/
+*.pyc
+.claude/
+Thumbs.db
+desktop.ini

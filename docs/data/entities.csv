@@ -1,0 +1,360 @@
+classname,map_uses,maps,cpp_class,source,keys
+DelayedUse,0,0,CBaseDelay,dlls/subs.cpp:212,
+DmlHandGrenade,0,0,CDmlHandGrenade,dlls/dmlgrenade.cpp:125,
+aiscripted_sequence,24,8,CCineAI,dlls/scripted.cpp:138,angles classname delay killtarget m_bAbsoluteControl m_fMoveTo m_flRadius m_iszEntity m_iszPlay origin spawnflags target targetname
+ambient_generic,1436,72,CAmbientGeneric,dlls/sound.cpp:139,angles classname corpse_offset delay fadein fadeout health lfomodpitch m_fMoveTo m_flRadius m_flRepeat m_iFinishSchedule message origin pitch pitchstart preset shaker spawnflags spindown spinup targetname volstart
+ammo_beamgunclip,70,19,CBeamGunAmmo,dlls/beamgun.cpp:1954,angles classname origin
+ammo_buckshot,142,42,CShotgunAmmo,dlls/shotgun.cpp:485,angles classname origin
+ammo_chemical,41,15,CChemicalAmmo,dlls/spchemicalgun.cpp:638,angles classname origin
+ammo_dmlclip,27,18,CDmlAmmo,dlls/dml.cpp:1248,angles classname origin
+ammo_dmlsingle,55,23,CDmlSingleAmmo,dlls/dml.cpp:1218,angles classname origin
+ammo_gaussclip,153,32,CGaussAmmo,dlls/gausspistol.cpp:1316,angles classname origin
+ammo_mechgunClip,0,0,CMinigunAmmoClip,dlls/minigun.cpp:645,
+ammo_minigunClip,194,38,CMinigunAmmoClip,dlls/minigun.cpp:644,angles classname origin
+anime_rocket,0,0,CAnimeRocket,dlls/gunner.cpp:64,
+animebackpack_rocket,0,0,CBackpackAnimeRocket,dlls/gunner.cpp:302,
+antirocketflare,0,0,CAntirocketflare,dlls/endboss.cpp:517,
+ball_lightning,0,0,CBallLightning,dlls/beamgun.cpp:117,
+beakbirther_gib,0,0,CBeakBirtherGib,dlls/beak.cpp:997,
+beam,0,0,CBeam,dlls/effects.cpp:165,
+bodyque,0,0,CCorpse,dlls/world.cpp:245,
+boulder,0,0,CBoulder,dlls/boulder.cpp:53,
+button_aiwallplug,5,4,CAiWallPlug,dlls/aicore.cpp:54,angles classname origin spawnflags target
+button_target,0,0,CButtonTarget,dlls/buttons.cpp:1235,
+chem_grenade,0,0,CChemGrenade,dlls/grenade_chem.cpp:38,
+cine_blood,0,0,CCineBlood,dlls/h_cine.cpp:193,
+critter_gib,0,0,CCritterGib,dlls/critter.cpp:82,
+cust_1BeamFrequency,0,0,CCustBeam,dlls/beamgun.cpp:1966,
+cust_1DMLGrenDetonate,0,0,CCustDmlGrenade,dlls/dmlgrenade.cpp:1363,
+cust_1DMLLaunch,0,0,CCustDml,dlls/dml.cpp:1260,
+cust_1GaussPistolFireType,0,0,CCust1GaussPistolFireType,dlls/gausspistol.cpp:1328,
+cust_1MinigunSpin,0,0,CCust1MinigunSpin,dlls/minigun.cpp:522,
+cust_1SPChemicalGunPressure,0,0,CCustChemGun,dlls/spchemicalgun.cpp:537,
+cust_1ShotgunSpread,0,0,CCust1ShotgunSpread,dlls/shotgun.cpp:387,
+cust_1fistsKnife,0,0,CCust1fistsKnife,dlls/fists.cpp:520,
+cust_2BeamCurrent,0,0,CCustBeam,dlls/beamgun.cpp:1967,
+cust_2ChemAcid,0,0,CCustChemGun,dlls/spchemicalgun.cpp:538,
+cust_2DMLFlightpath,0,0,CCustDml,dlls/dml.cpp:1261,
+cust_2DMLGrenPayload,0,0,CCustDmlGrenade,dlls/dmlgrenade.cpp:1364,
+cust_2GaussPistolSniper,8,8,CCust2GaussPistolSniper,dlls/gausspistol.cpp:1372,angles classname origin
+cust_2MinigunCooled,4,4,CCust2MinigunCooled,dlls/minigun.cpp:564,angles classname origin
+cust_2ShotgunShells,0,0,CCust2ShotgunShells,dlls/shotgun.cpp:427,
+cust_3BeamVoltage,0,0,CCustBeam,dlls/beamgun.cpp:1968,
+cust_3ChemBase,0,0,CCustChemGun,dlls/spchemicalgun.cpp:539,
+cust_3DMLDetonate,0,0,CCustDml,dlls/dml.cpp:1262,
+cust_4ChemNuet,0,0,CCustChemGun,dlls/spchemicalgun.cpp:540,
+cust_4DMLPayload,0,0,CCustDml,dlls/dml.cpp:1263,
+customization_coolers,0,0,CCust2MinigunCooled,dlls/minigun.cpp:565,
+customization_knife,0,0,CCust1fistsKnife,dlls/fists.cpp:521,
+customization_sniper,0,0,CCust2GaussPistolSniper,dlls/gausspistol.cpp:1373,
+cycler,3,2,CGenericCycler,dlls/h_cycler.cpp:72,TriggerCondition angles classname model origin rendercolor
+cycler_prdroid,0,0,CCyclerProbe,dlls/h_cycler.cpp:161,
+cycler_sprite,0,0,CCyclerSprite,dlls/h_cycler.cpp:314,
+cycler_weapon,0,0,CWeaponCycler,dlls/h_cycler.cpp:398,
+cycler_wreckage,0,0,CWreckage,dlls/h_cycler.cpp:486,
+decore_asteroid,14,3,CAsteroid,dlls/decore.cpp:1393,_minlight asteroidsize body classname cyc_submodel1 cyc_submodel2 cyc_submodel3 model origin rendercolor size targetname
+decore_baboon,4,2,CDecoreBaboon,dlls/decore.cpp:111,angles classname origin
+decore_bodygib,3,2,CDecoreBodygib,dlls/decore.cpp:575,angles classname origin
+decore_butterflyflock,4,3,CButterflyFlock,dlls/butterfly.cpp:391,classname flFlockRadius iFlockSize origin
+decore_cactus,64,12,CDecoreCactus,dlls/decore.cpp:396,angles classname origin
+decore_cam,27,11,CRustCamera,dlls/camera.cpp:223,_minlight angles classname origin target targetname
+decore_camflare,0,0,CBaseTurn,dlls/camera.cpp:177,
+decore_eagle,3,3,CEagle,dlls/bird.cpp:421,angles classname origin rendercolor spawnflags target
+decore_explodable,5,3,CDecoreExplode,dlls/decoreexplode.cpp:189,angles classname decoreaction decoregib decoreidle decoremodel origin rendercolor rendermode targetname
+decore_foot,1,1,CBigFootCrush,dlls/decore.cpp:881,angles classname origin targetname
+decore_goldskull,0,0,CDecoreMonkeySkull,dlls/decore.cpp:808,
+decore_gutspile,9,7,CDecoreGutspile,dlls/decore.cpp:520,angles classname origin
+decore_hatgib,3,2,CDecoreHatgib,dlls/decore.cpp:593,angles classname origin
+decore_ice,19,1,CIce,dlls/decore.cpp:683,angles beakinside classname origin rendercolor targetname
+decore_icebeak,0,0,CDecoreIcebeak,dlls/decore.cpp:614,
+decore_labstuff,18,4,CDecoreLabstuff,dlls/decore.cpp:1306,angles body classname origin renderamt rendermode
+decore_mushroom,3,1,CDecoreMushroom,dlls/decore.cpp:224,angles classname origin
+decore_mushroom2,2,1,CDecoreMushroom2,dlls/decore.cpp:308,angles classname origin
+decore_nest,3,3,CNest,dlls/ourano.cpp:776,angles classname origin
+decore_pipes,10,8,CDecorePipes,dlls/decore.cpp:172,angles classname origin
+decore_prickle,61,10,CDecorePrickle,dlls/decore.cpp:458,angles classname origin
+decore_pteradon,15,5,CPteradon,dlls/bird.cpp:475,angles classname origin rendercolor target
+decore_sack,0,0,CDecoreSack,dlls/decore.cpp:1144,
+decore_sittingtubemortar,6,1,CSittingTubeMortar,dlls/decore.cpp:1023,classname origin
+decore_spacedebris,42,1,CSpaceDebris,dlls/decore.cpp:1466,anglespeed classname debrislife dirx diry dirz forwardspeed modelname origin target targetname
+decore_swampplants,89,6,CDecoreSwampPlants,dlls/decore.cpp:753,angles body classname origin targetname
+decore_torch,126,7,CTorch,dlls/torch.cpp:101,angles classname origin
+decore_torchflame,0,0,CFlame,dlls/torch.cpp:37,
+demoman_mine,13,3,CDemomanMine,dlls/demoman.cpp:55,classname origin
+demoman_rocket,0,0,CDemomanRocket,dlls/demoman.cpp:230,
+dmlRocket,0,0,CDmlRocket,dlls/dmlrocket.cpp:101,
+dml_cluster,0,0,CClusterGrenade,dlls/dml.cpp:51,
+endboss_gib,0,0,CEndBossGib,dlls/endboss.cpp:567,
+endboss_kataball,0,0,CEndBossKataball,dlls/endboss.cpp:73,
+endboss_rocket,0,0,CEndBossRocket,dlls/endboss.cpp:292,
+entity_aicoreTemp,0,0,CAicoreTemp,dlls/aicore.cpp:453,
+entity_clustergod,3,1,CClusterGod,dlls/cluster.cpp:43,classname origin targetname
+entity_digit,0,0,CEntityDigit,dlls/hologram.cpp:37,
+entity_digitgod,3,1,CDigitGod,dlls/hologram.cpp:81,angles classname maxdamage origin target targetname
+entity_null,0,0,CNullEnt,dlls/gausspistol.cpp:95,
+entity_spritegod,83,27,CSpriteGod,dlls/spritegod.cpp:49,angles classname origin spritecount spritefreq spritename spritenoise spritespeed spritestartstate spritex spritey spritez targetent targetname
+entity_volcanospew,0,0,CVolcanoSpew,dlls/volcanospew.cpp:36,
+env_beam,464,36,CLightning,dlls/effects.cpp:417,BoltWidth LightningEnd LightningStart NoiseAmplitude Radius StrikeTime TextureScroll angles classname damage delay before trigger framerate framestart life origin renderamt rendercolor renderfx spawnflags targetname texture
+env_beverage,0,0,CEnvBeverage,dlls/effects.cpp:2161,
+env_blood,0,0,CBlood,dlls/effects.cpp:1737,
+env_bubbles,23,7,CBubbling,dlls/effects.cpp:56,angles classname current density frequency model targetname
+env_clusterExplosion,1,1,CClusterExplosion,dlls/cluster.cpp:133,classname clusterDamage numGrenades origin targetname
+env_debris,0,0,CEnvSpark,dlls/buttons.cpp:1146,
+env_explosion,129,33,CEnvExplosion,dlls/explode.cpp:107,angles classname iMagnitude origin spawnflags targetname
+env_fade,60,19,CFade,dlls/effects.cpp:1927,classname duration holdtime origin renderamt rendercolor spawnflags targetname
+env_funnel,9,2,CEnvFunnel,dlls/effects.cpp:2108,classname origin spawnflags targetname
+env_global,7,6,CEnvGlobal,dlls/buttons.cpp:64,classname globalstate origin spawnflags targetname triggermode
+env_glow,90,15,CGlow,dlls/effects.cpp:1124,classname model origin renderamt rendercolor renderfx rendermode scale
+env_laser,47,9,CLaser,dlls/effects.cpp:945,EndSprite LaserTarget NoiseAmplitude TextureScroll angles classname damage origin renderamt rendercolor renderfx spawnflags targetname texture width
+env_lightning,0,0,CLightning,dlls/effects.cpp:416,
+env_message,98,8,CMessage,dlls/effects.cpp:1996,classname message messagevolume origin spawnflags targetname
+env_render,139,29,CRenderFxManager,dlls/triggers.cpp:569,classname origin renderamt rendercolor renderfx rendermode target targetname
+env_shake,211,45,CShake,dlls/effects.cpp:1853,amplitude classname duration frequency origin radius shaker spawnflags targetname
+env_shooter,183,27,CEnvShooter,dlls/effects.cpp:1533,angles classname delay m_flGibLife m_flVariance m_flVelocity m_iGibs origin renderamt rendercolor rendermode scale shootmodel shootsounds spawnflags targetname
+env_sound,472,56,CEnvSound,dlls/sound.cpp:818,classname origin radius roomtype
+env_spark,215,26,CEnvSpark,dlls/buttons.cpp:1145,MaxDelay angles classname origin spawnflags targetname
+env_sprite,1562,64,CSprite,dlls/effects.cpp:1168,angles classname framerate model origin renderamt rendercolor renderfx rendermode scale spawnflags targetname
+fireanddie,0,0,CFireAndDie,dlls/triggers.cpp:1383,
+flashlight_beam,0,0,CFlashlightMonsterBeam,dlls/genericmonster.cpp:174,
+func_breakable,808,61,CBreakable,dlls/func_break.cpp:125,_minlight angles classname delay explodemagnitude explosion gibmodel health material model origin renderamt rendercolor rendermode skin spawnflags spawnobject target targetname
+func_button,162,30,CBaseButton,dlls/buttons.cpp:439,_minlight angles classname health lip model renderamt rendercolor rendermode sounds spawnflags speed target targetname wait
+func_conveyor,16,7,CFuncConveyor,dlls/bmodels.cpp:155,angles classname model renderamt rendercolor rendermode spawnflags speed
+func_door,318,53,CBaseDoor,dlls/doors.cpp:272,_minlight angles classname delay dmg health killtarget light_origin lip locked_sound model movesnd netname origin renderamt rendercolor rendermode sounds spawnflags speed stopsnd target targetname wait
+func_door_rotating,167,42,CRotDoor,dlls/doors.cpp:817,_minlight _minlight#1 angles classname delay distance dmg health locked_sound model movesnd origin renderamt rendercolor rendermode sounds spawnflags speed stopsnd target targetname wait
+func_friction,0,0,CFrictionModifier,dlls/triggers.cpp:60,
+func_guntarget,0,0,CGunTarget,dlls/plats.cpp:2133,
+func_healthcharger,68,38,CWallHealth,dlls/healthkit.cpp:138,classname dmdelay model rendercolor
+func_illusionary,580,59,CFuncIllusionary,dlls/bmodels.cpp:217,_minlight classname health model origin renderamt rendercolor renderfx rendermode skin spawnflags targetname
+func_ladder,161,56,CLadder,dlls/triggers.cpp:1835,classname model targetname
+func_monsterclip,36,12,CFuncMonsterClip,dlls/bmodels.cpp:262,angles classname health model rendercolor targetname
+func_mortar_field,0,0,CFuncMortarField,dlls/mortar.cpp:56,
+func_pendulum,21,14,CPendulum,dlls/bmodels.cpp:754,angles classname distance model origin renderamt rendercolor rendermode spawnflags speed targetname
+func_plat,0,0,CFuncPlat,dlls/plats.cpp:244,
+func_platrot,0,0,CFuncPlatRot,dlls/plats.cpp:533,
+func_pushable,88,22,CPushable,dlls/func_break.cpp:814,_minlight angles buoyancy classname explodemagnitude friction gibmodel health material model rendercolor size spawnflags spawnobject target targetname
+func_recharge,0,0,CRecharge,dlls/h_battery.cpp:63,
+func_rot_button,35,16,CRotButton,dlls/buttons.cpp:808,_minlight angles classname delay distance dmg lip locked_sentence locked_sound model movesnd origin renderamt rendercolor rendermode sounds spawnflags speed stopsnd target targetname unlocked_sentence unlocked_sound wait
+func_rotating,107,31,CFuncRotating,dlls/bmodels.cpp:313,_minlight angles classname dmg fanfriction message model origin renderamt rendercolor rendermode spawnflags spawnorigin speed targetname volume
+func_tank,11,7,CFuncTankGun,dlls/func_tank.cpp:755,_minlight _minlight#1 angles barrel barrelz bullet bullet_damage classname firerate firespread maxRange minRange model origin persistence pitchrange pitchrate pitchtolerance rendercolor rendermode spawnflags spriteflash spritescale target targetname yawrange yawrate yawtolerance
+func_tankcontrols,6,5,CFuncTankControls,dlls/func_tank.cpp:1032,classname model target
+func_tanklaser,0,0,CFuncTankLaser,dlls/func_tank.cpp:823,
+func_tanklaserrust,1,1,CFuncRustTankLaser,dlls/func_tank.cpp:1117,barrel bullet_damage classname laserentity model origin persistence pitchrange pitchrate pitchtolerance rendercolor spawnflags spritescale targetname yawrange yawrate yawtolerance
+func_tankmortar,0,0,CFuncTankMortar,dlls/func_tank.cpp:974,
+func_tankrocket,0,0,CFuncTankRocket,dlls/func_tank.cpp:934,
+func_trackautochange,0,0,CFuncTrackAuto,dlls/plats.cpp:2020,
+func_trackchange,0,0,CFuncTrackChange,dlls/plats.cpp:1662,
+func_tracktrain,5,3,CFuncTrackTrain,dlls/plats.cpp:955,_minlight angles classname globalname height model origin renderamt rendercolor rendermode sounds spawnflags speed target targetname volume wheels
+func_train,177,31,CFuncTrain,dlls/plats.cpp:652,_minlight classname dmg health model movesnd origin renderamt rendercolor rendermode sounds spawnflags speed stopsnd target targetname volume
+func_traincontrols,0,0,CFuncTrainControls,dlls/plats.cpp:1559,
+func_wall,1828,71,CFuncWall,dlls/bmodels.cpp:63,_minlight _minlight .3 angles classname delay explodemagnitude explosion health material model origin renderamt rendercolor renderfx rendermode skin spawnflags spawnobject targetname
+func_wall_toggle,354,59,CFuncWallToggle,dlls/bmodels.cpp:96,_light _minlight angles classname health model pitch renderamt rendercolor renderfx rendermode spawnflags targetname
+func_water,51,22,CBaseDoor,dlls/doors.cpp:276,WaveHeight angles classname lip model renderamt rendercolor rendermode skin spawnflags speed target targetname wait
+func_wind,0,0,CFuncWind,dlls/funcwind.cpp:26,
+game_counter,0,0,CGameCounter,dlls/maprules.cpp:683,
+game_counter_set,0,0,CGameCounterSet,dlls/maprules.cpp:746,
+game_end,0,0,CGameEnd,dlls/maprules.cpp:201,
+game_player_equip,0,0,CGamePlayerEquip,dlls/maprules.cpp:787,
+game_player_hurt,0,0,CGamePlayerHurt,dlls/maprules.cpp:627,
+game_player_team,0,0,CGamePlayerTeam,dlls/maprules.cpp:880,
+game_score,0,0,CGameScore,dlls/maprules.cpp:150,
+game_team_master,0,0,CGameTeamMaster,dlls/maprules.cpp:370,
+game_team_set,0,0,CGameTeamSet,dlls/maprules.cpp:473,
+game_text,0,0,CGameText,dlls/maprules.cpp:241,
+game_zone_player,0,0,CGamePlayerZone,dlls/maprules.cpp:518,
+gauss_ball,0,0,CGaussBall,dlls/gausspistol.cpp:626,
+gauss_charged,0,0,CFastShot,dlls/gausspistol.cpp:624,
+gauss_glow,0,0,CGaussGlow,dlls/gausspistol.cpp:625,
+gib_dropship,0,0,CDropshipGib,dlls/decoreexplode.cpp:46,
+gibshooter,0,0,CGibShooter,dlls/effects.cpp:1379,
+grenade,0,0,CGrenade,dlls/ggrenade.cpp:34,
+grenade_mantabomb,0,0,CMantaBomb,dlls/chopper.cpp:44,
+guass_bolt,0,0,CBoltShot,dlls/gausspistol.cpp:627,
+gunman_cycler,373,31,CGunmanCycler,dlls/h_cycler.cpp:94,_minlight angles classname cyc_submodel1 cyc_submodel2 cyc_submodel3 model origin renderamt rendercolor renderfx rendermode spawnflags targetname
+gunner_mortar,0,0,CGunnerMortar,dlls/rust.cpp:406,
+gunner_rocket,0,0,CGunnerRocket,dlls/rust.cpp:264,
+hologram_beak,3,1,CHologram,dlls/hologram.cpp:229,angles classname origin target targetfail targetname
+hologram_damage,6,1,CHologramDamage,dlls/hologram.cpp:659,angles classname creaturetype damagetype origin target targetfail targetname
+info_intermission,0,0,CInfoIntermission,dlls/player.cpp:5400,
+info_landmark,141,67,CPointEntity,dlls/subs.cpp:71,classname origin targetname
+info_node,5077,58,CNodeEnt,dlls/nodes.cpp:41,activity angles classname hinttype origin spawnflags
+info_node_air,1,1,CNodeEnt,dlls/nodes.cpp:42,classname origin
+info_null,0,0,CNullEntity,dlls/subs.cpp:57,
+info_player_deathmatch,61,5,CBaseDMStart,dlls/subs.cpp:69,angles classname origin
+info_player_start,116,72,CPointEntity,dlls/subs.cpp:70,angles classname origin
+info_target,688,45,CPointEntity,dlls/effects.cpp:32,angles classname origin spawnflags targetname
+info_teleport_destination,14,12,CPointEntity,dlls/triggers.cpp:2026,angles classname origin targetname
+infodecal,1057,53,CDecal,dlls/world.cpp:153,angles classname origin targetname texture
+item_airtank,0,0,CAirtank,dlls/airtank.cpp:41,
+item_armor,35,27,CItemArmor,dlls/items.cpp:325,angles classname origin
+item_battery,0,0,CItemBattery,dlls/items.cpp:274,
+item_gascan,10,3,CItemGasCan,dlls/items.cpp:368,angles classname origin
+item_gastank,0,0,CItemGasCan,dlls/items.cpp:367,
+item_healthkit,340,53,CHealthKit,dlls/healthkit.cpp:43,angles classname delay nopickupsound origin spawnflags
+item_sodacan,0,0,CItemSoda,dlls/effects.cpp:2219,
+laser_spot,0,0,CLaserSpot,dlls/dml.cpp:50,
+lava,0,0,CLava,dlls/lava.cpp:38,
+lava_god,8,2,CLavaGod,dlls/lava.cpp:75,classname dropradius maxdropfreq maxvelocity mindropfreq origin
+leaf,0,0,CLeaf,dlls/leaf.cpp:41,
+leaf_god,0,0,CLeafGod,dlls/leaf.cpp:62,
+light,9345,72,CLight,dlls/lights.cpp:45,_color _cone _cone2 _light _sky angles classname light origin pitch spawnflags style target targetname wait
+light_environment,76,38,CEnvLight,dlls/lights.cpp:154,_light angles classname origin pitch
+light_spot,1347,51,CLight,dlls/lights.cpp:136,_cone _cone2 _light angles classname origin pitch spawnflags style target targetname
+lightning_bug,0,0,CLightningBug,dlls/beamgun.cpp:1666,
+maggot_gib,0,0,CMaggotGib,dlls/maggot.cpp:62,
+meteor_god,51,11,CMeteorGod,dlls/meteor.cpp:140,angles classname debris dropradius dropsizex dropsizey maxdropfreq mindropfreq nodebris origin pitch streakers typelarge typesmall typestreak
+meteor_target,12,5,CMeteorTarget,dlls/meteor.cpp:767,angles classname heightabove origin pitch targetname timetodrop type
+momentary_door,1,1,CMomentaryDoor,dlls/doors.cpp:898,angles classname lip model rendercolor speed targetname wait
+momentary_rot_button,1,1,CMomentaryRotButton,dlls/buttons.cpp:922,_minlight angles classname distance model origin rendercolor returnspeed sounds spawnflags speed target
+monster_aigirl,4,3,CAIGirl,dlls/aigirl.cpp:58,angles classname origin rendercolor targetname
+monster_apache,0,0,CChopper,dlls/chopper.cpp:110,
+monster_beak,60,16,CBeak,dlls/beak.cpp:316,TriggerCondition angles classname origin rendercolor spawndeadpose spawnflags targetname
+monster_beakbirther,3,3,CBeakBirther,dlls/beak.cpp:1059,angles classname origin target targetname
+monster_butterfly,0,0,CButterfly,dlls/butterfly.cpp:479,
+monster_cine2_hvyweapons,0,0,CCine2HeavyWeapons,dlls/h_cine.cpp:96,
+monster_cine2_scientist,0,0,CCine2Scientist,dlls/h_cine.cpp:95,
+monster_cine2_slave,0,0,CCine2Slave,dlls/h_cine.cpp:97,
+monster_cine3_barney,0,0,CCine3Barney,dlls/h_cine.cpp:99,
+monster_cine3_scientist,0,0,CCine3Scientist,dlls/h_cine.cpp:98,
+monster_cine_barney,0,0,CCineBarney,dlls/h_cine.cpp:94,
+monster_cine_panther,0,0,CCinePanther,dlls/h_cine.cpp:93,
+monster_cine_scientist,0,0,CCineScientist,dlls/h_cine.cpp:92,
+monster_cricket,7,4,CCricket,dlls/cricket.cpp:107,angles classname origin rendercolor
+monster_critter,12,6,CCritter,dlls/critter.cpp:324,angles classname origin rendercolor targetname
+monster_dart,0,0,CDart,dlls/darttrap.cpp:43,
+monster_darttrap,4,1,CDartTrap,dlls/darttrap.cpp:149,angles classname dartcount origin rendercolor spread targetname timebetweenshots
+monster_dragonfly,12,3,CDragonfly,dlls/butterfly.cpp:64,classname origin rendercolor
+monster_endboss,1,1,CEndBoss,dlls/endboss.cpp:699,TriggerCondition TriggerTarget classname origin rendercolor spawnflags target targetname
+monster_flashlight,1,1,CFlashlightMonster,dlls/genericmonster.cpp:185,classname model origin rendercolor spawnflags targetname
+monster_furniture,147,38,CFurniture,dlls/scripted.cpp:1244,TriggerCondition TriggerTarget angles classname isship model origin renderamt rendercolor renderfx rendermode skin spawndeadpose spawnflags spritescale targetname
+monster_gator,4,1,CGator,dlls/gator.cpp:108,TriggerCondition TriggerTarget angles classname origin rendercolor
+monster_generic,53,26,CGenericMonster,dlls/genericmonster.cpp:43,TriggerCondition TriggerTarget angles body classname model origin renderamt rendercolor rendermode spawnflags targetname
+monster_gunner,0,0,CGunner,dlls/gunner.cpp:601,
+monster_gunner_friendly,3,2,CFriendlyGunner,dlls/gunner.cpp:1436,TriggerCondition TriggerTarget angles classname origin rendercolor spawnflags targetname
+monster_hatchetfish,25,5,CHatchetFish,dlls/hatchetfish.cpp:110,angles classname origin rendercolor targetname
+monster_hevsuit_dead,0,0,CDeadHEV,dlls/player.cpp:5098,
+monster_human_bandit,109,32,CBanditGrunt,dlls/banditgrunt.cpp:102,MechaGunBandit StartDrawn TriggerCondition TriggerTarget angles body classname name netname origin rendercolor spawndeadpose spawnflags target targetname
+monster_human_chopper,2,2,CChopper,dlls/chopper.cpp:111,angles classname origin rendercolor spawnflags target
+monster_human_demoman,33,16,CDemoman,dlls/demoman.cpp:427,TriggerCondition TriggerTarget angles classname netname origin rendercolor spawndeadpose spawnflags target targetname
+monster_human_grunt,0,0,CBanditGrunt,dlls/banditgrunt.cpp:103,
+monster_human_gunman,16,5,CFriendlyGunman,dlls/friendlygunman.cpp:109,TriggerCondition TriggerTarget angles classname gn_noshoot gn_use gunstate healthvalue origin rendercolor spawndeadpose spawnflags targetname
+monster_human_scientist,15,8,CHostileScientist,dlls/hostilescientist.cpp:88,angles classname knife netname origin rendercolor skin spawndeadpose spawnflags targetname
+monster_human_unarmed,23,7,CFriendlyUnarmed,dlls/friendlyunarmed.cpp:75,TriggerCondition TriggerTarget angles classname gn_idle gn_noshoot gn_stare gn_use gunstate origin rendercolor spawnflags targetname
+monster_largescorpion,5,5,CLargeScorpion,dlls/scorpion.cpp:494,_skin angles classname netname origin rendercolor spawnflags targetname
+monster_maggot,9,5,CMaggot,dlls/maggot.cpp:87,TriggerCondition angles classname origin renderamt rendercolor renderfx rendermode spawndeadpose spawnflags targetname
+monster_manta,0,0,CMantaShip,dlls/chopper.cpp:779,
+monster_microraptor,5,3,CMicroRaptor,dlls/microraptor.cpp:246,TriggerCondition TriggerTarget angles classname netname origin rendercolor targetname
+monster_miniturret,0,0,CMiniTurret,dlls/turret.cpp:214,
+monster_mortar,0,0,CMortar,dlls/mortar.cpp:203,
+monster_ourano,3,1,COurano,dlls/ourano.cpp:292,angles classname origin rendercolor targetname
+monster_raptor,16,6,CRaptor,dlls/raptor.cpp:213,TriggerCondition TriggerTarget angles classname netname origin rendercolor skin spawndeadpose spawnflags target targetname
+monster_renesaur,1,1,CRenesaur,dlls/renesaur.cpp:70,TriggerCondition angles body classname model origin renderamt rendercolor renderfx rendermode spawndeadpose targetname
+monster_rheptor,0,0,CRaptor,dlls/raptor.cpp:214,
+monster_rustbit,35,11,CRustbit,dlls/rustbit.cpp:350,TriggerCondition TriggerTarget angles classname origin renderamt rendercolor rendermode spawndeadpose spawnflags targetname
+monster_rustbit_friendly,15,4,CRustbitFriendly,dlls/rustbit.cpp:950,TriggerCondition TriggerTarget angles classname origin rendercolor spawnflags targetname
+monster_rustbot,43,14,CRustbot,dlls/rustbot.cpp:425,TriggerCondition TriggerTarget angles classname netname origin rendercolor spawndeadpose spawnflags targetname
+monster_rustbot_friendly,3,2,CRustbotFriendly,dlls/rustbot.cpp:1501,TriggerCondition TriggerTarget classname origin rendercolor spawnflags targetname
+monster_rustflier,5,4,CRustFlier,dlls/rustflier.cpp:116,angles classname deathangle deathpath origin rendercolor spawnflags startshieldstate target targetdamage targetname timetillcrash triggerondeath
+monster_rustgnr,0,0,CGunner,dlls/gunner.cpp:603,
+monster_rustgunr,4,4,CGunner,dlls/gunner.cpp:602,angles classname origin rendercolor spawnflags targetname
+monster_scientist,63,24,CScientist,dlls/scientist.cpp:193,AllowInterrupt TriggerCondition TriggerTarget UseSentence angles blocksound body classname clearvoice knife origin rendercolor rendermode sc_answer sc_attack sc_hello sc_noshoot sc_question sc_stare sc_unuse sc_use skin spawndeadpose spawnflags targetname
+monster_scientist_dead,0,0,CDeadScientist,dlls/scientist.cpp:1478,
+monster_scorpion,43,9,CScorpion,dlls/scorpion.cpp:157,_skin angles classname netname origin rendercolor skin spawnflags targetname
+monster_sentry,16,6,CSentry,dlls/turret.cpp:1141,angles classname origin rendercolor spawnflags targetname
+monster_sentry_mini,3,1,CSentryMini,dlls/turret.cpp:1310,angles classname origin rendercolor spawnflags targetname
+monster_sitting_scientist,0,0,CSittingScientist,dlls/scientist.cpp:1537,
+monster_tank,2,1,CMonsterTank,dlls/monstertank.cpp:370,angles classname origin rendercolor spawnflags target targetname
+monster_tank_rocket,0,0,CMonsterTankRocket,dlls/monstertank.cpp:78,
+monster_targetrocket,32,6,CTargetRocketLauncher,dlls/darttrap.cpp:408,angles classname origin rendercolor target targetname
+monster_trainingbot,8,2,CDummyBot,dlls/decore.cpp:1631,classname origin rendercolor spawnflags target targetname
+monster_tripmine,0,0,CTripmineGrenade,dlls/dmlgrenade.cpp:94,
+monster_tube,27,10,CTube,dlls/tube.cpp:207,TriggerCondition TriggerTarget angles classname origin rendercolor spawnflags targetname
+monster_tube_embryo,2,1,CTubeEmbryo,dlls/decore.cpp:1220,angles classname origin rendercolor spawnflags targetname
+monster_tubequeen,1,1,CTubeQueen,dlls/tubequeen.cpp:376,angles classname origin targetname
+monster_turret,0,0,CTurret,dlls/turret.cpp:213,
+monster_xenome,8,4,CXenome,dlls/xenome.cpp:296,angles classname origin renderamt rendercolor rendermode spawndeadpose targetname
+monster_xenome_embryo,8,1,CXenomeEmbryo,dlls/decore.cpp:954,angles classname origin rendercolor targetname
+monstermaker,408,43,CMonsterMaker,dlls/monstermaker.cpp:76,_skin angles classname delay fadestatus m_imaxlivechildren monstercount monstertype netname origin spawnflags target targetname
+multi_manager,546,67,CMultiManager,dlls/triggers.cpp:383,1crash2 2crash2 2mult2 3fadeout 4fadein BELLTONE#1 Event3 Prof2 Reniersfart _mechagun500relay _mechaguncomment aa1 aa2 aa3 aa4 activateredlid2 activateredlid3 ai_speak aicam aicamoff aivoice aivoice1 aivoice2 aivoice3 aivoice4 alien_blow alienxeb1 alienxeb2 alienxeb3 alienxeb4 alpaka anchortalk_relay angles ani1_change anim anim#1 animer anti_sign apoint1 attack attack0 baboonx badfeelingbout bandit_screen bandit_screen#1 bandit_tnt_ss1 bandscript1 bang1 bang2 bang3 bang4 barrierfield bastard bat2decal batscrn1 batscrn2 batscrn3 batscrn5 batterymulti battle_ai battle_ai#1 baydoors bblood3 bblood3#1 bbtrain2 bc1 bc10 bc11 bc12 bc13 bc14 bc15 bc16 bc17 bc18 bc19 bc2 bc20 bc21 bc22 bc23 bc3 bc4 bc5 bc6 bc7 bc8 bc9 bdecal1 bdecal2 bdecal3 bdecal4 beak beak1 beak12 beak16 beak2 beak20 beak24 beak28 beak3 beak32 beak4 beak8 beak_escape2_enable beak_escape_break beakscreen beam beam01 beam02 beam03 beam04 beam05 beam06 beam07 beam_01 beam_02 beam_03 beam_04 beam_05 beam_06 beams beams#1 belltone belltone#1 belltone#2 belltone#3 belltone#4 bentbridge big01 big1 bigbay bigbeam bigbolttrain bigdoor biggib bighole bigsplat bioweapons blacksmoke blam1 blam2 blam3 blam4 blam5 blam5.5 blam6 blink1 blink2 blinker blinkers blinkers2 block_brk_tunnel block_step1 block_step2 block_step3 block_step4 block_step5 block_step6 block_step8 blockchain blocker blocking_grate bloke bloody bloody_1 bloop blotch blow blow1 blow2 blowhard blu blu2 blu3 bluelight blueplasma blurper boan boan#1 bogart bogeyvoice bomb bomb1 bomb1_brk bomb1_shake bomb2 bomb2_shake bomb3 bomb3#1 bomb4 bomb5 bomb_walkaway bomber bomber2 bombhim_sent bombx1 bombx2 bombx3 bombx4 bombx5 bonk bonk1 bonk1#1 bonk2 bonk3 boom boom1 boom2 boomboom boris boss_good bot1 bot1_idle1 bot3 botmaker bowza1 bowza1z boxed_beak bozo break01 break2000 breakorbitsir breaksect breeka brick_stage1 brick_stage2 brick_stage3 bridge bridge1 bridge2 bridge_small bridge_toggle broke_screen broken_screen broken_top brushboy1 brushboy2 brushboy3 brushboy4 bubblab bubble1source bubble2sourcex bubble3source bumble2 bumble3 bumble4 bumble5 burnout burnout#1 burp burp1 burp2 burp3 burp4 burp5 burp6 burp7 burper burper#1 bustrelay button_for_field button_light1 button_light2 button_off1 button_off1#1 button_off2 button_off2#1 button_ready1 button_ready1#1 button_ready2 button_ready2#1 buttonhurt buttonlight_off buttonlight_on buzzy c1 c2 c3 c4 c5 c6 c8 callscientist cam cam1 cam1relay cam2 cam2_multi cam2relay cam2sound cam3 cam3_multi cam3relay cam3sound cam4 cam4_multi cam5fadein cam5fadeinx cam5multi cam5targx cam5x cam6 cam_hud_toggle cam_hud_toggle#1 camera01 camera1 camera2 camera3 camera_mm camforsci camforsci#1 camscene1 camscene2 camtarg camtarg3 camtargetx cancelup cannonblown1 cannonblown2 cantman cargo_door cd_audio ceiling01 ceiling_manager ceiling_manager2 center ch1 ch2 ch3 ch4 chain_rot chain_rot#1 chain_snd chain_snd#1 change change fan02 change300 change500 change_cam change_fade changeback changeback1 changeback300 changeback500 changechange changedoor changedrop changefail changeforarc changegrande changelevel changelevel_now changemad changesci3 changesingle changesw changetarget changeup chargie chat1 chat2 chat3 chat4 chat5 chat6 chopper1_changetarget chopper1_relay chopper2_changetarget chopper2_relay chopper_end_smoke chopper_end_smoke#1 chopper_fly_ovr_cliff chopper_gibs chopper_icons_render chopper_mm chopper_sound chopper_sound#1 choppersmoke1 choppersmoke2 choppersmoke3 choppersmoke4 choppersmoke5 chuck classname clearout clicker clicker2 clicker3 close-off closevoice cluster coat cockpit1multi comp01 comp01#1 comp02 comp02#1 comp03 comp03#1 comp_bridge_sent2 comp_proc_sent comp_run_sent concussion core core2 core3 core_exit_door coresays corescreen countr cowab crane_cantlift crane_changetarget crane_done_change crane_fail_ss crane_work_ss crap crash01_bad crash1 crash2 crash3 crash4 crash_flierenergy crash_sound crash_sparks crashake crashcam crashes_flamesound crashfadein crashfadeout crashimpact crashmulti crashscene2 crashscript1 crashsound crashtarget crashunfortunate crate_bottom_door crate_bottom_toggle crate_crash_sound crate_door_render crate_fall_bandittalk crate_fall_train crate_hurt crate_hurt#1 crate_land_shake crate_train_render cratecam cratedoom cratedoom2 cratefade cratefadein cratefadeout crategate cratemulti cratesoundl cratesoundr cratetarget creditsmulti critter critter_walkhere crusher_changetarget crusher_sound crusher_sound#1 crusher_top crusher_top#1 curve curve1 curve2 curve3 curvea cuttarget1 dapa dark deactivate2redbox deactivate3redbox dead dead2 dead2x dead_maggot_render dead_sci_script1 deathtrapvoice debris debris1 debris2 debris3 debris4 debris_damage debris_damage#1 decal1 decals delay1 delaydoor delaydoorg delaydoorgg delaydoorr delaydoorrr demo1 demo1_ss1 demo2 demo3 demo4 demo5 demo6 demo7 demo8 demo_bridge_ss demo_stairs_ss dent01 dent02 dent03 dented desaster1 desaster2 desaster3 desk_brk deton deton1 deton2 deton3 deton4 die1 die1x die2 die3 die3_speak die4 die4_speech disable_anchortalk disable_hurttalk disarm disdor disk dissappointedscript distractedscript dmlplatesound doomed door door01_glow_off door01_glow_on door01_light_off door01_light_on door02_glow_off door02_glow_on door02_light_off door02_light_on door03_glow_off door03_glow_on door03_light_off door03_light_on door5 door5#1 door_by_tank door_glow_off2 door_glow_off3 door_glow_on2 door_glow_on3 door_light_off2 door_light_off3 door_light_on2 door_light_on3 doorblocker doorclose doorfalls doork doork#1 doorkk doorkk#1 doorkkkk doorkkkk#1 dooro_glow_off dooro_glow_on dooro_light_off dooro_light_on doors doorsound doortalk2 dope dorn1 dorn2 dorn3 dorn4 dorn5 doublesource down1 down2 down3 down4 drillsound drillsound_1 drip1 drip2 dronemulti drones dronewalk drop2_shake drop2_shake#1 dropcam dropfadein dropmulti dropscript dropship2_land_snd dropship2_land_snd2 dropship2_smokedoors dropship2_smokedoors#1 dropship2_toggle dspeak1 dspeak2 dust1 dust2 eledoor elev elevatorbell elevatordoors elevatormove elevatorstop elevg2 elevshake1 elevshake2 emperor end_pipe_break1 endbeam endbeam#1 endcam endfadeout endgamechange endgamefade endgameload endingfadein endlevel endmessage endmulti endrend endscript endweaponstrip energy01 entercan ents1 ents2 entse1 entse2 entse3 entse4 entsorg epsilon1 error1 event1 event1#1 event2 event2#1 event3 event3#1 event4 event4#1 event4b event4b#1 event5 event5#1 event6 event6#1 event7 excellent_gs exitcan exp1 exp2 exp3 exp4 explo-ho explo01 explo02 explo03 explo1 explode explode1 explode2 explode3 explode_sprite1 explomulti explos explosionxx explosionxxx exploski1 exploski2 exploski3 exploski4 exploski5 exploski6 exploskit exploskit#1 fade fade0 fade01 fade1 fade1scene2 fade2 fade2scene2 fadein fadein1 fadein2 fadein3 fadeinmoon fadeout fadeout2 fadewhite fake fake_handle faketube fall fallb1 fallb2 fallb3 falldoor fallen_rock01 faller fallguyscript fallthru fart feeldforce field1 field_to_exit fight1 fight2 fight3 fight4 fighter final_rock_toggle finallybell finallymechagun finallyshotgun finallyvoice fire fire01 fire02 fire03 fire04 fire05 fire06 fire07 fire08 fire09 fire10 fire11 fire12 fire5 fire6 fire7 fire7#1 fireball01 fireball02 fireball03 fireball04 firstx fish1 fish2 fish3 fish4 fish5 fisher fisher#1 fitt flameher flames flames1_ss1 flap1 flap2 flap3 flap4 flap5 flap6 flaro flaro#1 flaro2 flaro2#1 flash1 flash2 flashlightblab1 flashlightsparks flashshake flatbridge flier flier_changetarget flier_crash_exlpode flier_crash_exlpode2 flier_crash_exlpode3 flier_crash_fade1 flier_crash_fade2 flier_crash_mm flier_crash_mm2 flier_crash_shake1 flier_crash_shake2 flier_crash_smoke1 flier_crash_smoke2 flier_flames flier_teleport_master flier_teleport_master#1 flocke fly flyawaymulti flyby flybysound flyer flyovermulti fool foot foot_crashing_manager force1 force_light_off force_light_on forcefield forcefield1 forcefield2 forcefield3 forcefield4 forcefield5 forcefield6 forcefield_door forcefield_light forcesound1 forcesound2 forcesound3 forcesound4 fourhundred fr1 fr1b fr1c fr2 fr2b fr2c fr3 fr3b fr3c fr4 fr4b fr4c fr5 fr5b fr5c fr6 fr6b fr6c fragger fragger#1 funnel gapexplo01 gapexplo02 gapexplo03 gapexplo04 gapexplo05 gapexplo06 gapexplo07 gapexplo08 gapexplo09 gapexplo10 gapexplo11 gapexplo12 gapexplo13 gapexplo14 gapexplo15 garage1 garage2 garage_protector garage_protector#1 gas gas_explode_sprite gascan_relay gate1_down gate1_down#1 gate1_light gate1_light#1 gate1_sprite gate1_sprite#1 gate1_up gate1_up#1 gate2_down gate2_down#1 gate2_light gate2_light#1 gate2_sprite gate2_sprite#1 gate2_up gate2_up#1 gator_door gen_bombrun_sent gen_door gen_lift gen_maggot_ss2 gen_noise gen_office_rails gen_screen gen_screen#1 gen_script1 gen_script2 gen_script3 gen_script4 gen_sentence general1 general_part2_mm generalscript generalvoice generator_crap gengalaxy genon genon#1 genon2 genon2#1 genon3 genrant genrelay gentalk genthreat gerbil getaway_tank_sentence getrid getridoflazy getridofme gface gface#1 gib1 gib1#1 gibbie gibbie#1 gibbie#2 gibbie#3 giveup1 glass01 glass02 glass1 glass2 glassdome1 glassdome2 globo glow_to_off glow_to_on gman gmn_rocket_ss1 go1 go10 go11 go2 go2.5 go3 go4 go5 go6 go7 go8 go9 gobeaks goggle_screen goggle_screen#1 goodbit grate_sound graviton green green1a green_bean green_bean#1 green_buttonlight green_buttonsprite1 green_buttonsprite2 greenlight greens grenade1 grenade2 grenade3 grenade4 grenade5 grissle groanymoan ground_explode gsenadedoor gstatic gstatic#1 gtfo_sound gundeadfade gunman1 gunman1_dropship1_sent1 gunman1_dropship1_sent2 gunman1_dropship1_ss4 gunman2_dropship1_ss3 gunman3_sent gunman3_ss1 gunman4_sent gunman4_ss1 gunman5_sent1 gunman5_ss1 gunman_bite_scream gunman_dead_sound gunman_hey_sent gunman_ren1_sent1 gunmanrun gunner1 gunner3 gunner_rock02 gunnervator gunrcam gunreload gunrfallmulti gunscript hair1 hair2 hair3 hair5 hal2 hal3 hal4 handledie hands1 harryhere hatch holdguy house_doors house_relay hud hudoff hudon hurt hurt#1 hurt01 hurt1 hurt1#1 hurt2 hurt2#1 hurt22x hurt22xz hurt3 hurt3#1 hurt4 hurt4#1 hurt5 hurt5#1 hurt6 hurt6#1 icnoose icnoose#1 icnooserelay icnoosewav idler1 impactsound improvement incomingsound instant intruderc inv1 inv2 inv3 inv4 inv5 inv6 inv7 inv8 jail_door jaws_grab jink jump_xen02 junkcam junkmulti kabam kalhor katabusted katabustedsound katacam kataenter katagood katahitdrone katain katalasers katamanta1 katamulti kataout katashutdown katasound katatarget kill_ban_screen kill_bot2 kill_chopper1maker kill_chopper2maker kill_critter kill_die4 kill_die4_speech kill_door kill_gog_screen kill_nets kill_sci kill_static_screen kill_turret kill_unused_nets killbutton killdrill killed killend killfart killfoot killgeneral killgore killgrande killgun killgunner killhandle killhint2 killladrdoor killlearn1 killlearn2 killlearn3 killmaker_disabled killmechagundoor killmiddle killmulti killpremature killscreens killshotgundoor killsingle killsngl killtankguyx killtube killzone killzone#1 kmoveplate knock1 knock2 knock3 knock4 knock5 kplatemanager kplatesprite kplatetable kplatevoice ladder ladderup landerscr2 landingcam landingscript landingsound landscript1 laser1 laser2 laser3 laser4 lavalam2 lavapool learn1 learn2 learn3 leftright letsgo letupladder levato3 lig lig#1 light light01_off light01_on light01a_off light01a_on light01b_off light01b_on light1 light1z light2 light3 light4 lightor lights22 lights5 lightsfordoor lightstp lightstp2 livehandle llama lltarget1 lltarget2 lltarget3 lltarget4 lltarget5 loadgunr loadtank ltarget1 ltarget2 ltarget3 ltarget4 ltarget5 madatsci madatsci#1 madatsci#2 maggot_decal maggot_sound main maindoor mainframe_arial make1 make2 make3 make4 make5 makebeaks maker makermulti makesolid mandark1 mandark2 mandark3 mantafast1 mantamovie1 mantasound mario mayacam mayafadein mayafadeout mayamulti mayasoundl mayasoundr mechagunb1 mechagunbeak mechaguncomment mechagunshield mechagunstart mechagunwin mechaplatesound megalo meister meltwarn mercury metalk metalkie metalkoff metdam meteor01 meteor02 meteor03 meteor04 meteor05 meteor06 meteor07 meteor08 meteor09 meteor10 mini_monsters missle missle2 missle_hit_explode missle_hit_wall missle_hit_wall#1 missle_idle monster monster2 monsters mooncam moonscape moonscraper morepower_sent most motionblood motionblood#1 motionblood1 mourn1 mourn2 mourn3 mourn4 mouse1_sound mouse1_ss1 move1 move1#1 move2a moveoff3 moveon moveout_mm moveplate mover moviecam moviein moviemulti movieout movingaway mu1 multi multi1 multi3 multi_control multi_fall01 multi_grate_elec01 multi_spin-icle01 multidecal multiimpact multiscene2 multitwo mushroom muu1 muu2 muuu1 muuu2 muz1 muz2 newkey2 nextlevelx nextmulti nextrange nextrangesound no_plasma_sound nocharge2 nointerfere norm_screen norm_screen#1 norm_screen#2 norm_screen#3 northblow nosnipe2 nosnipe3 nox1 nox2 nox3 off off1 off2 off3 off4 off5 off6 offpush ohno oldvet open open1 open2 open_cam open_cam#1 open_lasers_talk open_light_g open_light_r openert openg openr origin otherhandle othermulti outamyway over1 over10 over10a over11 over11a over12 over12a over1a over2 over2a over3 over3a over4 over4a over5 over5a over6 over6a over7 over7a over8 over8a over9 over9a oversound part1 part2 part3 part4 passchange1 passchange2 passchange3 passchange4 passchange5 pastminigun pastminisound perfected perfectplacevoice phase1 phase2 phase4 phase6 phase7 pile pilot1 pink_farts pipe pipe01 pipe_ceiling_break pipe_debris pipe_debris_expl pipe_fall_break1 pipe_fall_break2 pipe_fall_break3 pipe_fall_break4 pipe_fall_shake pipe_fall_shake2 pipe_fall_sound1 pipe_lights pipe_shake4 plant_brk plasma_blast1 plasma_blast2 plasma_door plasma_firebut_off plasma_firebut_on plasma_glowlight plasma_hit plasma_loadbut_off plasma_loadbut_on plasma_smoke plasma_smoke2 plasmablast_effects plasmablast_effects#1 plasmablast_sound1 plasmablast_sound2 plasmaload_sound plat platelite platelite2 platemanager platesound platesound2 platesprite platetable platevoice plo1 plo2 plo3 point1 poop poop2 poop3 poop3#1 poop4 pooper poorbot poorbot2 popsound posteriorcam posteriorfade postpostfade postsmoke power_console power_cpu_screen power_cpu_screens prepare print pullrug pump01 pump02 pump03 push push1 push3 push3maker push3relay pushr1 queenblood1 queenblood1#1 queenbreath r4c to r5a radio_general radio_general#1 radio_mm radio_static radio_static#1 rampsafety randomize_ass rant1 rap_hangin_s1 raptor_crate_maker raptor_munch_ss1 reagan red red1a redlid redlid2 redlid3 redlights reds redsource relay1 release_gators_sent removewall removewall2 ren_roar1_snd ren_roar2_snd render01 render1 render10 render11 render12 render13 render14 render15 render16 render17 render18 render19 render2 render20 render3 render4 render5 render6 render7 render8 render9 rendergun renderladder rendermechagun rendershotgun renmovie1 renroar rentarget renup reverse reway rgibs ridbot roar roar1 roar2 roar3 robot rock1 rock2 rock3 rock4 rock_crash rock_crash#1 rock_crash#2 rock_end_shake rock_end_shake#1 rock_end_shake#2 rock_end_shake#3 rock_gibs rock_left rock_right rock_shooter rocket rocket_1 rocket_boxes rocket_gunman_mm rocks rocks_mm roll roof roof1 room_roar rope1 rot rot#1 rotate rotdoor ruckus rum2 rum3 rum4 rum5 rumor1 rumor2 rumor3 rust1 rustbit1m rustbit1s rustbit2m rustbit2s rustbit3m rustbit3s rustbit4m rustbit4s rustbit5m rustbit5s rustbitdoor s2soundtrig s3soundtrig salute scarysounds sci1 sci_die_blast sci_die_scream sci_kill_ent sci_laugh sci_open sci_runaway sci_runtohere sci_speak1 sci_speak2 sci_wave scientist1 sciman sciman_cower sciman_point scopemanager scopeplate scopesprite scopetable scorp0 scorp1 scorp1_ss1 scorp2 scorp2_ss1 scorp3 scorp3_ss1 scorp4_ss1 scorp5_ss1 scorp_step1 scorp_step2 scorp_step3 scream script1 script1b script2 script2b script3 script3b script4 script4b scriptend scriptermulti scriptmiddle second75 secondx security security#1 securityai securityrelay securitysound sent1 sent2 sent3 sentencesmulti seqevent1a seqevent6 sh1 shake shake1 shake2 shake3 shake4 shakedown shakemulti shaker shakey4 shield_off_shake1 shield_off_shake2 shine1 shine1#1 shine2 shine2#1 shine3 shine3#1 shine4 shine4#1 ship_wall_toggles shipcam1 shipcam2 shipcam3 shipfadein shipfadeout shipoutside shipsound shipsounds shiptarg2 shooter1 shooter2 shooter3 shooter4 shooter5 shooter6 shooter7 shooter8 shooter9 shooterrelay shooterx shot1 shot1#1 shot1a shot2 shot2#1 shot2a shot3 shot3a shot4 shot4a shotgun300relay shotgunb1 shotgunbeak shotguncomment shotgunshield shotgunstart shotgunwelcome shotgunwin shotplatesound show_dead_flier shutdown shutdown2 shutdownsound shutdowntarg singlerocket siren skale sknock1 sknock2 sknock3 sknock4 sknock5 slap sliders sma1 sma2 sma3 sma4 smacka smacka#1 small_meteor smallhole smallhouse smartalekspeech smith smoke smoke_mm smoke_puff1 snd_dent01a snd_dent02a snd_dent03a socket1 somethingwrong sondbang sound sound01 sound1 sound2 sound3 sound4 soundoff soundon soundsoff soundto soundto#1 source1 source2 southblow space1 spacecam1 spacefadein spacefadeout spacesound sparksoff spawn spawnchopper_mm spawnflags speakerguy speech1 speech2relay sphere_explode_1 spin-icle_render02 spingate splat1 splat1#1 splatsound splatsprite spo spo1 spo1#1 spo2 spo2#1 spo3 spo3#1 spr01_off spr01_on spr01a_off spr01a_on spr01b_off spr01b_on spreites spreites2 spreites3 ssounds stage1 stairs_brk start1 start1#1 start_cage start_tele2 startambi startbeam startbeam#1 startfade startfight startnow2 startnow3 startnower startoff startrocketmulti starttrains static_screen static_screen#1 static_screen#2 static_screen#3 step1 step10 step10x step11 step11x step12 step12x step1x step2 step2x step3 step3x step4 step4x step5 step5x step6 step6x step7 step7x step8 step8x step9 step9x stepmulti stop_drill_seq1 stop_drill_seq2 suck2 sun1 sun2 sun3 suprize suprize1 suprize2 suprizeturret switch_sound tag1 tagg1 taggg1 tailscript1 takeoffmulti talk talker tank_back_render tank_back_toggle_final tank_back_train tank_block tank_broke tank_broke_relay tank_gibs tank_idle tank_smoke tank_toggle tankatt1 tankatt2 tankatt3 tankatt4 tankcam tankforce2sound tankforcefieldx tankforcesound tanklight1 tanklight2 tankmulti tankscript1 tankscript1#1 tankscript2 tankscript2#1 tankscript3 tankscript3#1 tankscript4 tankscript4#1 tankscript5 tankscript5#1 tankswitcha tankswitchb tar2 tar2#1 tar3 targetC targetC#1 target_rocket_1 targetname tartar tartar#1 tartar1 tartar1#1 tartar2 tartar3 tartar3#1 tartar4 tartar4#1 tartar5 tartar5#1 tartar7 tartar7#1 tartar8 tartar8#1 techton tele_master_off_ teleport teleport_in_snd1 teleport_in_snd2 teleport_in_snd3 teleport_wall teleporter_hurt teleporter_smash teleporter_sparks teleportmehere text text2 text3 theguy1a theguy1b theguy1f therb1x therb1x#1 therb2x therb2x#1 therb3x therb3x#1 therb4x therb4x#1 therb5x therb5x#1 therb6x therb6x#1 therb7x therb7x#1 thissucks throwguts tiltdown_door tiltdown_shake tiltdown_sound tiltdown_sound2 timetocheck tipship tipsy tmayaescape tmayaplanet tmayaring tmoveplate tnk1 tnt tnt_bridge tnt_explode tnt_ladder tnt_sparks tnt_sparks#1 togglehud togglehud#1 toggler toggler#1 tominigun torturedbeak toskyfade tower_brk towerfall tplatemanager tplatesprite tplatetable tplatevoice train train#1 train1 train10 train11 train12 train13 train14 train15 train16 train1multi train2 train2multi train3 train3_sent train4 train4_sent train5 train5_sent train6 train6_sent train7 train7_sent train8 train8_sent train9 train_sent1 train_sent2 trainscene2 trap1 trap1_ss trap2 trap2_ss trap3 trap3_ss trap4 trap4_ss trap5 trappati trapped_enough trapper6 trapper6_sent treecrash trig trig1.5 trig2 trig3 trig3.5 trig4 trig4#1 trig4#2 trig4#3 trig4.5 trig5 trig6 triggerator1 triggo trip1 troublefield truce tub1sound tub1soundz tubby1 tubby1z tube tube1 tube2 tube3 tube3render tube4 tube_break tube_gtfo tube_walkhere tubeblockerx tumblaser tumble1 tumble2 tumble3 tumble4 tumble5 tunnel_side_brk turn turn1 turn2 turn3 turnoffer two type1 unscare up0#2 upcam upfadein upfadeout upscript1 uptarget upxxx upxxx#1 upxxxx vent01 voice1 votum walk1 walk1#1 walk1#2 walk1#3 walk1#4 walk1#5 walk1#6 walk1#7 walk1_snd walk2_snd walk3_snd walk4_snd walk5_snd walk6_snd walk7_snd walkt wall_break wall_break2 wall_break2#1 wall_break3 wall_break4 wall_debris wall_fallingpiece wallbig wallsmall walltoggle warning1 water water_bricks wbgibs wdoor weaponstrip weaponstrip1 weather_relay welcomerocket welcomevoice wellknowsoon wham1 wham2 wham3 wham4 wham5 wham6 whamer whamer2 whamer2#1 whereitcounts whitelight whoopie with without wobble wobble#1 wood_roof_brk wowza1 wowza1z wsgibs xeb1 xeb10 xeb10broken xeb10bubbles xeb10decal xeb10sound xeb10sound2 xeb11 xeb11broken xeb11bubbles xeb11decal xeb11sound xeb11sound2 xeb12 xeb12broken xeb12bubbles xeb12decal xeb12sound xeb12sound2 xeb13broken xeb13bubbles xeb13decal xeb13sound xeb13sound2 xeb1broken xeb1bubbles xeb1decal xeb1sound xeb1sound2 xeb2 xeb2broken xeb2bubbles xeb2decal xeb2sound xeb2sound2 xeb3 xeb3broken xeb3bubbles xeb3decal xeb3sound xeb3sound2 xeb4 xeb4broken xeb4bubbles xeb4decal xeb4sound xeb4sound2 xeb5 xeb5broken xeb5bubbles xeb5decal xeb5sound xeb5sound2 xeb6brokenq xeb6bubbles xeb6decal xeb6sound2 xeno xenogrumble1 xenogrumble2 xfire_off xkatahitplayer xlavasound xtmoveplate xtplatemanager xtplatesprite xtplatetable xtplatevoice yammer1 yammer2 yammer3 yes1x1 yes1x2 yes1x3 yes1x4 yes2x4 yessir youch1 youch2 youch3
+multisource,28,18,CMultiSource,dlls/buttons.cpp:143,classname globalstate origin target targetname
+my_monster,0,0,CMyMonster,dlls/tempmonster.cpp:39,
+node_viewer,0,0,CNodeViewer,dlls/nodes.cpp:3486,
+node_viewer_fly,0,0,CNodeViewer,dlls/nodes.cpp:3488,
+node_viewer_human,0,0,CNodeViewer,dlls/nodes.cpp:3487,
+node_viewer_large,0,0,CNodeViewer,dlls/nodes.cpp:3489,
+path_corner,745,51,CPathCorner,dlls/pathcorner.cpp:41,_light angles classname message origin spawnflags speed target targetname wait yawspeed
+path_track,45,5,CPathTrack,dlls/pathcorner.cpp:131,angles classname message netname origin spawnflags speed target targetname
+player,0,0,CBasePlayer,dlls/player.cpp:254,
+player_armor,0,0,CPlayerArmor,dlls/player.cpp:274,
+player_giveitems,1,1,CGiveItems,dlls/player.cpp:5217,classname origin spawnflags targetname
+player_loadsaved,15,11,CRevertSaved,dlls/player.cpp:5299,classname duration holdtime loadtime message origin renderamt rendercolor targetname
+player_speaker,72,27,CDirectSentence,dlls/speakers.cpp:321,classname origin sentencegroup sentencelength spawnflags targetname
+player_togglehud,15,11,CToggleHud,dlls/player.cpp:5139,classname origin spawnflags targetname
+player_weaponstrip,5,3,CStripWeapons,dlls/player.cpp:5172,classname origin targetname
+random_speaker,265,35,CRand_Speaker,dlls/speakers.cpp:49,angles attenuation classname noise origin random rsnoise volume wait
+random_trigger,77,13,CRand_Trigger,dlls/speakers.cpp:227,classname origin random_max random_min start_state target targetname wait
+rustbitshot,0,0,CRustbitShot,dlls/rust.cpp:158,
+scripted_sentence,236,40,CScriptedSentence,dlls/scripted.cpp:1005,angles attenuation classname delay duration entity killtarget listener m_bAbsoluteControl origin radius refire sentence spawnflags target targetname volume
+scripted_sequence,738,58,CCineMonster,dlls/scripted.cpp:135,angles classname corpse_offset delay killtarget m_bAbsoluteControl m_fMoveTo m_flRadius m_iszEntity m_iszIdle m_iszPlay origin spawnflags target targetname
+soundent,0,0,CSoundEnt,dlls/soundent.cpp:22,
+spark_shower,0,0,CShower,dlls/explode.cpp:37,
+speaker,0,0,CSpeaker,dlls/sound.cpp:1812,
+sphere_explosion,6,3,CSphereExplosion,dlls/sphereexplosion.cpp:27,classname fadeholdtime implosion maxradius numtracers origin radiusstep shakeduration shockwave targetname trans transstep
+targ_speaker,73,20,CTarg_Speaker,dlls/speakers.cpp:150,classname origin spawnflags targetname tsnoise volume
+target_cdaudio,9,9,CTargetCDAudio,dlls/triggers.cpp:831,classname health origin radius targetname
+target_rocket,0,0,CTargetRocket,dlls/darttrap.cpp:266,
+test_effect,0,0,CTestEffect,dlls/effects.cpp:1629,
+test_entity2,0,0,CSpriteGod,dlls/spritegod.cpp:50,
+testhull,0,0,CTestHull,dlls/nodes.cpp:1443,
+tracer,0,0,CLightningTracer,dlls/beamgun.cpp:1206,
+trigger,0,0,CBaseTrigger,dlls/triggers.cpp:620,
+trigger_auto,153,42,CAutoTrigger,dlls/triggers.cpp:126,angles ar1 classname delay origin spawnflags target triggerstate
+trigger_autosave,162,58,CTriggerSave,dlls/triggers.cpp:2136,angles classname model spawnflags targetname
+trigger_camera,37,9,CTriggerCamera,dlls/triggers.cpp:2366,acceleration angles classname deceleration instantangle moveto origin overridehack spawnflags speed target targetname wait
+trigger_cdaudio,0,0,CTriggerCDAudio,dlls/triggers.cpp:752,
+trigger_changelevel,138,67,CChangeLevel,dlls/triggers.cpp:1433,classname landmark map model spawnflags targetname
+trigger_changetarget,146,33,CTriggerChangeTarget,dlls/triggers.cpp:2287,classname delay killtarget m_iszNewTarget origin target targetname
+trigger_counter,21,4,CTriggerCounter,dlls/triggers.cpp:1340,classname count delay killtarget origin spawnflags style target targetname
+trigger_endsection,0,0,CTriggerEndSection,dlls/triggers.cpp:2178,
+trigger_gravity,2,1,CTriggerGravity,dlls/triggers.cpp:2247,classname gravity model style
+trigger_gunmanteleport,8,5,CGunmanTriggerTeleport,dlls/triggers.cpp:2039,angles classname origin targetname
+trigger_hurt,88,37,CTriggerHurt,dlls/triggers.cpp:673,angles classname damagetype delay dmg model renderamt rendercolor renderfx rendermode skin spawnflags target targetname
+trigger_kill,3,2,CGunmanTriggerKill,dlls/triggers.cpp:2083,classname origin shouldgib target targetname
+trigger_monsterjump,0,0,CTriggerMonsterJump,dlls/triggers.cpp:686,
+trigger_multiple,107,35,CTriggerMultiple,dlls/triggers.cpp:1139,classname delay killtarget master model sounds spawnflags style target targetname wait
+trigger_multipleauto,0,0,CMultipleAutoTrigger,dlls/triggers.cpp:209,
+trigger_once,523,67,CTriggerOnce,dlls/triggers.cpp:1188,angles classname delay health killtarget master model rendercolor sounds spawnflags style target targetname
+trigger_push,10,6,CTriggerPush,dlls/triggers.cpp:1879,angles classname delay model spawnflags speed style targetname
+trigger_relay,360,59,CTriggerRelay,dlls/triggers.cpp:288,classname delay killtarget origin spawnflags target targetname triggerstate
+trigger_tank,7,4,CVehicleTriggerTank,dlls/vehicletankbsp.cpp:179,classname model spawnflags target
+trigger_tankeject,0,0,CVehicleTriggerEject,dlls/triggers.cpp:2687,
+trigger_tankoutofgas,3,3,CVehicleTriggerTankGas,dlls/vehicletankbsp.cpp:221,classname model target
+trigger_tankshell,10,4,CVehicleTriggerTankShell,dlls/vehicletankbsp.cpp:136,classname model target
+trigger_teleport,14,13,CTriggerTeleport,dlls/triggers.cpp:2016,classname delay health master model netname spawnflags style target targetname
+trigger_transition,90,55,CTriggerVolume,dlls/triggers.cpp:1361,angles classname landmark model targetname
+trip_beam,0,0,CTripBeam,dlls/effects.cpp:425,
+tubequeen_mortar,0,0,CTubeMortar,dlls/tubequeen.cpp:63,
+tuberocket,0,0,CTubeRocket,dlls/tuberocket.cpp:56,
+vehicle_tank,3,3,CVehicleTank,dlls/vehicletank.cpp:47,angles classname origin spawnflags target vehicle_id vehicle_volume
+vehicle_tank_barrel,8,8,CVehicleTankBSP,dlls/vehicletankbsp.cpp:52,angles classname model origin renderamt rendermode vehicle_id
+vehicle_tank_body,8,8,CVehicleTankBSP,dlls/vehicletankbsp.cpp:54,angles classname model origin renderamt rendermode vehicle_id
+vehicle_tank_rocket,0,0,CVehicleTankRocket,dlls/vehicletankbsp.cpp:601,
+vehicle_tank_shell,0,0,CVehicleTankShell,dlls/vehicletankbsp.cpp:327,
+vehicle_tank_turret,8,8,CVehicleTankBSP,dlls/vehicletankbsp.cpp:53,angles classname model origin renderamt rendermode vehicle_id
+weapon_SPchemicalgun,7,5,CSPChemicalGun,dlls/spchemicalgun.cpp:47,angles classname origin
+weapon_aicore,1,1,CAicore,dlls/aicore.cpp:202,angles classname origin target
+weapon_beamgun,10,10,CBeamGun,dlls/beamgun.cpp:60,angles classname origin target
+weapon_chemgun,0,0,CSPChemicalGun,dlls/spchemicalgun.cpp:46,
+weapon_dml,13,11,CDml,dlls/dml.cpp:294,angles classname origin
+weapon_dmlGrenade,0,0,CDmlGrenade,dlls/dmlgrenade.cpp:152,
+weapon_fists,1,1,CFists,dlls/fists.cpp:32,angles classname origin target
+weapon_gausspistol,2,2,CGaussPistol,dlls/gausspistol.cpp:634,angles classname origin
+weapon_mechagun,0,0,CMinigun,dlls/minigun.cpp:50,
+weapon_minigun,20,18,CMinigun,dlls/minigun.cpp:51,angles classname origin
+weapon_mule,0,0,CDml,dlls/dml.cpp:293,
+weapon_pistol,0,0,CGaussPistol,dlls/gausspistol.cpp:633,
+weapon_polarisblade,0,0,CBeamGun,dlls/beamgun.cpp:59,
+weapon_shotgun,24,18,CShotgun,dlls/shotgun.cpp:42,angles classname origin
+weaponbox,0,0,CWeaponBox,dlls/weapons.cpp:1235,
+world_items,0,0,CWorldItem,dlls/items.cpp:43,
+worldspawn,72,72,CWorld,dlls/world.cpp:502,MaxRange chaptertitle classname gametitle light mapteams mapversion message newunit sky skyname sounds startdark wad
+xenomeshot,0,0,CXenomeShot,dlls/xenome.cpp:49,
