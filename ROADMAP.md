@@ -1,7 +1,7 @@
 # Roadmap
 
 Each milestone ends in something that can be run and compared with the original. Complexity is relative (S, M, L, XL);
-there is not enough data yet for dates.
+there is not enough data yet for dates. The state of each single feature is in [STATUS.md](STATUS.md).
 
 | # | Milestone | Needs | Size | Main risk |
 |---|---|---|---|---|
@@ -13,7 +13,7 @@ there is not enough data yet for dates.
 | M5 | **Movement**: `pm_shared` | M1, M2; test map | M | Done; now runs inside the original server code (M6) |
 | M6 | **Map logic**: the original server code runs in Source, with every entity | M1 | L | Built and checked offline on all 72 maps; needs testing in the game |
 | M7 | **Vertical slice: the City chapter** (6 maps) with menu, HUD basics, scripts, saves | M3 to M6 | L | First real integration |
-| M8 | Weapons and the customization menu: **client side only**, the server side runs since M6 | M5, M6 | L | Client effects, beam gun |
+| M8 | Weapons, HUD, effects and the customization menu: **client side only**, the server side runs since M6 | M5, M6 | L | Client effects, beam gun |
 | M9 | Monsters: shown since 2026-12-23; next real hitboxes and bone positions; the AI itself runs since M6 | M3, M6 | L | Hitboxes, animation events, attachments |
 | M10 | Tank: view and models; the driving code runs since M6 | M3, M6 | M | Camera, client effects |
 | M11 | Chapters in order: Mayan, Rust, West, Rebar, End | M7 to M10 | XL | Rebar's branching state |
@@ -53,7 +53,6 @@ exercises movement, scripts, speech, transitions and the firing range.
 ## Unresolved questions
 
 - Does save/restore work on the `master` branch in practice?
-- Why does the player start `rust7d` with another animation sequence in the retail DLL (2) than in our build (0)?
 - What did the original CD audio contain, and which track played where?
 - Are the 42 sounds missing from retail really silent in the original game?
 - Which parts of the menus live in `gunman.exe` only?

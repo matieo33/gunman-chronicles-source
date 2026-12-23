@@ -100,21 +100,9 @@ The original runs at up to 72 frames per second, Source at 66.7 ticks. Any effec
 
 ### To check by playing
 
-| What | Where |
-|---|---|
-| Opening ride, speech, first level changes | `city1a`, `city1b` |
-| Doors, buttons, lifts, breakables, ladders | City maps; `rust7b` for ladders |
-| Moving water | `rust5a`, `mayan8` |
-| Going back to an earlier map: doors and dead things stay as they were | `rust7a` and `rust7e`, the `rebar2` maps |
-| Saving in the middle of a ride or a script | `city1a`, `rust1` |
-| Cameras, fades, texts | `cinematic1` to `cinematic4`, `end2` |
-| Conveyors, animated and see-through textures | `rebar2a` to `rebar2l` |
+What to try and on which map is in [STATUS.md](STATUS.md). The owner does this; agents check code and data and only make short
+launches to see that something starts. In the console, `sv_cheats 1` first, then `notarget` keeps monsters quiet.
 
-| Monsters, people, items: place, movement, animation, brightness | `city2a`, `rust1`, `west1`, then any map |
-| Lights with a glow, flames, smoke | `city2a`, `rust1` |
-| Things carried by others, turning heads and turrets | `city2a`, `west1` |
-
-Not visible yet: beams, muzzle flashes, explosions, blood, decals, the weapon in your hand and the HUD. Chrome does not move with
-the view. `notarget` keeps monsters quiet.
+### Limits of the trace test
 
 The collision expectations of the `city1a` trace test come from our Python version of GoldSrc's trace, not from traces recorded in the running original.

@@ -4,7 +4,8 @@ A preservation project: the original *Gunman Chronicles* (Rewolf Software / Sier
 Source engine. It is not a remaster or a reimagining. The original game is the specification, its executable is the
 behavioural reference, and its quirks are kept.
 
-**Status: early prototypes. There is no playable port yet.** See [PROGRESS.md](PROGRESS.md).
+**Status: early. The maps run with their original logic, but there is no HUD, no weapon on screen and no menu yet.** Every feature
+with its state is in [STATUS.md](STATUS.md).
 
 ## You need your own copy of the game
 
@@ -146,6 +147,8 @@ python -I tools/movement/compare.py C:\Dev\gunman_test\city1a.mt build\city1a.lo
 
 ## Documents
 
+- [STATUS.md](STATUS.md): **every feature: missing, built, checked or confirmed, where to test it, known bugs**
+- [CLAUDE.md](CLAUDE.md): rules for AI agents that work here
 - [RESEARCH.md](RESEARCH.md): earlier projects, the recompilation, the code's provenance
 - [GAME_INVENTORY.md](GAME_INVENTORY.md): files, formats, how the supplied copy differs from retail
 - [ENTITY_REFERENCE.md](ENTITY_REFERENCE.md), [WEAPONS.md](WEAPONS.md), [AI_REFERENCE.md](AI_REFERENCE.md)
@@ -167,4 +170,4 @@ python -I tools/movement/compare.py C:\Dev\gunman_test\city1a.mt build\city1a.lo
 ## Legal
 
 *Gunman Chronicles* belongs to its rights holders. This project is not affiliated with or endorsed by them or Valve.
-Source SDK code, once added, stays under Valve's non-commercial Source 1 SDK License.
+Source SDK code stays under Valve's non-commercial Source 1 SDK License.

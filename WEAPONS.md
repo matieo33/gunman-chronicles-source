@@ -1,7 +1,7 @@
 # Weapons
 
-From the server code (**Code**) and retail `Skill.cfg`. An index for porting: spread, projectile and effect details stay
-in the listed files until each weapon is specified in full.
+From the server code (**Code**) and retail `Skill.cfg`. The server side runs unchanged; what is missing is
+the client side: weapon in the hand, effects, HUD, customization menu (M8). State of each part: [STATUS.md](STATUS.md).
 
 ## Overview
 
@@ -25,7 +25,7 @@ in the listed files until each weapon is specified in full.
 ## Customization
 
 Slot 9 holds invisible `cust_*` items, one per option. The client menu (`vgui_CustomizationMenu.cpp`) sends the item's
-name and a value as a command, and the weapon's `Customize( option, value )` applies it. Port this structure as it is.
+name and a value as a command, and the weapon's `Customize( option, value )` applies it. Only the menu has to be written again; it must send the same commands.
 
 | Weapon | Options |
 |---|---|

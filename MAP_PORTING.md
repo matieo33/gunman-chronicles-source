@@ -57,7 +57,7 @@ invisible clip brushes, which route B loses or re-creates. The converter is our 
 | Brushes in other render modes with no `renderamt` | Invisible, as in `hw.dll` |
 | Liquid surfaces wave | Open: drawn flat |
 | Black view at the start of `rust1`, `west1` and `end2` | The game moves the player elsewhere; `rust1` now starts inside the right place, the others have not been looked at again |
-| Models, sprites, decals | Not shown yet. Models and sprites are converted |
+| Decals | Not shown yet |
 
 **All 72 retail maps** convert. In each, the collision trees are identical to the original and 1,000 of 1,000 sampled
 points agree. The most brushes in one map is 2,470 (`rust4a`), against a limit of 8,192. This is a check of the files:
@@ -85,5 +85,6 @@ light. Keep mipmaps and filtering close to the original; no upscaling.
 
 ## Pipeline rules
 
-One command converts everything into a build folder outside Git. Runs are repeatable, never write to the originals, and
+The aim is one command that converts everything into a build folder outside Git; so far there is one script each for maps, models,
+sprites and data. Runs are repeatable, never write to the originals, and
 fail on any missing asset.
