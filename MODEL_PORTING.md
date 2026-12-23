@@ -74,7 +74,7 @@ The converter stores the data; these conversions belong in the code that shows a
 | `blending[0]` | `blend0` = value / 255. Always set it: an unset one stands in the middle in Source |
 | `controller[i]` | `controller<i>`: value / 255 of the range, or value / 256 if the parameter loops |
 | `mouth.mouthopen` | `mouth`: value / 64, at most 1. Source's client sets a parameter of this name itself |
-| `angles` | **Reported**, to check in the game: the engine negates the pitch of models |
+| `angles` | The engine negates the pitch of models (**verified**, `hw.dll` 1006EEE4) |
 
 Render mode 5 on models, used by 25 placed entities, ignores alpha and lighting in the original: texture times
 `renderamt`, added to the picture (**verified** in `hw.dll`). The additive skins do this.
