@@ -15,7 +15,21 @@ void GM_HudDrawInit();
 void GM_HudDrawLevel();
 void GM_HudDrawShutdown();
 
+void GM_BeginDrawWorld();										// around GM_DrawWorld
+void GM_DrawWorld( int texture, GmBlend blend, bool behind, const GmVertex *vertices, int count );
+void GM_EndDrawWorld();
+
+// gm_effects.cpp
+struct GmLink;
+const GmLink *GM_Link();										// null when server.dll is not Gunman's
+void GM_FillEffectHost( GmClientHost &host );
+void GM_Decal( const char *name, int entity, const float *position, bool ofmap );
+bool GM_ShownPoints( C_BaseEntity *entity, GmShown &out );
+
 // gm_model.cpp
+C_BaseEntity *GM_ViewModel();
+void GM_ShowEffectModels( const GmEffectModel *models, int count );
+void GM_SetModelLights( const GmEffectLight *lights, int count );
 void GM_ShowViewModel( const GmClientView &view );
 void GM_SetLamp( const Vector &origin, float radius, int color );	// the flashlight; color 0: off
 

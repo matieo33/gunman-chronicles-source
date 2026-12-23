@@ -57,7 +57,7 @@ invisible clip brushes, which route B loses or re-creates. The converter is our 
 | Brushes in other render modes with no `renderamt` | Invisible, as in `hw.dll` |
 | Liquid surfaces wave | Open: drawn flat |
 | Black view at the start of `rust1`, `west1` and `end2` | The game moves the player elsewhere; `rust1` now starts inside the right place, the others have not been looked at again |
-| Decals | Not shown yet |
+| Decals | Done with other rules for size and direction, see [Decals](#decals) |
 
 **All 72 retail maps** convert. In each, the collision trees are identical to the original and 1,000 of 1,000 sampled
 points agree. The most brushes in one map is 2,470 (`rust4a`), against a limit of 8,192. This is a check of the files:
@@ -88,3 +88,15 @@ light. Keep mipmaps and filtering close to the original; no upscaling.
 The aim is one command that converts everything into a build folder outside Git; so far there is one script each for maps, models,
 sprites and data. Runs are repeatable, never write to the originals, and
 fail on any missing asset.
+
+## Decals
+
+`tools/convert/decals_to_source.py` makes a material of each of the 139 pictures in `decals.wad`: the last colour of the palette, with the
+number of each pixel's colour as its alpha. The original server code places them, as it does in the original; Source draws them.
+
+Differences from the original:
+
+- The original turns and stretches a decal with the texture of the wall. Source's have one unit per pixel and stand upright. That is the
+  same on walls whose texture has one unit per pixel (81% of all faces) and is not turned.
+- Decals of the map come back after loading. Bullet holes, scorch marks and blood do not survive loading or a level change.
+- Sizes that are not a power of two get an empty border, so that no pixel is scaled.

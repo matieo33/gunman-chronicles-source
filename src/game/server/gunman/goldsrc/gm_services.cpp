@@ -1,6 +1,7 @@
 // The functions the DLL calls (enginefuncs_t), and what stands behind them: strings, models, cvars, messages, random
 // numbers, the DLL's own exports. Behaviour follows the retail hw.dll.
 #include "gm_internal.h"
+#include "original/engine/event_args.h"
 
 //-----------------------------------------------------------------------------
 // Math
@@ -807,6 +808,20 @@ static void MessageBegin( int dest, int type, const float *origin, edict_t *ent 
 	s_msg.data.clear();
 }
 
+// SV_Multicast: messages about a place only go to those who can see or hear it from their eyes
+static void Send( const GmMessage &m )
+{
+	enum { PVS = 4, PAS = 5, PVS_R = 6, PAS_R = 7 };			// MSG_... of const.h
+	if ( m.origin && ( m.dest == PVS || m.dest == PVS_R || m.dest == PAS || m.dest == PAS_R ) )
+	{
+		float eye[3];
+		Add( g_edicts[1].v.origin, g_edicts[1].v.view_ofs, eye );
+		if ( !( m.dest == PVS || m.dest == PVS_R ? InSight( m.origin, eye ) : InEarshot( m.origin, eye ) ) )
+			return;
+	}
+	sv.host->Message( m );
+}
+
 static void MessageEnd()
 {
 	if ( !s_msg.open )
@@ -824,7 +839,8 @@ static void MessageEnd()
 	m.size = (int)s_msg.data.size();
 	s_msg.data.push_back( 0 );
 	m.data = &s_msg.data[0];
-	sv.host->Message( m );
+	m.reliable = m.dest != MSG_BROADCAST && m.dest != MSG_PVS && m.dest != MSG_PAS;
+	Send( m );
 }
 
 static void WriteByte( int v ) { s_msg.data.push_back( (unsigned char)v ); }
@@ -1139,16 +1155,91 @@ static int PrecacheSound( char *name )
 	return ++number;
 }
 
+static std::vector<char *> s_eventNames;
 static unsigned short PrecacheEvent( int, const char *name )
 {
-	static std::vector<char *> names;
-	for ( size_t i = 0; i < names.size(); i++ )
+	for ( size_t i = 0; i < s_eventNames.size(); i++ )
 	{
-		if ( !strcmp( names[i], name ) )
+		if ( !strcmp( s_eventNames[i], name ) )
 			return (unsigned short)( i + 1 );
 	}
-	names.push_back( _strdup( name ) );
-	return (unsigned short)names.size();
+	s_eventNames.push_back( _strdup( name ) );
+	return (unsigned short)s_eventNames.size();
+}
+
+// PF_playback_event_I (1005AF50). The shot is not predicted, so FEV_NOTHOST has nobody to leave out.
+static void PlaybackEvent( int flags, const edict_t *invoker, unsigned short index, float delay, float *origin, float *angles,
+	float fparam1, float fparam2, int iparam1, int iparam2, int bparam1, int bparam2 )
+{
+	enum { RELIABLE = 2, GLOBAL = 4, HOSTONLY = 16 };			// FEV_... of event_flags.h
+	if ( !index || index > s_eventNames.size() || ( ( flags & HOSTONLY ) && invoker && IndexOf( invoker ) != 1 ) )
+		return;
+	struct
+	{
+		GmEventHeader header;
+		event_args_t args;
+	} e;
+	memset( &e, 0, sizeof( e ) );
+	if ( origin && !IsZero( origin ) )
+	{
+		Copy( origin, e.args.origin );
+		e.args.flags |= FEVENT_ORIGIN;
+	}
+	if ( angles && !IsZero( angles ) )
+	{
+		Copy( angles, e.args.angles );
+		e.args.flags |= FEVENT_ANGLES;
+	}
+	float place[3];
+	Copy( e.args.origin, place );
+	if ( invoker )
+	{
+		e.args.entindex = IndexOf( invoker );
+		if ( !( e.args.flags & FEVENT_ORIGIN ) )
+			Copy( invoker->v.origin, e.args.origin );
+		if ( !( e.args.flags & FEVENT_ANGLES ) )
+			Copy( invoker->v.angles, e.args.angles );
+		Copy( invoker->v.origin, place );
+		Copy( invoker->v.velocity, e.args.velocity );
+		e.args.ducking = ( invoker->v.flags & FL_DUCKING ) != 0;
+	}
+	e.args.fparam1 = fparam1;
+	e.args.fparam2 = fparam2;
+	e.args.iparam1 = iparam1;
+	e.args.iparam2 = iparam2;
+	e.args.bparam1 = bparam1;
+	e.args.bparam2 = bparam2;
+	e.header.flags = flags;
+	e.header.delay = delay;
+	e.header.entity = e.args.entindex;
+
+	GmMessage m;
+	m.dest = ( flags & GLOBAL ) || e.args.entindex == 1 ? MSG_ALL : 4;		// MSG_PVS
+	m.type = GM_EVENT;
+	m.name = s_eventNames[index - 1];
+	m.origin = place;
+	m.entity = 0;
+	m.data = (const unsigned char *)&e;
+	m.size = sizeof( e );
+	m.reliable = ( flags & RELIABLE ) != 0;
+	Send( m );
+}
+
+// SV_StartParticle: the direction in sixteenths
+static void ParticleEffect( const float *origin, const float *direction, float color, float count )
+{
+	s_msg.data.clear();
+	for ( int i = 0; i < 3; i++ )
+		WriteCoord( origin[i] );
+	for ( int i = 0; i < 3; i++ )
+	{
+		const int v = (int)( direction[i] * 16 );
+		WriteByte( v > 127 ? 127 : v < -128 ? -128 : v );
+	}
+	WriteByte( (int)count );
+	WriteByte( (int)color );
+	GmMessage m = { MSG_BROADCAST, GM_PARTICLE, "", origin, 0, &s_msg.data[0], (int)s_msg.data.size(), false };
+	Send( m );
 }
 
 static int ModelFrames( int i ) { return i > 0 && i < s_modelCount && s_models[i].frames ? s_models[i].frames : 1; }
@@ -1215,8 +1306,6 @@ static float RandomFloatFor( float a, float b ) { return RandomFloat( a, b ); }
 static int NothingInt() { return 0; }
 static void Unsupported() { Print( "The original code called an engine function that this engine does not have\n" ); }
 static void MakeStatic( edict_t *e ) { FreeEdict( e ); }
-static void ParticleEffect( const float *, const float *, float, float ) {}
-static void PlaybackEvent( int, const edict_t *, unsigned short, float, float *, float *, float, float, int, int, int, int ) {}
 static void CrosshairAngle( const edict_t *, float, float ) {}
 static void SpawnParms( edict_t * ) {}
 static void ForceUnmodified( FORCE_TYPE, float *, float *, const char * ) {}

@@ -13,7 +13,7 @@ there is not enough data yet for dates. The state of each single feature is in [
 | M5 | **Movement**: `pm_shared` | M1, M2; test map | M | Done; now runs inside the original server code (M6) |
 | M6 | **Map logic**: the original server code runs in Source, with every entity | M1 | L | Built and checked offline on all 72 maps; needs testing in the game |
 | M7 | **Vertical slice: the City chapter** (6 maps) with menu, HUD basics, scripts, saves | M3 to M6 | L | First real integration |
-| M8 | Weapons, HUD, effects and the customization menu: **client side only**, the server side runs since M6. HUD, weapon choice, customization menu and the weapon in the hand are built since 2026-12-23; effects are open | M5, M6 | L | Client effects, beam gun |
+| M8 | Weapons, HUD, effects and the customization menu: **client side only**, the server side runs since M6. HUD, weapon choice, customization menu and the weapon in the hand and the effects are built since 2026-12-23; the owner's test of the effects is open | M5, M6 | L | Client effects, beam gun |
 | M9 | Monsters: shown since 2026-12-23; bone positions since 2026-12-23; next real hitboxes; the AI itself runs since M6 | M3, M6 | L | Hitboxes, animation events, attachments |
 | M10 | Tank: view and models; the driving code runs since M6 | M3, M6 | M | Camera, client effects |
 | M11 | Chapters in order: Mayan, Rust, West, Rebar, End | M7 to M10 | XL | Rebar's branching state |
@@ -28,8 +28,8 @@ exercises movement, scripts, speech, transitions and the firing range.
 1. M2: without measurements, "faithful" cannot be shown. The original runs and can be photographed at fixed spots
    ([tools/compare](tools/compare)).
 2. Playing the City maps in Source and fixing what turns up in the map logic (M6).
-3. M8 and M9: what models and sprites still lack in the game: glow shell, muzzle flashes and other animation events, beams,
-   temporary effects, decals.
+3. M8 and M9: what models and sprites still lack in the game: hitboxes (head shots), glow shell,
+   "explode" effect.
 
 ## Risks
 

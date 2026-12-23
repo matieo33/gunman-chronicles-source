@@ -218,7 +218,7 @@ static void ApplyShake_( float *origin, float *angles, float factor )
 	}
 }
 
-static const GmClientHost s_host = { s_dir, LoadFile_, FreeFile_, Print_, CenterPrint_, CheckParm_, GM_HudMakeTexture, GM_HudFreeTexture,
+static GmClientHost s_host = { s_dir, LoadFile_, FreeFile_, Print_, CenterPrint_, CheckParm_, GM_HudMakeTexture, GM_HudFreeTexture,
 	GM_HudDraw, AddCommand_, ServerCommand_, ClientCommand_, RegisterCvar_, SetCvar_, CvarString_, PlaySound_, KeyBinding_, GetViewAngles_,
 	SetViewAngles_, PointContents_, CalcShake_, ApplyShake_ };
 
@@ -242,6 +242,12 @@ static void MessageForClient( bf_read &msg )
 		float value[4];									// radius, place
 		V_memcpy( value, data + 1, sizeof( value ) );
 		GM_SetLamp( Vector( value[1], value[2], value[3] ), value[0], data[0] );
+	}
+	else if ( type == 2 && size >= 14 )					// GM_MESSAGE_DECAL
+	{
+		float at[3];
+		V_memcpy( at, data, sizeof( at ) );
+		GM_Decal( name, data[12] | data[13] << 8, at, true );
 	}
 	else if ( s_engine )
 		s_engine->Message( type, name, data, size );
@@ -267,6 +273,7 @@ static void State( C_BasePlayer *player, GmClientState &s )
 	s.waterlevel = s_player.waterlevel;
 	s.onground = player->GetGroundEntity() != NULL;
 	s.paused = engine->IsPaused();
+	s.ducked = ( player->GetFlags() & FL_DUCKING ) != 0;
 	s.viewentity = 1;									// Source does not draw a weapon when he looks through something else
 	s.viewmodel = s_player.model;
 	s.fov = s_fov ? s_fov : 90;
@@ -310,6 +317,7 @@ bool CGmHud::Init()
 		return true;
 	}
 	GM_HudDrawInit();
+	GM_FillEffectHost( s_host );
 	engine->GetScreenSize( m_wide, m_tall );
 	if ( m_wide < 320 )
 	{
@@ -422,6 +430,7 @@ bool GM_ClientView( C_BasePlayer *player, Vector &eye )
 		s_engine->SetState( state );
 		s_engine->CalcView( view );
 		GM_ShowViewModel( view );
+		s_engine->Effects();
 	}
 	eye.Init( view.origin[0], view.origin[1], view.origin[2] );
 	return true;

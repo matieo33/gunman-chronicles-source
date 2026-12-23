@@ -10,7 +10,9 @@
 #ifndef GM_CLIENTENGINE_H
 #define GM_CLIENTENGINE_H
 
-#define GM_CLIENTENGINE_VERSION 1
+#define GM_CLIENTENGINE_VERSION 2
+
+struct GmLink;						// shared/gunman/gm_link.h
 
 enum GmBlend
 {
@@ -25,6 +27,38 @@ struct GmQuad					// a rectangle on the screen, in pixels from the top left corn
 {
 	float x0, y0, x1, y1, u0, v0, u1, v1;
 	unsigned char color[4];
+};
+
+struct GmVertex					// a corner of a triangle in the world
+{
+	float pos[3], u, v;
+	unsigned char color[4];
+};
+
+struct GmShown					// where an entity is on the screen now, between the places that the server told
+{
+	float origin[3], angles[3], attachment[4][3];
+};
+
+struct GmEffectModel			// a studio model that belongs to an effect: shells, gibs
+{
+	int slot;					// 0 to GM_EFFECT_MODELS - 1: the same one has the same number in the next frame
+	const char *model;
+	float origin[3], angles[3], frame;
+	int sequence, body, skin, rendermode, amount;	// amount: 0 to 255
+};
+const int GM_EFFECT_MODELS = 600;
+
+struct GmEffectLight
+{
+	int slot;					// 0 to 31 for walls and models, from 32 on for models only: those weaken with the square of the distance
+	float origin[3], radius;
+	unsigned char color[3];
+};
+
+struct GmDrawView				// whose eyes; the tangents of half the angles that they see
+{
+	float origin[3], forward[3], right[3], up[3], tanx, tany;
 };
 
 struct GmClientHost
@@ -57,6 +91,16 @@ struct GmClientHost
 	int ( *PointContents )( const float *point );						// CONTENTS_... of the original
 	void ( *CalcShake )( void );
 	void ( *ApplyShake )( float *origin, float *angles, float factor );
+
+	// Effects
+	const GmLink *( *Link )( void );									// null when the server is not here
+	bool ( *ShownEntity )( int entity, GmShown &out );					// entity 0: the weapon in the hand. False: not to be seen
+	void ( *DrawWorld )( int texture, GmBlend blend, bool behind, const GmVertex *vertices, int count );	// triangles. behind: shines through walls
+	void ( *ShowModels )( const GmEffectModel *models, int count );		// all of this frame
+	void ( *ShowLights )( const GmEffectLight *lights, int count );		// all of this frame
+	void ( *Decal )( const char *name, int entity, const float *origin, bool ofmap );
+	void ( *PlaySoundAt )( int entity, const float *origin, int channel, const char *sample, float volume, float attenuation, int flags, int pitch );
+	void ( *StopSound )( int entity, int channel, const char *sample );
 };
 
 struct GmClientState						// the player, each frame
@@ -65,7 +109,7 @@ struct GmClientState						// the player, each frame
 	float frametime;
 	float origin[3], velocity[3], viewheight[3], punchangle[3];		// origin is the middle of the player
 	int health, weapons, waterlevel;
-	bool onground, paused;
+	bool onground, paused, ducked;
 	int viewentity;							// 1: his own eyes
 	const char *viewmodel;					// "models/v_x.mdl" or ""
 	float fov;								// Is set by the client DLL
@@ -102,6 +146,9 @@ struct GmClientEngine
 	void ( *CreateMove )( float frametime, bool active, GmClientCommand &out );
 	void ( *CalcView )( GmClientView &out );
 	void ( *Paint )( void );
+	void ( *Effects )( void );														// each frame after CalcView, with the weapon at its place
+	void ( *DrawEffects )( const GmDrawView &view );								// in the world, behind everything else that can be seen through
+	void ( *StudioEvent )( int event, const char *options, const GmShown &entity );	// an animation of a model has come to it
 };
 
 // The only export of the DLL

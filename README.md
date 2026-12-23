@@ -4,7 +4,7 @@ A preservation project: the original *Gunman Chronicles* (Rewolf Software / Sier
 Source engine. It is not a remaster or a reimagining. The original game is the specification, its executable is the
 behavioural reference, and its quirks are kept.
 
-**Status: early. The maps run with their original logic, but there are no weapon effects and no main menu yet.** Every feature
+**Status: early. The maps run with their original logic, but there is no main menu yet and much is untested.** Every feature
 with its state is in [STATUS.md](STATUS.md).
 
 ## You need your own copy of the game
@@ -110,7 +110,11 @@ python -I tools/client/build_client.py
 pwsh -File tools/build/build_game.ps1 -Out C:\Dev\gunman_test\bin
 ```
 
-The last command copies the original's sounds, texts, HUD files and `vgui.dll` into the mod.
+```powershell
+python -I tools/convert/decals_to_source.py original-retail/rewolf C:\Dev\gunman_test
+```
+
+The command above converts signs, bullet holes and blood stains. The next one copies the original's sounds, texts, HUD files and `vgui.dll` into the mod.
 
 ```powershell
 python -I tools/convert/copy_data.py original-retail/rewolf C:\Dev\gunman_test
@@ -138,7 +142,7 @@ python -I tools/logic/runner/run_all.py touch change save
 
 ### Checking the HUD without the game
 
-Runs server and client code together and writes pictures of the HUD. Give it our `gunman_client.dll` or the retail `client.dll`;
+Runs server and client code together and writes pictures of the HUD and the effects. Give it our `gunman_client.dll` or the retail `client.dll`;
 the script commands are described at the top of `tools/client/harness/hudtest.cpp`.
 
 ```powershell

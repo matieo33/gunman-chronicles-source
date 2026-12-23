@@ -16,6 +16,7 @@
 #include "gm_model.h"
 #include "gm_sprite.h"
 #include "gunman/gm_hull.h"
+#include "gunman/gm_link.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -275,7 +276,7 @@ private:
 
 static void HostMessage( const GmMessage &m )
 {
-	enum { TEMPENTITY = 23, INTERMISSION = 30, FINALE = 31, CUTSCENE = 34, WEAPONANIM = 35, ROOMTYPE = 37, CROSSHAIRANGLE = 47, TEXTMESSAGE = 29 };
+	enum { TEMPENTITY = 23, INTERMISSION = 30, FINALE = 31, CUTSCENE = 34, WEAPONANIM = 35, ROOMTYPE = 37, CROSSHAIRANGLE = 47 };
 	CBasePlayer *player = Player();
 	if ( !player || !s_listening || m.entity > 1 )
 		return;
@@ -285,11 +286,6 @@ static void HostMessage( const GmMessage &m )
 
 	if ( m.type == ROOMTYPE )
 		enginesound->SetRoomType( filter, r.Short() );
-	else if ( m.type == TEMPENTITY )
-	{
-		if ( r.Byte() == TEXTMESSAGE )					// the others are effects: not yet
-			GM_SendMessage( player, m );
-	}
 	else if ( !Q_strcmp( m.name, "ScreenFade" ) )
 	{
 		const int duration = r.Word(), hold = r.Word(), flags = r.Word();
@@ -316,7 +312,8 @@ static void HostMessage( const GmMessage &m )
 			WRITE_FLOAT( duration );
 		MessageEnd();
 	}
-	else if ( m.type >= 64 || m.type == WEAPONANIM || m.type == CROSSHAIRANGLE || m.type == INTERMISSION || m.type == FINALE || m.type == CUTSCENE )
+	else if ( m.type >= 64 || m.type == WEAPONANIM || m.type == CROSSHAIRANGLE || m.type == INTERMISSION || m.type == FINALE || m.type == CUTSCENE
+		|| m.type == TEMPENTITY || m.type == GM_EVENT || m.type == GM_PARTICLE )
 		GM_SendMessage( player, m );					// for the original client DLL
 }
 
@@ -324,7 +321,59 @@ static void HostLightStyle( int style, const char *pattern )
 {
 	engine->LightStyle( style, pattern );
 }
-static void HostDecal( const char *, const float *, int, int ) {}		// needs converted decals
+
+// The decals that belong to the map. The client draws them like all the others; the first ones come before the player does.
+struct GmMapDecal { char name[17]; float origin[3]; int entity; };
+static CUtlVector<GmMapDecal> s_mapDecals;
+
+static void SendMapDecal( const GmMapDecal &d )
+{
+	unsigned char data[14];
+	V_memcpy( data, d.origin, 12 );
+	data[12] = d.entity & 255;
+	data[13] = d.entity >> 8;
+	GmMessage m = { 0, GM_MESSAGE_DECAL, d.name, NULL, 0, data, sizeof( data ), true };
+	GM_SendMessage( Player(), m );
+}
+
+static void HostDecal( const char *name, const float *origin, int entity, int )
+{
+	GmMapDecal d;
+	Q_strncpy( d.name, name, sizeof( d.name ) );
+	V_memcpy( d.origin, origin, sizeof( d.origin ) );
+	d.entity = entity;
+	if ( s_listening && Player() )
+		SendMapDecal( d );
+	else
+		s_mapDecals.AddToTail( d );
+}
+
+// Names of decals.wad, as tools/convert/decals_to_source.py makes them into names of materials
+static void PrecacheDecals()
+{
+	int size = 0;
+	char *wad = HostLoadFile( "decals.wad", &size );
+	if ( !wad )
+		return;
+	const int count = size > 12 ? ( (int *)wad )[1] : 0, offset = size > 12 ? ( (int *)wad )[2] : 0;
+	for ( int i = 0; i < count && offset > 0 && offset + ( i + 1 ) * 32 <= size; i++ )
+	{
+		char name[17], path[64];
+		Q_strncpy( name, wad + offset + i * 32 + 16, sizeof( name ) );
+		Q_snprintf( path, sizeof( path ), "decals/gunman/%s", name[0] == '{' ? name + 1 : name );
+		Q_strlower( path );
+		engine->PrecacheDecal( path, true );
+	}
+	HostFreeFile( wad );
+}
+
+// For the client's engine layer, see gm_link.h
+extern "C" __declspec( dllexport ) int GM_ShownIndex( int entity )
+{
+	CBaseEntity *shown = GM_ShownEntity( entity );
+	return shown ? shown->entindex() : 0;
+}
+
 static void HostEntityFreed( int entity )
 {
 	if ( entity > 1 && entity < MAX_PROXIES && s_proxies[entity] )
@@ -366,6 +415,12 @@ void CGunmanPlayer::Join( CBasePlayer *player )
 	s_listening = true;
 	GM_ForgetPlayerState();
 	PlayWaiting();
+	for ( int i = 0; i < s_mapDecals.Count(); i++ )
+	{
+		ShowEntity( s_mapDecals[i].entity );
+		SendMapDecal( s_mapDecals[i] );
+	}
+	s_mapDecals.Purge();
 	GM_PlayerJoin( player->GetPlayerName(), angles );
 	player->SnapEyeAngles( QAngle( angles[0], angles[1], angles[2] ) );
 	player->VPhysicsDestroyObject();				// a body in Source's physics would push back
@@ -615,6 +670,7 @@ void CGunmanHost::LevelInitPostEntity()
 	s_viewEntity = 1;
 	s_waiting.Purge();
 	s_waitingNames.Purge();
+	s_mapDecals.Purge();
 	for ( int i = 0; i < MAX_PROXIES; i++ )
 		s_proxies[i] = NULL;
 	s_usable.Purge();
@@ -635,6 +691,7 @@ void CGunmanHost::LevelInitPostEntity()
 		}
 		if ( !GM_LevelStart( map, original, mapSize, how ) )
 			Warning( "Gunman: %s did not start\n", map );
+		PrecacheDecals();
 		for ( int i = 1; GM_ModelName( i )[0]; i++ )		// load everything now and not in the middle of the game
 			IsUsable( i );
 	}

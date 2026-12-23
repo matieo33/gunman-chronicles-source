@@ -25,7 +25,7 @@ foreach ($f in 'pm_shared\pm_math.c', 'pm_shared\pm_shared.h', 'pm_shared\pm_def
     Copy-Changed "$original\$f" "$src\game\shared\gunman\original\$(Split-Path $f -Leaf)"
 }
 $goldsrc = "$src\game\server\gunman\goldsrc\original"
-foreach ($f in (Get-ChildItem "$original\engine" -File -Filter *.h | ForEach-Object { "engine\$($_.Name)" }) + 'common\const.h', 'common\in_buttons.h', 'common\usercmd.h', 'common\cvardef.h', 'common\crc.h') {
+foreach ($f in (Get-ChildItem "$original\engine" -File -Filter *.h | ForEach-Object { "engine\$($_.Name)" }) + 'common\const.h', 'common\event_args.h', 'common\in_buttons.h', 'common\usercmd.h', 'common\cvardef.h', 'common\crc.h') {
     Copy-Changed "$original\$f" "$goldsrc\engine\$(Split-Path $f -Leaf)"
 }
 foreach ($f in 'crc.h', 'const.h') { Copy-Changed "$original\common\$f" "$goldsrc\common\$f" }
@@ -53,6 +53,8 @@ $changes = @(
     , @('game\client\in_main.cpp', "${t}m_flLastForwardMove = cmd->forwardmove;", "${t}extern void GM_EndMove( CUserCmd * );`n${t}GM_EndMove( cmd );`n${t}m_flLastForwardMove = cmd->forwardmove;")
     , @('game\client\c_baseplayer.cpp', "float C_BasePlayer::GetFOV( void )`n{", "extern bool GM_GetFOV( float & );`nfloat C_BasePlayer::GetFOV( void )`n{`n${t}float gmfov;`n${t}if ( IsLocalPlayer() && GM_GetFOV( gmfov ) )`n$t${t}return gmfov;")
     , @('game\client\view.cpp', "view.fovViewmodel = g_pClientMode->GetViewModelFOV() - flFOVOffset;", "view.fovViewmodel = view.fov;")
+    # the original's effects in the world, see src/game/client/gunman/gm_effects.cpp
+    , @('game\client\viewrender.cpp', "nDetailLeafCount, pDetailLeafList );`n`n${t}// Reset the blend state.`n${t}render->SetBlend( 1 );`n}", "nDetailLeafCount, pDetailLeafList );`n`n${t}// Reset the blend state.`n${t}render->SetBlend( 1 );`n${t}extern void GM_DrawEffects();`n${t}if ( !bInSkybox && !bShadowDepth )`n$t${t}GM_DrawEffects();`n}")
     # HL2's own HUD stays away when the original's is there
     , @('game\client\clientmode_shared.cpp', "${t}${t}m_pViewport->SetVisible( cl_drawhud.GetBool() );", "${t}${t}extern bool GM_HasHud();`n${t}${t}m_pViewport->SetVisible( cl_drawhud.GetBool() && !GM_HasHud() );")
     # studio_render.cpp: rotations between two frames and between two poses; Source's shortcut is up to 1.7 units off (MODEL_PORTING.md)
@@ -83,14 +85,14 @@ $plain = "`n$t$t$t{`n$t$t$t$t`$Configuration`n$t$t$t$t{`n$t$t$t$t$t`$Compiler`n$
 $shared = "$t$t$t`$File$t`"`$SRCDIR\game\shared\gunman"
 $lists = @{
     server = @("$shared\gm_hull.cpp`"$plain", "$shared\gm_pmhost.cpp`"$plain", "$shared\original\pm_math.c`"$($plain.Replace('/arch:IA32', '/arch:IA32 /TC'))") +
-        ('client', 'engine', 'physics', 'save', 'services', 'studio', 'world' | ForEach-Object { "$t$t$t`$File$t`"gunman\goldsrc\gm_$_.cpp`"$plain" }) +
+        ('client', 'engine', 'linkserver', 'physics', 'save', 'services', 'studio', 'world' | ForEach-Object { "$t$t$t`$File$t`"gunman\goldsrc\gm_$_.cpp`"$plain" }) +
         ('host', 'proxy', 'model', 'sprite' | ForEach-Object { "$t$t$t`$File$t`"gunman\gm_$_.cpp`"" })
     client = @("$shared\gm_hull.cpp`"$plain", "$t$t$t`$File$t`"gunman\gm_light.cpp`"$plain") +
         ('view', 'materials', 'model', 'sprite' | ForEach-Object { "$t$t$t`$File$t`"gunman\gm_$_.cpp`"" })
 }
 $lists.server += "$t$t$t`$File$t`"gunman\goldsrc\gm_hudstate.cpp`"$plain"
 $lists.server += "$t$t$t`$File$t`"gunman\gm_message.cpp`""
-$lists.client += 'hud', 'hud_draw' | ForEach-Object { "$t$t$t`$File$t`"gunman\gm_$_.cpp`"" }
+$lists.client += 'effects', 'hud', 'hud_draw' | ForEach-Object { "$t$t$t`$File$t`"gunman\gm_$_.cpp`"" }
 $regenerate = $false
 foreach ($side in 'server', 'client') {
     $f = "$src\game\$side\${side}_hl2.vpc"

@@ -111,6 +111,9 @@ edict_t *TestEntityPosition( edict_t *ent );
 void SetGlobalTrace( const GmMoveTrace &trace );
 edict_t *CheckClientInPVS( edict_t *viewer );
 edict_t *EntitiesInPVS( edict_t *viewer );
+bool InSight( const float *from, const float *to );		// both ways: from one place the other may be seen
+bool InEarshot( const float *from, const float *to );
+bool BoxInSight( const float *eye, const float *mins, const float *maxs );
 const char *TraceTexture( edict_t *ent, const float *start, const float *end );
 struct GmEntity;
 int GatherSolids( edict_t *player, GmEntity *ents, int max, GmEntity *ladders, int maxLadders, int &ladderCount );
@@ -154,6 +157,9 @@ void FlushCommands();
 void SetSize( edict_t *ent, const float *mins, const float *maxs );
 void InfoSet( char *info, const char *key, const char *value );	// info: 256 bytes
 extern char g_physinfo[256], g_userinfo[256];
+
+// gm_linkserver.cpp
+void RememberFlash( int index );				// for the client: this entity has fired
 
 // gm_save.cpp
 void SaveReset();								// forget all levels

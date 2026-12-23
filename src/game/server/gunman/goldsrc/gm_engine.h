@@ -22,6 +22,16 @@ struct GmMessage
 	int entity;					// receiver, 0 for all
 	const unsigned char *data;
 	int size;
+	bool reliable;
+};
+
+// The data of a message of type GM_EVENT: this and the event_args_t of the original. The name is that of the event's file.
+const int GM_EVENT = 3, GM_PARTICLE = 18;		// SVC_EVENT, SVC_PARTICLE
+struct GmEventHeader
+{
+	int flags;					// FEV_...
+	float delay;
+	int entity;
 };
 
 struct GmSound

@@ -219,6 +219,51 @@ static void LoadEntities()
 	}
 }
 
+// The decals that belong to the map, on a level that was here before. Their entities put them on the walls once and are gone
+// then; the original keeps the walls in its saved level. CDecal in dlls/world.cpp
+static void PlaceMapDecals()
+{
+	const char *p = WorldEntities();
+	char token[256], key[256] = "", texture[64];
+	float origin[3];
+	bool quoted, wanted = false, named = false, isKey = true;
+	while ( NextToken( p, token, sizeof( token ), quoted ) )
+	{
+		if ( !quoted && token[0] == '{' )
+		{
+			wanted = named = false;
+			isKey = true;
+			texture[0] = 0;
+			Clear( origin );
+		}
+		else if ( !quoted && token[0] == '}' )
+		{
+			if ( !wanted || named || !texture[0] )
+				continue;
+			const float point[3] = { 0, 0, 0 }, five[3] = { 5, 5, 5 };
+			float start[3], end[3];
+			Sub( origin, five, start );
+			Add( origin, five, end );
+			edict_t *hit = Move( start, point, point, end, 1, NULL, false ).ent;
+			sv.host->Decal( texture, origin, IndexOf( hit ), hit ? hit->v.modelindex : 0 );
+		}
+		else
+		{
+			if ( isKey )
+				strcpy( key, token );
+			else if ( !strcmp( key, "classname" ) )
+				wanted = !strcmp( token, "infodecal" );
+			else if ( !strcmp( key, "targetname" ) )
+				named = true;
+			else if ( !strcmp( key, "texture" ) )
+				strncpy( texture, token, sizeof( texture ) - 1 )[sizeof( texture ) - 1] = 0;
+			else if ( !strcmp( key, "origin" ) )
+				sscanf( token, "%f %f %f", &origin[0], &origin[1], &origin[2] );
+			isKey = !isKey;
+		}
+	}
+}
+
 //-----------------------------------------------------------------------------
 // Levels
 //-----------------------------------------------------------------------------
@@ -324,6 +369,7 @@ bool GM_LevelStart( const char *map, const void *bsp, int size, GmStart how )
 		if ( !LoadLevelState( map, true ) )
 			return false;
 		ActivateServer( false );
+		PlaceMapDecals();
 		return true;
 	}
 	// Host_Changelevel2_f (100439D0)
@@ -335,6 +381,8 @@ bool GM_LevelStart( const char *map, const void *bsp, int size, GmStart how )
 	if ( fresh && CvarFloat( "sv_newunit" ) != 0 )
 		SaveReset();
 	ActivateServer( false );
+	if ( !fresh )
+		PlaceMapDecals();
 	return true;
 }
 
@@ -389,5 +437,9 @@ void GM_Frame( float frametime )
 void GM_FrameShown()
 {
 	for ( int i = 1; sv.running && i < sv.count; i++ )
+	{
+		if ( g_edicts[i].v.effects & EF_MUZZLEFLASH )
+			RememberFlash( i );
 		g_edicts[i].v.effects &= ~( EF_MUZZLEFLASH | EF_NOINTERP );
+	}
 }

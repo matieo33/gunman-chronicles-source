@@ -35,13 +35,13 @@ All eight weapons and the AI core run their original server code: damage, ammuni
 
 | Feature | State | Note | Test on |
 |---|---|---|---|
-| Fists and knife, gauss pistol, shotgun, minigun, beam gun, DML, DML grenades, chemical gun | Partial | Offline, gauss pistol, shotgun, minigun, beam gun, DML and chemical gun hurt a bandit, tick for tick as with the retail DLL; fists (out of reach) and DML grenades (not thrown) are not tested. With no flashes, tracers or impacts they look as if they did nothing. Hits are tested against a monster's bounding box, not its hitboxes: no head shots | any map, with `gunman give` |
-| Weapon in the hand, its animations | Built | Placed and swayed by the original client code, drawn by Source. Its flashes and sounds from animation events are Missing. Seen with knife, gauss pistol, minigun and shotgun | knife in `city2b`; any map after `impulse 101` |
+| Fists and knife, gauss pistol, shotgun, minigun, beam gun, DML, DML grenades, chemical gun | Partial | Offline, gauss pistol, shotgun, minigun, beam gun, DML and chemical gun hurt a bandit, tick for tick as with the retail DLL; fists (out of reach) and DML grenades (not thrown) are not tested. Hits are tested against a monster's bounding box, not its hitboxes: no head shots | any map, with `gunman give` |
+| Weapon in the hand, its animations | Built | Placed and swayed by the original client code, drawn by Source. Seen with knife, gauss pistol, minigun and shotgun | knife in `city2b`; any map after `impulse 101` |
 | Choosing a weapon: number keys, wheel, attack to choose, `hud_fastswitch` | Built | Original client code. A weapon that is picked up is drawn at once when the hand is empty or `hud_autoswitch` is 1, the original's default. That is done by the original's client, not its server | knife in `city2b` |
-| Muzzle flashes, shells, beams, tracers, bullet holes, shot sounds from client events | Missing | The original's `ev_hldm.cpp`; events are dropped at present | |
+| Muzzle flashes, shells, beams, tracers, bullet holes, shot sounds from client events | Built | The original `ev_hldm.cpp` runs. Seen in the game: shells, sparks and impacts, scorch marks, the pistol's shot, rockets. The beam gun works for the owner (2026-12-23); hold the trigger, it charges for 0.73 s first. Not yet looked at: fists | any map after `impulse 101` |
 | Customization menu | Built | Original client code, on the second mouse button. Seen for gauss pistol and shotgun | any map after `impulse 101` |
 | Sniper zoom | Built | Messages and field of view arrive. Never tried | gauss pistol, setting SNIPER |
-| Rockets, grenades, chemical blobs in flight | Built | Model and path only; no trail, no explosion | any map, with `gunman give` |
+| Rockets, grenades, chemical blobs in flight | Built | Rockets with flare, trail, explosion and light seen, chemical blobs too; grenades not yet | any map, with `gunman give` |
 
 ## Monsters and characters
 
@@ -53,9 +53,9 @@ All eight weapons and the AI core run their original server code: damage, ammuni
 | Hitboxes | Missing | The bounding box instead: no head shots | |
 | Paths of monsters (node graphs) | Checked | The original's own `.nod` files, for all 58 maps that have path nodes. Nothing to build by hand | |
 | Speech and sentences | Built | Never listened to. Mouth movement not looked at | `city1a`, `city2a` |
-| Animation events on the client: flashes, sparks, sounds | Missing | | |
-| Blood, gibs | Partial | Gibs are ordinary models and should show; blood is Missing | `rust1` |
-| Tank | Partial | Driving code runs. Largely fine for the owner on 2026-12-23. Its shots show no effects: Missing | `city3a`, `west5b`, `end1` |
+| Animation events on the client: flashes, sparks, sounds | Built | Run once per picture for every visible model (`hw.dll` 10072DF0) | gunmen in `rust1` |
+| Blood, gibs | Built | Blood spray, stains on walls and splinters seen | `rust1` |
+| Tank | Partial | Driving code runs. Largely fine for the owner on 2026-12-23, before its shots had effects. Now cannon (flash, smoke, explosion, mark), rocket and machine gun show. In `city3a` the map switches cannon and rockets off, only the machine gun (duck key) works there: the original's rule. Stand right next to it to get in | `west5b`, `end1`; `city3a` |
 
 ## Maps
 
@@ -69,7 +69,7 @@ All eight weapons and the AI core run their original server code: damage, ammuni
 | Sky | Partial | The original hides everything behind its sky box; here distant rock shows. The sky pictures themselves are converted | `city1a`, `west1` |
 | Cameras, fades, screen texts, shaking | Built | Texts are drawn by the original client code since 2026-12-23, not looked at since | `cinematic1` to `cinematic4`, `end2` |
 | Flickering and switchable lights | Built | | |
-| Decals placed in maps (1,057) | Missing | | |
+| Decals placed in maps (1,057) | Built | Also after saving and loading. Seen in `city2a`. Bullet holes and blood stains are gone after loading or a level change. Limits in [MAP_PORTING.md](MAP_PORTING.md#decals) | signs in `city1a`, `city2a`, `rebar2a` |
 | The five multiplayer maps | Partial | Converted. Multiplayer itself: see [ROADMAP.md](ROADMAP.md#open-decisions) | |
 
 ## Drawing
@@ -81,9 +81,9 @@ All eight weapons and the AI core run their original server code: damage, ammuni
 | Chrome and flat shading | Built | Own shader; compared pixel by pixel in Valve's viewer, not run in the game. Flat parts too dark in slanted light | `city2a` |
 | Glow shell | Partial | Material and shader are ready ([how to use them](MODEL_PORTING.md#chrome-flat-shading-and-the-glow-shell)); the game code does not draw it yet | |
 | "Explode" effect | Missing | | |
-| Beams, lasers | Missing | | |
-| Explosions, sparks, smoke, blood, other temporary effects | Missing | | |
-| Moving lights (flashes, explosions) | Missing | Only the flashlight is there | |
+| Beams, lasers | Built | Beams, rings and trails give the same drawing list with the retail `client.dll`. In the game only the beam gun was looked at, not the beams of maps | |
+| Explosions, sparks, smoke, blood, other temporary effects | Built | Written after `hw.dll`. Drawn after all see-through things of the world and not sorted among them. How they look was not compared with the running original | explosive crates in `city3a` |
+| Moving lights (flashes, explosions) | Built | On walls Source's own light, which fades differently towards the edge; on models the original's formula | explosions in the dark, `west6d` |
 
 ## Sound
 
@@ -117,7 +117,6 @@ Give each a number that is never used again. Move it to "Closed" with date and c
 | 5 | `rust6a` crashes in the runner when things are used that no player can use. The retail DLL does the same: not ours to fix | Runner |
 | 12 | One launch of `city2b` ended with exit code 1 around a change of the screen size, without a crash report. The mouse was moved in that window, so it may have been closed by hand. Four repeats were fine | Tool |
 | 19 | Gauss pistol: shots appear slightly off. The original starts them 5 units to the right of the eyes (`gausspistol.cpp`), so some offset is right. Not compared with the original on screen | Owner |
-| 20 | Guns, tank and explosive props show no flashes, tracers, smoke or explosions. The effects are Missing, see Drawing | Owner |
 | 21 | A gunman early on should tumble in zero gravity. In `city1a` the only one stands and salutes, also with the retail DLL. The tumbling one is in `city1b` (`gunman30`) and does tumble in the port. Which one was meant is open | Owner |
 
 **Closed**
@@ -135,6 +134,7 @@ Give each a number that is never used again. Move it to "Closed" with date and c
 | 15 | Enemies see-through or too bright: bandits ask for a skin their model lacks. The original then takes skin 0 (`hw.dll` 1007342F); ours showed one of the added see-through skins | 2026-12-23 |
 | 16 | No flashlight | 2026-12-23 |
 | 17 | Shotgun, beam gun and chemical gun cannot be customized: the menu opened without its words, because `text/configtext.txt` was not copied into the mod | 2026-12-23 |
+| 20 | Guns, tank and explosive props show no flashes, tracers, smoke or explosions | 2026-12-23 |
 
 **Not bugs: the original does it too**
 
@@ -143,6 +143,6 @@ Give each a number that is never used again. Move it to "Closed" with date and c
 | 18 | `rebar2a`: an enemy near the lift always bursts. The map's trigger `chag` closes doors and a hurting field on him | Same tick, same place with the retail DLL |
 | 22 | `city2a`: the HUD goes away after a second when the map is started directly. The map switches it over; coming from `city1a`, where it was switched off, it goes on | Same messages with the retail server and client DLLs |
 
-7 to 11 and 13 to 17 were found by the owner and are waiting for the owner's second look.
+7 to 11, 13 to 17 and 20 were found by the owner and are waiting for the owner's second look.
 
 Questions about the original that nobody has answered yet are in [ROADMAP.md](ROADMAP.md#unresolved-questions).

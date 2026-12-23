@@ -6,7 +6,7 @@ The diary of the project and the state of the development machine. The state of 
 milestones in [ROADMAP.md](ROADMAP.md).
 
 **Current milestone:** M6 to M9 overlap. The complete original server code runs inside Source; monsters, items and sprites
-are visible. HUD and the weapon in the hand run the original client code. Next are testing by playing and effects.
+are visible. HUD and the weapon in the hand run the original client code. The effects do too. Next are testing by playing and hitboxes.
 
 ## Development machine
 
@@ -53,3 +53,6 @@ are visible. HUD and the weapon in the hand run the original client code. Next a
 - **2026-12-23:** The owner's second test. Fixed: weapon through walls, `impulse 101`, see-through and bright enemies, the words of the
   customization menus; the flashlight was added. Two findings are the original's own behaviour. What is left of them are the effects
   (flashes, tracers, explosions), which are not there yet. List in [STATUS.md](STATUS.md#known-bugs-and-open-differences).
+- **2026-12-23:** Effects: flashes, shells, tracers, beams, explosions, smoke, blood, decals and moving lights. The original client code
+  decides, the part of `hw.dll` was written after its disassembly. Results in [TESTING.md](TESTING.md), differences in
+  [SOURCE_COMPATIBILITY.md](SOURCE_COMPATIBILITY.md#decision-run-the-original-client-code-too) and [MAP_PORTING.md](MAP_PORTING.md#decals).

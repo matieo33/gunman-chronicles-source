@@ -79,6 +79,11 @@ rate, so use its `fps_max` default of 72.
 | 2026-12-23 | Short launches of `rebar2a`, `rust1`, `city1b` with commands from outside | `impulse 101` works, also typed with the console open; shotgun menu with its words; three bandits solid and as bright as the room; the gunman of `city1b` tumbles; the shotgun stays in front of a wall at touching distance (a dark place) |
 | 2026-12-23 | Flashlight on a dark wall of `rust1`, `mat_fullbright 2` | 13 without, 91 with it at the brightest point; the original's sum gives 93. Only that point was measured, **not** compared with the original on screen |
 | 2026-12-23 | After these changes: runner `touch`, `change`, `save` on 72 maps; HUD of `city2b` at two sizes against the retail `client.dll` | Same numbers as in the table below; pictures identical |
+| 2026-12-23 | Effects offline: four scripts (temporary effects; pistol, shotgun and minigun; beams, rings, trail; smoke, blood, splinters) on `west1`, the last also on `west5b`, with our client DLL and the retail one | Same drawing lists, lights and sounds except one rounding digit in 70,130 lines of the weapon script; its shotgun and minigun pictures differ in a few places, the other pictures of `west1` are identical. Both sides use our engine layer, so its own mistakes stay hidden |
+| 2026-12-23 | Runner `touch`, `change`, `save` on 72 maps with the effects in the engine layer | All ran to the end; 52, 63 and 62 with the same log, as before |
+| 2026-12-23 | Short launches with pictures: `west1`, `rust1`, `city2a`, `west6d`, `city3a`, `west5b`, `end1`, `rebar2a` | Seen: shells, sparks, flashes of distant gunmen, rockets, explosions, exploding crates with splinters, blood and its stains, map decals (also after loading a save), all three weapons of the tank, beam gun, chemical gun, level change from `west1` to `west2`. An explosion lights floor and creatures; the brightness was not compared with the original. Not looked at: grenades (none was thrown), beams of maps |
+| 2026-12-23 | Texture scale of 370,835 faces in 72 maps, for the size of decals | 81% have one unit per pixel, where the size of our decals is right |
+| 2026-12-23 | **Owner**: beam gun | Works; the trigger has to be held |
 
 ### Map logic without the game
 

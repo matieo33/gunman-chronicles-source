@@ -10,7 +10,7 @@ static char s_model[64];
 static GmHudState s_sent;
 static bool s_known;				// the client has heard of s_sent
 
-static void Send( CBasePlayer *player, int type, const char *name, const void *data, int size )
+static void Send( CBasePlayer *player, int type, const char *name, const void *data, int size, bool reliable = true )
 {
 	if ( size + Q_strlen( name ) + 2 > 255 )
 	{
@@ -18,7 +18,8 @@ static void Send( CBasePlayer *player, int type, const char *name, const void *d
 		return;
 	}
 	CSingleUserRecipientFilter filter( player );
-	filter.MakeReliable();
+	if ( reliable )
+		filter.MakeReliable();
 	UserMessageBegin( filter, "Gunman" );
 		WRITE_BYTE( type );
 		WRITE_STRING( name );
@@ -27,7 +28,7 @@ static void Send( CBasePlayer *player, int type, const char *name, const void *d
 	MessageEnd();
 }
 
-void GM_SendMessage( CBasePlayer *player, const GmMessage &m ) { Send( player, m.type, m.name, m.data, m.size ); }
+void GM_SendMessage( CBasePlayer *player, const GmMessage &m ) { Send( player, m.type, m.name, m.data, m.size, m.reliable ); }
 void GM_ForgetPlayerState() { s_known = false; }
 
 void GM_SendPlayerState( CBasePlayer *player )

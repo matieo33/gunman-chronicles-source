@@ -174,9 +174,9 @@ its ambient cube as "ambient", the brightest side plus the local lights as "ambi
 | Chrome and flat shading under Source's projected flashlight | `GunmanModel` skips that pass, so such a light adds nothing to these textures | Extra pass in the shader |
 | Flat shading | Even, as in the original. When the light comes at a slant it is up to about a quarter too dark: the shader only sees the light on six sides, and none of them shows it in full | Give the shader the original's two numbers |
 | Light on slanted surfaces | The formula is the original's for surfaces facing along an axis; Source blends between those six for all others | The same custom shader |
-| Light from muzzle flashes, explosions and similar | None on models yet | With the effects (M8) |
+| Lights that belong to entities (`hw.dll` 10072AE0) | The three strongest, as in the original, but added by Source's own lighting | None needed |
 | Glow shell | The material is ready, the game code does not use it yet | See above; M8 |
-| "Explode" effect and animation events | Not shown yet | M8, M9 |
+| "Explode" effect | Not shown yet | M9 |
 | Sprite pixels with alpha up to 0.25 | The original does not draw them, Source does, faintly. Matters for index-alpha sprites (36) | `$alphatest` does not mix with blending; custom shader |
 | Index-alpha sprites in render modes 3 and 5 (3 placed) | The original ignores the alpha, Source uses it | A second, opaque material |
 | Three death sequences of `soldier.mdl`, four sequences of the bandits | The original holds one bone at position zero. The stored steps allow 0.001 units | None needed |

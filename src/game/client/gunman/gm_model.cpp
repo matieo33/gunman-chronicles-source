@@ -9,6 +9,7 @@
 #include "gm_hud.h"
 #include "dlight.h"
 #include "iefx.h"
+#include "model_types.h"
 #include "tier0/vprof.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -23,13 +24,14 @@ public:
 	C_GmModel();
 	virtual int DrawModel( int flags );
 	void ShowInHand( const GmClientView &view );
+	void ShowEffect( const GmEffectModel &from );
 	virtual RenderGroup_t GetRenderGroup() { return m_inHand ? RENDER_GROUP_VIEW_MODEL_OPAQUE : BaseClass::GetRenderGroup(); }
 	virtual void PostDataUpdate( DataUpdateType_t type );
 	virtual const QAngle &GetRenderAngles();
 	virtual bool Interpolate( float time );
 	virtual bool ShouldInterpolate() { return m_glide || BaseClass::ShouldInterpolate(); }
 	virtual ShadowType_t ShadowCastType() { return SHADOWS_NONE; }		// the original has none
-	virtual void DoAnimationEvents( CStudioHdr * ) {}						// not yet: muzzle flashes, sparks, sounds
+	virtual void DoAnimationEvents( CStudioHdr * ) {}						// see RunEvents
 	virtual void StandardBlendingRules( CStudioHdr *hdr, Vector pos[], Quaternion q[], float time, int boneMask );
 	virtual void BuildTransformations( CStudioHdr *hdr, Vector *pos, Quaternion q[], const matrix3x4_t &camera, int boneMask,
 		CBoneBitList &computed );
@@ -38,6 +40,7 @@ private:
 	struct State { int sequence; float frame, framerate, animtime; unsigned controllers, blending; Vector origin; QAngle angles; };
 	bool Glides() { return m_glide && !GetFollowedEntity(); }
 	float Frame( CStudioHdr *hdr, float time );
+	void RunEvents();
 	void PoseParameters( CStudioHdr *hdr, float time, float *pose );
 
 	float m_flGmFrame, m_flGmFrameRate, m_flGmAnimTime;
@@ -50,6 +53,7 @@ private:
 	int m_oldSequence;					// the sequence that is being left,
 	float m_sequenceTime, m_oldFrame;	// since when, and the frame it was left at
 	int m_modelIndexSeen;
+	int m_eventFrame;					// the frame of the screen in which the events were run
 	QAngle m_renderAngles;
 };
 
@@ -74,7 +78,7 @@ C_GmModel::C_GmModel()
 	m_before = m_now;
 	m_oldSequence = 0;
 	m_sequenceTime = m_oldFrame = 0;
-	m_modelIndexSeen = -1;
+	m_modelIndexSeen = m_eventFrame = -1;
 }
 
 // As R_UpdateLatchedVars (10073BD0) and R_ResetLatched (10073CB0)
@@ -268,7 +272,7 @@ static ConVar gunman_skylight( "gunman_skylight", "0 0 0 0 0 0", FCVAR_REPLICATE
 class CGmModelLight : public CAutoGameSystem
 {
 public:
-	CGmModelLight() : CAutoGameSystem( "GunmanModelLight" ), m_lampUntil( 0 ) {}
+	CGmModelLight() : CAutoGameSystem( "GunmanModelLight" ), m_movingCount( 1 ), m_lampUntil( 0 ) {}
 	virtual void LevelInitPreEntity()
 	{
 		CUtlBuffer file;
@@ -284,11 +288,16 @@ public:
 	{
 		m_light.Clear();
 		m_lampUntil = 0;
+		m_movingCount = 1;
+		m_entityLights.Purge();
 	}
 
 	bool Begin( const Vector &origin, bool fromAbove );
 
-	GmMovingLight m_lamp;
+	enum { MAX_MOVING = 33 };
+	GmMovingLight m_moving[MAX_MOVING];		// the first one is the flashlight
+	int m_movingCount;
+	CUtlVector<GmEffectLight> m_entityLights;
 	float m_lampUntil;
 
 private:
@@ -306,7 +315,8 @@ bool CGmModelLight::Begin( const Vector &origin, bool fromAbove )
 	float sky[6] = { 0, 0, 0, 0, 0, 0 };
 	sscanf( gunman_skylight.GetString(), "%f %f %f %f %f %f", &sky[0], &sky[1], &sky[2], &sky[3], &sky[4], &sky[5] );
 	GmModelLight light;
-	m_light.Model( origin.Base(), fromAbove, styles, sky, sky + 3, light, &m_lamp, m_lampUntil > gpGlobals->curtime );
+	m_light.Model( origin.Base(), fromAbove, styles, sky, sky + 3, light,
+		m_lampUntil > gpGlobals->curtime ? m_moving : m_moving + 1, m_lampUntil > gpGlobals->curtime ? m_movingCount : m_movingCount - 1 );
 
 	// Exact for surfaces that face along an axis; Source blends between those for the others.
 	Vector cube[6];
@@ -319,7 +329,40 @@ bool CGmModelLight::Begin( const Vector &origin, bool fromAbove )
 			cube[i][k] = powf( value * light.color[k], 2.2f );
 	}
 	g_pStudioRender->SetAmbientLightColors( cube );
-	g_pStudioRender->SetLocalLights( 0, NULL );
+
+	// StudioEntityLight (10072AE0): the three that are strongest here
+	LightDesc_t local[3];
+	float strength[3];
+	int count = 0;
+	for ( int i = 0; i < m_entityLights.Count(); i++ )
+	{
+		const GmEffectLight &l = m_entityLights[i];
+		const Vector at( l.origin[0], l.origin[1], l.origin[2] );
+		const float distance = ( origin - at ).LengthSqr(), reach = l.radius * l.radius, s = distance > reach ? reach / distance : 1;
+		if ( s <= 0.004f )
+			continue;
+		int to = count;
+		if ( count == 3 )
+		{
+			to = -1;
+			for ( int k = 0; k < 3; k++ )
+				if ( strength[k] < s && ( to < 0 || strength[k] < strength[to] ) )
+					to = k;
+			if ( to < 0 )
+				continue;
+		}
+		else
+			count++;
+		strength[to] = s;
+		LightDesc_t &d = local[to];
+		V_memset( &d, 0, sizeof( d ) );
+		d.m_Type = MATERIAL_LIGHT_POINT;
+		d.m_Color.Init( powf( l.color[0] / 255.0f, 2.2f ), powf( l.color[1] / 255.0f, 2.2f ), powf( l.color[2] / 255.0f, 2.2f ) );
+		d.m_Position = at;
+		d.m_Attenuation0 = 1 / s;
+		d.m_Flags = LIGHTTYPE_OPTIMIZATIONFLAGS_HAS_ATTENUATION0;
+	}
+	g_pStudioRender->SetLocalLights( count, local );
 	modelrender->SuppressEngineLighting( true );
 	return true;
 }
@@ -332,10 +375,10 @@ void GM_SetLamp( const Vector &origin, float radius, int color )
 	s_modelLight.m_lampUntil = color ? gpGlobals->curtime + 0.2f : 0;		// 10009188
 	for ( int i = 0; i < 3; i++ )
 	{
-		s_modelLight.m_lamp.origin[i] = origin[i];
-		s_modelLight.m_lamp.color[i] = color;
+		s_modelLight.m_moving[0].origin[i] = origin[i];
+		s_modelLight.m_moving[0].color[i] = color;
 	}
-	s_modelLight.m_lamp.radius = radius;
+	s_modelLight.m_moving[0].radius = radius;
 	dlight_t *light = effects->CL_AllocDlight( 1 );
 	light->flags = DLIGHT_NO_MODEL_ILLUMINATION;
 	light->origin = origin;
@@ -345,8 +388,65 @@ void GM_SetLamp( const Vector &origin, float radius, int color )
 	light->die = s_modelLight.m_lampUntil;
 }
 
+void GM_SetModelLights( const GmEffectLight *lights, int count )
+{
+	s_modelLight.m_movingCount = 1;
+	s_modelLight.m_entityLights.RemoveAll();
+	for ( int i = 0; i < count; i++ )
+	{
+		if ( lights[i].slot >= 32 )
+		{
+			s_modelLight.m_entityLights.AddToTail( lights[i] );
+			continue;
+		}
+		if ( s_modelLight.m_movingCount >= CGmModelLight::MAX_MOVING )
+			continue;
+		GmMovingLight &to = s_modelLight.m_moving[s_modelLight.m_movingCount++];
+		to.radius = lights[i].radius;
+		for ( int k = 0; k < 3; k++ )
+		{
+			to.origin[k] = lights[i].origin[k];
+			to.color[k] = lights[i].color[k];
+		}
+	}
+}
+
+// StudioClientEvents (10072DF0): what the client DLL shows at certain frames, for example fire at a gun
+void C_GmModel::RunEvents()
+{
+	const GmClientEngine *client = GM_Client();
+	CStudioHdr *hdr = GetModelPtr();
+	if ( !client || !hdr || m_inHand || m_eventFrame == gpGlobals->framecount || gpGlobals->frametime <= 0
+		|| m_now.sequence < 0 || m_now.sequence >= hdr->GetNumSeq() )
+		return;
+	m_eventFrame = gpGlobals->framecount;
+	mstudioseqdesc_t &sequence = hdr->pSeqdesc( m_now.sequence );
+	if ( !sequence.numevents )
+		return;
+	const mstudioanimdesc_t &animation = Animation( hdr, m_now.sequence );
+	const float end = Frame( hdr, gpGlobals->curtime );
+	float start = end - m_now.framerate * animation.fps * gpGlobals->frametime;
+	if ( m_sequenceTime == m_now.animtime && !( sequence.flags & STUDIO_LOOPING ) )
+		start = -0.01f;
+	GmShown shown;
+	bool known = false;
+	for ( int i = 0; i < sequence.numevents; i++ )
+	{
+		const mstudioevent_t *event = sequence.pEvent( i );
+		const float frame = floorf( event->cycle * ( animation.numframes - 1 ) + 0.5f );
+		if ( event->event < 5000 || frame <= start || frame > end )
+			continue;
+		if ( !known )
+			GM_ShownPoints( this, shown );
+		known = true;
+		client->StudioEvent( event->event, event->options, shown );
+	}
+}
+
 int C_GmModel::DrawModel( int flags )
 {
+	if ( flags & STUDIO_RENDER )
+		RunEvents();
 	const C_BaseEntity *follow = GetFollowedEntity();
 	const bool lit = s_modelLight.Begin( follow ? follow->GetAbsOrigin() : Glides() ? m_now.origin : GetAbsOrigin(), m_lightFromAbove );
 	const int drawn = BaseClass::DrawModel( flags );
@@ -376,9 +476,11 @@ void C_GmModel::ShowInHand( const GmClientView &view )
 	InvalidateBoneCache();
 }
 
+static CHandle<C_GmModel> s_shown;
+C_BaseEntity *GM_ViewModel() { return s_shown; }
+
 void GM_ShowViewModel( const GmClientView &view )
 {
-	static CHandle<C_GmModel> s_shown;
 	static char s_name[64];
 	C_GmModel *model = s_shown;
 	if ( model && ( !view.model || Q_strcmp( view.model, s_name ) ) )
@@ -402,4 +504,71 @@ void GM_ShowViewModel( const GmClientView &view )
 		s_shown = model;
 	}
 	model->ShowInHand( view );
+}
+
+//-----------------------------------------------------------------------------
+// Shells, gibs and other models that belong to an effect. Only the client knows them.
+//-----------------------------------------------------------------------------
+void C_GmModel::ShowEffect( const GmEffectModel &from )
+{
+	V_memset( &m_now, 0, sizeof( m_now ) );
+	m_now.sequence = from.sequence;
+	m_now.frame = from.frame;
+	m_now.animtime = gpGlobals->curtime;
+	m_now.origin.Init( from.origin[0], from.origin[1], from.origin[2] );
+	m_now.angles.Init( from.angles[0], from.angles[1], from.angles[2] );
+	m_before = m_now;
+	m_sequenceTime = 0;
+	SetSequence( from.sequence );
+	m_nBody = from.body;
+	m_nSkin = from.skin;
+	if ( GetRenderMode() != from.rendermode )
+		SetRenderMode( (RenderMode_t)from.rendermode, true );
+	SetRenderColorA( from.amount );
+	SetAbsOrigin( m_now.origin );
+	SetAbsAngles( m_now.angles );
+	InvalidateBoneCache();
+}
+
+void GM_ShowEffectModels( const GmEffectModel *models, int count )
+{
+	static struct { CHandle<C_GmModel> model; char name[64]; bool used; } s_pool[GM_EFFECT_MODELS];
+	static int s_highest;
+	for ( int i = 0; i < s_highest; i++ )
+		s_pool[i].used = false;
+	for ( int i = 0; i < count; i++ )
+	{
+		const GmEffectModel &from = models[i];
+		if ( from.slot < 0 || from.slot >= GM_EFFECT_MODELS )
+			continue;
+		C_GmModel *model = s_pool[from.slot].model;
+		if ( model && Q_strcmp( s_pool[from.slot].name, from.model ) )
+		{
+			model->Release();
+			model = NULL;
+		}
+		if ( !model )
+		{
+			if ( modelinfo->GetModelIndex( from.model ) < 0 )
+				continue;
+			model = new C_GmModel;
+			if ( !model->InitializeAsClientEntity( from.model, RENDER_GROUP_OPAQUE_ENTITY ) )
+			{
+				model->Release();
+				continue;
+			}
+			Q_strncpy( s_pool[from.slot].name, from.model, sizeof( s_pool[from.slot].name ) );
+			s_pool[from.slot].model = model;
+		}
+		model->ShowEffect( from );
+		s_pool[from.slot].used = true;
+		s_highest = MAX( s_highest, from.slot + 1 );
+	}
+	for ( int i = 0; i < s_highest; i++ )
+	{
+		if ( s_pool[i].used || !s_pool[i].model )
+			continue;
+		s_pool[i].model->Release();
+		s_pool[i].model = NULL;
+	}
 }

@@ -9,7 +9,10 @@
 //   look <pitch> <yaw>
 //   hunt <classname>       stand in front of the first living one, unhurt, keep aiming at it, and write down its health
 //   size <width> <height> another size of the screen
-//   shot <name>            write <name>.bmp
+//   shot <name>            write <name>.bmp: the effects in the world, which is not there itself, and the HUD
+//   world                  from now on, write down in each frame what is drawn in the world and which lights and models there are
+//   effect <n> <n> ...     a message TE_... to the client, bytes; a number with a point is a place (2 bytes), "eye" is a
+//                          place 100 units before the eyes, "models/x.mdl" the number of a model
 //   anything else          a console command: +attack, slot1, weapon_fists, ...
 #include <windows.h>
 #include <math.h>
@@ -18,6 +21,8 @@
 #include <map>
 #include "gm_internal.h"
 #include "client/gm_clientengine.h"
+#include "gunman/gm_link.h"
+extern "C" const GmLink *GM_GetLink( void );
 
 static std::string s_root, s_out;
 static FILE *s_log;
@@ -84,7 +89,7 @@ static void Deliver()
 	}
 }
 static void NoLight( int, const char * ) {}
-static void NoDecal( const char *, const float *, int, int ) {}
+static void NoDecal( const char *name, const float *o, int entity, int ) { Log( "decal of the map: %s %.1f %.1f %.1f on %d", name, o[0], o[1], o[2], entity ); }
 static void NoFreed( int ) {}
 static void Line( const char *line ) { Log( "server line %s", line ); }
 static void NoCvar( const char *, const char * ) {}
@@ -164,7 +169,7 @@ static void Console( const char *line );
 static void ToServer( const char *line ) { Log( "to server: %s", line ); GM_PlayerConsole( line ); }
 static void RegisterCvar( const char *name, const char *value, bool archive ) { Log( "cvar %s %s%s", name, value, archive ? " archive" : "" ); }
 static void SetCvar( const char *name, const char *value ) { Log( "set %s %s", name, value ); }
-static const char *CvarString( const char * ) { return NULL; }
+static const char *CvarString( const char *name ) { return !strcmp( name, "r_decals" ) ? "4096" : NULL; }
 static void PlaySound_( const char *sample, float volume ) { Log( "client sound %s %.2f", sample, volume ); }
 static const char *KeyBinding( const char * ) { return NULL; }
 static void GetViewAngles( float *a ) { memcpy( a, s_angles, 12 ); }
@@ -172,6 +177,197 @@ static void SetViewAngles( const float *a ) { memcpy( s_angles, a, 12 ); }
 static int PointContents( const float * ) { return -1; }
 static void CalcShake() {}
 static void ApplyShake( float *, float *, float ) {}
+
+// Effects
+static bool s_world;
+static GmDrawView s_view;
+static GmClientView s_eyes;
+
+static void AngleAxes( const float *angles, float *forward, float *right, float *up )
+{
+	const float p = angles[0] * 0.0174532925f, y = angles[1] * 0.0174532925f, r = angles[2] * 0.0174532925f;
+	const float sp = sinf( p ), cp = cosf( p ), sy = sinf( y ), cy = cosf( y ), sr = sinf( r ), cr = cosf( r );
+	const float f[3] = { cp * cy, cp * sy, -sp }, ri[3] = { -sr * sp * cy + cr * sy, -sr * sp * sy - cr * cy, -sr * cp }, u[3] = { cr * sp * cy + sr * sy, cr * sp * sy - sr * cy, cr * cp };
+	Copy( f, forward );
+	Copy( ri, right );
+	Copy( u, up );
+}
+
+static bool ShownEntity( int index, GmShown &out )
+{
+	if ( index < 0 || index >= GM_EntityCount() || GM_Entity( index )->free )
+		return false;
+	const entvars_t &v = GM_Entity( index ? index : 1 )->v;
+	Copy( v.origin, out.origin );
+	Copy( v.angles, out.angles );
+	for ( int i = 0; i < 4; i++ )
+	{
+		Copy( v.origin, out.attachment[i] );
+		if ( index )
+			out.attachment[i][2] += 10 * i;						// not where they are, but each one somewhere else
+		else
+			for ( int k = 0; k < 3; k++ )
+				out.attachment[i][k] = s_eyes.origin[k] + s_view.forward[k] * 20 + s_view.right[k] * 5 - s_view.up[k] * 5;
+	}
+	return true;
+}
+
+static void Pixel( const Texture &t, GmBlend blend, int x, int y, float u, float v, const float *color )
+{
+	float c[4] = { 0, 0, 0, 0 };
+	const float fx = floorf( u * t.w - 0.5f ), fy = floorf( v * t.h - 0.5f ), a = u * t.w - 0.5f - fx, b = v * t.h - 0.5f - fy;
+	Texel( t, (int)fx, (int)fy, ( 1 - a ) * ( 1 - b ), c );
+	Texel( t, (int)fx + 1, (int)fy, a * ( 1 - b ), c );
+	Texel( t, (int)fx, (int)fy + 1, ( 1 - a ) * b, c );
+	Texel( t, (int)fx + 1, (int)fy + 1, a * b, c );
+	for ( int i = 0; i < 4; i++ )
+		c[i] *= color[i] / 255.0f;
+	if ( ( blend == GM_DRAW_HOLES || blend == GM_DRAW_ADD || blend == GM_DRAW_SOLID ) && c[3] <= 0.25f )
+		return;
+	float *out = &s_screen[( y * s_width + x ) * 3];
+	for ( int i = 0; i < 3; i++ )
+	{
+		const float sum = blend == GM_DRAW_SOLID ? c[i] : blend == GM_DRAW_ADD ? c[i] + out[i] : c[i] * c[3] + out[i] * ( 1 - c[3] );
+		out[i] = sum > 1 ? 1 : sum;
+	}
+}
+
+static void DrawWorld( int texture, GmBlend blend, bool behind, const GmVertex *vertices, int count )
+{
+	if ( s_world )
+	{
+		double sum[5] = { 0, 0, 0, 0, 0 };
+		for ( int i = 0; i < count; i++ )
+			for ( int k = 0; k < 4; k++ )
+			{
+				sum[k] += k < 3 ? vertices[i].pos[k] / count : 0;
+				sum[4] += vertices[i].color[k] / (double)count;
+			}
+		Log( "draw texture %d of %dx%d blend %d%s, %d corners around %.1f %.1f %.1f, colour %.1f", texture, s_textures[texture].w, s_textures[texture].h, blend,
+			behind ? " through walls" : "", count, sum[0], sum[1], sum[2], sum[4] );
+	}
+	for ( ; s_drawing && count >= 3; count -= 3, vertices += 3 )
+	{
+		float corners[4][7];										// x, y, 1/w, then u, v by w; cut off before the eye
+		const GmVertex *from[4];
+		float w[3];
+		bool good = true;
+		for ( int i = 0; i < 3; i++ )
+		{
+			float d[3];
+			for ( int k = 0; k < 3; k++ )
+				d[k] = vertices[i].pos[k] - s_view.origin[k];
+			w[i] = Dot( d, s_view.forward );
+			good = good && w[i] > 1;
+			if ( !good )
+				break;
+			from[i] = &vertices[i];
+			corners[i][0] = ( 1 + Dot( d, s_view.right ) / w[i] / s_view.tanx ) * s_width / 2;
+			corners[i][1] = ( 1 - Dot( d, s_view.up ) / w[i] / s_view.tany ) * s_height / 2;
+			corners[i][2] = 1 / w[i];
+		}
+		if ( !good )
+			continue;
+		const float area = ( corners[1][0] - corners[0][0] ) * ( corners[2][1] - corners[0][1] ) - ( corners[2][0] - corners[0][0] ) * ( corners[1][1] - corners[0][1] );
+		if ( !area )
+			continue;
+		int x0 = s_width, x1 = 0, y0 = s_height, y1 = 0;
+		for ( int i = 0; i < 3; i++ )
+		{
+			x0 = min( x0, (int)max( corners[i][0], 0.0f ) );
+			y0 = min( y0, (int)max( corners[i][1], 0.0f ) );
+			x1 = max( x1, (int)min( corners[i][0] + 1, (float)s_width ) );
+			y1 = max( y1, (int)min( corners[i][1] + 1, (float)s_height ) );
+		}
+		for ( int y = y0; y < y1; y++ )
+			for ( int x = x0; x < x1; x++ )
+			{
+				float part[3], sum = 0, u = 0, v = 0, color[4] = { 0, 0, 0, 0 };
+				bool inside = true;
+				for ( int i = 0; i < 3; i++ )
+				{
+					const float *a = corners[( i + 1 ) % 3], *b = corners[( i + 2 ) % 3];
+					part[i] = ( ( b[0] - a[0] ) * ( y + 0.5f - a[1] ) - ( x + 0.5f - a[0] ) * ( b[1] - a[1] ) ) / area;
+					inside = inside && part[i] >= 0;
+				}
+				if ( !inside )
+					continue;
+				for ( int i = 0; i < 3; i++ )
+				{
+					part[i] *= corners[i][2];
+					sum += part[i];
+				}
+				for ( int i = 0; i < 3; i++ )
+				{
+					u += from[i]->u * part[i] / sum;
+					v += from[i]->v * part[i] / sum;
+					for ( int k = 0; k < 4; k++ )
+						color[k] += from[i]->color[k] * part[i] / sum;
+				}
+				Pixel( s_textures[texture], blend, x, y, u, v, color );
+			}
+	}
+}
+
+static void ShowModels( const GmEffectModel *m, int count )
+{
+	for ( int i = 0; s_world && i < count; i++ )
+		Log( "model %d %s at %.1f %.1f %.1f body %d mode %d %d", m[i].slot, m[i].model, m[i].origin[0], m[i].origin[1], m[i].origin[2], m[i].body, m[i].rendermode, m[i].amount );
+}
+static void ShowLights( const GmEffectLight *l, int count )
+{
+	for ( int i = 0; s_world && i < count; i++ )
+		Log( "light %d at %.1f %.1f %.1f radius %.1f colour %d %d %d", l[i].slot, l[i].origin[0], l[i].origin[1], l[i].origin[2], l[i].radius, l[i].color[0], l[i].color[1], l[i].color[2] );
+}
+static void ClientDecal( const char *name, int entity, const float *o, bool ) { Log( "decal %s on %d at %.1f %.1f %.1f", name, entity, o[0], o[1], o[2] ); }
+static void PlaySoundAt( int entity, const float *o, int channel, const char *sample, float volume, float attenuation, int, int pitch )
+{
+	Log( "client sound %s of %d at %.0f %.0f %.0f channel %d volume %.2f attenuation %.2f pitch %d", sample, entity, o[0], o[1], o[2], channel, volume, attenuation, pitch );
+}
+static void StopSound( int entity, int channel, const char *sample ) { Log( "client sound stops: %s of %d channel %d", sample ? sample : "all", entity, channel ); }
+
+static void SetView()
+{
+	Copy( s_eyes.origin, s_view.origin );
+	AngleAxes( s_eyes.angles, s_view.forward, s_view.right, s_view.up );
+	s_view.tanx = 1;									// 90 degrees
+	s_view.tany = (float)s_height / s_width;
+}
+
+static void Effect( const char *line )
+{
+	std::string copy = line, data;
+	for ( char *word = strtok( &copy[0], " " ); word; word = strtok( NULL, " " ) )
+	{
+		float place[3];
+		int count = 0;
+		if ( !strcmp( word, "eye" ) )
+		{
+			for ( int i = 0; i < 3; i++ )
+				place[count++] = s_view.origin[i] + s_view.forward[i] * 100;
+		}
+		else if ( strchr( word, '/' ) )						// a model
+		{
+			const char *name;
+			int index = 1;
+			while ( ( name = GM_GetLink()->ModelName( index ) ) && name[0] && _stricmp( name, word ) )
+				index++;
+			if ( !name || !name[0] )
+				Log( "the map has no %s", word );
+			data.append( (const char *)&index, 2 );
+		}
+		else if ( strchr( word, '.' ) )
+			place[count++] = (float)atof( word );
+		else
+			data += (char)atoi( word );
+		for ( int i = 0; i < count; i++ )
+		{
+			const short v = (short)( place[i] * 8 );
+			data.append( (const char *)&v, 2 );
+		}
+	}
+	s_client->Message( 23, "", data.data(), (int)data.size() );
+}
 
 static void Console( const char *line )
 {
@@ -194,9 +390,10 @@ static void Shot( const std::string &name )
 	for ( int i = 0; i < s_width * s_height; i++ )			// a plain scene behind it
 		s_screen[i * 3] = s_screen[i * 3 + 1] = s_screen[i * 3 + 2] = 0.25f;
 	s_drawing = true;
+	s_client->DrawEffects( s_view );
 	s_client->Paint();
 	s_drawing = false;
-	BITMAPFILEHEADER file = { 0x4d42, 0, 0, 0, sizeof( BITMAPFILEHEADER ) + sizeof( BITMAPINFOHEADER ) };
+	BITMAPFILEHEADER file = { 0x4d42, (DWORD)( 54 + s_width * s_height * 4 ), 0, 0, sizeof( BITMAPFILEHEADER ) + sizeof( BITMAPINFOHEADER ) };
 	BITMAPINFOHEADER info = { sizeof( info ), s_width, -s_height, 1, 32 };
 	FILE *f = fopen( ( s_out + "\\" + name + ".bmp" ).c_str(), "wb" );
 	fwrite( &file, sizeof( file ), 1, f );
@@ -283,6 +480,7 @@ static void Tick()
 	state.weapons = v.weapons;
 	state.waterlevel = v.waterlevel;
 	state.onground = ( v.flags & FL_ONGROUND ) != 0;
+	state.ducked = ( v.flags & FL_DUCKING ) != 0;
 	state.viewentity = 1;
 	state.viewmodel = GM_String( v.viewmodel );
 	state.fov = v.fov;
@@ -305,7 +503,7 @@ static void Tick()
 	GmPlayerView turn = GM_TakePlayerView();
 	if ( turn.fixangle == 1 )
 		Copy( turn.angles, s_angles );
-	static GmClientView view;
+	GmClientView &view = s_eyes;
 	static std::string model;
 	const int before = view.sequencecount;
 	s_client->CalcView( view );
@@ -315,6 +513,9 @@ static void Tick()
 		Log( "in the hand: %s sequence %d body %d at %.2f %.2f %.2f, eyes %.2f %.2f %.2f", view.model ? view.model : "nothing", view.sequence, view.body,
 			view.modelorigin[0], view.modelorigin[1], view.modelorigin[2], view.origin[0], view.origin[1], view.origin[2] );
 	}
+	SetView();
+	s_client->Effects();
+	s_client->DrawEffects( s_view );
 	s_client->Paint();					// the panels need several frames to find their places,
 	Sleep( 15 );						// and vgui.dll counts the time by the clock
 	s_tick++;
@@ -374,7 +575,8 @@ int main( int argc, char **argv )
 			s_root[i] = '/';
 	static const std::string folder = s_root + "/rewolf";
 	static const GmClientHost clienthost = { folder.c_str(), Load, Free, ClientPrint, CenterPrint, CheckParm, MakeTexture, FreeTexture, Draw, AddCommand, ToServer,
-		Console, RegisterCvar, SetCvar, CvarString, PlaySound_, KeyBinding, GetViewAngles, SetViewAngles, PointContents, CalcShake, ApplyShake };
+		Console, RegisterCvar, SetCvar, CvarString, PlaySound_, KeyBinding, GetViewAngles, SetViewAngles, PointContents, CalcShake, ApplyShake,
+		GM_GetLink, ShownEntity, DrawWorld, ShowModels, ShowLights, ClientDecal, PlaySoundAt, StopSound };
 	static const GmEngineHost serverhost = { s_out.c_str(), Load, Free, Print, Seconds, NoPrecache, NoSound, Message, NoLight, NoDecal, NoFreed, Line, Line, NoCvar };
 	if ( s_client->version != GM_CLIENTENGINE_VERSION || !s_client->Start( &clienthost, argv[2], s_width, s_height ) || !GM_EngineInit( &serverhost, server ) )
 		return puts( "did not start" ), 2;
@@ -405,6 +607,10 @@ int main( int argc, char **argv )
 			;
 		else if ( sscanf( line, "size %d %d", &s_width, &s_height ) == 2 )
 			s_client->Resize( s_width, s_height );
+		else if ( !strcmp( line, "world" ) )
+			s_world = true;
+		else if ( !strncmp( line, "effect ", 7 ) )
+			Effect( line + 7 );
 		else if ( sscanf( line, "shot %127s", word ) == 1 )
 			Shot( word );
 		else if ( sscanf( line, "hunt %127s", word ) == 1 )

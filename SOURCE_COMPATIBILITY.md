@@ -107,14 +107,14 @@ What it costs:
 - The reconstructed code stays outside Git, so building needs it.
 - 32-bit only, as the rest.
 
-For the later milestones this means: weapons, monsters and the tank already run. On the client, HUD, menus and the weapon in the hand run too; effects are missing.
+For the later milestones this means: weapons, monsters and the tank already run. On the client, HUD, menus, the weapon in the hand and the effects run too.
 
 **Simplified in the engine layer so far**
 
 | Original | Now | When |
 |---|---|---|
 | Shots hit the hitboxes of a model's bones | They hit its bounding box | M9 |
-| Beams, effects, events, decals, CD music | Dropped before the client | M3, M8 |
+| CD music | Dropped before the client | M3 |
 | At most 900 entities and 512 models | 2,048 each | Stays; only matters where the original would stop with an error |
 | Fatal errors end the game | Printed | Stays |
 
@@ -137,7 +137,12 @@ What it costs:
 - The panels are laid out once for a screen size. When it changes, the client DLL is started again and told what it knew.
 - Commands and settings with the same name as Source's belong to the original while it runs. HL2's cheat settings keep their own value.
 - HL2's own HUD is hidden. If one of the DLLs is missing, a warning is printed and HL2's behaviour stays.
-- Left out so far: effects of firing (events), beams, sprites and lights made by the client code, spectator and multiplayer parts.
+- Effects: the original client code decides what a shot or an event shows. What `hw.dll` did for it (temporary effects, particles, beams, lights) is written
+  after the disassembly in `src/game/client/gunman/goldsrc/gm_clienteffects.cpp` and `gm_clientdraw.cpp`; `gm_effects.cpp` shows it in Source. The client asks
+  `server.dll` directly for entities and traces (`gm_link.h`), which works because both run in one process.
+- Effects are drawn in one go after Source's see-through things. So one behind glass or water can show in front of it.
+- The original skips pixels with alpha up to 0.25, after mixing. Ours skips them in the texture and whole sprites that are fainter.
+- Left out: spectator and multiplayer parts.
 
 ### Decision: the original movement code, unmodified
 

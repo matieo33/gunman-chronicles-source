@@ -13,7 +13,8 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-enum { LOOK_SOLID, LOOK_BLEND, LOOK_ADD, LOOK_ADD_ALPHA, LOOKS };
+enum { LOOK_SOLID, LOOK_BLEND, LOOK_ADD, LOOK_ADD_ALPHA,
+	WORLD_SOLID, WORLD_HOLES, WORLD_BLEND, WORLD_ADD, WORLD_GLOW, LOOKS };
 
 class CGmTexture : public ITextureRegenerator
 {
@@ -27,7 +28,10 @@ public:
 private:
 	CUtlVector<unsigned char> m_rgba;
 	int m_wide, m_tall, m_number, m_flags;
-	ITexture *m_textures[2];			// the second one without its alpha: for adding colours as they are
+	enum { AS_IS, NO_ALPHA, WORLD_AS_IS, WORLD_SOFT, WORLD_HARD, KINDS };
+	// NO_ALPHA: for adding colours as they are. In the world a texture repeats, and the alpha test of the original (above 0.25,
+	// 1002D780) is in it already: SOFT is empty below, HARD is also full above.
+	ITexture *m_textures[KINDS];
 	IMaterial *m_looks[LOOKS];
 };
 
@@ -57,7 +61,7 @@ CGmTexture::~CGmTexture()
 			m_looks[i]->DeleteIfUnreferenced();
 		}
 	}
-	for ( int i = 0; i < 2; i++ )
+	for ( int i = 0; i < KINDS; i++ )
 	{
 		if ( m_textures[i] )
 		{
@@ -77,7 +81,16 @@ void CGmTexture::RegenerateTextureBits( ITexture *texture, IVTFTexture *vtf, Rec
 	{
 		writer.Seek( 0, y );
 		for ( int x = 0; x < m_wide; x++, p += 4 )
-			writer.WritePixel( p[0], p[1], p[2], texture == m_textures[1] ? 255 : p[3] );
+		{
+			int alpha = p[3];
+			if ( texture == m_textures[NO_ALPHA] )
+				alpha = 255;
+			else if ( texture == m_textures[WORLD_SOFT] )
+				alpha = alpha > 64 ? alpha : 0;
+			else if ( texture == m_textures[WORLD_HARD] )
+				alpha = alpha > 64 ? 255 : 0;
+			writer.WritePixel( p[0], p[1], p[2], alpha );
+		}
 	}
 }
 
@@ -85,12 +98,14 @@ IMaterial *CGmTexture::Look( int look )
 {
 	if ( m_looks[look] )
 		return m_looks[look];
-	const int kind = look == LOOK_ADD || look == LOOK_SOLID;
+	static const int kinds[LOOKS] = { NO_ALPHA, AS_IS, NO_ALPHA, AS_IS, WORLD_HARD, WORLD_SOFT, WORLD_AS_IS, WORLD_HARD, WORLD_HARD };
+	const int kind = kinds[look];
 	char name[64];
 	Q_snprintf( name, sizeof( name ), "__gunman_hud%d_%d", m_number, kind );
 	if ( !m_textures[kind] )
 	{
-		ITexture *texture = g_pMaterialSystem->CreateProceduralTexture( name, TEXTURE_GROUP_VGUI, m_wide, m_tall, IMAGE_FORMAT_BGRA8888, m_flags );
+		ITexture *texture = g_pMaterialSystem->CreateProceduralTexture( name, TEXTURE_GROUP_VGUI, m_wide, m_tall, IMAGE_FORMAT_BGRA8888,
+			kind >= WORLD_AS_IS ? m_flags & ~( TEXTUREFLAGS_CLAMPS | TEXTUREFLAGS_CLAMPT ) : m_flags );
 		m_textures[kind] = texture;
 		texture->SetTextureRegenerator( this );
 		texture->Download();
@@ -102,8 +117,8 @@ IMaterial *CGmTexture::Look( int look )
 	values->SetInt( "$vertexcolor", 1 );
 	values->SetInt( "$vertexalpha", look != LOOK_SOLID );
 	values->SetInt( "$translucent", look != LOOK_SOLID );
-	values->SetInt( "$additive", look == LOOK_ADD || look == LOOK_ADD_ALPHA );
-	values->SetInt( "$ignorez", 1 );
+	values->SetInt( "$additive", look == LOOK_ADD || look == LOOK_ADD_ALPHA || look == WORLD_ADD || look == WORLD_GLOW );
+	values->SetInt( "$ignorez", look < WORLD_SOLID || look == WORLD_GLOW );
 	values->SetInt( "$nocull", 1 );
 	values->SetInt( "$nofog", 1 );
 	Q_snprintf( name, sizeof( name ), "__gunman_look%d_%d", m_number, look );
@@ -151,6 +166,50 @@ void GM_HudDraw( int texture, GmBlend blend, const GmQuad *quads, int count )
 		builder.End();
 		mesh->Draw();
 		count -= now;
+	}
+}
+
+//-----------------------------------------------------------------------------
+// In the world: the effects
+//-----------------------------------------------------------------------------
+static Vector s_toneScale;
+
+void GM_BeginDrawWorld()
+{
+	CMatRenderContextPtr context( g_pMaterialSystem );
+	s_toneScale = context->GetToneMappingScaleLinear();
+	context->SetToneMappingScaleLinear( Vector( 1, 1, 1 ) );
+}
+
+void GM_EndDrawWorld()
+{
+	CMatRenderContextPtr context( g_pMaterialSystem );
+	context->SetToneMappingScaleLinear( s_toneScale );
+}
+
+void GM_DrawWorld( int texture, GmBlend blend, bool behind, const GmVertex *vertices, int count )
+{
+	static const int looks[] = { WORLD_SOLID, WORLD_HOLES, WORLD_BLEND, WORLD_ADD, WORLD_ADD };
+	if ( !s_textures.IsValidIndex( texture ) || !s_textures[texture] )
+		return;
+	CMatRenderContextPtr context( g_pMaterialSystem );
+	IMaterial *material = s_textures[texture]->Look( behind ? WORLD_GLOW : looks[blend] );
+	while ( count >= 3 )
+	{
+		const int now = MIN( count / 3, 1000 );
+		IMesh *mesh = context->GetDynamicMesh( true, NULL, NULL, material );
+		CMeshBuilder builder;
+		builder.Begin( mesh, MATERIAL_TRIANGLES, now );
+		for ( int i = 0; i < now * 3; i++, vertices++ )
+		{
+			builder.Position3fv( vertices->pos );
+			builder.TexCoord2f( 0, vertices->u, vertices->v );
+			builder.Color4ubv( vertices->color );
+			builder.AdvanceVertex();
+		}
+		builder.End();
+		mesh->Draw();
+		count -= now * 3;
 	}
 }
 

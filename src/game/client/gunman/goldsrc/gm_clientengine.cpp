@@ -27,11 +27,11 @@ int g_width = 640, g_height = 480;
 static HMODULE s_dll;
 static std::string s_dllName;
 static bool s_running;							// the HUD has been started
-static GmClientState s_state;
+GmClientState s_state;
 static std::string s_level;
 static float s_crosshairangle[3], s_viewangles[3], s_vieworigin[3];
 static int s_intermission;
-static cl_entity_t s_entities[2], s_viewmodel;	// the world and the player; the weapon in the hand
+cl_entity_t s_entities[2], s_viewmodel;
 static int s_weaponcount;						// how many times an animation of the weapon began
 static bool s_weaponstarted;					// 10E7CD68: 0 until the weapon is drawn for the first time
 
@@ -42,8 +42,8 @@ static void Print( bool developer, const char *format, va_list args )
 	text[sizeof( text ) - 1] = 0;
 	g_host->Print( text, developer );
 }
-static void Printf( char *format, ... ) { va_list a; va_start( a, format ); Print( false, format, a ); va_end( a ); }
-static void DPrintf( char *format, ... ) { va_list a; va_start( a, format ); Print( true, format, a ); va_end( a ); }
+void Printf( char *format, ... ) { va_list a; va_start( a, format ); Print( false, format, a ); va_end( a ); }
+void DPrintf( char *format, ... ) { va_list a; va_start( a, format ); Print( true, format, a ); va_end( a ); }
 static void NPrintf( int, char *, ... ) {}
 static void NXPrintf( struct con_nprint_s *, char *, ... ) {}
 
@@ -207,6 +207,12 @@ static Frame *GetFrame( Sprite *sprite, int frame )
 		f.texture = G_MakeTexture( &rgba[0], f.width, f.height, true, f.umax, f.vmax );
 	}
 	return &f;
+}
+
+const char *SpriteName( HSPRITE handle )
+{
+	const Sprite *sprite = GetSprite( handle );
+	return sprite ? sprite->name.c_str() : "";
 }
 
 static int SPR_FramesOf( HSPRITE h ) { Sprite *s = GetSprite( h ); return s ? (int)s->frames.size() : 0; }
@@ -513,7 +519,7 @@ static void StoreCvar( Cvar *c, const char *value )
 	c->cvar.string = (char *)c->string.c_str();
 	c->cvar.value = (float)atof( value );
 }
-static cvar_t *RegisterCvar( char *name, char *value, int flags )
+cvar_t *RegisterCvar( char *name, char *value, int flags )
 {
 	if ( cvar_t *old = FindCvar( name ) )
 		return old;
@@ -534,7 +540,7 @@ static char *CvarString( char *name )
 	const char *value = g_host->CvarString( name );
 	return (char *)( value ? value : "" );
 }
-static float CvarFloat( char *name ) { return (float)atof( CvarString( name ) ); }
+float CvarFloat( char *name ) { return (float)atof( CvarString( name ) ); }
 static cvar_t *CvarPointer( const char *name ) { return FindCvar( name ); }
 static void CvarSet( char *name, float value )
 {
@@ -702,8 +708,11 @@ static void PlayByName( char *sample, float volume )					// 10001B00
 	g_host->PlaySound( sample, volume < 0 ? 0 : volume > 1 ? 1 : volume );
 }
 static void PlayByIndex( int, float ) {}								// the DLL never does this
-static void PlayAt( char *sample, float volume, float * ) { PlayByName( sample, volume ); }
-static void Angles( const float *a, float *forward, float *right, float *up )		// 10046C20
+static void PlayAt( char *sample, float volume, float *origin )			// 10001B60
+{
+	g_host->PlaySoundAt( 0, origin, 6, sample, volume < 0 ? 0 : volume > 1 ? 1 : volume, 1, 0, 100 );
+}
+void Angles( const float *a, float *forward, float *right, float *up )		// 10046C20
 {
 	const float k = (float)( 3.14159265358979323846 / 180 );
 	const float sy = sinf( a[1] * k ), cy = cosf( a[1] * k ), sp = sinf( a[0] * k ), cp = cosf( a[0] * k ), sr = sinf( a[2] * k ), cr = cosf( a[2] * k );
@@ -724,7 +733,6 @@ static int CheckParm( char *parm, char **next ) { if ( next ) *next = NULL; retu
 static void KeyEvent( int, int ) {}										// only the original's own mouse code, which is off
 static void MousePosition( int *x, int *y ) { *x = CenterX(); *y = CenterY(); }
 static int Zero() { return 0; }
-static cl_entity_t *EntityByIndex( int i ) { return i >= 0 && i < 2 ? &s_entities[i] : NULL; }
 static cl_entity_t *LocalPlayer() { return &s_entities[1]; }
 static cl_entity_t *ViewModel() { return &s_viewmodel; }
 static float ClientTime() { return (float)s_state.time; }
@@ -738,29 +746,14 @@ static int PointContents( float *point, int *truecontents )
 	return contents;
 }
 static int WaterEntity( float * ) { return -1; }						// waves: Source's water has none
-static pmtrace_t *TraceLine( float *, float *end, int, int, int )
-{
-	static pmtrace_t t;
-	memset( &t, 0, sizeof( t ) );
-	t.fraction = 1;
-	t.ent = -1;
-	memcpy( &t.endpos, end, 12 );
-	return &t;
-}
-static struct model_s *LoadModel( const char *, int *index ) { if ( index ) *index = 0; return NULL; }
-static int VisibleEntity( int, cl_entity_t * ) { return 0; }
-static const struct model_s *SpritePointer( HSPRITE handle ) { return (const struct model_s *)GetSprite( handle ); }
-static unsigned short PrecacheEvent( int, const char * ) { return 0; }
-static void PlaybackEvent( int, const struct edict_s *, unsigned short, float, float *, float *, float, float, int, int, int, int ) {}
-static void HookEvent( char *, void ( * )( struct event_args_s * ) ) {}	// not yet: the server side has no events either
-static void WeaponAnim( int sequence, int body )						// 10002F30, svc_weaponanim 10012190
+void WeaponAnim( int sequence, int body )						// 10002F30, svc_weaponanim 10012190
 {
 	s_viewmodel.curstate.weaponanim = sequence;
 	s_viewmodel.curstate.body = body;
 	s_weaponstarted = false;
 }
-static float RandomFloat( float low, float high ) { return low + ( high - low ) * rand() / (float)RAND_MAX; }
-static long RandomLong( long low, long high ) { return high <= low ? low : low + ( rand() * 32768 + rand() ) % ( high - low + 1 ); }
+float RandomFloat( float low, float high ) { return low + ( high - low ) * rand() / (float)RAND_MAX; }
+long RandomLong( long low, long high ) { return high <= low ? low : low + ( rand() * 32768 + rand() ) % ( high - low + 1 ); }
 static const char *GameDirectory() { return g_host->gamedir; }
 static const char *LookupBinding( const char *command ) { return g_host->KeyBinding( command ); }
 static const char *LevelName() { return s_level.c_str(); }
@@ -769,7 +762,6 @@ static void ReadFade( screenfade_t *f ) { *f = s_fade; }
 static void WriteFade( screenfade_t *f ) { s_fade = *f; }
 
 static int Nothing() { return 0; }										// takes any arguments
-static dlight_t *Light( int ) { static dlight_t light; return &light; }
 
 static cl_enginefunc_t s_functions =
 {
@@ -778,9 +770,9 @@ static cl_enginefunc_t s_functions =
 	AddCommand, HookMessage, ToServer, ToConsole, PlayerInfo, PlayByName, PlayByIndex, Angles, FindText, DrawCharacter,
 	DrawConsoleString, SetTextColor, ConsoleStringSize, ConsolePrintText, CenterPrintText, CenterX, CenterY, ReadViewAngles,
 	WriteViewAngles, MaxClients, CvarSet, Argc, Argv, Printf, DPrintf, NPrintf, NXPrintf, NoValue, NoValue, NoMaxspeed, CheckParm,
-	KeyEvent, MousePosition, Zero, LocalPlayer, ViewModel, EntityByIndex, ClientTime, CalcShake, ApplyShake, PointContents,
-	WaterEntity, TraceLine, LoadModel, VisibleEntity, SpritePointer, PlayAt, PrecacheEvent, PlaybackEvent, WeaponAnim,
-	RandomFloat, RandomLong, HookEvent, Zero, GameDirectory, CvarPointer, LookupBinding, LevelName, ReadFade, WriteFade,
+	KeyEvent, MousePosition, Zero, LocalPlayer, ViewModel, NULL, ClientTime, CalcShake, ApplyShake, PointContents,
+	WaterEntity, NULL, NULL, NULL, NULL, PlayAt, NULL, NULL, WeaponAnim,
+	RandomFloat, RandomLong, NULL, Zero, GameDirectory, CvarPointer, LookupBinding, LevelName, ReadFade, WriteFade,
 	V_Root, V_ViewportPaintBackground, LoadFile, ParseFile, FreeFile
 };
 
@@ -799,6 +791,7 @@ static struct
 	void ( *CL_CreateMove )( float, usercmd_t *, int );
 	void ( *V_CalcRefdef )( ref_params_t * );
 	int ( *CL_IsThirdPerson )( void );
+	GmEffectFunctions effects;
 } s_client;
 
 static bool Start( const GmClientHost *host, const char *clientdll, int width, int height )
@@ -814,7 +807,8 @@ static bool Start( const GmClientHost *host, const char *clientdll, int width, i
 		return false;
 	}
 	static const char *names[] = { "Initialize", "HUD_Init", "HUD_VidInit", "HUD_Redraw", "HUD_UpdateClientData", "HUD_Frame", "HUD_Shutdown",
-		"CL_CreateMove", "V_CalcRefdef", "CL_IsThirdPerson" };
+		"CL_CreateMove", "V_CalcRefdef", "CL_IsThirdPerson",
+		"HUD_TempEntUpdate", "HUD_StudioEvent", "HUD_DrawTransparentTriangles", "HUD_CreateEntities", "HUD_GetUserEntity" };
 	for ( int i = 0; i < ARRAYSIZE( names ); i++ )
 	{
 		( (FARPROC *)&s_client )[i] = GetProcAddress( s_dll, names[i] );
@@ -838,7 +832,7 @@ static bool Start( const GmClientHost *host, const char *clientdll, int width, i
 	tri.version = TRI_API_VERSION;
 	event.version = EVENT_API_VERSION;
 	event.EV_WeaponAnimation = WeaponAnim;
-	efx.CL_AllocDlight = efx.CL_AllocElight = Light;
+	X_Start( s_client.effects, s_functions, tri, efx, event );
 	s_functions.pTriAPI = &tri;
 	s_functions.pEfxAPI = &efx;
 	s_functions.pEventAPI = &event;
@@ -918,6 +912,7 @@ static void LevelStart( const char *map )
 	s_state.weapons = 0;
 	memset( s_crosshairangle, 0, sizeof( s_crosshairangle ) );
 	WeaponAnim( 0, 0 );
+	X_LevelStart();
 	s_client.HUD_VidInit();												// 10010CA4
 }
 
@@ -968,6 +963,8 @@ static void Message( int type, const char *name, const void *data, int size )
 	}
 	else if ( type == TEMPENTITY && size > 0 && p[0] == TE_TEXT )
 		NetText_( p, size );
+	else if ( X_Message( type, name, p, size ) )
+		return;
 	else if ( type == WEAPONANIM && size >= 2 )
 		WeaponAnim( p[0], p[1] );
 	else if ( type == CROSSHAIRANGLE && size >= 2 )						// 10011FC0
@@ -1156,7 +1153,11 @@ static void Paint()														// SCR_UpdateScreen, 100350C0
 	s_scissor = false;
 }
 
+static void Effects() { if ( s_running ) X_Frame(); }
+static void DrawEffects( const GmDrawView &view ) { if ( s_running ) X_Draw( view ); }
+static void StudioEvent( int event, const char *options, const GmShown &entity ) { if ( s_running ) X_StudioEvent( event, options, entity ); }
+
 static const GmClientEngine s_engine = { GM_CLIENTENGINE_VERSION, Start, Stop, LevelStart, Resize, Message, Command, CvarChanged, Update, SetState,
-	CreateMove, CalcView, Paint };
+	CreateMove, CalcView, Paint, Effects, DrawEffects, StudioEvent };
 
 extern "C" __declspec( dllexport ) const GmClientEngine *GM_GetClientEngine( void ) { return &s_engine; }

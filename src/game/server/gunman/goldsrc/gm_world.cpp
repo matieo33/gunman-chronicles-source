@@ -690,12 +690,36 @@ static bool TouchesMarkedLeaf( int node, const float *mins, const float *maxs )
 		|| ( low < plane.dist && TouchesMarkedLeaf( s_nodes[node].children[1], mins, maxs ) );
 }
 
-// PVSFindEntities (1005A340): every entity in sight of this one, as a list through "chain"
-edict_t *EntitiesInPVS( edict_t *viewer )
+static bool LeafIn( const std::vector<unsigned char> &pvs, int leaf )
 {
-	float eye[3];
+	leaf--;
+	return leaf >= 0 && ( leaf >> 3 ) < (int)pvs.size() && ( pvs[leaf >> 3] & ( 1 << ( leaf & 7 ) ) );
+}
+
+// SV_Multicast: who gets a message that is only for those near a place
+bool InSight( const float *from, const float *to )
+{
 	std::vector<unsigned char> pvs;
-	EyePosition( viewer, eye );
+	LeafPVS( PointInLeaf( from ), pvs );
+	return LeafIn( pvs, PointInLeaf( to ) );
+}
+
+// The original has a table of what can be heard: what is seen from any place that is seen from here. Seeing goes both ways,
+// so it is enough that both see one place.
+bool InEarshot( const float *from, const float *to )
+{
+	std::vector<unsigned char> a, b;
+	LeafPVS( PointInLeaf( from ), a );
+	LeafPVS( PointInLeaf( to ), b );
+	for ( size_t i = 0; i < a.size() && i < b.size(); i++ )
+		if ( a[i] & b[i] )
+			return true;
+	return false;
+}
+
+static void MarkSight( const float *eye )
+{
+	std::vector<unsigned char> pvs;
 	LeafPVS( PointInLeaf( eye ), pvs );
 	s_mark++;
 	for ( int i = 0; i < s_models[0].visleafs && i + 1 < s_leafCount; i++ )
@@ -706,6 +730,28 @@ edict_t *EntitiesInPVS( edict_t *viewer )
 		for ( int n = s_leafParent[i + 1]; n >= 0 && s_nodeMark[n] != s_mark; n = s_nodeParent[n] )
 			s_nodeMark[n] = s_mark;
 	}
+}
+
+// 1005A210
+bool BoxInSight( const float *eye, const float *mins, const float *maxs )
+{
+	static int mark = -1, leaf;						// many are asked about from the same place
+	const int now = PointInLeaf( eye );
+	if ( mark != s_mark || leaf != now )
+	{
+		MarkSight( eye );
+		mark = s_mark;
+		leaf = now;
+	}
+	return TouchesMarkedLeaf( 0, mins, maxs );
+}
+
+// PVSFindEntities (1005A340): every entity in sight of this one, as a list through "chain"
+edict_t *EntitiesInPVS( edict_t *viewer )
+{
+	float eye[3];
+	EyePosition( viewer, eye );
+	MarkSight( eye );
 	edict_t *chain = g_edicts;
 	for ( int i = 1; i < sv.count; i++ )
 	{

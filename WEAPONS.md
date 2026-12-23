@@ -1,7 +1,7 @@
 # Weapons
 
-From the server code (**Code**) and retail `Skill.cfg`. The server side runs unchanged; what is missing is
-the effects on the client (M8); HUD, customization menu and the weapon in the hand run the original client code. State of each part: [STATUS.md](STATUS.md).
+From the server code (**Code**) and retail `Skill.cfg`. The server side runs unchanged; HUD, customization menu,
+the weapon in the hand and the effects of firing run the original client code. State of each part: [STATUS.md](STATUS.md).
 
 ## Overview
 
