@@ -1157,12 +1157,15 @@ static void *GetModelPtr( edict_t *ent )
 	int i = ent ? ent->v.modelindex : 0;
 	return GM_ModelKind( i ) == GM_MODEL_STUDIO ? s_models[i].data : NULL;
 }
-static void AtOrigin( const edict_t *ent, int, float *origin, float *angles )
+static void GetBonePosition( const edict_t *ent, int bone, float *origin, float * )
 {
 	if ( origin )
-		Copy( ent->v.origin, origin );
-	if ( angles )
-		Copy( ent->v.angles, angles );
+		BonePosition( (const char *)GetModelPtr( (edict_t *)ent ), ent, bone, origin );
+}
+static void GetAttachment( const edict_t *ent, int attachment, float *origin, float * )
+{
+	if ( origin )
+		AttachmentPosition( (const char *)GetModelPtr( (edict_t *)ent ), ent, attachment, origin );
 }
 
 static float VecToYawFor( const float *v ) { return VecToYaw( v ); }
@@ -1299,8 +1302,8 @@ void FillEngineFunctions( enginefuncs_t &f )
 	f.pfnFindEntityByVars = EntityByVars;
 	f.pfnGetModelPtr = GetModelPtr;
 	f.pfnRegUserMsg = RegUserMsg;
-	f.pfnGetBonePosition = AtOrigin;
-	f.pfnGetAttachment = AtOrigin;
+	f.pfnGetBonePosition = GetBonePosition;
+	f.pfnGetAttachment = GetAttachment;
 	f.pfnFunctionFromName = FunctionFromName;
 	f.pfnNameForFunction = NameForFunction;
 	f.pfnClientPrintf = ClientPrintf;

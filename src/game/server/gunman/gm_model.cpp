@@ -17,6 +17,7 @@ IMPLEMENT_SERVERCLASS_ST( CGmModel, DT_GmModel )
 	SendPropInt( SENDINFO( m_blending ), 16, SPROP_UNSIGNED ),
 	SendPropInt( SENDINFO( m_transform ), 5, SPROP_UNSIGNED ),
 	SendPropBool( SENDINFO( m_lightFromAbove ) ),
+	SendPropInt( SENDINFO( m_glide ), 2, SPROP_UNSIGNED ),
 END_SEND_TABLE()
 
 CGmModel::CGmModel()
@@ -28,6 +29,7 @@ CGmModel::CGmModel()
 	m_blending = 0;
 	m_transform = 0;
 	m_lightFromAbove = false;
+	m_glide = 0;
 	m_animtime = -1;
 	m_model = 0;
 	m_isView = false;
@@ -92,8 +94,9 @@ void CGmModel::Update( const GmEntityInfo &info, bool isView )
 	const float frame = info.frame, framerate = info.framerate;
 	if ( newer || m_flGmFrame != frame || m_flGmFrameRate != framerate || GetSequence() != sequence )
 	{
+		if ( newer )							// only then: the client glides over the time between two of these
+			Set( m_flGmAnimTime, gpGlobals->curtime - info.age );
 		m_animtime = info.animtime;
-		Set( m_flGmAnimTime, gpGlobals->curtime - info.age );
 		Set( m_flGmFrame, frame );
 		Set( m_flGmFrameRate, framerate );
 	}
@@ -103,6 +106,7 @@ void CGmModel::Update( const GmEntityInfo &info, bool isView )
 	Set( m_blending, info.blending[0] | info.blending[1] << 8 );
 	Set( m_transform, info.renderfx == 15 || info.renderfx == 16 ? info.renderfx : 0 );
 	Set( m_lightFromAbove, info.lightFromAbove );
+	Set( m_glide, info.carried ? 2 : info.step ? 1 : 0 );
 	Set( m_nBody, info.body );
 
 	// Skins of the second half have the same pictures, added to what is behind instead of covering it.

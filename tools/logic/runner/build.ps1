@@ -13,6 +13,6 @@ $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
 if (-not $vs) { throw 'No Visual Studio C++ tools found' }
 Push-Location $work
 try {
-    cmd /c "`"$vs\VC\Auxiliary\Build\vcvarsall.bat`" x64_x86 >nul && cl /nologo /O2 /Zi /EHsc /MT /MP /W3 /wd4838 /wd4244 /wd4305 /arch:IA32 /Zc:strictStrings- /D_CRT_SECURE_NO_WARNINGS /D_CRT_NONSTDC_NO_DEPRECATE /I. /Fe..\runner.exe runner.cpp gm_world.cpp gm_physics.cpp gm_services.cpp gm_engine.cpp gm_client.cpp gm_save.cpp gunman\gm_hull.cpp gunman\gm_pmhost.cpp gunman\original\pm_math.c /link /SAFESEH:NO /MAP:..\runner.map"
+    cmd /c "`"$vs\VC\Auxiliary\Build\vcvarsall.bat`" x64_x86 >nul && cl /nologo /O2 /Zi /EHsc /MT /MP /W3 /wd4838 /wd4244 /wd4305 /arch:IA32 /Zc:strictStrings- /D_CRT_SECURE_NO_WARNINGS /D_CRT_NONSTDC_NO_DEPRECATE /I. /Fe..\runner.exe runner.cpp gm_world.cpp gm_physics.cpp gm_services.cpp gm_studio.cpp gm_engine.cpp gm_client.cpp gm_save.cpp gunman\gm_hull.cpp gunman\gm_pmhost.cpp gunman\original\pm_math.c /link /SAFESEH:NO /MAP:..\runner.map"
     if ($LASTEXITCODE) { throw 'runner did not compile' }
 } finally { Pop-Location }

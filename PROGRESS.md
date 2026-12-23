@@ -44,3 +44,6 @@ are visible. Next are testing by playing and the client side: weapon in the hand
 - **2026-12-23:** [CLAUDE.md](CLAUDE.md) and [STATUS.md](STATUS.md) added, so that every agent starts from the same rules and the same list.
 - **2026-12-23:** Own shader for chrome, flat shading and the glow shell. It needs a new build step and newly converted models. Reasons and
   results in [MODEL_PORTING.md](MODEL_PORTING.md#chrome-flat-shading-and-the-glow-shell).
+- **2026-12-23:** The owner's first test (`city2a`, `city2b`). Fixed: view height and field of view, stuttering monsters, the soldier
+  crawling back, overlapping texts, HL2's node graph message. Most of it was something `hw.dll` does and our layer did not, which the
+  comparison of the two DLLs cannot show. What remains is the HUD. Results in [TESTING.md](TESTING.md).

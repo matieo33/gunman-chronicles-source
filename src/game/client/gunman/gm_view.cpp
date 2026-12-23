@@ -9,13 +9,12 @@
 extern bool g_bForceCLPredictOff;
 static struct CGmNoPrediction { CGmNoPrediction() { g_bForceCLPredictOff = true; } } s_noPrediction;
 
-// Defined with HL2's weapons, with the original's values
-static ConVarRef cl_bob( "cl_bob" ), cl_bobcycle( "cl_bobcycle" ), cl_bobup( "cl_bobup" );
-
 static float CalcBob( C_BasePlayer *player )
 {
 	static double bobtime;
 	static float bob, lasttime;
+	// Defined with HL2's weapons, with the original's values. Not outside a function: there they are looked up before they exist.
+	static ConVarRef cl_bob( "cl_bob" ), cl_bobcycle( "cl_bobcycle" ), cl_bobup( "cl_bobup" );
 
 	if ( !player->GetGroundEntity() || gpGlobals->curtime == lasttime )
 		return bob;			// keeps its last value in the air

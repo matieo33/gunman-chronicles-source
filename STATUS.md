@@ -13,13 +13,14 @@ Updated 2026-12-23. Other files explain; this one only says where things stand.
 | **Checked** | Compared by a tool with the original's files, code or DLLs. The game on screen may still be wrong |
 | **Confirmed** | The owner played it and says it is right. Only the owner's word sets this |
 
-**Nothing is confirmed yet.** Agents have only made short launches. "Checked" is as far as they can take a feature.
+**Nothing is confirmed yet.** The owner played `city2a` and `city2b` on 2026-12-23: "surprisingly fine" apart from bugs 6 to 11 below.
+"Checked" is as far as agents can take a feature.
 
 ## Player and game rules
 
 | Feature | State | Note | Test on |
 |---|---|---|---|
-| Running, jumping, crouching, ladders, swimming | Checked | 200 of 200 runs equal to the retail DLL, at 66.7 ticks a second. View bob and leaning are Built | any map; ladders `rust7b`, water `rust5a` |
+| Running, jumping, crouching, ladders, swimming | Checked | 200 of 200 runs equal to the retail DLL, at 66.7 ticks a second. Eye height (64 units) and field of view (90) measured in the game; view bob and leaning are Built | any map; ladders `rust7b`, water `rust5a` |
 | Damage, health, armour, death | Built | The original code decides. No sign of it on screen without the HUD. Starting again after death not tried | `rust1` |
 | Difficulty | Built | Taken from Source's `skill` at the start of a level. No menu for it that fits the game | |
 | Saving and loading | Partial | Checked offline on 72 maps, tried once in the game. The runner still finds differences on some maps | `city1a` on the train, `rust1` in a fight |
@@ -35,7 +36,7 @@ All eight weapons and the AI core run their original server code: damage, ammuni
 |---|---|---|---|
 | Fists and knife, gauss pistol, shotgun, minigun, beam gun, DML, DML grenades, chemical gun | Partial | Server side Built, never tried in the game. Hits are tested against a monster's bounding box, not its hitboxes: no head shots | any map, with `gunman give` |
 | Weapon in the hand, its animations | Missing | | |
-| Choosing a weapon with the number keys or the wheel | Missing | Needs the original's HUD. `gunman weapon_shotgun` in the console is meant to do it; untested | |
+| Choosing a weapon with the number keys or the wheel | Missing | Needs the original's HUD. The original never draws a weapon by itself when it is picked up. Until then: `gunman weapon_fists` in the console (Checked offline: the knife is drawn, swings and breaks things) | knife in `city2b` |
 | Muzzle flashes, shells, beams, tracers, bullet holes, shot sounds from client events | Missing | The original's `ev_hldm.cpp`; events are dropped at present | |
 | Customization menu | Missing | The server accepts its commands (`cust_...`) | |
 | Sniper zoom | Missing | The message `SetFOV` is dropped | |
@@ -46,8 +47,10 @@ All eight weapons and the AI core run their original server code: damage, ammuni
 | Feature | State | Note | Test on |
 |---|---|---|---|
 | Behaviour of all monsters, allies and turrets | Checked | Original code; logs compared with the retail DLL on 72 maps, not identical on all of them | `rust1`, `west1`, `mayan1` |
-| Models, animation, turning heads, attached parts | Built | Bones are Checked offline. Three short launches | `city2a`, `rust1`, `west1` |
-| Hitboxes, positions of bones and attachments on the server | Missing | Bounding box and origin instead. Affects where shots hit and start | |
+| Models, animation, turning heads, attached parts | Built | Bones are Checked offline. Walking and turning glide as in the original since 2026-12-23 | `city2a`, `rust1`, `west1` |
+| Positions of bones and attachments on the server | Checked | All models, offline. Decides where shots start and where a scripted animation leaves an actor | crawling soldier in `city2b` |
+| Hitboxes | Missing | The bounding box instead: no head shots | |
+| Paths of monsters (node graphs) | Checked | The original's own `.nod` files, for all 58 maps that have path nodes. Nothing to build by hand | |
 | Speech and sentences | Built | Never listened to. Mouth movement not looked at | `city1a`, `city2a` |
 | Animation events on the client: flashes, sparks, sounds | Missing | | |
 | Blood, gibs | Partial | Gibs are ordinary models and should show; blood is Missing | `rust1` |
@@ -63,7 +66,7 @@ All eight weapons and the AI core run their original server code: damage, ammuni
 | Animated, scrolling and see-through textures | Built | | `rebar2a` to `rebar2l` |
 | Moving water | Built | Surface is flat; the original's waves are Missing, and so is the tint under water | `rust5a`, `mayan8` |
 | Sky | Partial | The original hides everything behind its sky box; here distant rock shows. The sky pictures themselves are converted | `city1a`, `west1` |
-| Cameras, fades, screen texts, shaking | Built | | `cinematic1` to `cinematic4`, `end2` |
+| Cameras, fades, screen texts, shaking | Built | One text at a time, as in the original | `cinematic1` to `cinematic4`, `end2` |
 | Flickering and switchable lights | Built | | |
 | Decals placed in maps (1,057) | Missing | | |
 | The five multiplayer maps | Partial | Converted. Multiplayer itself: see [ROADMAP.md](ROADMAP.md#open-decisions) | |
@@ -94,7 +97,7 @@ All eight weapons and the AI core run their original server code: damage, ammuni
 
 | Feature | State | Note |
 |---|---|---|
-| HUD: health, armour, ammunition, heat gauge, pickups, lock-on, tank | Missing | The original's messages are dropped |
+| HUD: health, armour, ammunition, heat gauge, pickups, lock-on, tank | Missing | The original's messages are dropped. The original shows it from `city2a` on, says the owner |
 | Main menu, options, loading pictures, intro | Missing | No source for the launcher |
 | Setting up a mod folder | Missing | No script; `C:\Dev\gunman_test` was made by hand |
 | Converting everything with one command | Missing | One script each for maps, models, sprites, data |
@@ -111,11 +114,18 @@ Give each a number that is never used again. Move it to "Closed" with date and c
 | 3 | `rust7d`: the player starts with another animation sequence than in the retail DLL (0 instead of 2) | Runner |
 | 4 | Some weapons have meaningless angles, in our DLL or in the retail one | Runner |
 | 5 | `rust6a` crashes in the runner when things are used that no player can use. The retail DLL does the same: not ours to fix | Runner |
+| 6 | No HUD in `city2a`, and the knife from `city2b` cannot be chosen with the keys | Owner |
 
 **Closed**
 
 | # | What | Fixed |
 |---|---|---|
-| | None yet | |
+| 7 | View too low: 57 units above the floor instead of 64, no view bob, and HL2's narrower field of view | 2026-12-23 |
+| 8 | Monsters stutter. After its first script a monster jerked ten times a second for the rest of the map; before that Source's smoothing was uneven | 2026-12-23 |
+| 9 | "Node Graph out of Date. Rebuilding...": HL2's own AI, which nothing uses here. Switched off | 2026-12-23 |
+| 10 | `city2b`: the soldier who crawls under the wall ends up in front of it again | 2026-12-23 |
+| 11 | Two screen texts on top of each other | 2026-12-23 |
+
+7 to 11 were found by the owner and are waiting for the owner's second look.
 
 Questions about the original that nobody has answered yet are in [ROADMAP.md](ROADMAP.md#unresolved-questions).

@@ -129,6 +129,10 @@ int WalkMove( edict_t *ent, float yaw, float dist, int mode );
 void MoveToOrigin( edict_t *ent, const float *goal, float dist, int type );
 GmMoveTrace TraceToss( edict_t *ent, edict_t *ignore );
 
+// gm_studio.cpp. model: the model file
+void BonePosition( const char *model, const edict_t *ent, int bone, float *origin );
+void AttachmentPosition( const char *model, const edict_t *ent, int attachment, float *origin );
+
 // gm_services.cpp: functions for the DLL
 void FillEngineFunctions( enginefuncs_t &f );
 edict_t *AllocEdict();

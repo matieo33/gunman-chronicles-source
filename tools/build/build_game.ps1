@@ -45,6 +45,10 @@ $changes = @(
     # cl_dll/view.cpp: head bob and stairs
     , @('game\shared\baseplayer_shared.cpp', "$t${t}SmoothViewOnStairs( eyeOrigin );", "#ifdef CLIENT_DLL`n$t${t}extern void GM_CalcView( C_BasePlayer *, Vector & );`n$t${t}GM_CalcView( this, eyeOrigin );`n#endif")
     , @('game\shared\hl2\basehlcombatweapon_shared.cpp', '"cl_bob","0.002"', '"cl_bob","0.01"')
+    # cl_dll/message.cpp, MessageAdd: one text at a time, a new one replaces the old, even one that does not exist
+    , @('game\client\message.cpp', "${t}float time = gpGlobals->curtime;`n`n${t}client_textmessage_t *pMessage = NULL;", "${t}float time = gpGlobals->curtime;`n${t}for ( i = 0; i < maxHUDMessages; i++ )`n$t${t}m_pMessages[i] = NULL;`n`n${t}client_textmessage_t *pMessage = NULL;")
+    # the paths of HL2's own monsters: the original's monsters use the original's .nod files, which its DLL reads and makes itself
+    , @('game\server\ai_networkmanager.cpp', "void CAI_NetworkManager::DelayedInit( void )`n{", "extern bool GM_LevelRunning();`nvoid CAI_NetworkManager::DelayedInit( void )`n{`n${t}if ( GM_LevelRunning() )`n${t}{`n$t${t}SetThink( NULL );`n$t${t}return;`n${t}}")
     # studio_render.cpp: rotations between two frames and between two poses; Source's shortcut is up to 1.7 units off (MODEL_PORTING.md)
     , @('public\bone_setup.cpp', 'QuaternionBlend( q1, q2, s, q );', 'QuaternionSlerp( q1, q2, s, q );')
     , @('public\bone_setup.cpp', 'QuaternionBlend( q2[i], q1[i], s1, q3 );', 'QuaternionSlerp( q2[i], q1[i], s1, q3 );')
@@ -73,7 +77,7 @@ $plain = "`n$t$t$t{`n$t$t$t$t`$Configuration`n$t$t$t$t{`n$t$t$t$t$t`$Compiler`n$
 $shared = "$t$t$t`$File$t`"`$SRCDIR\game\shared\gunman"
 $lists = @{
     server = @("$shared\gm_hull.cpp`"$plain", "$shared\gm_pmhost.cpp`"$plain", "$shared\original\pm_math.c`"$($plain.Replace('/arch:IA32', '/arch:IA32 /TC'))") +
-        ('client', 'engine', 'physics', 'save', 'services', 'world' | ForEach-Object { "$t$t$t`$File$t`"gunman\goldsrc\gm_$_.cpp`"$plain" }) +
+        ('client', 'engine', 'physics', 'save', 'services', 'studio', 'world' | ForEach-Object { "$t$t$t`$File$t`"gunman\goldsrc\gm_$_.cpp`"$plain" }) +
         ('host', 'proxy', 'model', 'sprite' | ForEach-Object { "$t$t$t`$File$t`"gunman\gm_$_.cpp`"" })
     client = @("$shared\gm_hull.cpp`"$plain", "$t$t$t`$File$t`"gunman\gm_light.cpp`"$plain") +
         ('view', 'materials', 'model', 'sprite' | ForEach-Object { "$t$t$t`$File$t`"gunman\gm_$_.cpp`"" })

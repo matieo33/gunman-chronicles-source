@@ -83,8 +83,9 @@ bool GM_GetEntityInfo( int index, GmEntityInfo &out )
 	out.jumped = ( v.effects & EF_NOINTERP ) != 0;
 	out.nodraw = ( v.effects & EF_NODRAW ) != 0;
 	out.lightFromAbove = ( v.effects & EF_INVLIGHT ) != 0;
-	// The second half: AddToFullPack in dlls/client.cpp asks the client for the same with EFLAG_SLERP
-	out.step = v.movetype == MOVETYPE_STEP || ( v.animtime != 0 && v.velocity[0] == 0 && v.velocity[1] == 0 && v.velocity[2] == 0 );
+	// AddToFullPack in dlls/client.cpp asks the client with EFLAG_SLERP to show this one gliding too
+	out.carried = v.animtime != 0 && v.velocity[0] == 0 && v.velocity[1] == 0 && v.velocity[2] == 0;
+	out.step = v.movetype == MOVETYPE_STEP || out.carried;
 	out.blocksGlow = v.solid == SOLID_BSP && v.rendermode == 0;
 	out.sequence = v.sequence;
 	out.body = v.body;

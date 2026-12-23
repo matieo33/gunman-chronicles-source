@@ -383,3 +383,11 @@ void GM_Frame( float frametime )
 	sv.time += frametime;
 	FlushCommands();
 }
+
+// SV_CleanupEnts (10084A50): what only counts for the frame that was just shown. Without this a monster that has played a
+// script keeps EF_NOINTERP and jerks from place to place for the rest of the map.
+void GM_FrameShown()
+{
+	for ( int i = 1; sv.running && i < sv.count; i++ )
+		g_edicts[i].v.effects &= ~( EF_MUZZLEFLASH | EF_NOINTERP );
+}

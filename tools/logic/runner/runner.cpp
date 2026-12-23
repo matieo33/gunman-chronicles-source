@@ -1,11 +1,12 @@
 // Runs the original server code without the game: loads a server DLL (our build or the retail one) and an original map
 // into the engine side in src/game/server/gunman/goldsrc, moves a player around in it and writes down what happens.
-//   runner <server dll> <game folder> <map> <log> [ticks | touch | change | save | play <file>]
+//   runner <server dll> <game folder> <map> <log> [ticks | touch | change | save | play <file> | fire <targets> <actor>]
 // Two DLLs that behave the same write the same log. Randomness and clocks are fixed.
 //   ticks (default 300)  let the map run, touch every trigger, use every entity, let it run on
 //   touch                the same, but use only what a player could press
 //   change               take every level change of the map and come back
 //   save                 save, load, and go on: once with, once without
+//   fire                 use what has these names (a,b,c), 21 seconds apart, and write down where the actor goes; then break things with the knife
 //   play                 play a movement test (tools/movement/make_test.py) and write the result to <log>.txt, in the
 //                        format of tools/movement/reference
 // With the environment variable GM_MAPS the maps come from that folder, for example that of the converted ones.
@@ -152,6 +153,7 @@ static void Tick( int buttons = 0, float forward = 0, float side = 0, float up =
 	GM_PlayerCommand( cmd );
 	s_where = "frame";
 	GM_Frame( 0.015f );
+	GM_FrameShown();
 	GmPlayerView view = GM_TakePlayerView();
 	if ( view.fixangle == 1 )
 		Copy( view.angles, s_view );
@@ -436,6 +438,77 @@ static void Play( const char *file, const char *log )
 		fclose( out );
 }
 
+static void Fire( const char *targets, const char *actor )
+{
+	for ( int t = 0; t < 40; t++ )
+		Tick();
+	char list[256];
+	_snprintf( list, 255, "%s", targets );
+	list[255] = 0;
+	for ( char *target = strtok( list, "," ); target; target = strtok( NULL, "," ) )
+	{
+		Log( "FIRE %s", target );
+		for ( int i = 2; i < GM_EntityCount(); i++ )
+		{
+			edict_t *e = GM_Entity( i );
+			if ( !e->free && e->pvPrivateData && !strcmp( GM_String( e->v.targetname ), target ) )
+				sv.dll.pfnUse( e, GM_Entity( 1 ) );
+		}
+		for ( int t = 0; t < 1400; t++ )
+		{
+			Protect();
+			Tick();
+			for ( int i = 2; t % 10 == 0 && i < GM_EntityCount(); i++ )
+			{
+				const entvars_t &v = GM_Entity( i )->v;
+				if ( !GM_Entity( i )->free && !strcmp( GM_String( v.targetname ), actor ) && ( v.flags & FL_MONSTER ) )
+					Log( "AT %d %s %.2f %.2f %.2f yaw %.1f sequence %d frame %.1f", i, actor, v.origin[0], v.origin[1], v.origin[2],
+						v.angles[1], v.sequence, v.frame );
+			}
+		}
+	}
+	float p[3];
+	for ( int i = 2; i < GM_EntityCount(); i++ )
+	{
+		if ( !strcmp( GM_String( GM_Entity( i )->v.classname ), "weapon_fists" ) && !GM_Entity( i )->free && !GM_Entity( i )->v.owner )
+		{
+			Log( "KNIFE %d", i );
+			Center( GM_Entity( i ), p );
+			Place( p );
+			LinkEdict( GM_Entity( 1 ), true );
+			for ( int k = 0; k < 100; k++ )
+				Tick( IN_ATTACK );
+			Log( "SELECT" );
+			GM_PlayerConsole( "weapon_fists" );
+			for ( int k = 0; k < 100; k++ )
+				Tick();
+			break;
+		}
+	}
+	for ( int i = 2; i < GM_EntityCount(); i++ )
+	{
+		edict_t *e = GM_Entity( i );
+		if ( e->free || strcmp( GM_String( e->v.classname ), "func_breakable" ) || ( e->v.spawnflags & 1 ) )
+			continue;
+		for ( int side = 0; side < 6 && !e->free && e->v.solid; side++ )
+		{
+			static const float pitch[6] = { 0, 0, 0, 0, 89, -89 }, yaw[6] = { 180, 0, 270, 90, 0, 0 };
+			Center( e, p );
+			p[side >> 1] += ( side & 1 ? -1 : 1 ) * ( ( e->v.absmax[side >> 1] - e->v.absmin[side >> 1] ) * 0.5f + 4 );
+			p[2] -= 28;									// his eyes are there
+			s_view[0] = pitch[side];
+			s_view[1] = yaw[side];
+			for ( int k = 0; k < 60 && !e->free && e->v.solid; k++ )
+			{
+				Protect();
+				Place( p );
+				Tick( IN_ATTACK );
+			}
+		}
+		Log( "BREAKABLE %d -> %s: %s", i, GM_String( e->v.target ), e->free || !e->v.solid ? "broken" : "whole" );
+	}
+}
+
 int main( int argc, char **argv )
 {
 	if ( argc < 5 )
@@ -465,6 +538,8 @@ int main( int argc, char **argv )
 		Changes( argv[3] );
 	else if ( !strcmp( mode, "save" ) )
 		SaveLoad( argv[3], 300 );
+	else if ( !strcmp( mode, "fire" ) && argc > 7 )
+		Fire( argv[6], argv[7] );
 	else if ( !strcmp( mode, "play" ) && argc > 6 )
 		Play( argv[6], ( std::string( argv[4] ) + ".txt" ).c_str() );
 	else

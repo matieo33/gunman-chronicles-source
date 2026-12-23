@@ -81,6 +81,7 @@ bool GM_LevelStart( const char *map, const void *bsp, int size, GmStart how );
 void GM_LevelEnd();
 bool GM_LevelRunning();
 void GM_Frame( float frametime );
+void GM_FrameShown();						// after the entities of the frame were read
 double GM_LevelTime();
 
 // The player: entity 1
@@ -112,6 +113,7 @@ struct GmEntityInfo
 	bool pusher;				// moves like a door or a train
 	bool jumped;				// don't show it gliding to its new place
 	bool nodraw;
+	bool carried;				// a step that is not shown gliding while something else moves it (EFLAG_SLERP)
 	bool step;					// moves ten times a second and is shown gliding from place to place, like a monster
 	bool blocksGlow;			// hides the glow sprites behind it
 	bool lightFromAbove;		// hangs from the ceiling and is lit like it, not like the floor

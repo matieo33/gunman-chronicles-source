@@ -151,14 +151,26 @@ static CBaseEntity *ShowEntity( int entity )
 	return proxy;
 }
 
+static CUtlVector<CUtlString> s_missingSounds;
 static void HostPrecacheSound( const char *sample )
 {
-	if ( sample[0] && sample[0] != '!' )
+	if ( !sample[0] || sample[0] == '!' )
+		return;
+	// Some sounds were never in the game. Source would look for the file again each time it is played.
+	const char *file = sample + strspn( sample, "*#@><^)}$!?" );
+	if ( filesystem->FileExists( UTIL_VarArgs( "sound/%s", file ), "GAME" ) )
 		enginesound->PrecacheSound( sample, true );
+	else if ( !s_missingSounds.HasElement( sample ) )
+	{
+		s_missingSounds.AddToTail( sample );
+		Msg( "Gunman: no sound %s, as in the original\n", sample );
+	}
 }
 
 static void Play( const GmSound &s )
 {
+	if ( s_missingSounds.HasElement( s.sample ) )
+		return;
 	enum { STOP = 1 << 5, VOLUME = 1 << 6, PITCH = 1 << 7 };			// flags of the original engine
 	const int flags = ( s.flags & STOP ? SND_STOP : 0 ) | ( s.flags & VOLUME ? SND_CHANGE_VOL : 0 ) | ( s.flags & PITCH ? SND_CHANGE_PITCH : 0 );
 	const float volume = clamp( s.volume, 0.0f, 1.0f );
@@ -449,6 +461,8 @@ void CGunmanPlayer::Show( CBasePlayer *player )
 	player->SetAbsVelocity( velocity );
 	player->SetLocalAngles( QAngle( 0, player->pl.v_angle.y, 0 ) );
 	player->SetViewOffset( Vector( 0, 0, p.viewheight + half ) );
+	if ( player->GetDefaultFOV() != 90 )				// default_fov, cl_dll/hud.cpp; HL2 has 75
+		player->SetDefaultFOV( 90 );
 	player->m_Local.m_vecPunchAngle = QAngle( p.punchangle[0], p.punchangle[1], p.punchangle[2] );
 	player->m_Local.m_vecPunchAngleVel = vec3_angle;
 	player->m_Local.m_bDucked = p.ducked;
@@ -669,6 +683,7 @@ void CGunmanHost::FrameUpdatePostEntityThink()
 			ShowEntity( i );
 	}
 	CGunmanPlayer::Show( player );
+	GM_FrameShown();
 
 	const char *map, *landmark;
 	if ( !GM_ChangePending( &map, &landmark ) )

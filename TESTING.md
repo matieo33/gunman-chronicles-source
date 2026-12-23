@@ -62,6 +62,12 @@ rate, so use its `fps_max` default of 72.
 | 2026-12-23 | Shader for chrome, flat shading and glow shell: 11 pictures from Valve's viewer against pictures calculated from the original's rules (`check_shader.py`) | Mean difference at most 2.6 of 255. **Not** run in the game, **not** compared with the original's picture |
 | 2026-12-23 | All 300 models converted again with the data for the shader | No differences (file check). All 299 with something to draw are drawn in Valve's viewer |
 
+| 2026-12-23 | **Owner** plays `city2a` and `city2b` | Mostly fine. Bugs 6 to 11 in [STATUS.md](STATUS.md#known-bugs-and-open-differences) |
+| 2026-12-23 | Bone and attachment positions for the server against the reference in `pose_check.cpp`: 295 models, 186,510 bones, 8,040 attachments | All within 0.0006 units (offline) |
+| 2026-12-23 | `city2b` in the runner (`fire changerer,mss4 trooper1`), our DLL and the retail one | The soldier crawls from y -688 to -759, past the wall, and runs on to his next mark. The knife breaks four of four objects after `weapon_fists`, and does nothing before |
+| 2026-12-23 | Short launches of `city2a`, `rust1` (before) and `city2b` (after) | Eyes 57 units above the floor before, 64.0 after; field of view 75 before, 90 after; view bob within 1.3 units; no message about node graphs |
+| 2026-12-23 | Speed of a running soldier in `city2b` from frame to frame | Before: still for 0.1 s, then 26 units at once. After: half of the frames at 263 units a second, 95 % at or below 272. With Source's smoothing instead: up to 338 |
+
 ### Map logic without the game
 
 [tools/logic/runner](tools/logic/runner) plays each original map through our engine layer. It touches every trigger, uses
@@ -70,7 +76,7 @@ sound, message and console variable.
 
 | Mode | Runs to the end | Same log |
 |---|---|---|
-| `touch`: triggers, and what a player can press | 72 of 72 | 50 |
+| `touch`: triggers, and what a player can press | 72 of 72 | 52 |
 | `300`: also uses what a player cannot | 71 of 72 | 36 |
 | `change`: every level change and back | 72 of 72 | 63 |
 | `save`: save, load, go on | 72 of 72 | 62 |
@@ -80,6 +86,8 @@ sound, message and console variable.
   another order, after which the two runs drift apart. That is what another compiler causes.
 - **Open:** in `rust7d` the player starts with another animation sequence (0 in our build, 2 in the retail DLL), and some weapons have
   meaningless angles, in one DLL or the other. Neither is explained.
+- Mode `fire <names> <actor>` uses the entities with these names and writes down where an actor goes, then tries the knife.
+- `touch`, `change` and `save` were run again after the changes of the owner's first test; `300` was not.
 - The converted maps give byte-identical logs to the original ones in mode `touch`.
 
 What this does not show:

@@ -21,6 +21,8 @@ public:
 	virtual int DrawModel( int flags );
 	virtual void PostDataUpdate( DataUpdateType_t type );
 	virtual const QAngle &GetRenderAngles();
+	virtual bool Interpolate( float time );
+	virtual bool ShouldInterpolate() { return m_glide || BaseClass::ShouldInterpolate(); }
 	virtual ShadowType_t ShadowCastType() { return SHADOWS_NONE; }		// the original has none
 	virtual void DoAnimationEvents( CStudioHdr * ) {}						// not yet: muzzle flashes, sparks, sounds
 	virtual void StandardBlendingRules( CStudioHdr *hdr, Vector pos[], Quaternion q[], float time, int boneMask );
@@ -28,15 +30,17 @@ public:
 		CBoneBitList &computed );
 
 private:
-	struct State { int sequence; float frame, framerate, animtime; unsigned controllers, blending; };
+	struct State { int sequence; float frame, framerate, animtime; unsigned controllers, blending; Vector origin; QAngle angles; };
+	bool Glides() { return m_glide && !GetFollowedEntity(); }
 	float Frame( CStudioHdr *hdr, float time );
 	void PoseParameters( CStudioHdr *hdr, float time, float *pose );
 
 	float m_flGmFrame, m_flGmFrameRate, m_flGmAnimTime;
-	int m_controllers, m_blending, m_transform;
+	int m_controllers, m_blending, m_transform, m_glide;
 	bool m_lightFromAbove;
 
 	State m_now, m_before;				// what the server said last, and what it said before the time changed
+	float m_carriedUntil;				// something else moved it, for example a lift: it does not glide
 	int m_oldSequence;					// the sequence that is being left,
 	float m_sequenceTime, m_oldFrame;	// since when, and the frame it was left at
 	int m_modelIndexSeen;
@@ -51,14 +55,16 @@ IMPLEMENT_CLIENTCLASS_DT( C_GmModel, DT_GmModel, CGmModel )
 	RecvPropInt( RECVINFO( m_blending ) ),
 	RecvPropInt( RECVINFO( m_transform ) ),
 	RecvPropBool( RECVINFO( m_lightFromAbove ) ),
+	RecvPropInt( RECVINFO( m_glide ) ),
 END_RECV_TABLE()
 
 C_GmModel::C_GmModel()
 {
 	m_flGmFrame = m_flGmFrameRate = m_flGmAnimTime = 0;
-	m_controllers = m_blending = m_transform = 0;
+	m_controllers = m_blending = m_transform = m_glide = 0;
 	m_lightFromAbove = false;
 	V_memset( &m_now, 0, sizeof( m_now ) );
+	m_carriedUntil = -1;
 	m_before = m_now;
 	m_oldSequence = 0;
 	m_sequenceTime = m_oldFrame = 0;
@@ -69,22 +75,53 @@ C_GmModel::C_GmModel()
 void C_GmModel::PostDataUpdate( DataUpdateType_t type )
 {
 	BaseClass::PostDataUpdate( type );
-	const State state = { GetSequence(), m_flGmFrame, m_flGmFrameRate, m_flGmAnimTime, (unsigned)m_controllers, (unsigned)m_blending };
+	const State state = { GetSequence(), m_flGmFrame, m_flGmFrameRate, m_flGmAnimTime, (unsigned)m_controllers, (unsigned)m_blending,
+		GetNetworkOrigin(), GetNetworkAngles() };
 	if ( type == DATA_UPDATE_CREATED || GetModelIndex() != m_modelIndexSeen )
 	{
 		m_modelIndexSeen = GetModelIndex();
 		m_now = m_before = state;
 		m_sequenceTime = 0;
+		m_carriedUntil = -1;
 		return;
 	}
 	if ( state.animtime != m_now.animtime )
 		m_before = m_now;
+	else if ( state.origin != m_now.origin )
+		m_carriedUntil = gpGlobals->curtime + 0.2f;					// 10009529
 	if ( state.sequence != m_now.sequence )
 	{
 		m_oldSequence = m_now.sequence;
 		m_sequenceTime = state.animtime;
 	}
 	m_now = state;
+	if ( IsNoInterpolationFrame() || ( m_glide == 2 && m_carriedUntil >= gpGlobals->curtime ) )	// 100096B3, 1000958A
+		m_before = m_now;
+}
+
+// StudioSetUpTransform (1006ED60): from the last place to the present one in the time that lay between the two, and on
+// in the same direction until the next one comes. Source's own way needs places at even times and hesitates otherwise.
+bool C_GmModel::Interpolate( float time )
+{
+	if ( !Glides() )
+		return BaseClass::Interpolate( time );
+	float f = 0;
+	if ( time < m_now.animtime + 1.0f && m_now.animtime != m_before.animtime )
+		f = ( time - m_now.animtime ) / ( m_now.animtime - m_before.animtime );
+	f -= 1;
+	QAngle angles;
+	for ( int i = 0; i < 3; i++ )
+	{
+		float d = m_now.angles[i] - m_before.angles[i];
+		if ( d > 180 )
+			d -= 360;
+		else if ( d < -180 )
+			d += 360;
+		angles[i] = m_now.angles[i] + d * f;
+	}
+	SetLocalOrigin( m_now.origin + ( m_now.origin - m_before.origin ) * f );
+	SetLocalAngles( angles );
+	return true;
 }
 
 const QAngle &C_GmModel::GetRenderAngles()
@@ -277,7 +314,7 @@ bool CGmModelLight::Begin( const Vector &origin, bool fromAbove )
 int C_GmModel::DrawModel( int flags )
 {
 	const C_BaseEntity *follow = GetFollowedEntity();
-	const bool lit = s_modelLight.Begin( follow ? follow->GetAbsOrigin() : GetAbsOrigin(), m_lightFromAbove );
+	const bool lit = s_modelLight.Begin( follow ? follow->GetAbsOrigin() : Glides() ? m_now.origin : GetAbsOrigin(), m_lightFromAbove );
 	const int drawn = BaseClass::DrawModel( flags );
 	if ( lit )
 		modelrender->SuppressEngineLighting( false );
