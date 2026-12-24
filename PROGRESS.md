@@ -83,3 +83,5 @@ milestones in [ROADMAP.md](ROADMAP.md).
   Valve's captions was found and fixed. The pistol's shots were compared with pictures of the running original.
 - **2026-12-24:** The crash landing (bugs 47, 48). Found by reading the running original's memory during the level change. The freeze was in our engine layer, not in the
   game code. A saved game made in `west1` before this fix keeps the player held.
+- **2026-12-24:** Read our own code for faults and fixed three: saving while dead, cheats out of step (bugs 50, 51), and `build_game.ps1`
+  installing old DLLs of the original code and the client engine when their source had changed.

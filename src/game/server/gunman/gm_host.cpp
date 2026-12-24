@@ -537,7 +537,16 @@ void CGunmanPlayer::Join( CBasePlayer *player )
 	player->m_takedamage = DAMAGE_NO;
 	player->AddSolidFlags( FSOLID_NOT_SOLID );
 	player->m_Local.m_iHideHUD |= HIDEHUD_CROSSHAIR;	// HL2's; the original's own HUD comes later
-	s_noclip = s_god = s_notarget = false;
+	// The original keeps the cheats in the player, who goes along into the next level and into saved games. Source's player is new
+	s_noclip = GM_GetCheat( GM_CHEAT_NOCLIP );
+	s_god = GM_GetCheat( GM_CHEAT_GOD );
+	s_notarget = GM_GetCheat( GM_CHEAT_NOTARGET );
+	if ( s_noclip != ( player->GetMoveType() == MOVETYPE_NOCLIP ) )
+		player->SetMoveType( s_noclip ? MOVETYPE_NOCLIP : MOVETYPE_WALK );
+	if ( s_god != ( ( player->GetFlags() & FL_GODMODE ) != 0 ) )
+		player->ToggleFlag( FL_GODMODE );
+	if ( s_notarget != ( ( player->GetFlags() & FL_NOTARGET ) != 0 ) )
+		player->ToggleFlag( FL_NOTARGET );
 	s_viewEntity = 1;
 	Show( player );
 }
@@ -607,6 +616,7 @@ void CGunmanPlayer::Show( CBasePlayer *player )
 	else
 		player->RemoveFlag( FL_DUCKING );
 	player->SetHealth( MAX( (int)p.health, 1 ) );	// the original player can be dead, Source's stays alive
+	player->pl.deadflag = p.health <= 0;			// but then the engine saves no game, as hw.dll 10041AC8
 
 	CBaseEntity *ground = NULL;
 	if ( p.ground >= 0 )

@@ -142,6 +142,14 @@ void GM_SetCheat( GmCheat cheat, bool on )
 	}
 }
 
+bool GM_GetCheat( GmCheat cheat )
+{
+	const entvars_t &v = g_edicts[1].v;
+	if ( !GM_PlayerJoined() )
+		return false;
+	return cheat == GM_CHEAT_NOCLIP ? v.movetype == MOVETYPE_NOCLIP : ( v.flags & ( cheat == GM_CHEAT_GOD ? FL_GODMODE : FL_NOTARGET ) ) != 0;
+}
+
 void GM_MovePlayer( const float *origin )
 {
 	if ( !GM_PlayerJoined() )

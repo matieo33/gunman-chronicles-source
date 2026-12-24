@@ -160,10 +160,13 @@ foreach ($build in $builds) {
     if ($Out) { Copy-Item "$Sdk\game\mod_hl2\bin\$side.dll" $Out -Force }
 }
 if ($failed) { throw "see the logs in $logs" }
-if (-not (Test-Path "$repo\build\gunman_logic.dll")) { python -I "$repo\tools\logic\build_logic.py" }
+# Always: both only compile what is new, and an old file must not be installed
+python -I "$repo\tools\logic\build_logic.py"
+if ($LASTEXITCODE) { throw 'gunman_logic.dll was not built' }
 if ($Out) { Copy-Item "$repo\build\gunman_logic.dll" $Out -Force; "copied to $Out" }
 # The original client and its engine side; vgui.dll comes with tools/convert/copy_data.py
-if (-not (Test-Path "$repo\build\gunman_clientengine.dll")) { python -I "$repo\tools\client\build_client.py" }
+python -I "$repo\tools\client\build_client.py"
+if ($LASTEXITCODE) { throw 'the client was not built' }
 if ($Out) { Copy-Item "$repo\build\gunman_client.dll", "$repo\build\gunman_clientengine.dll" $Out -Force }
 # The window before the game lies next to gameinfo.txt
 if ($Out) { & "$repo\tools\launcher\build.ps1" -Out (Split-Path $Out); Copy-Item "$repo\play.bat" (Split-Path $Out) -Force }

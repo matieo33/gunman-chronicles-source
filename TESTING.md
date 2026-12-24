@@ -150,6 +150,9 @@ Many are done by the runner or in photographs, see the results below. Open: proj
 | 2026-12-24 | The same in the runner (new mode `follow`), our DLL and the retail one | Before: both arrive held and cannot walk, so it was our engine layer. After: free at 46.03 s, same place, can walk. `cinematic1` to `cinematic3` followed into the next levels: both DLLs alike, nobody stays held |
 | 2026-12-24 | The same in the game, with pictures | Black, fade, view and ship as in the original; the player walks. `city1a` starts black, then its own fade takes over |
 | 2026-12-24 | Runner `touch`, `change`, `save` after these changes | 51, 63 and 62 of 72 maps with the same log, as before |
+| 2026-12-24 | All 72 maps in the runner built with AddressSanitizer (`touch`, `change`, `save`), and `hudtest` on 3 maps with weapons firing; the compiler's `/analyze` over our C++ files | No memory errors; the serious-looking warnings were false alarms |
+| 2026-12-24 | In the game, `rust1`: save, `kill`, save again, attack key; cheats on, then a load, and `cinematic4` to `west1` | "Can't savegame with a dead player"; the last save loads with 100 health; `god`, `noclip` and `notarget` go off at the first try. The fade from black also comes after the load |
+| 2026-12-24 | Runner `touch`, `change`, `save` after these changes | 51, 63 and 62 of 72 maps with the same log, as before |
 
 ### Map logic without the game
 

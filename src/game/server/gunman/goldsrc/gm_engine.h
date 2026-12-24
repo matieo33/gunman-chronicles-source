@@ -146,6 +146,7 @@ void GM_DescribeEntity( int index, char *out, int size );			// class, name and t
 void GM_GetPlayerInfo( GmPlayerInfo &out );
 enum GmCheat { GM_CHEAT_GOD, GM_CHEAT_NOTARGET, GM_CHEAT_NOCLIP };
 void GM_SetCheat( GmCheat cheat, bool on );
+bool GM_GetCheat( GmCheat cheat );
 void GM_MovePlayer( const float *origin );
 int GM_FireTargets( const char *targetname );								// how many it triggered
 

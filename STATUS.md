@@ -26,7 +26,7 @@ After it the owner reported the water (bug 37) and called the game practically f
 | Feature | State | Note | Test on |
 |---|---|---|---|
 | Running, jumping, crouching, ladders, swimming | Checked | 200 of 200 runs equal to the retail DLL, at 66.7 ticks a second. Eye height (64 units) and field of view (90) measured in the game; view bob and leaning are Built | any map; ladders `rust7b`, water `rust5a` |
-| Damage, health, armour, death | Built | The original code decides. Starting again after death not tried | `rust1` |
+| Damage, health, armour, death | Built | The original code decides. Dying and starting again from the last save tried in the game on 2026-12-24; no saving while dead | `rust1` |
 | Difficulty | Built | Chosen on the menu's "New game" page; taken from Source's `skill` at the start of a level | New game |
 | Saving and loading | Partial | Checked offline on 72 maps, tried once in the game. The runner still finds differences on some maps | `city1a` on the train, `rust1` in a fight |
 | Level changes, maps remembering their state | Checked | Offline, all 72 maps. `rebar2k` to `rebar2e` is 1 unit off. In the game only `city1a` to `city1b` | `rust7a` and `rust7e`; the `rebar2` maps |
@@ -176,6 +176,8 @@ Give each a number that is never used again. Move it to "Closed" with date and c
 | 46 | Crash when captions were switched off in Source's options while someone spoke: a fault in Valve's `hud_closecaption.cpp`, patched by the build script. Found by a tool, three times in a row; gone in the same run after the change | 2026-12-24 |
 | 47 | After the crash landing (`cinematic4` to `west1`) the player could not move. While a camera holds him, the original's engine lets no time pass for him (`hw.dll` 1008F478): when the floor goes he hangs in the air until the camera ends, then falls into the level change. In the port he fell at once and arrived still held | 2026-12-24 |
 | 48 | No fade from black at the start of `city1a`, `mayan0a`, `rust1`, `rust4a`, `rust5a` and `west1` (the maps' `startdark`): black for 5 seconds, then clear within 5 (`hw.dll` 10097530). Nothing read the setting | 2026-12-24 |
+| 50 | The game could be saved while dead, which could overwrite a good quicksave; starting again then loaded the dead one. The original refuses (`hw.dll` 10041AC8). Source's player never counted as dead. Found by reading the code | 2026-12-24 |
+| 51 | `god`, `noclip` and `notarget` stayed on over a level change or a load, but Source thought they were off, so they had to be typed twice. Found by reading the code | 2026-12-24 |
 
 **Not bugs: the original does it too**
 
