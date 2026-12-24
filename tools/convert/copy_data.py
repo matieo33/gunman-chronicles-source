@@ -58,6 +58,37 @@ def startup(source, folder):
     vtf.write(folder / "startup_loading.vtf", 64, 16, [bytes(64 * 16 * 4)], alpha=True, flags=flags, mips=False)    # its small "Loading..." sign: nothing
 
 
+def icons(source, folder):
+    """The original's icon as Source and Steam want it: resource/game.ico for the window (engine.dll looks for that name), and
+    24-bit TGA pictures of 16 and 32 points, game.tga and game_big.tga, for Steam's library ("icon" in gameinfo.txt)."""
+    ico = source.read_bytes()
+    images = []
+    for i in range(struct.unpack_from("<H", ico, 4)[0]):
+        at = struct.unpack_from("<I", ico, 6 + 16 * i + 12)[0]
+        size, wide, tall, _, bits = struct.unpack_from("<IiiHH", ico, at)
+        if wide != 32 or tall != 64 or bits not in (4, 8):
+            continue
+        colours = struct.unpack_from("<I", ico, at + 32)[0] or 1 << bits
+        palette = [ico[at + size + 4 * c:at + size + 4 * c + 3] for c in range(colours)]
+        xor = at + size + 4 * colours
+        mask = xor + 32 * 4 * bits
+        rows = []                                               # bottom up, as in the TGA
+        for y in range(32):
+            row = ico[xor + y * 4 * bits:xor + (y + 1) * 4 * bits]
+            points = [row[x] if bits == 8 else row[x // 2] >> (0 if x & 1 else 4) & 15 for x in range(32)]
+            hole = int.from_bytes(ico[mask + 4 * y:mask + 4 * y + 4], "big")
+            rows.append([bytes(3) if hole >> (31 - x) & 1 else palette[c] for x, c in enumerate(points)])
+        images.append((bits, rows))
+    rows = max(images)[1]                                       # the one with the most colours
+    folder.mkdir(exist_ok=True)
+    shutil.copyfile(source, folder / "game.ico")
+    for name, step in (("game_big.tga", 1), ("game.tga", 2)):
+        side = 32 // step
+        points = b"".join(bytes(sum(rows[y + b][x + a][c] for a in range(step) for b in range(step)) // step ** 2 for c in range(3))
+                          for y in range(0, 32, step) for x in range(0, 32, step))
+        (folder / name).write_bytes(struct.pack("<BBBHHBHHHHBB", 0, 0, 2, 0, 0, 0, 0, 0, side, side, 24, 0) + points)
+
+
 def main():
     game, mod = Path(sys.argv[1]), Path(sys.argv[2])
     media = Path(sys.argv[3]) if len(sys.argv) > 3 else None
@@ -89,7 +120,11 @@ def main():
     # Source writes the title from this file over the menu; the original's menu has its name in the picture
     text = (mod / "gameinfo.txt").read_text("latin-1")
     new = re.sub(r'(?mi)^(\s*title2?\s+)"[^"\n]*"', r'\1""', text)
-    new = re.sub(r'(?mi)^(\s*game\s+)"[^"\n]*"', r'\1"Gunman Chronicles"', new, count=1)
+    new = re.sub(r'(?mi)^(\s*game\s+)"[^"\n]*"', r'\1"Gunman Chronicles: Source"', new, count=1)
+    if (icon := game.parent / "rewolf.ico").is_file():
+        icons(icon, mod / "resource")
+        if not re.search(r'(?mi)^\s*icon\s', new):
+            new = re.sub(r'(?mi)^(\s*game\s+"[^"\n]*"[^\n]*\n)', lambda m: m[1] + '\ticon\t\t"resource/game"\n', new, count=1)
     if new != text:
         (mod / "gameinfo.txt").write_text(new, "latin-1", newline="")
     keys(game / "gfx/shell/kb_def.lst", mod / "cfg" / "config_default.cfg")

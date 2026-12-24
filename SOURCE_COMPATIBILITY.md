@@ -173,6 +173,11 @@ Differences from the original:
 The owner asked for a window before the game with choices. `tools/launcher` builds it as `Gunman.exe`, drawn by the same code as the menu. It writes
 `launch.ini` in the mod folder, which the game reads when it starts. Without that file, or without the launcher, the game is the original in all of them.
 
+Steam's library starts a mod by itself, with `-steam` and without asking the launcher. A game started that way opens `Gunman.exe` and ends on the
+spot, before it could write settings it has not read (`gm_loading.cpp`); Steam's launch options go along. The alternative, a launch option typed into
+Steam by every player, would not be a default. The cost is a window that may flash for a moment. The name "Gunman Chronicles: Source" is the owner's
+wish; the icon is the original's `rewolf.ico`, which `gunman.exe` carries too.
+
 | Choice | If changed |
 |---|---|
 | Original menu | Source's own menu and options |

@@ -78,3 +78,4 @@ milestones in [ROADMAP.md](ROADMAP.md).
   of HL2. Reasons in [SOURCE_COMPATIBILITY.md](SOURCE_COMPATIBILITY.md#decision-subtitles-by-sources-own-system).
 - **2026-12-24:** Texts for all voices, closed captions as a second choice in the launcher, and a tool that compares the port's files with the original's.
 - **2026-12-24:** Clean-up: outdated statements removed from the documents, old test output deleted.
+- **2026-12-24:** The game in Steam's library under the name "Gunman Chronicles: Source", with the original's icon; started there it still shows the launcher.

@@ -138,6 +138,13 @@ python -I tools/convert/captions.py captions/english.txt original-retail/rewolf 
 `Gunman.exe` in the mod folder asks for the few things that can differ from the original, keeps the answers in `launch.ini` and starts
 the game. `build_game.ps1` builds it; alone: `tools/launcher/build.ps1`.
 
+To have the game in Steam's library, run this and restart Steam. It links the folder into `steamapps\sourcemods` and draws pictures for the
+game's page into the folder's `steam` folder; Steam takes those by hand ("Set custom artwork" and its neighbours in the right-click menu).
+
+```powershell
+pwsh -File tools/build/steam.ps1
+```
+
 For testing there is `play.bat`, with console and cheats: films, then the main menu. `play.bat city2b` starts at a map, `play.bat list` shows them all. Steam has to be running. The building
 script copies it into the mod folder; from another place it uses `C:\Dev\gunman_test`. The mod folder can be copied or moved as a whole.
 `gunman_caption <folder/file.wav>` shows the subtitles of a sound, `!name` those of a sentence.

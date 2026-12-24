@@ -33,7 +33,7 @@ static const char *Setting( const char *name )
 static void Set( const char *name, const char *value )
 {
 	if ( !WritePrivateProfileStringA( "launch", name, value, s_ini.c_str() ) )
-		MessageBoxA( s_window, ( "Cannot write " + s_ini ).c_str(), "Gunman Chronicles", MB_ICONWARNING );
+		MessageBoxA( s_window, ( "Cannot write " + s_ini ).c_str(), "Gunman Chronicles: Source", MB_ICONWARNING );
 }
 
 // The folders of Steam's games: libraryfolders.vdf has a line "path" "D:\\Steam" for each
@@ -99,12 +99,12 @@ static bool Launch()
 	std::string base = FindBase();
 	if ( base.empty() )
 	{
-		MessageBoxA( s_window, "Source SDK Base 2013 Singleplayer was not found. Install it in Steam: Library, Tools.", "Gunman Chronicles", MB_ICONWARNING );
+		MessageBoxA( s_window, "Source SDK Base 2013 Singleplayer was not found. Install it in Steam: Library, Tools.", "Gunman Chronicles: Source", MB_ICONWARNING );
 		return false;
 	}
 	if ( FindWindowA( "Valve001", NULL ) )
 	{
-		MessageBoxA( s_window, "A Source game is already running. Close it first.", "Gunman Chronicles", MB_ICONWARNING );
+		MessageBoxA( s_window, "A Source game is already running. Close it first.", "Gunman Chronicles: Source", MB_ICONWARNING );
 		return false;
 	}
 	for ( size_t i = 0; i < base.size(); i++ )
@@ -121,7 +121,7 @@ static bool Launch()
 	PROCESS_INFORMATION process;
 	if ( !CreateProcessA( NULL, &text[0], NULL, NULL, FALSE, 0, NULL, base.c_str(), &start, &process ) )
 	{
-		MessageBoxA( s_window, "The game did not start. Is Steam running?", "Gunman Chronicles", MB_ICONWARNING );
+		MessageBoxA( s_window, "The game did not start. Is Steam running?", "Gunman Chronicles: Source", MB_ICONWARNING );
 		return false;
 	}
 	CloseHandle( process.hThread );
@@ -225,7 +225,7 @@ static bool FindFolder()
 
 static int Complain( const std::string &text )
 {
-	MessageBoxA( NULL, text.c_str(), "Gunman Chronicles", MB_ICONWARNING );
+	MessageBoxA( NULL, text.c_str(), "Gunman Chronicles: Source", MB_ICONWARNING );
 	return 1;
 }
 
@@ -244,7 +244,19 @@ int WINAPI WinMain( HINSTANCE instance, HINSTANCE, LPSTR arguments, int show )
 		if ( !Exists( s_mod + "\\" + needed[i] ) )
 			return Complain( "This is not the folder of the game, or a part of it is missing.\n\nFolder:  " + s_mod + "\nMissing:  " + needed[i]
 				+ "\n\nGunman.exe only works in the game's own folder. For the desktop, make a shortcut to it." );
-	if ( arguments && *arguments )
+	// "-wait <process>": the game, started by Steam's library, asks for this window and closes (gm_loading.cpp)
+	unsigned wait = 0;
+	int used = 0;
+	if ( arguments && sscanf( arguments, "-wait %u%n", &wait, &used ) == 1 )
+	{
+		s_arguments = arguments + used;
+		if ( HANDLE game = OpenProcess( SYNCHRONIZE, FALSE, wait ) )
+		{
+			WaitForSingleObject( game, 30000 );
+			CloseHandle( game );
+		}
+	}
+	else if ( arguments && *arguments )
 	{
 		s_arguments = std::string( " " ) + arguments;
 		return Launch() ? 0 : 1;
@@ -260,11 +272,12 @@ int WINAPI WinMain( HINSTANCE instance, HINSTANCE, LPSTR arguments, int show )
 	RECT r = { 0, 0, GM_MENU_WIDE, GM_MENU_TALL };
 	AdjustWindowRect( &r, style, FALSE );
 	const int wide = r.right - r.left, tall = r.bottom - r.top;
-	s_window = CreateWindowA( c.lpszClassName, "Gunman Chronicles", style, ( GetSystemMetrics( SM_CXSCREEN ) - wide ) / 2,
+	s_window = CreateWindowA( c.lpszClassName, "Gunman Chronicles: Source", style, ( GetSystemMetrics( SM_CXSCREEN ) - wide ) / 2,
 		( GetSystemMetrics( SM_CYSCREEN ) - tall ) / 2, wide, tall, NULL, NULL, instance, NULL );
 	GM_MenuShow( GM_PAGE_LAUNCH );
 	GM_MenuFrame( Now() );
 	ShowWindow( s_window, show );
+	SetForegroundWindow( s_window );
 	SetTimer( s_window, 1, 15, NULL );
 	MSG message;
 	while ( GetMessage( &message, NULL, 0, 0 ) > 0 )

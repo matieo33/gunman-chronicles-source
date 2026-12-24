@@ -140,6 +140,7 @@ Many are done by the runner or in photographs, see the results below. Open: proj
 | 2026-12-24 | `tools/convert/check_assets.py`: all 72 maps, sounds and models against the original | All 2,286 WAV files are there; 5,691 texture names of the maps checked, only Source's own invisible tool textures not in our folder. 42 files named by maps and 19 sounds named by models were never on the original's disc |
 | 2026-12-24 | `console.log` (140,000 lines, all sessions so far) searched for missing files | No game texture or model. Missing sounds are missing in the original too, except `demoman/demo_kick.wav`, which exists but is only loaded where a demoman is, as in the original's code. Unexplained: one "Bad SetLocalAngles" on a model, right before a session ended |
 | 2026-12-24 | After the clean-up: build, `city1a` in the runner and in the game, start by `Gunman.exe` into `west1` and quit | All run; exit code 0 |
+| 2026-12-24 | `hl2.exe -steam -game <link in sourcemods> -novid`, as Steam starts a mod; then Enter in the launcher and `quit` | The first game ends at once, the launcher stands in front, "Start game" runs the game without `-steam` and with `-novid`; its window is named "Gunman Chronicles: Source". `config.cfg`, `screen.txt` and `launch.ini` unchanged. **Not** started from Steam's library itself, and the icons not seen on screen |
 
 ### Map logic without the game
 

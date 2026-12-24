@@ -34,6 +34,58 @@ int GM_LaunchChoice( const char *name, int otherwise )
 	return GetPrivateProfileIntA( "launch", name, otherwise, file );
 }
 
+// Steam's library starts the game itself, with -steam, not Gunman.exe. So that the launcher is not skipped, the game then opens
+// it and ends. What else stood on the command line (Steam's launch options) goes along, and comes back without -steam.
+class CGmFromSteam : public CAutoGameSystem
+{
+public:
+	virtual bool Init()
+	{
+		bool steam = false, value = false;
+		char rest[1024] = "";
+		const char *p = GetCommandLineA();
+		for ( int i = 0; *p; i++ )
+		{
+			while ( *p == ' ' )
+				p++;
+			const char *start = p;
+			for ( bool quoted = false; *p && ( quoted || *p != ' ' ); p++ )
+				if ( *p == '"' )
+					quoted = !quoted;
+			char word[512];
+			V_strncpy( word, start, MIN( (int)( p - start ) + 1, (int)sizeof( word ) ) );
+			if ( !i || !word[0] || value )						// the program's own name, and the folder after -game
+				value = false;
+			else if ( !Q_stricmp( word, "-game" ) )
+				value = true;
+			else if ( !Q_stricmp( word, "-steam" ) )
+				steam = true;
+			else
+			{
+				V_strncat( rest, " ", sizeof( rest ) );
+				V_strncat( rest, word, sizeof( rest ) );
+			}
+		}
+		if ( !steam )
+			return true;
+		char program[MAX_PATH], line[MAX_PATH + 1100];
+		Q_snprintf( program, sizeof( program ), "%s/Gunman.exe", engine->GetGameDirectory() );
+		Q_FixSlashes( program );
+		Q_snprintf( line, sizeof( line ), "\"%s\" -wait %u%s", program, (unsigned)GetCurrentProcessId(), rest );
+		STARTUPINFOA info = { sizeof( info ) };
+		PROCESS_INFORMATION process;
+		if ( !CreateProcessA( program, line, NULL, NULL, FALSE, 0, NULL, NULL, &info, &process ) )
+			return true;										// without the launcher the game just starts
+		AllowSetForegroundWindow( process.dwProcessId );
+		CloseHandle( process.hThread );
+		CloseHandle( process.hProcess );
+		// Ended on the spot: a proper end would write config.cfg and cfg/screen.txt from a game that has not read them yet
+		TerminateProcess( GetCurrentProcess(), 0 );
+		return true;
+	}
+};
+static CGmFromSteam s_fromSteam;
+
 struct GmPicture { int texture, wide, tall; };
 
 // A picture of a WAD3 file: size, a byte for each point, the palette. 255 is see-through if "holes".
