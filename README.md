@@ -30,11 +30,6 @@ first. The player needs their own game, Steam and the SDK Base with the `upcomin
 are missing (maps and subtitles need the SDK Base's tools; pressing Install again finishes them),
 reads the game (a folder or the CD's `INSTALL.EXE`) and converts it into a new folder.
 
-## You need your own copy of the game
-
-No game files are in this repository. Anything derived from them (converted maps, models, textures, sounds) must also
-stay out of it. The tools read your own retail disc.
-
 ## Local layout
 
 | Path | In Git | Content |
