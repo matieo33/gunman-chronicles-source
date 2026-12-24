@@ -135,9 +135,18 @@ GmMoveTrace TraceToss( edict_t *ent, edict_t *ignore );
 // gm_studio.cpp. model: the model file
 void BonePosition( const char *model, const edict_t *ent, int bone, float *origin );
 void AttachmentPosition( const char *model, const edict_t *ent, int attachment, float *origin );
+struct GmHitBoxes
+{
+	enum { MAX = 128 };
+	int count, groups[MAX];
+	GmPlane planes[MAX][6];
+	GmHull hull;								// with the planes of one box
+};
+bool HitBoxes( const char *model, const edict_t *ent, const float *mins, const float *maxs, GmHitBoxes &out );
 
 // gm_services.cpp: functions for the DLL
 void FillEngineFunctions( enginefuncs_t &f );
+const char *StudioFile( int model );			// null for other kinds
 edict_t *AllocEdict();
 void FreeEdict( edict_t *ent );
 void ResetEdict( edict_t *ent );				// empty, in use

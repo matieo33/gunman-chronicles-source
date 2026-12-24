@@ -3,7 +3,7 @@
 The one list of what is missing, what is done and what needs testing. Every change to a feature changes its line here, in the
 same commit. Test results of the owner go in here too, with the date.
 
-Updated 2026-12-23. Other files explain; this one only says where things stand.
+Updated 2026-12-24. Other files explain; this one only says where things stand.
 
 | State | Meaning |
 |---|---|
@@ -35,7 +35,7 @@ All eight weapons and the AI core run their original server code: damage, ammuni
 
 | Feature | State | Note | Test on |
 |---|---|---|---|
-| Fists and knife, gauss pistol, shotgun, minigun, beam gun, DML, DML grenades, chemical gun | Partial | Offline, gauss pistol, shotgun, minigun, beam gun, DML and chemical gun hurt a bandit, tick for tick as with the retail DLL; fists (out of reach) and DML grenades (not thrown) are not tested. Hits are tested against a monster's bounding box, not its hitboxes: no head shots | any map, with `gunman give` |
+| Fists and knife, gauss pistol, shotgun, minigun, beam gun, DML, DML grenades, chemical gun | Partial | Offline, gauss pistol, shotgun, minigun, beam gun, DML and chemical gun hurt a bandit, tick for tick as with the retail DLL; fists (out of reach) and DML grenades (not thrown) are not tested. | any map, with `gunman give` |
 | Weapon in the hand, its animations | Built | Placed and swayed by the original client code, drawn by Source. Seen with knife, gauss pistol, minigun and shotgun | knife in `city2b`; any map after `impulse 101` |
 | Choosing a weapon: number keys, wheel, attack to choose, `hud_fastswitch` | Built | Original client code. A weapon that is picked up is drawn at once when the hand is empty or `hud_autoswitch` is 1, the original's default. That is done by the original's client, not its server | knife in `city2b` |
 | Muzzle flashes, shells, beams, tracers, bullet holes, shot sounds from client events | Built | The original `ev_hldm.cpp` runs. Seen in the game: shells, sparks and impacts, scorch marks, the pistol's shot, rockets. The beam gun works for the owner (2026-12-23); hold the trigger, it charges for 0.73 s first. Not yet looked at: fists | any map after `impulse 101` |
@@ -50,7 +50,7 @@ All eight weapons and the AI core run their original server code: damage, ammuni
 | Behaviour of all monsters, allies and turrets | Checked | Original code; logs compared with the retail DLL on 72 maps, not identical on all of them | `rust1`, `west1`, `mayan1` |
 | Models, animation, turning heads, attached parts | Built | Bones are Checked offline. Walking and turning glide as in the original since 2026-12-23 | `city2a`, `rust1`, `west1` |
 | Positions of bones and attachments on the server | Checked | All models, offline. Decides where shots start and where a scripted animation leaves an actor | crawling soldier in `city2b` |
-| Hitboxes | Missing | The bounding box instead: no head shots | |
+| Hitboxes: head shots, damage by body part | Checked | Rule and boxes from `hw.dll`, compared with its own trace function for every model placed in the maps. In the game a sniper shot took a bandit's head off, one in the leg did not kill. Head ×3 on easy, ×2 on medium and hard; arms ×1.5 and legs ×1.25, except on hard | bandits in `rebar2a`, `west1` |
 | Paths of monsters (node graphs) | Checked | The original's own `.nod` files, for all 58 maps that have path nodes. Nothing to build by hand | |
 | Speech and sentences | Built | Never listened to. Mouth movement not looked at | `city1a`, `city2a` |
 | Animation events on the client: flashes, sparks, sounds | Built | Run once per picture for every visible model (`hw.dll` 10072DF0) | gunmen in `rust1` |

@@ -1,4 +1,4 @@
-// Where the bones and attachments of a model are, for the DLL: the server's bone setup of hw.dll (1006DA50).
+// Where the bones, attachments and hit boxes of a model are: the server's bone setup of hw.dll (1006DA50).
 // The numbers below are offsets in the model file (studio.h, version 10).
 #include "gm_internal.h"
 
@@ -132,7 +132,7 @@ static void BonePose( const char *bone, const char *anim, int frame, float s, co
 }
 
 // 1006D270, for controllers that stand still
-static void Controllers( const char *model, const entvars_t &v, float *adjust )
+static void Controllers( const char *model, const unsigned char *controller, float *adjust )
 {
 	const char *c = model + Int( model, 152 );
 	for ( int i = 0; i < Int( model, 148 ) && i < 8; i++, c += 24 )
@@ -143,44 +143,73 @@ static void Controllers( const char *model, const entvars_t &v, float *adjust )
 		if ( index > 3 )
 			value = start;						// the mouth, closed
 		else if ( type & 0x8000 )
-			value = v.controller[index] * ( 360.0 / 256.0 ) + start;
+			value = controller[index] * ( 360.0 / 256.0 ) + start;
 		else
 		{
-			const double part = v.controller[index] / 255.0;
+			const double part = controller[index] / 255.0;
 			value = ( 1 - part ) * start + part * end;
 		}
 		adjust[i] = (float)( type & 0x38 ? value * DEG : value );
 	}
 }
 
-static bool BoneMatrix( const char *model, const entvars_t &v, const float *angles, int bone, Matrix out )
+struct Pose
 {
-	enum { MAX_BONES = 128 };
-	const int bones = Int( model, 140 ), sequences = Int( model, 164 );
-	if ( bones < 1 || bones > MAX_BONES || sequences < 1 )
+	int sequence;
+	float frame, origin[3], angles[3];
+	unsigned char controller[4], blend;
+	Pose( const entvars_t &v ) : sequence( v.sequence ), frame( v.frame ), blend( v.blending[0] )
+	{
+		Copy( v.origin, origin );
+		Copy( v.angles, angles );
+		memcpy( controller, v.controller, sizeof( controller ) );
+	}
+};
+
+static const char *Sequence( const char *model, int number )
+{
+	const int count = Int( model, 164 );
+	return count < 1 ? NULL : model + Int( model, 168 ) + ( number >= 0 && number < count ? number : 0 ) * 176;
+}
+
+// 1006DA50. Fills out[bone] and those it hangs from, or all with bone -1.
+enum { MAX_BONES = 128 };
+static bool Bones( const char *model, const Pose &pose, int bone, Matrix *out )
+{
+	const int bones = Int( model, 140 );
+	const char *seq = Sequence( model, pose.sequence ), *boneData = model + Int( model, 144 );
+	if ( bones < 1 || bones > MAX_BONES || !seq )
 		return false;
-	if ( bone < 0 || bone >= bones )
-		bone = 0;
-	const int sequence = v.sequence >= 0 && v.sequence < sequences ? v.sequence : 0;
-	const char *seq = model + Int( model, 168 ) + sequence * 176, *boneData = model + Int( model, 144 );
 	if ( Int( seq, 156 ) != 0 )					// in a file of its own; no model of the game has that
 		return false;
 	const char *anim = model + Int( model + Int( model, 176 ), 100 ) + Int( seq, 124 );
 
 	const int frames = Int( seq, 56 );
-	const float f = frames > 1 ? (float)( ( frames - 1 ) * (double)v.frame / 256.0 ) : 0;
+	const float f = frames > 1 ? (float)( ( frames - 1 ) * (double)pose.frame / 256.0 ) : 0;
 	const int frame = (int)f;
 	const float s = f - frame;
 	float adjust[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
-	Controllers( model, v, adjust );
+	Controllers( model, pose.controller, adjust );
 
 	int chain[MAX_BONES], count = 0;
-	for ( int i = bone; i >= 0 && i < bones && count < MAX_BONES; i = Int( boneData + i * 112, 32 ) )
-		chain[count++] = i;
+	if ( bone == -1 )
+	{
+		while ( count < bones )
+		{
+			chain[count] = bones - 1 - count;	// a bone comes after the one it hangs from
+			count++;
+		}
+	}
+	else
+	{
+		for ( int i = bone; i >= 0 && i < bones && count < MAX_BONES; i = Int( boneData + i * 112, 32 ) )
+			chain[count++] = i;
+	}
 
-	AngleMatrix( angles, out );
+	Matrix place;
+	AngleMatrix( pose.angles, place );
 	for ( int i = 0; i < 3; i++ )
-		out[i][3] = v.origin[i];
+		place[i][3] = pose.origin[i];
 	while ( count-- > 0 )
 	{
 		const int i = chain[count];
@@ -190,7 +219,7 @@ static bool BoneMatrix( const char *model, const entvars_t &v, const float *angl
 		{
 			float pos2[3], q1[4] = { q[0], q[1], q[2], q[3] }, q2[4];
 			BonePose( boneData + i * 112, anim + ( bones + i ) * 12, frame, s, adjust, pos2, q2 );
-			const double part = v.blending[0] / 255.0;
+			const double part = pose.blend / 255.0;
 			Slerp( q1, q2, part, q );
 			for ( int k = 0; k < 3; k++ )
 				pos[k] = (float)( pos[k] * ( 1 - part ) + pos2[k] * part );
@@ -200,12 +229,23 @@ static bool BoneMatrix( const char *model, const entvars_t &v, const float *angl
 			{ 1 - 2 * y * y - 2 * z * z, 2 * x * y - 2 * w * z, 2 * x * z + 2 * w * y, pos[0] },
 			{ 2 * x * y + 2 * w * z, 1 - 2 * x * x - 2 * z * z, 2 * y * z - 2 * w * x, pos[1] },
 			{ 2 * x * z - 2 * w * y, 2 * y * z + 2 * w * x, 1 - 2 * x * x - 2 * y * y, pos[2] } };
-		Matrix parent;
-		memcpy( parent, out, sizeof( parent ) );
+		const int above = Int( boneData + i * 112, 32 );
+		const Matrix &parent = above >= 0 && above < i ? out[above] : place;
 		for ( int r = 0; r < 3; r++ )
 			for ( int c = 0; c < 4; c++ )
-				out[r][c] = parent[r][0] * m[0][c] + parent[r][1] * m[1][c] + parent[r][2] * m[2][c] + ( c == 3 ? parent[r][3] : 0 );
+				out[i][r][c] = parent[r][0] * m[0][c] + parent[r][1] * m[1][c] + parent[r][2] * m[2][c] + ( c == 3 ? parent[r][3] : 0 );
 	}
+	return true;
+}
+
+static bool BoneMatrix( const char *model, const Pose &pose, int bone, Matrix out )
+{
+	static Matrix all[MAX_BONES];
+	if ( bone < 0 || bone >= Int( model, 140 ) )
+		bone = 0;
+	if ( !Bones( model, pose, bone, all ) )
+		return false;
+	memcpy( out, all[bone], sizeof( Matrix ) );
 	return true;
 }
 
@@ -213,7 +253,7 @@ static bool BoneMatrix( const char *model, const entvars_t &v, const float *angl
 void BonePosition( const char *model, const edict_t *ent, int bone, float *origin )
 {
 	Matrix m;
-	const bool found = model && BoneMatrix( model, ent->v, ent->v.angles, bone, m );
+	const bool found = model && BoneMatrix( model, Pose( ent->v ), bone, m );
 	for ( int i = 0; i < 3; i++ )
 		origin[i] = found ? m[i][3] : ent->v.origin[i];
 }
@@ -222,13 +262,105 @@ void BonePosition( const char *model, const edict_t *ent, int bone, float *origi
 void AttachmentPosition( const char *model, const edict_t *ent, int attachment, float *origin )
 {
 	Matrix m;
-	const float angles[3] = { -ent->v.angles[0], ent->v.angles[1], ent->v.angles[2] };
+	Pose pose( ent->v );
+	pose.angles[0] = -pose.angles[0];
 	Copy( ent->v.origin, origin );
 	if ( !model || attachment < 0 || attachment >= Int( model, 212 ) )	// the original reads whatever lies behind the last one
 		return;
 	const char *a = model + Int( model, 216 ) + attachment * 88;
-	if ( !BoneMatrix( model, ent->v, angles, Int( a, 36 ), m ) )
+	if ( !BoneMatrix( model, pose, Int( a, 36 ), m ) )
 		return;
 	for ( int i = 0; i < 3; i++ )
 		origin[i] = Dot( (const float *)( a + 40 ), m[i] ) + m[i][3];
+}
+
+//-----------------------------------------------------------------------------
+// Hit boxes
+//-----------------------------------------------------------------------------
+
+// R_StudioPlayerBlend (1006E370): how far the player's model aims up or down; what the animation covers goes out of the pitch
+static unsigned char PlayerBlend( const char *seq, float &pitch )
+{
+	const float start = Float( seq, 136 ), end = Float( seq, 144 );
+	const int turn = (int)( pitch * 3.0 );
+	if ( turn < start )
+	{
+		pitch = (float)( pitch - start / 3.0 );
+		return 0;
+	}
+	if ( turn > end )
+	{
+		pitch = (float)( pitch - end / 3.0 );
+		return 255;
+	}
+	pitch = 0;
+	const float range = end - start;
+	return range < 0.1 ? 127 : (unsigned char)(int)( ( turn - start ) * 255.0 / range );
+}
+
+// SV_HullForStudioModel (1006E450) and R_StudioHull (1006DED0). A trace without width meets the boxes on the bones, one
+// with width the entity's box: then this is false. trace_flags is what the DLL sets for the plain box. The retail game
+// has no model with the flag 0x200, which makes wide traces meet the bones' boxes too.
+bool HitBoxes( const char *model, const edict_t *ent, const float *mins, const float *maxs, GmHitBoxes &out )
+{
+	static GmBoxHull box;						// for its nodes
+	static Matrix bones[MAX_BONES];
+	float size[3];
+	double scale = 0.5;
+	Sub( maxs, mins, size );
+	const bool player = ( ent->v.flags & FL_CLIENT ) != 0;
+	bool bybone = IsZero( size ) && !( g_globals.trace_flags & 1 );		// FTRACE_SIMPLEBOX
+	if ( bybone && player )
+	{
+		const float wider = CvarFloat( "sv_clienttrace" );
+		if ( wider == 0 )
+			bybone = false;
+		else
+		{
+			size[0] = size[1] = size[2] = 1;
+			scale = (float)( wider * 0.5 );
+		}
+	}
+	if ( !model || ( !bybone && !( Int( model, 136 ) & 0x200 ) ) )
+		return false;
+	for ( int i = 0; i < 3; i++ )
+		size[i] = (float)( size[i] * scale );
+
+	Pose pose( ent->v );
+	const char *seq = Sequence( model, pose.sequence );
+	if ( player && seq )
+	{
+		pose.blend = PlayerBlend( seq, pose.angles[0] );
+		memset( pose.controller, 127, sizeof( pose.controller ) );
+	}
+	pose.angles[0] = -pose.angles[0];
+	const int count = Int( model, 156 ), boneCount = Int( model, 140 );
+	if ( count > GmHitBoxes::MAX || ( count > 0 && !Bones( model, pose, -1, bones ) ) )
+		return false;
+
+	if ( !box.hull.nodes )
+		box.Set( g_origin, g_origin );
+	out.count = count;
+	out.hull = box.hull;
+	const char *b = model + Int( model, 160 );
+	for ( int i = 0; i < count; i++, b += 32 )
+	{
+		const int bone = Int( b, 0 );
+		const Matrix &m = bones[bone >= 0 && bone < boneCount ? bone : 0];
+		out.groups[i] = Int( b, 4 );
+		for ( int k = 0; k < 6; k++ )			// 1006DE50: the box's greatest and least x, y and z
+		{
+			GmPlane &plane = out.planes[i][k];
+			const int axis = k >> 1;
+			float *n = plane.normal;
+			for ( int j = 0; j < 3; j++ )
+				n[j] = m[j][axis];
+			plane.type = 5;
+			plane.signbits = 0;
+			plane.dist = (float)( (double)n[2] * m[2][3] + (double)n[1] * m[1][3] + (double)n[0] * m[0][3] + Float( b, ( k & 1 ? 8 : 20 ) + axis * 4 ) );
+			const double wider = fabs( (double)n[2] * size[2] ) + fabs( (double)n[1] * size[1] ) + fabs( (double)n[0] * size[0] );
+			plane.dist = (float)( k & 1 ? plane.dist - wider : plane.dist + wider );
+		}
+	}
+	return true;
 }

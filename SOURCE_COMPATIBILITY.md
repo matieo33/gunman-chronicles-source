@@ -113,7 +113,6 @@ For the later milestones this means: weapons, monsters and the tank already run.
 
 | Original | Now | When |
 |---|---|---|
-| Shots hit the hitboxes of a model's bones | They hit its bounding box | M9 |
 | CD music | Dropped before the client | M3 |
 | At most 900 entities and 512 models | 2,048 each | Stays; only matters where the original would stop with an error |
 | Fatal errors end the game | Printed | Stays |

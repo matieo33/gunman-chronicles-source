@@ -22,12 +22,15 @@ static void LinkTrace( const float *start, const float *end, int hull, int flags
 	edict_t *const old = g_globals.trace_ent;					// the DLL's code reads it after its own traces
 	const float *mins = sizes[hull & 3][0], *maxs = sizes[hull & 3][1];
 	GmMoveTrace t;
+	const int simple = g_globals.trace_flags;
+	g_globals.trace_flags = flags & GM_TRACE_STUDIO_BOX ? 1 : 0;	// the client's own traces (10058279) don't know the server's flag
 	if ( flags & GM_TRACE_WORLD_ONLY )
 		ClipMoveToEntity( g_edicts, start, mins, maxs, end, t );
 	else
 		t = Move( start, mins, maxs, end, flags & GM_TRACE_NO_STUDIO ? 1 : 0, ignore > 0 && ignore < sv.count ? &g_edicts[ignore] : NULL,
 			false, ( flags & GM_TRACE_NO_GLASS ) != 0 );
 	g_globals.trace_ent = old;
+	g_globals.trace_flags = simple;
 	out.allsolid = t.allsolid != 0;
 	out.startsolid = t.startsolid != 0;
 	out.inopen = t.inopen != 0;

@@ -221,7 +221,7 @@ static bool HullForEntity( const edict_t *ent, const float *mins, const float *m
 	return false;
 }
 
-// SV_SingleClipMoveToEntity. Studio models are boxes here; the original tests points against their hit boxes.
+// SV_SingleClipMoveToEntity (10099750)
 void ClipMoveToEntity( edict_t *ent, const float *start, const float *mins, const float *maxs, const float *end, GmMoveTrace &out )
 {
 	GmBoxHull box;
@@ -229,7 +229,12 @@ void ClipMoveToEntity( edict_t *ent, const float *start, const float *mins, cons
 	GmTrace trace;
 	float offset[3], a[3], b[3], f[3], r[3], u[3];
 
-	bool brush = HullForEntity( ent, mins, maxs, box, hull, offset );
+	static GmHitBoxes hit;
+	const char *model = ent == g_edicts ? NULL : StudioFile( ent->v.modelindex );
+	const bool bones = model && HitBoxes( model, ent, mins, maxs, hit );
+	bool brush = bones ? ent->v.solid == SOLID_BSP : HullForEntity( ent, mins, maxs, box, hull, offset );
+	if ( bones )
+		Clear( offset );
 	Sub( start, offset, a );
 	Sub( end, offset, b );
 	bool turned = brush && !IsZero( ent->v.angles );
@@ -241,9 +246,35 @@ void ClipMoveToEntity( edict_t *ent, const float *start, const float *mins, cons
 		Copy( a2, a );
 		Copy( b2, b );
 	}
-	GM_TraceHullServer( hull, a, b, trace );
-
 	memset( &out, 0, sizeof( out ) );
+	if ( !bones )
+		GM_TraceHullServer( hull, a, b, trace );
+	else
+	{
+		static int first;						// with no boxes at all: the group the last model left behind, as in the original
+		int closest = 0;
+		memset( &trace, 0, sizeof( trace ) );
+		trace.allsolid = 1;						// and nothing is hit, but it counts as stuck
+		trace.fraction = 1;
+		for ( int i = 0; i < hit.count; i++ )
+		{
+			GmTrace t;
+			hit.hull.planes = hit.planes[i];
+			GM_TraceHullServer( hit.hull, a, b, t );
+			if ( i && !t.allsolid && !t.startsolid && !( t.fraction < trace.fraction ) )
+				continue;
+			const int startsolid = trace.startsolid;
+			trace = t;
+			if ( startsolid )
+				trace.startsolid = 1;
+			closest = i;
+		}
+		if ( hit.count )
+			first = hit.groups[0];
+		if ( hit.count != 1 )					// a single box has no group
+			out.hitgroup = hit.count ? hit.groups[closest] : first;
+	}
+
 	out.allsolid = trace.allsolid;
 	out.startsolid = trace.startsolid;
 	out.inopen = trace.inopen;

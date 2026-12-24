@@ -6,7 +6,7 @@ The diary of the project and the state of the development machine. The state of 
 milestones in [ROADMAP.md](ROADMAP.md).
 
 **Current milestone:** M6 to M9 overlap. The complete original server code runs inside Source; monsters, items and sprites
-are visible. HUD and the weapon in the hand run the original client code. The effects do too. Next are testing by playing and hitboxes.
+are visible. HUD and the weapon in the hand run the original client code. The effects do too, and shots hit the bones' boxes. Next is testing by playing.
 
 ## Development machine
 
@@ -56,3 +56,6 @@ are visible. HUD and the weapon in the hand run the original client code. The ef
 - **2026-12-23:** Effects: flashes, shells, tracers, beams, explosions, smoke, blood, decals and moving lights. The original client code
   decides, the part of `hw.dll` was written after its disassembly. Results in [TESTING.md](TESTING.md), differences in
   [SOURCE_COMPATIBILITY.md](SOURCE_COMPATIBILITY.md#decision-run-the-original-client-code-too) and [MAP_PORTING.md](MAP_PORTING.md#decals).
+- **2026-12-24:** Hitboxes. A shot now meets the boxes on a model's bones, so head shots and damage by body part work. For the first time
+  the engine layer was compared with the retail engine itself: `hw.dll` is loaded without being started and its trace function called.
+  Results in [TESTING.md](TESTING.md).

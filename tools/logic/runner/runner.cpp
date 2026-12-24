@@ -1,12 +1,14 @@
 // Runs the original server code without the game: loads a server DLL (our build or the retail one) and an original map
 // into the engine side in src/game/server/gunman/goldsrc, moves a player around in it and writes down what happens.
-//   runner <server dll> <game folder> <map> <log> [ticks | touch | change | save | play <file> | fire <targets> <actor>]
+//   runner <server dll> <game folder> <map> <log> [ticks | touch | change | save | play <file> | fire <targets> <actor> | hits <hw.dll> | shoot]
 // Two DLLs that behave the same write the same log. Randomness and clocks are fixed.
 //   ticks (default 300)  let the map run, touch every trigger, use every entity, let it run on
 //   touch                the same, but use only what a player could press
 //   change               take every level change of the map and come back
 //   save                 save, load, and go on: once with, once without
 //   fire                 use what has these names (a,b,c), 21 seconds apart, and write down where the actor goes; then break things with the knife
+//   hits                 shoot at every model of the map, in random poses, with the trace of the retail hw.dll and with ours
+//   shoot                fire the pistol at every part (hit group) of one monster of each kind, and write down what it loses
 //   play                 play a movement test (tools/movement/make_test.py) and write the result to <log>.txt, in the
 //                        format of tools/movement/reference
 // With the environment variable GM_MAPS the maps come from that folder, for example that of the converted ones.
@@ -509,6 +511,212 @@ static void Fire( const char *targets, const char *actor )
 	}
 }
 
+// The retail engine's SV_SingleClipMoveToEntity (10099750), called in a hw.dll that is loaded but never started. It needs
+// the model of the entity, no more.
+static char *s_hw;
+struct HwTrace { int allsolid, startsolid, inopen, inwater; float fraction, endpos[3], normal[3], dist; edict_t *ent; int hitgroup; };
+typedef void ( *HwClip )( edict_t *ent, const float *start, const float *mins, const float *maxs, const float *end, HwTrace *trace );
+
+static bool LoadHw( const char *path )
+{
+	s_hw = (char *)LoadLibraryExA( path, NULL, DONT_RESOLVE_DLL_REFERENCES );
+	if ( s_hw != (char *)0x10000000 )				// must come before the game's DLL, which wants the same address
+		return false;
+	static const unsigned char extradata[] = { 0x8B, 0x44, 0x24, 0x04, 0x8B, 0x80, 0x84, 0x01, 0, 0, 0xC3 };	// return model->cache.data
+	DWORD old;
+	if ( !VirtualProtect( s_hw + 0x29b20, sizeof( extradata ), PAGE_EXECUTE_READWRITE, &old ) )
+		return false;
+	memcpy( s_hw + 0x29b20, extradata, sizeof( extradata ) );
+	return true;
+}
+
+static float Random( float a, float b ) { return a + ( b - a ) * ( rand() * 32768 + rand() ) / ( 32768.0f * 32768.0f ); }
+
+static void Hits()
+{
+	static char model[1024];
+	*(int *)( model + 0x44 ) = 3;
+	*(char **)( s_hw + 0x6ff4f0 + 4 ) = model;
+	int shots = 0, hits = 0, groups = 0, stuck = 0, wrong = 0;
+	float worst = 0;
+	std::set<int> seen;
+	srand( 1 );
+	for ( int i = 1; i < GM_EntityCount(); i++ )
+	{
+		const edict_t *e = GM_Entity( i );
+		const char *file = e->free ? NULL : StudioFile( e->v.modelindex );
+		if ( !file || !seen.insert( e->v.modelindex ).second )
+			continue;
+		*(const char **)( model + 0x184 ) = file;
+		*(int *)( model + 0x50 ) = *(const int *)( file + 136 );
+		const int boxes = *(const int *)( file + 156 ), bones = *(const int *)( file + 140 );
+		int modelwrong = 0, modelhits = 0;
+		for ( int n = 0; n < 3000; n++ )
+		{
+			static edict_t ours, theirs;
+			ours = *e;
+			entvars_t &v = ours.v;
+			if ( v.solid == SOLID_BSP || v.solid == SOLID_NOT )
+				v.solid = SOLID_BBOX;
+			v.flags = n % 5 == 0 ? FL_CLIENT : v.flags & ~FL_CLIENT;
+			if ( n >= 100 )							// the first ones in the pose the game left it in
+			{
+				v.sequence = rand() % *(const int *)( file + 164 );
+				v.frame = Random( 0, 255 );
+				v.angles[0] = n % 3 ? 0 : Random( -80, 80 );
+				v.angles[1] = Random( 0, 360 );
+				v.angles[2] = n % 7 ? 0 : Random( -30, 30 );
+				for ( int k = 0; k < 4; k++ )
+					v.controller[k] = rand();
+				v.blending[0] = rand();
+			}
+			const float cvar = n < 2000 ? 1.0f : 3.5f;
+			*(float *)( s_hw + 0xe89a4 ) = cvar;
+			if ( n == 0 || n == 2000 )
+				CvarSet( "sv_clienttrace", n ? "3.5" : "1" );
+			g_globals.trace_flags = 0;
+			// at the middle of a bone's box, from anywhere, so that most shots hit something
+			float start[3], end[3], target[3], bone[3];
+			const int box = boxes ? rand() % boxes : 0;
+			BonePosition( file, &ours, boxes ? *(const int *)( file + *(const int *)( file + 160 ) + box * 32 ) : rand() % ( bones ? bones : 1 ), bone );
+			for ( int k = 0; k < 3; k++ )
+			{
+				target[k] = bone[k] + Random( -8, 8 );
+				start[k] = target[k] + Random( -1, 1 ) * ( n % 9 ? 300 : 5 );
+				end[k] = target[k] * 2 - start[k];
+			}
+			theirs = ours;
+			theirs.v.modelindex = 1;
+			GmMoveTrace a;
+			HwTrace b;
+			{
+				GmMath math;
+				( (HwClip)( s_hw + 0x99750 ) )( &theirs, start, g_origin, g_origin, end, &b );
+				ClipMoveToEntity( &ours, start, g_origin, g_origin, end, a );
+			}
+			shots++;
+			hits += b.fraction < 1;
+			modelhits += b.fraction < 1;
+			groups += b.hitgroup != 0;
+			stuck += b.startsolid;
+			float off = 0;
+			for ( int k = 0; k < 3; k++ )
+			{
+				off = max( off, (float)fabs( a.endpos[k] - b.endpos[k] ) );
+				off = max( off, (float)fabs( a.normal[k] - b.normal[k] ) );
+			}
+			if ( a.allsolid != b.allsolid || a.startsolid != b.startsolid || a.inopen != b.inopen || a.inwater != b.inwater || a.hitgroup != b.hitgroup ||
+				( a.ent != NULL ) != ( b.ent != NULL ) || off > 0.05f )
+			{
+				if ( !modelwrong++ )
+					Log( "DIFFERENT %s shot %d seq %d frame %.2f player %d: ours %d %d %.5f group %d, hw %d %d %.5f group %d, off %.4f", GM_ModelName( e->v.modelindex ), n,
+						v.sequence, v.frame, ( v.flags & FL_CLIENT ) != 0, a.allsolid, a.startsolid, a.fraction, a.hitgroup, b.allsolid, b.startsolid, b.fraction, b.hitgroup, off );
+			}
+			else
+				worst = max( worst, off );
+		}
+		wrong += modelwrong;
+		Log( "MODEL %s: %d boxes, %d of 3000 hit, %d different", GM_ModelName( e->v.modelindex ), boxes, modelhits, modelwrong );
+	}
+	Log( "HITS %d models, %d shots, %d hit, %d with a group, %d from inside, %d different, others at most %.6f off", (int)seen.size(), shots, hits, groups, stuck, wrong, worst );
+}
+
+static void BoxMiddle( edict_t *e, const char *file, int box, float *out )
+{
+	static GmHitBoxes hit;
+	GmMath math;
+	Clear( out );
+	if ( !HitBoxes( file, e, g_origin, g_origin, hit ) || box >= hit.count )
+		return;
+	for ( int k = 0; k < 6; k++ )
+		AddScaled( out, hit.planes[box][k].dist * 0.5f, hit.planes[box][k].normal, out );
+}
+
+// The middle of a box of the model that belongs to this group and can be hit from around it: puts the player there
+static bool FindPart( edict_t *e, const char *file, int group, int &box )
+{
+	edict_t *player = GM_Entity( 1 );
+	const float mins[3] = { -16, -16, -36 }, maxs[3] = { 16, 16, 36 };
+	for ( box = 0; box < *(const int *)( file + 156 ); box++ )
+	{
+		const int *data = (const int *)( file + *(const int *)( file + 160 ) + box * 32 );
+		if ( data[1] != group )
+			continue;
+		for ( int k = 0; k < 16; k++ )
+		{
+			float target[3], at[3], eye[3];
+			BoxMiddle( e, file, box, target );
+			at[0] = e->v.origin[0] + cosf( k * 0.3926991f ) * 110;
+			at[1] = e->v.origin[1] + sinf( k * 0.3926991f ) * 110;
+			at[2] = e->v.absmin[2] + 40;
+			if ( Move( at, mins, maxs, at, 0, player, false ).startsolid )
+				continue;
+			Add( at, player->v.view_ofs, eye );
+			float beyond[3];
+			for ( int n = 0; n < 3; n++ )
+				beyond[n] = eye[n] + ( target[n] - eye[n] ) * 2;
+			const GmMoveTrace t = Move( eye, g_origin, g_origin, beyond, 0, player, false );
+			if ( t.ent != e || t.hitgroup != group )
+				continue;
+			Place( at );
+			return true;
+		}
+	}
+	return false;
+}
+
+static void Shoot()
+{
+	GmCommand cmd;
+	memset( &cmd, 0, sizeof( cmd ) );
+	cmd.msec = 15;
+	cmd.impulse = 101;
+	GM_PlayerCommand( cmd );
+	GM_PlayerConsole( "weapon_gausspistol" );
+	for ( int t = 0; t < 150; t++ )
+	{
+		Protect();
+		Tick( t == 40 ? IN_ATTACK : 0 );			// the first click closes the weapon list
+	}
+	Log( "HOLDS %s", GM_String( GM_Entity( 1 )->v.weaponmodel ) );
+	edict_t *player = GM_Entity( 1 );
+	std::set<std::string> done;
+	for ( int i = 2; i < GM_EntityCount(); i++ )
+	{
+		edict_t *e = GM_Entity( i );
+		const char *file = e->free ? NULL : StudioFile( e->v.modelindex );
+		const std::string name = e->free ? "" : GM_String( e->v.classname );
+		if ( !file || !( e->v.flags & FL_MONSTER ) || !e->v.takedamage || e->v.health <= 0 || done.count( name ) )
+			continue;
+		std::set<int> groups;
+		for ( int k = 0; k < *(const int *)( file + 156 ); k++ )
+			groups.insert( *(const int *)( file + *(const int *)( file + 160 ) + k * 32 + 4 ) );
+		for ( std::set<int>::iterator g = groups.begin(); g != groups.end() && !e->free; ++g )
+		{
+			int box;
+			e->v.health = 5000;							// it has to live through all of them
+			if ( !FindPart( e, file, *g, box ) )
+				continue;
+			done.insert( name );
+			s_where = name;
+			for ( int t = 0; t < 40 && !e->free; t++ )
+			{
+				float target[3], eye[3], dir[3];
+				BoxMiddle( e, file, box, target );
+				Add( player->v.origin, player->v.view_ofs, eye );
+				Sub( target, eye, dir );
+				s_view[0] = -atan2f( dir[2], sqrtf( dir[0] * dir[0] + dir[1] * dir[1] ) ) * 57.29578f;
+				s_view[1] = atan2f( dir[1], dir[0] ) * 57.29578f;
+				Protect();
+				const float before = e->v.health;
+				Tick( t == 3 ? IN_ATTACK : 0 );
+				if ( !e->free && e->v.health != before )
+					Log( "SHOT %s %d at group %d: %.2f by %s", name.c_str(), i, *g, before - e->v.health, e->v.dmg_inflictor ? GM_String( e->v.dmg_inflictor->v.classname ) : "?" );
+			}
+		}
+	}
+}
+
 int main( int argc, char **argv )
 {
 	if ( argc < 5 )
@@ -522,6 +730,8 @@ int main( int argc, char **argv )
 	CreateDirectoryA( s_temp.c_str(), NULL );
 	SetErrorMode( SEM_NOGPFAULTERRORBOX | SEM_FAILCRITICALERRORS );
 	SetUnhandledExceptionFilter( Crash );
+	if ( argc > 6 && !strcmp( argv[5], "hits" ) && !LoadHw( argv[6] ) )
+		return puts( "cannot load hw.dll where it belongs" ), 2;
 	HMODULE dll = LoadLibraryA( argv[1] );
 	if ( !dll )
 		return printf( "cannot load the DLL (error %lu)\n", GetLastError() ), 2;
@@ -531,6 +741,8 @@ int main( int argc, char **argv )
 	if ( !GM_EngineInit( &host, dll ) )
 		return puts( "the DLL did not start" ), 2;
 	const char *mode = argc > 5 ? argv[5] : "300";
+	if ( !strcmp( mode, "shoot" ) )
+		GM_SetEngineCvar( "sv_cheats", "1" );				// for impulse 101; read when the map starts
 	if ( !Start( argv[3], GM_START_NEW ) )
 		return 1;
 	DumpEntities( "start" );
@@ -540,6 +752,14 @@ int main( int argc, char **argv )
 		SaveLoad( argv[3], 300 );
 	else if ( !strcmp( mode, "fire" ) && argc > 7 )
 		Fire( argv[6], argv[7] );
+	else if ( !strcmp( mode, "hits" ) && argc > 6 )
+	{
+		for ( int i = 0; i < 100; i++ )
+			Tick();
+		Hits();
+	}
+	else if ( !strcmp( mode, "shoot" ) )
+		Shoot();
 	else if ( !strcmp( mode, "play" ) && argc > 6 )
 		Play( argv[6], ( std::string( argv[4] ) + ".txt" ).c_str() );
 	else

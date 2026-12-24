@@ -181,6 +181,7 @@ static int s_modelCount;
 
 const char *GM_ModelName( int i ) { return i > 0 && i < s_modelCount ? s_models[i].name : ""; }
 GmModelType GM_ModelKind( int i ) { return i > 0 && i < s_modelCount ? s_models[i].type : GM_MODEL_NONE; }
+const char *StudioFile( int i ) { return GM_ModelKind( i ) == GM_MODEL_STUDIO ? s_models[i].data : NULL; }
 
 static int FindModel( const char *name )
 {
@@ -706,7 +707,16 @@ static void TraceHull( const float *a, const float *b, int type, int hull, edict
 	Result( Move( a, mins, maxs, b, type & 0xff, skip, false, ( type >> 8 ) != 0 ), r );
 }
 
-static void TraceLine( const float *a, const float *b, int type, edict_t *skip, TraceResult *r ) { TraceHull( a, b, type, 0, skip, r ); }
+// 10059650. Unlike the others it leaves nobody out by leaving the world out, fills the DLL's global trace, and ends what
+// the DLL set in trace_flags.
+static void TraceLine( const float *a, const float *b, int type, edict_t *skip, TraceResult *r )
+{
+	const GmMoveTrace t = Move( a, g_origin, g_origin, b, type & 0xff, skip ? skip : g_edicts, false, ( type >> 8 ) != 0 );
+	g_globals.trace_flags = 0;
+	SetGlobalTrace( t );
+	Result( t, r );
+	r->pHit = g_globals.trace_ent;
+}
 
 static int TraceMonsterHull( edict_t *ent, const float *a, const float *b, int type, edict_t *skip, TraceResult *r )
 {

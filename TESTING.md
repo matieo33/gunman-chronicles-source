@@ -84,6 +84,10 @@ rate, so use its `fps_max` default of 72.
 | 2026-12-23 | Short launches with pictures: `west1`, `rust1`, `city2a`, `west6d`, `city3a`, `west5b`, `end1`, `rebar2a` | Seen: shells, sparks, flashes of distant gunmen, rockets, explosions, exploding crates with splinters, blood and its stains, map decals (also after loading a save), all three weapons of the tank, beam gun, chemical gun, level change from `west1` to `west2`. An explosion lights floor and creatures; the brightness was not compared with the original. Not looked at: grenades (none was thrown), beams of maps |
 | 2026-12-23 | Texture scale of 370,835 faces in 72 maps, for the size of decals | 81% have one unit per pixel, where the size of our decals is right |
 | 2026-12-23 | **Owner**: beam gun | Works; the trigger has to be held |
+| 2026-12-24 | Hitboxes against the trace function of the retail `hw.dll` (runner, `hits`): 166 models of 72 maps in random poses, 2,964,000 shots, 1,816,809 of them hits | 30 differ in what is hit. The 20 of them that were read graze an edge or meet two boxes at the same distance. All others within 0.04 units |
+| 2026-12-24 | One pistol shot at each hit group of one monster of each kind per map (runner, `shoot`), our DLL and the retail one, easy: 633 shots, 32 kinds | Same damage, but for one shot in `RUST5A`, where falling meteors have already set the two runs apart. Head 28.5, arm 14.25, leg 11.88, body 9.5; before the change always 9.5 in the two maps tried |
+| 2026-12-24 | Runner `touch`, `change`, `save`, `300`; effects scripts on `west1` against the retail `client.dll` | Table below; `REBAR2K` is new in the list for `touch`: random numbers after an explosion. Effects as on 2026-12-23 |
+| 2026-12-24 | Short launch of `rebar2a`: the sniper setting at a bandit's head, then at another's leg | The first loses the head and falls; the second bleeds and runs away |
 
 ### Map logic without the game
 
@@ -93,8 +97,8 @@ sound, message and console variable.
 
 | Mode | Runs to the end | Same log |
 |---|---|---|
-| `touch`: triggers, and what a player can press | 72 of 72 | 52 |
-| `300`: also uses what a player cannot | 71 of 72 | 36 |
+| `touch`: triggers, and what a player can press | 72 of 72 | 51 |
+| `300`: also uses what a player cannot | 71 of 72 | 32 |
 | `change`: every level change and back | 72 of 72 | 63 |
 | `save`: save, load, go on | 72 of 72 | 62 |
 
@@ -104,13 +108,15 @@ sound, message and console variable.
 - **Open:** in `rust7d` the player starts with another animation sequence (0 in our build, 2 in the retail DLL), and some weapons have
   meaningless angles, in one DLL or the other. Neither is explained.
 - Mode `fire <names> <actor>` uses the entities with these names and writes down where an actor goes, then tries the knife.
-- `touch`, `change` and `save` were run again after the changes of the owner's first test; `300` was not.
+- All four were run again after the hitboxes (2026-12-24). `300` gave 35 just before them; the three maps that are new in its list differ by random
+  numbers or the last digit.
+- Mode `hits <hw.dll>` compares our trace against models with the retail engine's own function; mode `shoot` fires at every hit group.
 - The converted maps give byte-identical logs to the original ones in mode `touch`.
 
 What this does not show:
 
-- The engine layer is the same on both sides, so a mistake in it stays hidden. It follows the disassembled `hw.dll`, but nothing in it has been
-  compared with a recording of the running original.
+- The engine layer is the same on both sides, so a mistake in it stays hidden. It follows the disassembled `hw.dll`, but except for
+  the trace against models (mode `hits`) nothing in it has been compared with the original engine at work.
 - What Source shows and plays: brush positions, sounds, texts, fades.
 - Later differences in a log, once it has drifted apart.
 
