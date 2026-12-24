@@ -21,6 +21,13 @@ struct GmMovingLight
 	int color[3];				// 0 to 255
 };
 
+struct GmLitVertex
+{
+	float pos[3], u, v;			// u and v in textures
+	unsigned char color[4];		// what the moving lights add to the light of the wall
+};
+typedef void ( *GmLitWall )( const char *texture, const GmLitVertex *triangles, int count, void *data );
+
 class CGmLight
 {
 public:
@@ -32,6 +39,10 @@ public:
 	// styles: 64 brightnesses, 264 is normal. sky: color and direction of the sun. fromBelow: look at the ceiling.
 	void Model( const float origin[3], bool fromBelow, const int *styles, const float skyColor[3], const float skyDirection[3],
 		GmModelLight &out, const GmMovingLight *moving = 0, int movingCount = 0 ) const;
+
+	// What moving lights add to the walls of a model of the map (0 is the world), wall by wall. The places are those of the map.
+	void Walls( int model, const float eye[3], const int *styles, const GmMovingLight *moving, int movingCount, GmLitWall wall,
+		void *data ) const;
 
 private:
 	bool Point( int node, const float start[3], const float end[3], const int *styles, int rgb[3] ) const;
@@ -45,7 +56,11 @@ private:
 	const struct BspFace *m_faces;
 	const struct BspTexinfo *m_texinfo;
 	const unsigned char *m_light;
-	int m_nodeCount, m_faceCount, m_lightSize;
+	const float *m_vertices;
+	const unsigned short *m_edges;
+	const int *m_surfedges, *m_models;
+	const char *m_textures;
+	int m_modelCount, m_nodeCount, m_faceCount, m_lightSize;
 	short m_extents[MAX_FACES][4];					// texture mins, then extents
 	unsigned char m_kind[MAX_FACES];
 };

@@ -100,3 +100,14 @@ Differences from the original:
   same on walls whose texture has one unit per pixel (81% of all faces) and is not turned.
 - Decals of the map come back after loading. Bullet holes, scorch marks and blood do not survive loading or a level change.
 - Sizes that are not a power of two get an empty border, so that no pixel is scaled.
+
+## Moving lights
+
+The flashlight, muzzle flashes and explosions. The original adds "radius minus distance" to the points of the light map (`hw.dll` 10030190), and
+that times the texture is the picture. So the port draws the texture times the added light over the finished wall (`CGmLight::Walls`,
+`GM_DrawWallLights`). It works from the original map, which is kept inside the converted one.
+
+- *Source's own moving light* was used first. It is bright within a few units and then fades with the square of the distance; no setting changes that.
+- *Source's projected flashlight* is a cone from the eye, with shading by angle. The original has neither.
+
+Differences: a decal under such a light gets the light of the wall behind it, so it looks a little too bright. Walls with `scroll` textures are left out.

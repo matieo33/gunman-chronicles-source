@@ -14,6 +14,9 @@ public:
 	bool m_blocksGlow;
 };
 
+int GM_BrushCount();
+C_GmProxy *GM_Brush( int number );
+
 // Whether a world or a solid opaque brush model is between the camera and a glow sprite
 bool GM_GlowBlocked( const Vector &from, const Vector &to );
 

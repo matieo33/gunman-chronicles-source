@@ -56,11 +56,14 @@ $changes = @(
     , @('game\client\view.cpp', "view.fovViewmodel = g_pClientMode->GetViewModelFOV() - flFOVOffset;", "view.fovViewmodel = view.fov;")
     # the original's effects in the world, see src/game/client/gunman/gm_effects.cpp
     , @('game\client\viewrender.cpp', "nDetailLeafCount, pDetailLeafList );`n`n${t}// Reset the blend state.`n${t}render->SetBlend( 1 );`n}", "nDetailLeafCount, pDetailLeafList );`n`n${t}// Reset the blend state.`n${t}render->SetBlend( 1 );`n${t}extern void GM_DrawEffects();`n${t}if ( !bInSkybox && !bShadowDepth )`n$t${t}GM_DrawEffects();`n}")
+    , @('game\client\viewrender.cpp', "void CRendering3dView::DrawTranslucentRenderables( bool bInSkybox, bool bShadowDepth )`n{", "extern void GM_DrawWallLights();`nvoid CRendering3dView::DrawTranslucentRenderables( bool bInSkybox, bool bShadowDepth )`n{`n${t}if ( !bInSkybox && !bShadowDepth )`n${t}${t}GM_DrawWallLights();")
     # a click ends a film, as Escape does
     , @('game\client\vgui_video.cpp', "${t}SetMouseInputEnabled( false );", "${t}SetMouseInputEnabled( true );")
     , @('game\client\vgui_video.h', "${t}virtual void OnKeyCodePressed( vgui::KeyCode code );", "${t}virtual void OnKeyCodePressed( vgui::KeyCode code );`n${t}virtual void OnMousePressed( vgui::MouseCode ) { OnClose(); }")
     # HL2's own HUD stays away when the original's is there
-    , @('game\client\clientmode_shared.cpp', "${t}${t}m_pViewport->SetVisible( cl_drawhud.GetBool() );", "${t}${t}extern bool GM_HasHud();`n${t}${t}m_pViewport->SetVisible( cl_drawhud.GetBool() && !GM_HasHud() );")
+    , @('game\client\clientmode_shared.cpp', "${t}if ( m_pViewport->IsVisible() != cl_drawhud.GetBool() )`n${t}{`n${t}${t}m_pViewport->SetVisible( cl_drawhud.GetBool() );", "${t}extern bool GM_HasHud();`n${t}const bool drawhud = cl_drawhud.GetBool() && !GM_HasHud();`n${t}if ( m_pViewport->IsVisible() != drawhud )`n${t}{`n${t}${t}m_pViewport->SetVisible( drawhud );")
+    # the original's near plane (hw.dll 1002F297); with Source's 7 one sees through a wall that is close and at an angle
+    , @('game\client\view.cpp', "${t}return VIEW_NEARZ;", "${t}return 4;")
     # studio_render.cpp: rotations between two frames and between two poses; Source's shortcut is up to 1.7 units off (MODEL_PORTING.md)
     , @('public\bone_setup.cpp', 'QuaternionBlend( q1, q2, s, q );', 'QuaternionSlerp( q1, q2, s, q );')
     , @('public\bone_setup.cpp', 'QuaternionBlend( q2[i], q1[i], s1, q3 );', 'QuaternionSlerp( q2[i], q1[i], s1, q3 );')
@@ -97,7 +100,7 @@ $lists = @{
 $lists.server += "$t$t$t`$File$t`"gunman\goldsrc\gm_hudstate.cpp`"$plain"
 $lists.server += "$t$t$t`$File$t`"gunman\gm_message.cpp`""
 $lists.client += "$t$t$t`$File$t`"gunman\goldsrc\gm_menu.cpp`"$plain"
-$lists.client += 'effects', 'hud', 'hud_draw', 'music', 'menu_panel' | ForEach-Object { "$t$t$t`$File$t`"gunman\gm_$_.cpp`"" }
+$lists.client += 'effects', 'mouth', 'hud', 'hud_draw', 'music', 'menu_panel' | ForEach-Object { "$t$t$t`$File$t`"gunman\gm_$_.cpp`"" }
 $regenerate = $false
 foreach ($side in 'server', 'client') {
     $f = "$src\game\$side\${side}_hl2.vpc"

@@ -106,6 +106,14 @@ rate, so use its `fps_max` default of 72.
 | 2026-12-24 | Runner `touch`, `change`, `save`, `300`, and HUD and effects scripts on `west1`, after these fixes | Same numbers as in the table below; three scripts identical, the fourth as before |
 | 2026-12-24 | **Owner's fourth test**, first findings | Game quits when switching away from the menu; the view sinks by itself. The crash report (06:32:35) shows a division by zero in `CGmMenuPanel::OnThink` |
 | 2026-12-24 | HUD and effects scripts on `west1` after fixing both (bugs 29, 30) | Same as before. These scripts do not cover the two bugs; the owner tests them |
+| 2026-12-24 | **Owner's fourth test**, the rest | Mouths too fast; flashlight weak; boxes cannot be moved; asks whether ammunition is right and whether weapons had an animation when changing mode; charged shot throws the view up; one sees through angled walls. While watching: HL2's health display |
+| 2026-12-24 | Runner `push`: walks against all 88 boxes of 22 maps from four sides and pulls them, our DLL and the retail one | Before the fix nearly none moved, in both. After it 70 move, and the same 18 stay in both. Some end a few units apart |
+| 2026-12-24 | Runner `ammo`: every ammunition item, weapon and item picked up twice, our DLL and the retail one | 0 lines differ. Pistol 25, shotgun 16, minigun 20, beam gun 20, rockets 6 and 1, chemicals 15; at most 150, 90, 225, 100, 6 and 50 |
+| 2026-12-24 | Kick of the charged shot: photographs of the original in `rebar2a`, about 0.17 s apart, against our logged view | Original 9.5, 7.1, 5.1, 3.1, 1.4, 0 degrees up. Ours 10 degrees, zero after 0.8 s, on the same curve |
+| 2026-12-24 | Flashlight in `city2b`, original and port: how much brighter the wall is at 0, 22, 44, 66 and 88 units from the middle | Original 2.78, 2.49, 2.06, 1.58, 1.15; port 2.79, 2.57, 2.17, 1.75, 1.11. Three other maps the same by eye. About 295 pictures a second with and without lights |
+| 2026-12-24 | Mouth of a speaker in `city2a` for 7 s | Source 16.4 changes a second, ours 11.0. Not compared with the original on the screen |
+| 2026-12-24 | Weapons photographed while their mode changes, a box pushed in `city2b`, a rocket's explosion in `rust1` | Animations are shown; the box moves; the explosion lights the walls. The view through angled walls was not looked at |
+| 2026-12-24 | Runner `touch`, `change`, `save`, `300`, and HUD and effects scripts on `west1`, after these fixes | Same numbers as in the table below; three scripts identical, two lines differ in the fourth |
 
 ### Map logic without the game
 

@@ -5,10 +5,9 @@
 #include "filesystem.h"
 #include "istudiorender.h"
 #include "engine/ivmodelrender.h"
+#include "gm_mouth.h"
 #include "gm_light.h"
 #include "gm_hud.h"
-#include "dlight.h"
-#include "iefx.h"
 #include "model_types.h"
 #include "tier0/vprof.h"
 
@@ -183,7 +182,7 @@ void C_GmModel::PoseParameters( CStudioHdr *hdr, float time, float *pose )
 	if ( m_now.animtime >= m_before.animtime + 0.01f )
 		d = MIN( ( time - m_now.animtime ) / 0.1f, 2.0f );
 
-	GetPoseParameters( hdr, pose );				// this stays for the mouth, which Source moves with the voice
+	GetPoseParameters( hdr, pose );
 	for ( int i = 0; i < hdr->GetNumPoseParameters(); i++ )
 	{
 		const mstudioposeparamdesc_t &parameter = hdr->pPoseParameter( i );
@@ -205,6 +204,8 @@ void C_GmModel::PoseParameters( CStudioHdr *hdr, float time, float *pose )
 				pose[i] = value < 0 ? value + 1 : value;
 			}
 		}
+		else if ( !Q_stricmp( name, "mouth" ) )
+			pose[i] = GM_MouthOpen( entindex() );
 		else if ( !Q_strnicmp( name, "blend", 5 ) )
 		{
 			const int shift = ( name[5] - '0' & 1 ) * 8;
@@ -333,23 +334,50 @@ public:
 	CUtlVector<GmEffectLight> m_entityLights;
 	float m_lampUntil;
 
-private:
+	const GmMovingLight *Moving( int &count ) const
+	{
+		const bool lamp = m_lampUntil > gpGlobals->curtime;
+		count = lamp ? m_movingCount : m_movingCount - 1;
+		return lamp ? m_moving : m_moving + 1;
+	}
+	static void Styles( int *styles )
+	{
+		for ( int i = 0; i < 64; i++ )
+			styles[i] = (int)( engine->LightStyleValue( i ) * 264.0f + 0.5f );
+	}
+
 	CGmLight m_light;
 };
 static CGmModelLight s_modelLight;
+
+void GM_LightWalls( int model, const Vector &origin, const Vector &eye, GmLitWall wall, void *data )
+{
+	int count, styles[64];
+	const GmMovingLight *moving = s_modelLight.Moving( count );
+	if ( !count || !s_modelLight.m_light.IsLoaded() )
+		return;
+	GmMovingLight here[CGmModelLight::MAX_MOVING];
+	for ( int i = 0; i < count; i++ )
+	{
+		here[i] = moving[i];
+		for ( int k = 0; k < 3; k++ )
+			here[i].origin[k] -= origin[k];
+	}
+	s_modelLight.Styles( styles );
+	s_modelLight.m_light.Walls( model, eye.Base(), styles, here, count, wall, data );
+}
 
 bool CGmModelLight::Begin( const Vector &origin, bool fromAbove )
 {
 	if ( !m_light.IsLoaded() )
 		return false;
-	int styles[64];
-	for ( int i = 0; i < 64; i++ )
-		styles[i] = (int)( engine->LightStyleValue( i ) * 264.0f + 0.5f );
+	int styles[64], movingCount;
+	Styles( styles );
+	const GmMovingLight *moving = Moving( movingCount );
 	float sky[6] = { 0, 0, 0, 0, 0, 0 };
 	sscanf( gunman_skylight.GetString(), "%f %f %f %f %f %f", &sky[0], &sky[1], &sky[2], &sky[3], &sky[4], &sky[5] );
 	GmModelLight light;
-	m_light.Model( origin.Base(), fromAbove, styles, sky, sky + 3, light,
-		m_lampUntil > gpGlobals->curtime ? m_moving : m_moving + 1, m_lampUntil > gpGlobals->curtime ? m_movingCount : m_movingCount - 1 );
+	m_light.Model( origin.Base(), fromAbove, styles, sky, sky + 3, light, moving, movingCount );
 
 	// Exact for surfaces that face along an axis; Source blends between those for the others.
 	Vector cube[6];
@@ -400,9 +428,7 @@ bool CGmModelLight::Begin( const Vector &origin, bool fromAbove )
 	return true;
 }
 
-// The flashlight. The original puts a light without a direction where the player looks; the walls get it from Source's own
-// moving light, which fades in another way with the distance. At the brightest point the original adds the radius to the light
-// of the wall: 80 of 255. Measured with mat_fullbright 2 on a dark wall of rust1: 13 becomes 91 here.
+// The flashlight. The original puts a light without a direction where the player looks.
 void GM_SetLamp( const Vector &origin, float radius, int color )
 {
 	s_modelLight.m_lampUntil = color ? gpGlobals->curtime + 0.2f : 0;		// 10009188
@@ -412,13 +438,6 @@ void GM_SetLamp( const Vector &origin, float radius, int color )
 		s_modelLight.m_moving[0].color[i] = color;
 	}
 	s_modelLight.m_moving[0].radius = radius;
-	dlight_t *light = effects->CL_AllocDlight( 1 );
-	light->flags = DLIGHT_NO_MODEL_ILLUMINATION;
-	light->origin = origin;
-	light->radius = color ? radius : 0;
-	light->color.r = light->color.g = light->color.b = (byte)( 255 * powf( color / 255.0f, 2.2f ) );
-	light->color.exponent = -1;
-	light->die = s_modelLight.m_lampUntil;
 }
 
 void GM_SetModelLights( const GmEffectLight *lights, int count )

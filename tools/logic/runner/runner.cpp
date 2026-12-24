@@ -9,6 +9,8 @@
 //   fire                 use what has these names (a,b,c), 21 seconds apart, and write down where the actor goes; then break things with the knife
 //   hits                 shoot at every model of the map, in random poses, with the trace of the retail hw.dll and with ours
 //   shoot                fire the pistol at every part (hit group) of one monster of each kind, and write down what it loses
+//   push                 walk against every func_pushable from four sides, and write down where it goes; then pull it back with "use"
+//   ammo                 take one of each ammo item and weapon, and write down what the player has then
 //   play                 play a movement test (tools/movement/make_test.py) and write the result to <log>.txt, in the
 //                        format of tools/movement/reference
 // With the environment variable GM_MAPS the maps come from that folder, for example that of the converted ones.
@@ -757,6 +759,72 @@ static void Shoot()
 	}
 }
 
+static void Push()
+{
+	for ( int t = 0; t < 100; t++ )
+		Tick();
+	for ( int i = 2; i < GM_EntityCount(); i++ )
+	{
+		edict_t *e = GM_Entity( i );
+		if ( e->free || strcmp( GM_String( e->v.classname ), "func_pushable" ) )
+			continue;
+		for ( int side = 0; side < 4 && !e->free; side++ )
+		{
+			const float yaw = side * 90.0f, dir[2] = { side == 0 ? 1.0f : side == 2 ? -1.0f : 0.0f, side == 1 ? 1.0f : side == 3 ? -1.0f : 0.0f };
+			const int axis = side & 1;
+			float at[3], from[3];
+			Center( e, at );
+			at[axis] -= dir[axis] * ( ( e->v.absmax[axis] - e->v.absmin[axis] ) * 0.5f + 24 );
+			at[2] = e->v.absmin[2] + 38;
+			Place( at );
+			s_view[0] = s_view[2] = 0;
+			s_view[1] = yaw;
+			for ( int t = 0; t < 10; t++ )
+			{
+				Protect();
+				Tick();
+			}
+			Copy( e->v.origin, from );
+			for ( int t = 0; t < 60 && !e->free; t++ )
+			{
+				Protect();
+				Tick( IN_FORWARD, 320 );
+			}
+			Log( "PUSH %d %s yaw %.0f moves %.2f %.2f %.2f player %.2f %.2f %.2f", i, GM_ModelName( e->v.modelindex ), yaw, e->v.origin[0] - from[0], e->v.origin[1] - from[1],
+				e->v.origin[2] - from[2], GM_Entity( 1 )->v.origin[0] - at[0], GM_Entity( 1 )->v.origin[1] - at[1], GM_Entity( 1 )->v.origin[2] - at[2] );
+			Copy( e->v.origin, from );
+			for ( int t = 0; t < 60 && !e->free; t++ )
+			{
+				Protect();
+				Tick( IN_BACK | IN_USE, -320 );
+			}
+			Log( "PULL %d yaw %.0f moves %.2f %.2f %.2f", i, yaw, e->v.origin[0] - from[0], e->v.origin[1] - from[1], e->v.origin[2] - from[2] );
+		}
+	}
+}
+
+static void Ammo()									// the amounts are in the messages to the HUD (AmmoPickup, AmmoX, CurWeapon)
+{
+	static const char *const items[] = { "ammo_gaussclip", "ammo_buckshot", "ammo_minigunClip", "ammo_beamgunclip", "ammo_dmlclip", "ammo_dmlsingle",
+		"ammo_chemical", "weapon_gausspistol", "weapon_shotgun", "weapon_minigun", "weapon_beamgun", "weapon_dml", "weapon_SPchemicalgun", "weapon_dmlGrenade",
+		"weapon_aicore", "item_healthkit", "item_battery", "item_armor", "item_gascan" };
+	for ( int t = 0; t < 100; t++ )
+		Tick();
+	for ( int round = 0; round < 2; round++ )
+	{
+		for ( size_t k = 0; k < sizeof( items ) / sizeof( items[0] ); k++ )
+		{
+			Log( "GIVE %s", items[k] );
+			GM_PlayerConsole( ( std::string( "give " ) + items[k] ).c_str() );
+			for ( int t = 0; t < 20; t++ )
+			{
+				Protect();
+				Tick();
+			}
+		}
+	}
+}
+
 int main( int argc, char **argv )
 {
 	if ( argc < 5 )
@@ -781,7 +849,7 @@ int main( int argc, char **argv )
 	if ( !GM_EngineInit( &host, dll ) )
 		return puts( "the DLL did not start" ), 2;
 	const char *mode = argc > 5 ? argv[5] : "300";
-	if ( !strcmp( mode, "shoot" ) )
+	if ( !strcmp( mode, "shoot" ) || !strcmp( mode, "ammo" ) )
 		GM_SetEngineCvar( "sv_cheats", "1" );				// for impulse 101; read when the map starts
 	if ( !Start( argv[3], GM_START_NEW ) )
 		return 1;
@@ -802,6 +870,10 @@ int main( int argc, char **argv )
 	}
 	else if ( !strcmp( mode, "shoot" ) )
 		Shoot();
+	else if ( !strcmp( mode, "push" ) )
+		Push();
+	else if ( !strcmp( mode, "ammo" ) )
+		Ammo();
 	else if ( !strcmp( mode, "play" ) && argc > 6 )
 		Play( argv[6], ( std::string( argv[4] ) + ".txt" ).c_str() );
 	else

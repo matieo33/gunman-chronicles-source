@@ -159,7 +159,7 @@ void CGmCollision::GetBounds( int model, float mins[3], float maxs[3] ) const
 {
 	for ( int i = 0; i < 3; i++ )
 	{
-		mins[i] = model >= 0 && model < m_modelCount ? m_models[model].mins[i] - 1 : 0;	// the engine adds 1 unit
+		mins[i] = model >= 0 && model < m_modelCount ? m_models[model].mins[i] - 1 : 0;	// the engine adds 1 unit when it loads the map (1002A743)
 		maxs[i] = model >= 0 && model < m_modelCount ? m_models[model].maxs[i] + 1 : 0;
 	}
 }

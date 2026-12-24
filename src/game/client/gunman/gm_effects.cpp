@@ -6,7 +6,10 @@
 #include "engine/IEngineSound.h"
 #include "engine/ivmodelinfo.h"
 #include "iefx.h"
-#include "dlight.h"
+#include "gm_proxy.h"
+#include "filesystem.h"
+#include "utldict.h"
+#include "materialsystem/imesh.h"
 #include "view.h"
 #include "iviewrender.h"
 #include "view_shared.h"
@@ -85,61 +88,84 @@ bool GM_ShownEntity_( int index, GmShown &out )
 //-----------------------------------------------------------------------------
 // Lights
 //-----------------------------------------------------------------------------
-// On the walls. The original adds "radius - distance" to the 0 to 255 of the light map, times the colour; Source's own moving
-// light has another falloff, but is as bright in the middle. The numbers are those of GM_SetLamp, whose radius is 80.
-static void LightWalls( const GmEffectLight &l )
+// On the walls. The original adds the light to the light map, which is multiplied with the texture on the screen. So the same
+// comes out when the texture times the added light is added to the picture, as colours of the screen (see gm_hud_draw.cpp).
+// Source's own moving light cannot do it: it is bright in a small spot and then fades with the square of the distance.
+static CUtlDict<IMaterial *, int> s_walls;
+
+static IMaterial *WallMaterial( const char *texture )
 {
-	dlight_t *light = effects->CL_AllocDlight( 100 + l.slot );
-	float linear[3], most = 0;
-	for ( int i = 0; i < 3; i++ )
-	{
-		linear[i] = 0.5f * powf( l.color[i] / 255.0f * MIN( l.radius, 255.0f ) / 80, 2.2f );
-		most = MAX( most, linear[i] );
-	}
-	int exponent = 0;
-	while ( most > 1 )
-	{
-		most *= 0.5f;
-		exponent++;
-	}
-	while ( most > 0 && most <= 0.5f && exponent > -30 )
-	{
-		most *= 2;
-		exponent--;
-	}
-	const float scale = 255 * powf( 2, -exponent );
-	light->flags = DLIGHT_NO_MODEL_ILLUMINATION;
-	light->origin.Init( l.origin[0], l.origin[1], l.origin[2] );
-	light->radius = l.radius;
-	light->color.r = (byte)MIN( linear[0] * scale, 255.0f );
-	light->color.g = (byte)MIN( linear[1] * scale, 255.0f );
-	light->color.b = (byte)MIN( linear[2] * scale, 255.0f );
-	light->color.exponent = exponent;
-	light->die = gpGlobals->curtime + 0.1f;
+	char name[MAX_PATH] = "gunman/", path[MAX_PATH];
+	Q_strncat( name, texture, sizeof( name ), 16 );
+	Q_strlower( name );
+	const int found = s_walls.Find( name );
+	if ( found != s_walls.InvalidIndex() )
+		return s_walls[found];
+	const char first = name[7];										// the file names of tools/convert/bsp_to_source.py
+	const char *word = first == '{' ? "mask_" : first == '+' ? "anim_" : first == '~' ? "glow_" : "";
+	Q_snprintf( path, sizeof( path ), "gunman/%s%s", word, name + ( *word ? 8 : 7 ) );
+	KeyValues *values = new KeyValues( "UnlitGeneric" );
+	values->SetString( "$basetexture", path );
+	static const char *on[] = { "$gammacolorread", "$linearwrite", "$vertexcolor", "$vertexalpha", "$translucent", "$additive", "$decal", "$nofog", "$nocull" };
+	for ( int i = 0; i < ARRAYSIZE( on ); i++ )
+		values->SetInt( on[i], 1 );
+	KeyValues *wall = new KeyValues( "" );
+	char file[MAX_PATH];
+	Q_snprintf( file, sizeof( file ), "materials/%s.vmt", path );
+	if ( wall->LoadFromFile( filesystem, file, "GAME" ) && wall->FindKey( "Proxies" ) )
+		values->AddSubKey( wall->FindKey( "Proxies" )->MakeCopy() );	// the frame of the texture
+	wall->deleteThis();
+	Q_snprintf( path, sizeof( path ), "__gunman_wall%d", s_walls.Count() );
+	IMaterial *material = g_pMaterialSystem->CreateMaterial( path, values );
+	s_walls.Insert( name, material );
+	return material;
 }
 
-static void ShowLights( const GmEffectLight *lights, int count )
+static void DrawWall( const char *texture, const GmLitVertex *v, int count, void *entity )
 {
-	static bool was[32];
-	bool is[32] = { false };
-	for ( int i = 0; i < count; i++ )
+	CMatRenderContextPtr context( g_pMaterialSystem );
+	context->Bind( WallMaterial( texture ), entity );
+	IMesh *mesh = context->GetDynamicMesh();
+	CMeshBuilder builder;
+	builder.Begin( mesh, MATERIAL_TRIANGLES, count / 3 );
+	for ( int i = 0; i < count; i++, v++ )
 	{
-		if ( lights[i].slot >= 32 )
-			continue;
-		LightWalls( lights[i] );
-		is[lights[i].slot] = true;
+		builder.Position3fv( v->pos );
+		builder.TexCoord2f( 0, v->u, v->v );
+		builder.Color4ubv( v->color );
+		builder.AdvanceVertex();
 	}
-	for ( int i = 0; i < 32; i++ )
+	builder.End();
+	mesh->Draw();
+}
+
+// After everything opaque, before what one can look through
+void GM_DrawWallLights()
+{
+	if ( !engine->IsInGame() )
+		return;
+	const Vector eye = CurrentViewOrigin();
+	GM_BeginDrawWorld();
+	GM_LightWalls( 0, vec3_origin, eye, DrawWall, NULL );
+	CMatRenderContextPtr context( g_pMaterialSystem );
+	for ( int i = 0; i < GM_BrushCount(); i++ )
 	{
-		if ( was[i] && !is[i] )
-		{
-			dlight_t *light = effects->CL_AllocDlight( 100 + i );
-			light->radius = 0;
-			light->die = gpGlobals->curtime;
-		}
-		was[i] = is[i];
+		C_GmProxy *brush = GM_Brush( i );
+		const char *name = brush->GetModel() ? modelinfo->GetModelName( brush->GetModel() ) : "";
+		if ( name[0] != '*' || !brush->ShouldDraw() || brush->IsDormant() || brush->GetRenderMode() != kRenderNormal )
+			continue;														// the others are drawn without light
+		const matrix3x4_t &place = brush->RenderableToWorldTransform();
+		Vector local;
+		VectorITransform( eye, place, local );
+		context->MatrixMode( MATERIAL_MODEL );
+		context->PushMatrix();
+		context->LoadMatrix( place );
+		// 10031F1E: only the place of the entity counts, not that it is turned
+		GM_LightWalls( atoi( name + 1 ), brush->GetRenderOrigin(), local, DrawWall, brush->GetClientRenderable() );
+		context->MatrixMode( MATERIAL_MODEL );
+		context->PopMatrix();
 	}
-	GM_SetModelLights( lights, count );
+	GM_EndDrawWorld();
 }
 
 //-----------------------------------------------------------------------------
@@ -190,7 +216,7 @@ void GM_FillEffectHost( GmClientHost &host )
 	host.ShownEntity = GM_ShownEntity_;
 	host.DrawWorld = GM_DrawWorld;
 	host.ShowModels = GM_ShowEffectModels;
-	host.ShowLights = ShowLights;
+	host.ShowLights = GM_SetModelLights;
 	host.Decal = Decal;
 	host.PlaySoundAt = PlaySoundAt;
 	host.StopSound = StopSound;

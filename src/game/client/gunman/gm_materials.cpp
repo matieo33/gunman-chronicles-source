@@ -20,6 +20,9 @@ static CUtlVector<C_GmProxy *> s_brushes;
 C_GmProxy::C_GmProxy() : m_flScroll( 0 ), m_blocksGlow( false ) { s_brushes.AddToTail( this ); }
 C_GmProxy::~C_GmProxy() { s_brushes.FindAndRemove( this ); }
 
+int GM_BrushCount() { return s_brushes.Count(); }
+C_GmProxy *GM_Brush( int number ) { return s_brushes[number]; }
+
 // 100749E0: the sight may end up to 8 units before the sprite
 bool GM_GlowBlocked( const Vector &from, const Vector &to )
 {

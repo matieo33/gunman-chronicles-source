@@ -3,6 +3,7 @@
 #define GM_HUD_H
 
 #include "goldsrc/gm_clientengine.h"
+#include "gm_light.h"
 
 const GmClientEngine *GM_Client();								// null when the original client DLL is not there
 bool GM_ClientView( C_BasePlayer *player, Vector &eye, QAngle *angles );	// where his eyes are and look to, and shows the weapon in his hand
@@ -33,6 +34,7 @@ C_BaseEntity *GM_ViewModel();
 void GM_ShowEffectModels( const GmEffectModel *models, int count );
 void GM_SetModelLights( const GmEffectLight *lights, int count );
 void GM_ShowViewModel( const GmClientView &view );
+void GM_LightWalls( int model, const Vector &origin, const Vector &eye, GmLitWall wall, void *data );	// CGmLight::Walls with the lights of now
 void GM_SetLamp( const Vector &origin, float radius, int color );	// the flashlight; color 0: off
 
 #endif

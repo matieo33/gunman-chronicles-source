@@ -73,7 +73,7 @@ The converter stores the data; these conversions belong in the code that shows a
 | `skin` | A number the original model lacks is 0 (`hw.dll` 1007342F); in render mode 5 add half of the model's number of skin families |
 | `blending[0]` | `blend0` = value / 255. Always set it: an unset one stands in the middle in Source |
 | `controller[i]` | `controller<i>`: value / 255 of the range, or value / 256 if the parameter loops |
-| `mouth.mouthopen` | `mouth`: value / 64, at most 1. Source's client sets a parameter of this name itself |
+| `mouth.mouthopen` | `mouth`: value / 64, at most 1. `gm_mouth.cpp` counts it from the wave that plays; Source's own value changes too often |
 | `angles` | Pitch negated: **verified** in `hw.dll` (1006EEE4) |
 
 Render mode 5 on models, used by 25 placed entities, ignores alpha and lighting in the original: texture times

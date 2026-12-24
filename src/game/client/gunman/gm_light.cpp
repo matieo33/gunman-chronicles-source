@@ -1,6 +1,7 @@
 // Numbers in comments are addresses in the retail hw.dll.
 #include "gm_light.h"
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 
 struct BspNode { int plane; short children[2], bounds[6]; unsigned short firstface, faces; };
@@ -12,7 +13,7 @@ enum { KIND_NORMAL, KIND_SKIPPED, KIND_SKY, KIND_BAD };
 void CGmLight::Clear()
 {
 	m_map.Clear();
-	m_nodeCount = m_faceCount = m_lightSize = 0;
+	m_nodeCount = m_faceCount = m_lightSize = m_modelCount = 0;
 }
 
 static bool StartsWith( const char *name, const char *start )
@@ -106,6 +107,12 @@ bool CGmLight::Load( const void *bsp, int size )
 		else if ( face.light < 0 || ( luxels > 0 && face.light <= lightSize - luxels * maps * 3 ) )
 			m_kind[i] = KIND_NORMAL;
 	}
+	m_vertices = vertices;
+	m_edges = edges;
+	m_surfedges = surfedges;
+	m_textures = textures;
+	m_models = (const int *)m_map.Lump( 14, m_modelCount );
+	m_modelCount /= 64;
 	m_lightSize = lightSize;
 	return lightSize > 0;
 }
@@ -304,4 +311,178 @@ float GmModelLight::On( const float normal[3] ) const
 		value -= shade * away;
 	value = value < 0 ? 0 : value > 255 ? 255 : value;
 	return (int)( value * 4 ) / 1023.0f;			// lightgammatable, which is a straight line at the default settings
+}
+
+// How strong a light of the light map is on the screen, from 0 to 255 (R_BuildLightMap, and see tools/convert/bsp_to_source.py)
+static float Shown( int light )
+{
+	const int value = light * 338 >> 14;
+	return ( value > 1023 ? 1023 : value ) * 255.0f / 1023;
+}
+
+// The part of a polygon on one side of a line along s or t
+static int Cut( const GmLitVertex *in, const float ( *inst )[2], int count, int axis, float at, bool above, GmLitVertex *out, float ( *outst )[2] )
+{
+	int n = 0;
+	for ( int i = 0; i < count; i++ )
+	{
+		const int j = i + 1 < count ? i + 1 : 0;
+		const float a = above ? inst[i][axis] - at : at - inst[i][axis], b = above ? inst[j][axis] - at : at - inst[j][axis];
+		if ( a >= 0 )
+		{
+			out[n] = in[i];
+			outst[n][0] = inst[i][0];
+			outst[n++][1] = inst[i][1];
+		}
+		if ( ( a >= 0 ) == ( b >= 0 ) )
+			continue;
+		const float part = a / ( a - b );
+		for ( int k = 0; k < 3; k++ )
+			out[n].pos[k] = in[i].pos[k] + ( in[j].pos[k] - in[i].pos[k] ) * part;
+		out[n].u = in[i].u + ( in[j].u - in[i].u ) * part;
+		out[n].v = in[i].v + ( in[j].v - in[i].v ) * part;
+		outst[n][0] = inst[i][0] + ( inst[j][0] - inst[i][0] ) * part;
+		outst[n++][1] = inst[i][1] + ( inst[j][1] - inst[i][1] ) * part;
+	}
+	return n;
+}
+
+// R_AddDynamicLights (10030190): each point of the light map, 16 texels from the next, gets "radius - distance" more. The distance
+// along the wall is the longer of its two sides and half of the shorter one, and is counted in texels.
+void CGmLight::Walls( int model, const float eye[3], const int *styles, const GmMovingLight *moving, int movingCount, GmLitWall wall,
+	void *data ) const
+{
+	enum { MAX_SIDE = 64, MAX_EDGES = 64, MAX_CORNERS = MAX_EDGES + 8, MAX_OUT = 3 * 256 };
+	if ( !IsLoaded() || model < 0 || model >= m_modelCount )
+		return;
+	const int first = m_models[model * 16 + 14], last = first + m_models[model * 16 + 15];
+	for ( int f = first < 0 ? 0 : first; f < last && f < m_faceCount; f++ )
+	{
+		const BspFace &face = m_faces[f];
+		if ( m_kind[f] != KIND_NORMAL || face.edges > MAX_EDGES )
+			continue;
+		const GmPlane &plane = m_planes[face.plane];
+		if ( ( Side( plane, eye ) < 0 ) != ( face.side != 0 ) )
+			continue;
+		const BspTexinfo &tex = m_texinfo[face.texinfo];
+		const short *extents = m_extents[f];
+		const int wide = ( extents[2] >> 4 ) + 1, tall = ( extents[3] >> 4 ) + 1;
+		if ( wide > MAX_SIDE || tall > MAX_SIDE )
+			continue;
+
+		static int added[MAX_SIDE * MAX_SIDE][3];
+		bool any = false;
+		for ( int l = 0; l < movingCount; l++ )
+		{
+			const GmMovingLight &light = moving[l];
+			const float away = (float)fabs( Side( plane, light.origin ) ), reach = light.radius - away;
+			if ( reach <= 0 )
+				continue;
+			float at[2];
+			for ( int k = 0; k < 2; k++ )
+				at[k] = light.origin[0] * tex.vecs[k][0] + light.origin[1] * tex.vecs[k][1] + light.origin[2] * tex.vecs[k][2]
+					+ tex.vecs[k][3] - extents[k];
+			if ( at[0] <= -reach || at[1] <= -reach || at[0] >= extents[2] + reach || at[1] >= extents[3] + reach )
+				continue;
+			if ( !any )
+				memset( added, 0, sizeof( added[0] ) * wide * tall );
+			any = true;
+			for ( int t = 0; t < tall; t++ )
+			{
+				const int down = abs( (int)( at[1] - t * 16 ) );
+				for ( int s = 0; s < wide; s++ )
+				{
+					const int across = abs( (int)( at[0] - s * 16 ) );
+					const float distance = (float)( across > down ? across + ( down >> 1 ) : down + ( across >> 1 ) );
+					if ( distance >= reach )
+						continue;
+					const int more = (int)( ( reach - distance ) * 256 );
+					for ( int k = 0; k < 3; k++ )
+						added[t * wide + s][k] += light.color[k] * more >> 8;
+				}
+			}
+		}
+		if ( !any )
+			continue;
+
+		// On the screen the light is multiplied with the texture, so what is added can be drawn on its own.
+		static float more[MAX_SIDE * MAX_SIDE][3];
+		static bool lit[MAX_SIDE * MAX_SIDE];
+		for ( int i = 0; i < wide * tall; i++ )
+		{
+			lit[i] = false;
+			for ( int k = 0; k < 3; k++ )
+			{
+				int light = 0;
+				for ( int map = 0; face.light >= 0 && map < 4 && face.styles[map] != 255; map++ )
+					light += m_light[face.light + 3 * ( map * wide * tall + i ) + k] * styles[face.styles[map] & 63];
+				more[i][k] = added[i][k] ? Shown( light + added[i][k] ) - Shown( light ) : 0;
+				lit[i] = lit[i] || more[i][k] > 0;
+			}
+		}
+
+		const char *name = m_textures + ( (const int *)m_textures )[1 + tex.miptex];
+		const int width = *(const int *)( name + 16 ), height = *(const int *)( name + 20 );
+		if ( name[0] == '!' || StartsWith( name, "laser" ) || StartsWith( name, "water" ) || StartsWith( name, "clip" )
+			|| StartsWith( name, "origin" ) || StartsWith( name, "null" ) || StartsWith( name, "aaatrigger" ) || width <= 0 || height <= 0 )
+			continue;
+		GmLitVertex corners[MAX_EDGES];
+		float st[MAX_EDGES][2];
+		for ( int i = 0; i < face.edges; i++ )
+		{
+			const int e = m_surfedges[face.firstedge + i];
+			const float *v = m_vertices + 3 * m_edges[( e < 0 ? -e : e ) * 2 + ( e < 0 )];
+			for ( int k = 0; k < 2; k++ )
+				st[i][k] = v[0] * tex.vecs[k][0] + v[1] * tex.vecs[k][1] + v[2] * tex.vecs[k][2] + tex.vecs[k][3];
+			memcpy( corners[i].pos, v, 12 );
+			corners[i].u = st[i][0] / width;
+			corners[i].v = st[i][1] / height;
+			st[i][0] -= extents[0];
+			st[i][1] -= extents[1];
+		}
+
+		// Square by square of the light map; between its points the light changes evenly
+		static GmLitVertex out[MAX_OUT];
+		int count = 0;
+		GmLitVertex a[MAX_CORNERS], b[MAX_CORNERS], row[MAX_CORNERS];
+		float ast[MAX_CORNERS][2], bst[MAX_CORNERS][2], rowst[MAX_CORNERS][2];
+		for ( int t = 0; t + 1 < tall; t++ )
+		{
+			int inrow = Cut( corners, st, face.edges, 1, t * 16.0f, true, a, ast );
+			inrow = Cut( a, ast, inrow, 1, t * 16.0f + 16, false, row, rowst );
+			if ( inrow < 3 )
+				continue;
+			for ( int s = 0; s + 1 < wide; s++ )
+			{
+				const int i = t * wide + s;
+				if ( !lit[i] && !lit[i + 1] && !lit[i + wide] && !lit[i + wide + 1] )
+					continue;
+				int n = Cut( row, rowst, inrow, 0, s * 16.0f, true, a, ast );
+				n = Cut( a, ast, n, 0, s * 16.0f + 16, false, b, bst );
+				if ( n < 3 )
+					continue;
+				for ( int c = 0; c < n; c++ )
+				{
+					const float x = bst[c][0] / 16 - s, y = bst[c][1] / 16 - t;
+					for ( int k = 0; k < 3; k++ )
+						b[c].color[k] = (unsigned char)( ( more[i][k] * ( 1 - x ) + more[i + 1][k] * x ) * ( 1 - y )
+							+ ( more[i + wide][k] * ( 1 - x ) + more[i + wide + 1][k] * x ) * y + 0.5f );
+					b[c].color[3] = 255;
+				}
+				if ( count + 3 * ( n - 2 ) > MAX_OUT )
+				{
+					wall( name, out, count, data );
+					count = 0;
+				}
+				for ( int c = 2; c < n; c++ )
+				{
+					out[count++] = b[0];
+					out[count++] = b[c - 1];
+					out[count++] = b[c];
+				}
+			}
+		}
+		if ( count )
+			wall( name, out, count, data );
+	}
 }

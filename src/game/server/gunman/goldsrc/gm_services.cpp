@@ -220,12 +220,7 @@ int PrecacheModel( const char *name )
 		if ( number < 0 || number >= BrushModelCount() )
 			return 0;
 		m.type = GM_MODEL_BRUSH;
-		ModelBounds( number, m.mins, m.maxs );
-		for ( int k = 0; k < 3; k++ )				// the engine spreads the box by a unit when it loads the map
-		{
-			m.mins[k] -= 1;
-			m.maxs[k] += 1;
-		}
+		ModelBounds( number, m.mins, m.maxs );		// with the unit that the engine adds, once (1002A743)
 		return s_modelCount++;
 	}
 	int length = 0;

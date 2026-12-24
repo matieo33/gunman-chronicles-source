@@ -66,3 +66,5 @@ are visible. HUD and the weapon in the hand run the original client code. The ef
   shots hanging before the eyes, actors hanging in the air after a script. The HUD that stays away is the original's own behaviour when
   the game is started in the middle. By the owner's wish the menu fills a wide screen, and `play.bat` starts with the films and the menu.
 - **2026-12-24:** Two faults of the last change fixed at once: a crash when switching away from the full-screen menu, and the view turning to level by itself.
+- **2026-12-24:** The owner's fourth test. Fixed: boxes that cannot be pushed, mouths, the flashlight and with it all moving lights on walls, seeing through
+  near walls, HL2's health display. Right as they were: ammunition and the charged shot's kick. Two new modes of the runner, `push` and `ammo`.
