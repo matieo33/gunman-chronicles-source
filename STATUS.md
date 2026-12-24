@@ -74,7 +74,7 @@ All eight weapons and the AI core run their original server code: damage, ammuni
 | Animated, scrolling and see-through textures | Built | | `rebar2a` to `rebar2l` |
 | Water and lava | Checked | The original's waves, ripples and strength (`hw.dll` 1003754C), and its fog under water in the colour of the liquid (1002EF81) | `rust5a`, `mayan3a`, `rebar3d`, `west2` |
 | Sky | Partial | The original hides everything behind its sky box; here distant rock shows. The sky pictures themselves are converted | `city1a`, `west1` |
-| Cameras, fades, screen texts, shaking | Built | Texts are drawn by the original client code since 2026-12-23, not looked at since | `cinematic1` to `cinematic4`, `end2` |
+| Cameras, fades, screen texts, shaking | Built | The crash landing compared with the running original on 2026-12-24 (bugs 47, 48). Texts are drawn by the original client code since 2026-12-23, not looked at since | `cinematic1` to `cinematic4`, `end2` |
 | Flickering and switchable lights | Built | | |
 | Decals placed in maps (1,057) | Built | Also after saving and loading. Seen in `city2a`. Bullet holes and blood stains are gone after loading or a level change. Limits in [MAP_PORTING.md](MAP_PORTING.md#decals) | signs in `city1a`, `city2a`, `rebar2a` |
 | The five multiplayer maps | Partial | Converted. Multiplayer itself is left out for now, by the owner's decision of 2026-12-24: [ROADMAP.md](ROADMAP.md#open-decisions) | |
@@ -174,14 +174,17 @@ Give each a number that is never used again. Move it to "Closed" with date and c
 | 44 | No fire at the muzzle of the pistol, shotgun and minigun. It is an event of the weapon's animation; the port ran those of every model except the one in the hand (hw.dll 1002E890 does, before the world is drawn). With it came the short light of a shot on the weapon | 2026-12-24 |
 | 45 | The New Game page of Source's menu was empty. It has one chapter now, the beginning of the game (`tools/convert/chapter.py`) | 2026-12-24 |
 | 46 | Crash when captions were switched off in Source's options while someone spoke: a fault in Valve's `hud_closecaption.cpp`, patched by the build script. Found by a tool, three times in a row; gone in the same run after the change | 2026-12-24 |
+| 47 | After the crash landing (`cinematic4` to `west1`) the player could not move. While a camera holds him, the original's engine lets no time pass for him (`hw.dll` 1008F478): when the floor goes he hangs in the air until the camera ends, then falls into the level change. In the port he fell at once and arrived still held | 2026-12-24 |
+| 48 | No fade from black at the start of `city1a`, `mayan0a`, `rust1`, `rust4a`, `rust5a` and `west1` (the maps' `startdark`): black for 5 seconds, then clear within 5 (`hw.dll` 10097530). Nothing read the setting | 2026-12-24 |
 
 **Not bugs: the original does it too**
 
 | # | What | How it was checked |
 |---|---|---|
+| 49 | `west1`: the crashed ship is not in sight on arrival. It lies on the cliff above and behind the player, who looks at the opposite wall | Pictures of the running original: same place, same view, same ship on the same ledge |
 | 18 | `rebar2a`: an enemy near the lift always bursts. The map's trigger `chag` closes doors and a hurting field on him | Same tick, same place with the retail DLL |
 | 22 | `city2a`: the HUD goes away after a second when the map is started directly. The map switches it over; coming from `city1a`, where it was switched off, it goes on. For the same reason it goes away for good when the game is started at `city2b` and `city2a` is entered from there. Start with "New game", or load the map again with `map` | Same messages with the retail server and client DLLs; `city1a` to `city2b` and back to `city2a` keeps it on in both |
 
-7 to 11, 13 to 17, 20, 24 to 30 and 41 to 45 were found by the owner and are waiting for the owner's second look.
+7 to 11, 13 to 17, 20, 24 to 30 41 to 45, 47 and 48 were found by the owner and are waiting for the owner's second look.
 
 Questions about the original that nobody has answered yet are in [ROADMAP.md](ROADMAP.md#unresolved-questions).

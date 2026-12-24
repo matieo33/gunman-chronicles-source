@@ -146,6 +146,10 @@ Many are done by the runner or in photographs, see the results below. Open: proj
 | 2026-12-24 | HUD test program on `city2b`, minigun and pistol firing, our `client.dll` against the retail one | Pictures and log identical. The program does not run the animation of the hand, so it says nothing about the muzzle |
 | 2026-12-24 | `closecaption 0` during the speech at the start of `city1a` | Crash three times out of three (`client.dll`, `CHudCloseCaption::ProcessAsyncWork`); after the change the same run ends with exit code 0 |
 | 2026-12-24 | Source's New Game page: opened, then Enter | Picture and title are there, also with Steam in Polish; `city1a` starts. Tried with the folder `gunman_test`, not with its name in Steam |
+| 2026-12-24 | `cinematic4` to `west1` in the running original, the player's flags and place read from its memory, frame time 0.05 s | Held until 46.05 s; the floor goes at 43.00 s, he falls only from 46.05 s; free on arrival at 2090 -1260 -425. Then about 5 s black, 5 s fading in |
+| 2026-12-24 | The same in the runner (new mode `follow`), our DLL and the retail one | Before: both arrive held and cannot walk, so it was our engine layer. After: free at 46.03 s, same place, can walk. `cinematic1` to `cinematic3` followed into the next levels: both DLLs alike, nobody stays held |
+| 2026-12-24 | The same in the game, with pictures | Black, fade, view and ship as in the original; the player walks. `city1a` starts black, then its own fade takes over |
+| 2026-12-24 | Runner `touch`, `change`, `save` after these changes | 51, 63 and 62 of 72 maps with the same log, as before |
 
 ### Map logic without the game
 

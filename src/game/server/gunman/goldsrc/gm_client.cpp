@@ -364,5 +364,23 @@ void GM_PlayerCommand( const GmCommand &cmd )
 		return;
 	// The command ends where the coming server frame ends
 	s_timebase = sv.time;
+	const edict_t *ent = &g_edicts[1];
+	if ( ent->v.flags & FL_FROZEN )
+	{
+		// SV_ExecuteClientMessage (1008F478): no time passes for him. He hangs in the air when the floor goes, and so
+		// leaves cinematic4 only after its last camera has let him go.
+		GmCommand still;
+		memset( &still, 0, sizeof( still ) );
+		Copy( ent->v.v_angle, still.viewangles );
+		RunCommand( still );
+		return;
+	}
 	RunCommand( cmd );
+}
+
+bool GM_TakeDarkStart()
+{
+	const bool dark = CvarFloat( "v_dark" ) != 0;
+	CvarSet( "v_dark", "0" );
+	return dark;
 }

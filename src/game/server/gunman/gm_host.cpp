@@ -510,6 +510,20 @@ void CGunmanPlayer::Join( CBasePlayer *player )
 	float angles[3];
 	s_listening = true;
 	GM_ForgetPlayerState();
+	if ( GM_TakeDarkStart() )						// hw.dll 10097530: black for 5 seconds, then clear within 5
+	{
+		CSingleUserRecipientFilter filter( player );
+		filter.MakeReliable();
+		UserMessageBegin( filter, "Fade" );
+			WRITE_SHORT( 5 << SCREENFADE_FRACBITS );
+			WRITE_SHORT( 5 << SCREENFADE_FRACBITS );
+			WRITE_SHORT( FFADE_IN | FFADE_PURGE );
+			WRITE_BYTE( 0 );
+			WRITE_BYTE( 0 );
+			WRITE_BYTE( 0 );
+			WRITE_BYTE( 255 );
+		MessageEnd();
+	}
 	PlayWaiting();
 	for ( int i = 0; i < s_mapDecals.Count(); i++ )
 	{

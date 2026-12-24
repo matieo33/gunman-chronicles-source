@@ -11,6 +11,7 @@
 //   shoot                fire the pistol at every part (hit group) of one monster of each kind, and write down what it loses
 //   push                 walk against every func_pushable from four sides, and write down where it goes; then pull it back with "use"
 //   ammo                 take one of each ammo item and weapon, and write down what the player has then
+//   follow <seconds>     let the map run by itself through its own level changes, write down when the player is frozen, then walk
 //   play                 play a movement test (tools/movement/make_test.py) and write the result to <log>.txt, in the
 //                        format of tools/movement/reference
 // With the environment variable GM_MAPS the maps come from that folder, for example that of the converted ones.
@@ -402,6 +403,36 @@ static void Walk( const char *steps )
 	}
 	for ( int t = 0; t < 200; t++ )
 		Tick();
+}
+
+// Lets the map run by itself, through its own level changes; then walks on.
+static void Follow( std::string map, int seconds )
+{
+	bool frozen = false;
+	int changed = -1;
+	for ( int i = 0; i < seconds * 67; i++ )
+	{
+		Protect();
+		const bool walk = changed >= 0 && i - changed > 8 * 67;
+		if ( changed >= 0 && i - changed == 8 * 67 )
+			Log( "WALK from %.1f %.1f %.1f", GM_Entity( 1 )->v.origin[0], GM_Entity( 1 )->v.origin[1], GM_Entity( 1 )->v.origin[2] );
+		Tick( walk ? IN_FORWARD : 0, walk ? 320.0f : 0 );
+		const edict_t *player = GM_Entity( 1 );
+		if ( ( ( player->v.flags & FL_FROZEN ) != 0 ) != frozen )
+		{
+			frozen = !frozen;
+			Log( "%s at %.2f s, view from entity %d", frozen ? "FROZEN" : "FREE", GM_LevelTime(), sv.viewentity );
+		}
+		if ( TakeChange( map ) )
+		{
+			GM_StoreLevel();
+			if ( !Start( map, GM_START_CHANGE ) )
+				return;
+			changed = i;
+			Log( "ARRIVED flags %x v_dark %g", GM_Entity( 1 )->v.flags, CvarFloat( "v_dark" ) );
+		}
+	}
+	Log( "END at %.1f %.1f %.1f", GM_Entity( 1 )->v.origin[0], GM_Entity( 1 )->v.origin[1], GM_Entity( 1 )->v.origin[2] );
 }
 
 static void SaveLoad( const std::string &map, int ticks )
@@ -858,6 +889,8 @@ int main( int argc, char **argv )
 		Changes( argv[3] );
 	else if ( !strcmp( mode, "save" ) )
 		SaveLoad( argv[3], 300 );
+	else if ( !strcmp( mode, "follow" ) && argc > 6 )
+		Follow( argv[3], atoi( argv[6] ) );
 	else if ( !strcmp( mode, "walk" ) && argc > 6 )
 		Walk( argv[6] );
 	else if ( !strcmp( mode, "fire" ) && argc > 7 )

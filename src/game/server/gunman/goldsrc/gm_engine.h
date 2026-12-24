@@ -101,6 +101,7 @@ void GM_PlayerCommand( const GmCommand &cmd );
 void GM_PlayerConsole( const char *line );								// a console command for the DLL ("use weapon_x")
 void GM_PlayerKill();														// the "kill" command
 GmPlayerView GM_TakePlayerView();
+bool GM_TakeDarkStart();													// the map has "startdark": the screen starts black
 
 // Level changes. The DLL asks for one, the caller then ends this level and starts the next with GM_START_CHANGE.
 bool GM_ChangePending( const char **map, const char **landmark );

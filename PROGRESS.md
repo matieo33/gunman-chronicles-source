@@ -81,3 +81,5 @@ milestones in [ROADMAP.md](ROADMAP.md).
 - **2026-12-24:** The game in Steam's library under the name "Gunman Chronicles: Source", with the original's icon; started there it still shows the launcher.
 - **2026-12-24:** The owner's last two points: fire at the muzzle of the weapon in the hand, and one chapter on the New Game page of Source's menu. On the way a crash of
   Valve's captions was found and fixed. The pistol's shots were compared with pictures of the running original.
+- **2026-12-24:** The crash landing (bugs 47, 48). Found by reading the running original's memory during the level change. The freeze was in our engine layer, not in the
+  game code. A saved game made in `west1` before this fix keeps the player held.
