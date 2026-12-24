@@ -102,7 +102,7 @@ $plain = "`n$t$t$t{`n$t$t$t$t`$Configuration`n$t$t$t$t{`n$t$t$t$t$t`$Compiler`n$
 $shared = "$t$t$t`$File$t`"`$SRCDIR\game\shared\gunman"
 $lists = @{
     server = @("$shared\gm_hull.cpp`"$plain", "$shared\gm_pmhost.cpp`"$plain", "$shared\original\pm_math.c`"$($plain.Replace('/arch:IA32', '/arch:IA32 /TC'))") +
-        ('client', 'engine', 'linkserver', 'physics', 'save', 'services', 'studio', 'world' | ForEach-Object { "$t$t$t`$File$t`"gunman\goldsrc\gm_$_.cpp`"$plain" }) +
+        ('client', 'engine', 'linkserver', 'physics', 'sandbox', 'save', 'services', 'studio', 'world' | ForEach-Object { "$t$t$t`$File$t`"gunman\goldsrc\gm_$_.cpp`"$plain" }) +
         ('host', 'proxy', 'model', 'sprite', 'caption' | ForEach-Object { "$t$t$t`$File$t`"gunman\gm_$_.cpp`"" })
     client = @("$shared\gm_hull.cpp`"$plain", "$t$t$t`$File$t`"gunman\gm_light.cpp`"$plain") +
         ('view', 'materials', 'model', 'sprite' | ForEach-Object { "$t$t$t`$File$t`"gunman\gm_$_.cpp`"" })

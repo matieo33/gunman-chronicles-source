@@ -10,6 +10,7 @@
 #include "shake.h"
 #include "engine/IEngineSound.h"
 #include "tier1/snappy.h"
+#include "takedamageinfo.h"
 #include "gm_host.h"
 #include "gm_caption.h"
 #include "gm_message.h"
@@ -38,6 +39,110 @@ static int s_viewEntity;
 
 static CBasePlayer *Player() { return UTIL_PlayerByIndex( 1 ); }
 static Vector ToVector( const float v[3] ) { return Vector( v[0], v[1], v[2] ); }
+
+// EXPERIMENT: the original's guns on any map, see goldsrc/gm_sandbox.cpp
+static ConVar gunman_sandbox( "gunman_sandbox", "1", FCVAR_NONE, "Gunman: its weapons on maps that are not its own" );
+static bool s_sandbox;
+static EHANDLE s_standFor[GM_STANDINS];				// whom each stand-in stands for
+static int s_standIn[GM_STANDINS], s_standIns;
+
+static bool Damageable( CBaseEntity *e )
+{
+	if ( !e || e->IsPlayer() )
+		return false;
+	if ( e->IsNPC() )
+		return e->IsAlive();
+	return e->m_takedamage == DAMAGE_YES && ( FClassnameIs( e, "prop_physics" ) || FClassnameIs( e, "prop_physics_multiplayer" )
+		|| FClassnameIs( e, "func_breakable" ) || FClassnameIs( e, "item_item_crate" ) );
+}
+
+class CSandboxFilter : public CTraceFilterSimple			// walls and things; creatures are met through their stand-ins
+{
+public:
+	CSandboxFilter() : CTraceFilterSimple( NULL, COLLISION_GROUP_NONE ) {}
+	virtual bool ShouldHitEntity( IHandleEntity *handle, int mask )
+	{
+		CBaseEntity *e = EntityFromEntityHandle( handle );
+		if ( e && ( e->IsPlayer() || e->IsNPC() || Damageable( e ) ) )
+			return false;
+		return CTraceFilterSimple::ShouldHitEntity( handle, mask );
+	}
+};
+
+static void SandboxTrace( const float *start, const float *mins, const float *maxs, const float *end, GmForeignHit &out )
+{
+	CSandboxFilter filter;
+	trace_t tr;
+	UTIL_TraceHull( ToVector( start ), ToVector( end ), ToVector( mins ), ToVector( maxs ), MASK_SOLID & ~CONTENTS_MONSTER, &filter, &tr );
+	out.fraction = tr.fraction;
+	out.startsolid = tr.startsolid;
+	out.allsolid = tr.allsolid;
+	for ( int i = 0; i < 3; i++ )
+	{
+		out.endpos[i] = tr.endpos[i];
+		out.normal[i] = tr.plane.normal[i];
+	}
+	out.dist = tr.plane.dist;
+}
+
+static int SandboxContents( const float *point )
+{
+	const int contents = UTIL_PointContents( ToVector( point ) );
+	return contents & CONTENTS_SOLID ? -2 : contents & MASK_WATER ? -3 : -1;
+}
+static const GmForeignWorld s_foreignWorld = { SandboxTrace, SandboxContents };
+
+static void SandboxStandIns( CBasePlayer *player )
+{
+	// What the stand-ins took since the last tick goes to those they stand for
+	for ( int i = 0; i < s_standIns; i++ )
+	{
+		const float hurt = GM_TakeStandInDamage( s_standIn[i] );
+		CBaseEntity *victim = s_standFor[i].Get();
+		if ( hurt <= 0 || !victim )
+			continue;
+		Vector way = victim->WorldSpaceCenter() - player->EyePosition();
+		VectorNormalize( way );
+		CTakeDamageInfo info( player, player, hurt, DMG_BULLET );
+		info.SetDamagePosition( victim->WorldSpaceCenter() );
+		info.SetDamageForce( way * hurt * 400 );
+		DevMsg( "Gunman: %s took %g\n", victim->GetClassname(), hurt );
+		victim->TakeDamage( info );
+	}
+	// and each then stands for one of the nearest
+	CUtlVector<CBaseEntity *> near;
+	for ( CBaseEntity *e = gEntList.FirstEnt(); e; e = gEntList.NextEnt( e ) )
+		if ( Damageable( e ) && e->GetAbsOrigin().DistToSqr( player->GetAbsOrigin() ) < Square( 4096.0f ) )
+			near.AddToTail( e );
+	for ( int i = 0; i < s_standIns; i++ )
+	{
+		CBaseEntity *victim = NULL;
+		float best = FLT_MAX;
+		int chosen = -1;
+		for ( int k = 0; k < near.Count(); k++ )
+		{
+			const float distance = near[k]->GetAbsOrigin().DistToSqr( player->GetAbsOrigin() );
+			if ( distance < best )
+				best = distance, chosen = k;
+		}
+		if ( chosen >= 0 )
+		{
+			victim = near[chosen];
+			near.FastRemove( chosen );
+		}
+		s_standFor[i] = victim;
+		if ( !victim )
+		{
+			GM_PlaceStandIn( s_standIn[i], NULL, NULL, NULL );
+			continue;
+		}
+		Vector mins, maxs;
+		victim->CollisionProp()->WorldSpaceAABB( &mins, &maxs );
+		const Vector middle = ( mins + maxs ) * 0.5f, half = ( maxs - mins ) * 0.5f, low = -half;
+		GM_PlaceStandIn( s_standIn[i], middle.Base(), low.Base(), half.Base() );
+	}
+}
+
 
 //-----------------------------------------------------------------------------
 // Files
@@ -532,6 +637,11 @@ void CGunmanPlayer::Join( CBasePlayer *player )
 	}
 	s_mapDecals.Purge();
 	GM_PlayerJoin( player->GetPlayerName(), angles );
+	if ( s_sandbox )							// he stays HL2's own player, and gets the whole arsenal
+	{
+		s_viewEntity = 1;
+		return;
+	}
 	player->SnapEyeAngles( QAngle( angles[0], angles[1], angles[2] ) );
 	player->VPhysicsDestroyObject();				// a body in Source's physics would push back
 	player->m_takedamage = DAMAGE_NO;
@@ -673,9 +783,30 @@ bool GM_RunPlayerCommand( CBasePlayer *player, CUserCmd *cmd )
 		cmd->impulse = s_impulse;
 	s_impulse = 0;
 	if ( !GM_PlayerJoined() )
+	{
 		CGunmanPlayer::Join( player );
-	CGunmanPlayer::Command( player, cmd );
-	return true;
+		if ( s_sandbox )
+			cmd->impulse = 101;
+	}
+	if ( !s_sandbox )
+	{
+		CGunmanPlayer::Command( player, cmd );
+		return true;
+	}
+	const bool ducked = ( player->GetFlags() & FL_DUCKING ) != 0;
+	const Vector middle = player->GetAbsOrigin() + Vector( 0, 0, ducked ? 18 : 36 ), velocity = player->GetAbsVelocity();
+	GM_SandboxPlayer( middle.Base(), velocity.Base(), player->GetGroundEntity() != NULL, player->GetHealth(), player->ArmorValue() );
+	GmCommand c;
+	V_memset( &c, 0, sizeof( c ) );
+	c.msec = (int)( TICK_INTERVAL * 1000.0f + 0.5f );
+	c.buttons = cmd->buttons & 0x7fff;
+	c.impulse = cmd->impulse;
+	for ( int i = 0; i < 3; i++ )
+		c.viewangles[i] = cmd->viewangles[i];
+	GM_PlayerCommand( c );
+	cmd->buttons &= ~( IN_ATTACK | IN_ATTACK2 | IN_RELOAD );		// those are for the gun in the original's hand
+	cmd->impulse = 0;
+	return false;													// HL2 moves him
 }
 
 bool GM_ClientCommand( const CCommand &args )
@@ -688,7 +819,7 @@ bool GM_ClientCommand( const CCommand &args )
 
 bool GM_KillPlayer()
 {
-	if ( !GM_PlayerJoined() )
+	if ( !GM_PlayerJoined() || s_sandbox )
 		return false;
 	GM_PlayerKill();
 	return true;
@@ -771,7 +902,7 @@ void CGunmanHost::SyncCvars()						// what the player can set in Source's menus 
 		if ( Q_strcmp( GM_EngineCvar( violence[i] ), blood ) )
 			GM_SetEngineCvar( violence[i], blood );
 	static ConVarRef cheats( "sv_cheats" ), dev( "developer" );
-	if ( Q_atoi( GM_EngineCvar( "sv_cheats" ) ) != cheats.GetInt() )
+	if ( !s_sandbox && Q_atoi( GM_EngineCvar( "sv_cheats" ) ) != cheats.GetInt() )
 		GM_SetEngineCvar( "sv_cheats", cheats.GetString() );
 	if ( Q_atoi( GM_EngineCvar( "developer" ) ) != dev.GetInt() )
 		GM_SetEngineCvar( "developer", dev.GetString() );
@@ -814,6 +945,15 @@ void CGunmanHost::LevelInitPostEntity()
 
 	char *file = ReadWhole( path, "GAME", &size );
 	const void *original = file ? GM_FindMap( file, size, mapSize ) : NULL;
+	s_sandbox = !original && gunman_sandbox.GetBool() && !engine->IsInCommentaryMode() && Q_strnicmp( map, "background", 10 );
+	s_standIns = 0;
+	if ( s_sandbox )
+	{
+		original = GM_SandboxMap( mapSize );
+		how = GM_START_NEW;
+		Warning( "Gunman: sandbox, its guns on %s\n", map );
+	}
+	GM_SetForeignWorld( s_sandbox ? &s_foreignWorld : NULL );
 	if ( !original )
 		Warning( "%s has no Gunman data: running HL2's game code\n", path );
 	else if ( StartEngine() )
@@ -826,8 +966,16 @@ void CGunmanHost::LevelInitPostEntity()
 			Warning( "Gunman: the saved game is damaged, starting the map again\n" );
 			how = GM_START_NEW;
 		}
+		if ( s_sandbox )
+			GM_SetEngineCvar( "sv_cheats", "1" );					// read when a map starts; for impulse 101
 		if ( !GM_LevelStart( map, original, mapSize, how ) )
 			Warning( "Gunman: %s did not start\n", map );
+		if ( s_sandbox )
+		{
+			s_standIns = GM_StandInEntities( s_standIn );
+			for ( int i = 0; i < s_standIns; i++ )
+				GM_PlaceStandIn( s_standIn[i], NULL, NULL, NULL );
+		}
 		PrecacheDecals();
 		for ( int i = 1; GM_ModelName( i )[0]; i++ )		// load everything now and not in the middle of the game
 			IsUsable( i );
@@ -861,7 +1009,18 @@ void CGunmanHost::FrameUpdatePostEntityThink()
 			&& ( info.submodel > 0 || IsUsable( info.model ) ) ) )
 			ShowEntity( i );
 	}
-	CGunmanPlayer::Show( player );
+	if ( s_sandbox )
+	{
+		SandboxStandIns( player );
+		GmPlayerInfo p;
+		GM_GetPlayerInfo( p );
+		player->m_Local.m_vecPunchAngle = QAngle( p.punchangle[0], p.punchangle[1], p.punchangle[2] );
+		player->m_Local.m_vecPunchAngleVel = vec3_angle;
+		const GmPlayerView view = GM_TakePlayerView();
+		(void)view;
+	}
+	else
+		CGunmanPlayer::Show( player );
 	GM_SendPlayerState( player );
 	GM_SendLamp( player );
 	GM_FrameShown();

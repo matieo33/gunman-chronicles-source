@@ -7,6 +7,8 @@ const float g_origin[3] = { 0, 0, 0 };
 int g_groupmask, g_groupop;
 
 static CGmCollision s_map;
+static const GmForeignWorld *s_foreign;				// the sandbox: the host has the walls
+void GM_SetForeignWorld( const GmForeignWorld *world ) { s_foreign = world; }
 static std::vector<char> s_entities;
 const CGmCollision &GM_Collision() { return s_map; }
 const char *WorldEntities() { return &s_entities[0]; }
@@ -229,6 +231,23 @@ void ClipMoveToEntity( edict_t *ent, const float *start, const float *mins, cons
 	GmTrace trace;
 	float offset[3], a[3], b[3], f[3], r[3], u[3];
 
+	if ( s_foreign && ent == g_edicts )
+	{
+		GmForeignHit world;
+		s_foreign->Trace( start, mins, maxs, end, world );
+		memset( &out, 0, sizeof( out ) );
+		out.fraction = world.fraction;
+		out.startsolid = world.startsolid;
+		out.allsolid = world.allsolid;
+		out.inopen = !world.allsolid;
+		out.dist = world.dist;
+		Copy( world.normal, out.normal );
+		Copy( world.endpos, out.endpos );
+		if ( world.fraction < 1 || world.startsolid )
+			out.ent = ent;
+		return;
+	}
+
 	static GmHitBoxes hit;
 	const char *model = ent == g_edicts ? NULL : StudioFile( ent->v.modelindex );
 	const bool bones = model && HitBoxes( model, ent, mins, maxs, hit );
@@ -436,6 +455,8 @@ int PointContents( const float *p )
 	int contents = s_map.GetHull( 0, 0, hull ) ? GM_HullContents( hull, hull.first, p ) : CONTENTS_EMPTY;
 	if ( contents <= CONTENTS_CURRENT_0 && contents >= CONTENTS_CURRENT_DOWN )
 		contents = CONTENTS_WATER;
+	if ( s_foreign )
+		contents = s_foreign->Contents( p );
 	if ( contents == CONTENTS_SOLID )
 		return contents;
 	int entity = LinkContents( s_areas, p );

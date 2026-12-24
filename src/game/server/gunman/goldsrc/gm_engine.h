@@ -161,4 +161,19 @@ const char *GM_EngineCvar( const char *name );
 class CGmCollision;
 const CGmCollision &GM_Collision();
 
+// EXPERIMENT: a map that is not the original's, see gm_sandbox.cpp. Coordinates are the original's (the player's middle).
+struct GmForeignHit { float fraction, endpos[3], normal[3], dist; bool startsolid, allsolid; };
+struct GmForeignWorld
+{
+	void ( *Trace )( const float *start, const float *mins, const float *maxs, const float *end, GmForeignHit &out );
+	int ( *Contents )( const float *point );				// -1 empty, -2 solid, -3 water
+};
+void GM_SetForeignWorld( const GmForeignWorld *world );		// null: the original map again
+const int GM_STANDINS = 48;
+const void *GM_SandboxMap( int &size );
+void GM_SandboxPlayer( const float *origin, const float *velocity, bool onGround, float health, float armor );
+int GM_StandInEntities( int *indices );
+void GM_PlaceStandIn( int index, const float *origin, const float *mins, const float *maxs );
+float GM_TakeStandInDamage( int index );
+
 #endif
