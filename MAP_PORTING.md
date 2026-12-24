@@ -81,8 +81,7 @@ light. No upscaling.
 
 ## Pipeline rules
 
-The aim is one command that converts everything into a build folder outside Git; so far there is one script each for maps, models,
-sprites and data. Runs are repeatable, never write to the originals, and
+There is one script each for maps, models, sprites and data; the installer (`tools/release/install.py`) runs them all. Runs are repeatable, never write to the originals, and
 fail on any missing asset.
 
 ## Decals

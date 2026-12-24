@@ -4,7 +4,7 @@ A preservation project: the original *Gunman Chronicles* (Rewolf Software / Sier
 Source engine. It is not a remaster or a reimagining. The original game is the specification, its executable is the
 behavioural reference, and its quirks are kept.
 
-**Status: the campaign is built, and the owner calls it practically fully playable. A complete playthrough is still to come.** Every feature with its state is in
+**Status: the game is practically fully playable. A complete playthrough is still to come.** Every feature with its state is in
 [STATUS.md](STATUS.md). To play, double-click `Gunman.exe` in the mod folder (here `C:\Dev\gunman_test`), with Steam running.
 
 ## Credits and legal notice
@@ -16,7 +16,7 @@ respective owners.
 This is an unofficial, non-commercial fan project, made for preservation, research and entertainment. It is not
 affiliated with, endorsed by or sponsored by Valve, Rewolf Software, Sierra or any current rights holder. No money is
 made with it and no ownership of the original work is claimed. No rights to third-party material are granted here. It is
-provided "as is", without warranty of any kind. A rights holder who wants something changed or removed is asked to open
+provided "as is", without warranty of any kind. Source SDK code stays under Valve's non-commercial Source 1 SDK License. A rights holder who wants something changed or removed is asked to open
 an issue.
 
 Thanks to [FWGS/sdk-decomps](https://github.com/FWGS/sdk-decomps) for the reconstructed game code, and to
@@ -27,7 +27,7 @@ Thanks to [FWGS/sdk-decomps](https://github.com/FWGS/sdk-decomps) for the recons
 `python -I tools/release/package.py` puts together the public download, `build/release/GunmanChroniclesSource-Setup.zip`:
 our built programs, the converters, a Python to run them and `Setup.bat`. Build the game, the shaders and `physbuild.exe`
 first. The player needs their own game, Steam and the SDK Base with the `upcoming` beta; the installer checks these,
-reads the game (a folder or the CD's `INSTALL.EXE`) and converts it into a new folder. Publishing is the owner's step.
+reads the game (a folder or the CD's `INSTALL.EXE`) and converts it into a new folder.
 
 ## You need your own copy of the game
 
@@ -151,7 +151,7 @@ python -I tools/convert/copy_data.py original-retail/rewolf C:\Dev\gunman_test g
 The menu's readme page needs `readme.txt` from an installed game, in the mod's `original` folder. A mod that has been played keeps its old keys
 until "Use defaults" is chosen in the options.
 
-The texts of the subtitles are in `captions/english.txt`, by the owner's word an exception to "nothing of the game in Git". It is edited by hand; afterwards:
+The texts of the subtitles are in `captions/english.txt`, an agreed exception to "nothing of the game in Git". It is edited by hand; afterwards:
 
 ```powershell
 python -I tools/convert/captions.py captions/english.txt original-retail/rewolf C:\Dev\gunman_test
@@ -248,13 +248,25 @@ python -I tools/movement/compare.py C:\Dev\gunman_test\city1a.mt build\city1a.lo
 
 - [STATUS.md](STATUS.md): **every feature: missing, built, checked or confirmed, where to test it, known bugs**
 - [CLAUDE.md](CLAUDE.md): rules for AI agents that work here
-- [RESEARCH.md](RESEARCH.md): earlier projects, the recompilation, the code's provenance
-- [GAME_INVENTORY.md](GAME_INVENTORY.md): files, formats, how the supplied copy differs from retail
-- [ENTITY_REFERENCE.md](ENTITY_REFERENCE.md), [WEAPONS.md](WEAPONS.md), [AI_REFERENCE.md](AI_REFERENCE.md)
-- [MAP_PORTING.md](MAP_PORTING.md): maps and asset conversion
-- [MODEL_PORTING.md](MODEL_PORTING.md): models and sprites
 - [SOURCE_COMPATIBILITY.md](SOURCE_COMPATIBILITY.md): branch decision, architecture, GoldSrc versus Source
-- [ROADMAP.md](ROADMAP.md), [TESTING.md](TESTING.md), [PROGRESS.md](PROGRESS.md)
+- [MAP_PORTING.md](MAP_PORTING.md), [MODEL_PORTING.md](MODEL_PORTING.md): maps, models and sprites
+- [WEAPONS.md](WEAPONS.md), [AI_REFERENCE.md](AI_REFERENCE.md), [docs/data/entities.csv](docs/data/entities.csv): weapons, monsters, entities
+- [GAME_INVENTORY.md](GAME_INVENTORY.md): files, formats, how the supplied copy differs from retail
+- [TESTING.md](TESTING.md), [ROADMAP.md](ROADMAP.md)
+
+## Development machine
+
+| Item | State |
+|---|---|
+| Windows 10 Pro 19045; Git, Git LFS, Python 3.14, Node, FFmpeg | Installed |
+| Visual Studio 2026 Build Tools | Only the v145 toolset; builds the SP branch through [tools/sdk_spike](tools/sdk_spike) |
+| Half-Life 2 with episodes | Installed, including Hammer, `vbsp`, `vvis`, `vrad`, `studiomdl`, `vtex` |
+| Source SDK Base 2013 Singleplayer | On C:, `upcoming` beta, build 397216 |
+| Valve's SDK source | `C:\Dev\source-sdk-2013-sp`, commit `77567eb` |
+| WinDbg | `cdbX86.exe` debugs the 32-bit game |
+| The port, playable | `C:\Dev\gunman_test` (not in Git), started by its `Gunman.exe` |
+| Original, playable copy | `C:\Dev\gunman_original` (not in Git) |
+| Speech recogniser for the subtitles | `C:\Dev\tools\speech` (faster-whisper). It runs on the processor: the graphics card gets too hot |
 
 ### Evidence labels
 
@@ -265,8 +277,3 @@ python -I tools/movement/compare.py C:\Dev\gunman_test\city1a.mt build\city1a.lo
 | **Reported** | Stated by a third party, not checked here |
 | **Hypothesis** | Our expectation, untested |
 | **Open** | Unknown |
-
-## Legal
-
-*Gunman Chronicles* belongs to its rights holders. This project is not affiliated with or endorsed by them or Valve.
-Source SDK code stays under Valve's non-commercial Source 1 SDK License.

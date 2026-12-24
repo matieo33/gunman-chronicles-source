@@ -4,6 +4,8 @@ From the server code (**Code**) and retail maps (**Verified**). Health is easy /
 `Skill.cfg`. The original code runs unchanged, so nothing here has to be ported: this is a
 reference for testing.
 
+Every entity class, with its source line, number of uses and keys, is in [docs/data/entities.csv](docs/data/entities.csv).
+
 ## AI model
 
 Half-Life's `CBaseMonster`: conditions and memory select a schedule, a schedule runs tasks, and movement follows the node

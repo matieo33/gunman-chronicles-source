@@ -129,7 +129,7 @@ What it gives: the retail `client.dll` fits the same socket. Offline, both draw 
 
 What it costs:
 
-- The original `vgui.dll` is needed. `copy_data.py` takes it from the owner's copy; it is never in Git.
+- The original `vgui.dll` is needed. `copy_data.py` takes it from the player's copy; it is never in Git.
 - The panels are laid out once for a screen size. When it changes, the client DLL is started again and told what it knew.
 - Commands and settings with the same name as Source's belong to the original while it runs. HL2's cheat settings keep their own value.
 - HL2's own HUD is hidden. If one of the DLLs is missing, a warning is printed and HL2's behaviour stays.
@@ -156,27 +156,27 @@ Differences from the original:
 
 - **Options:** each setting changes what plays its part in Source. Shown grey, because nothing does: brightness, screen size, high quality sound, A3D, EAX and
   joystick look. Mouse look cannot be changed during a game.
-- **No choice of renderer** (software, OpenGL, Direct3D) and nothing that belongs to it, by the owner's wish: Source only draws with Direct3D 9.
+- **No choice of renderer** (software, OpenGL, Direct3D) and nothing that belongs to it, by request: Source only draws with Direct3D 9.
 - Content control keeps a short checksum of the password, not the password. It hinders a child, not someone who opens `config.cfg`.
 - Shown but switched off: Multiplayer (left out for now), Previews and Update (they need services outside the game).
 - **Width:** on a wide screen the background and the galaxy are stretched across it, and the rest stays in the middle in its own shape; the two
-  buttons and Rewolf's sign stand at the right edge. The original has black bars there (4:3). The owner asked for this. Alternatives: keeping the bars (the original's
+  buttons and Rewolf's sign stand at the right edge. The original has black bars there (4:3). This was asked for. Alternatives: keeping the bars (the original's
   look), or stretching everything, which makes letters and buttons a third too wide. A 4:3 screen shows the original's picture unchanged.
-- **Films at the start:** the original shows `sierra.avi`, then `rewolf.bik` (`gunman.exe` 004278A0). Here Valve's film from Source comes first, because the
-  owner wants to keep it. Unlike in the original, the Sierra film can be skipped, and `-console` does not leave the films out. `-novid`, `-nosierra`, `+map` and `+load` do.
+- **Films at the start:** the original shows `sierra.avi`, then `rewolf.bik` (`gunman.exe` 004278A0). Here Valve's film from Source comes first, because it
+  is to be kept. Unlike in the original, the Sierra film can be skipped, and `-console` does not leave the films out. `-novid`, `-nosierra`, `+map` and `+load` do.
 - Esc on a page during a game closes the menu: Source takes the key first. It opens on the main page again.
 - Tab and Alt letters do nothing; the arrow keys only work in lists. The readme's letters stand slightly differently.
 - Music and films come from `gamedata/`, the readme from an installed game: `original-retail/` has none of them.
 
 ### Decision: a launcher for what is not original
 
-The owner asked for a window before the game with choices. `tools/launcher` builds it as `Gunman.exe`, drawn by the same code as the menu. It writes
+A window before the game offers the choices. `tools/launcher` builds it as `Gunman.exe`, drawn by the same code as the menu. It writes
 `launch.ini` in the mod folder, which the game reads when it starts. Without that file, or without the launcher, the game is the original in all of them.
 
 Steam's library starts a mod by itself, with `-steam` and without asking the launcher. A game started that way opens `Gunman.exe` and ends on the
 spot, before it could write settings it has not read (`gm_loading.cpp`); Steam's launch options go along. The alternative, a launch option typed into
-Steam by every player, would not be a default. The cost is a window that may flash for a moment. The name "Gunman Chronicles: Source" is the owner's
-wish; the icon is the original's `rewolf.ico`, which `gunman.exe` carries too.
+Steam by every player, would not be a default. The cost is a window that may flash for a moment. The name "Gunman Chronicles: Source" was chosen
+for the port; the icon is the original's `rewolf.ico`, which `gunman.exe` carries too.
 
 | Choice | If changed |
 |---|---|
@@ -204,8 +204,8 @@ said, and `gm_subtitles.cpp` (client), which shows HL2's box although the rest o
 - A voice too far away to be heard gets no text. The radio sentences of `sentences.txt` get the texts of the files they are made of, with their speed.
 - Voices without words are marked as HL2 marks its sound effects, so "subtitles" leaves them out. Cries of the dying have no text; HL2 has none either.
   Doors, shots and creatures have none so far.
-- `tools/convert/captions.py` makes the files from `captions/english.txt`, which the owner allowed in Git. The list was made with a speech recogniser running on
-  the development machine (`tools/speech/transcribe.py`: faster-whisper, large-v3), then corrected by hand. The texts of the Remake were only used to compare. Nobody has listened to all of it yet; the owner settled four doubtful lines by ear.
+- `tools/convert/captions.py` makes the files from `captions/english.txt`, an agreed exception in Git. The list was made with a speech recogniser running on
+  the development machine (`tools/speech/transcribe.py`: faster-whisper, large-v3), then corrected by hand. The texts of the Remake were only used to compare. Nobody has listened to all of it yet; four doubtful lines were settled by ear.
 
 ### Decision: everything in one folder
 
@@ -216,7 +216,7 @@ Whoever starts `hl2.exe` without the launcher gets the settings of the registry.
 uses its short Windows name.
 
 The SDK Base itself is not in the folder. Valve lets a mod that is released on Steam bring the engine along
-([rules](https://partner.steamgames.com/doc/sdk/uploading/distributing_source_engine)); that would be a separate decision of the owner.
+([rules](https://partner.steamgames.com/doc/sdk/uploading/distributing_source_engine)); that would be a separate decision.
 
 ### Decision: the original movement code, unmodified
 

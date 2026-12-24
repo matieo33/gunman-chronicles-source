@@ -4,7 +4,7 @@
 
 Build the game first (tools/build/build_game.ps1, build_shaders.ps1, convert/physics/build.ps1). The programs are taken from
 the mod folder, the empty mod's files from Valve's SDK. The Python that runs this goes along for the installer.
-No file of the original game goes in; the chapter picture and the subtitle texts do, by the owner's word of 2026-12-24.
+No file of the original game goes in; the chapter picture and the subtitle texts do, as agreed on 2026-12-24.
 """
 import argparse
 import re
