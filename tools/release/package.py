@@ -9,6 +9,7 @@ No file of the original game goes in; the chapter picture and the subtitle texts
 import argparse
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import zipfile
@@ -23,6 +24,18 @@ GAME_TYPES = {".bsp", ".mdl", ".spr", ".wad", ".wav", ".mp3", ".bik", ".avi", ".
 def put(source, target):
     target.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(source, target)
+
+
+def plain_picture(path):
+    """A chapter picture of our own, for who builds without one: dark, with the menu's two colours."""
+    w, h = 304, 172
+    rows = bytearray()
+    for y in range(h - 1, -1, -1):                                  # a TGA's rows go upwards
+        for x in range(w):
+            colour = (34, 147, 244) if 120 <= y < 124 and 40 <= x < 264 else (218, 227, 111) if 70 <= y < 112 and abs(x - 152) < (y - 68) // 2 else (22, 10 + y // 12, 11 + y // 14)
+            rows += bytes(colour)                                   # blue, green, red
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(struct.pack("<3B5x4H2B", 0, 0, 2, 0, 0, w, h, 24, 0) + rows)
 
 
 def main():
@@ -55,7 +68,12 @@ def main():
         put(p, mod / "shaders/fxc" / p.name)
     subprocess.run(["pwsh", "-NoProfile", "-File", str(ROOT / "tools/launcher/build.ps1"), "-NoIcon"], check=True, capture_output=True)
     put(ROOT / "build/launcher/Gunman.exe", mod / "Gunman.exe")
-    put(ROOT / "build/ship/chapter1.tga", out / "payload/chapter1.tga")
+    picture = ROOT / "build/ship/chapter1.tga"                      # a screenshot, see tools/convert/chapter.py
+    if not picture.is_file():
+        picture = ROOT / "build/chapter1_plain.tga"
+        plain_picture(picture)
+        print("note: no build/ship/chapter1.tga, so the New Game page gets a plain picture")
+    put(picture, out / "payload/chapter1.tga")
 
     python = Path(sys.base_prefix)
     for pattern in ("python.exe", "pythonw.exe", "python3*.dll", "vcruntime*.dll", "LICENSE.txt"):

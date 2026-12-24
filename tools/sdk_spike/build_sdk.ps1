@@ -13,7 +13,11 @@ $spCommit = '77567eb4bce8d7b6b7f73e929fcde3a331c0216e'
 $masterCommit = '20709ee115380dea9bdab5da70243262d25ae1dd'
 $url = 'https://github.com/ValveSoftware/source-sdk-2013'
 
-if (-not (Test-Path $Sdk)) { git clone --quiet --depth 1 --branch singleplayer "$url.git" $Sdk }
+if (-not (Test-Path "$Sdk\src")) {          # the commit itself, not the branch: that may have moved on
+    git init --quiet $Sdk
+    git -C $Sdk fetch --quiet --depth 1 "$url.git" $spCommit
+    git -C $Sdk checkout --quiet FETCH_HEAD
+}
 $head = git -C $Sdk rev-parse HEAD
 if ($head -ne $spCommit) { throw "Expected SDK commit $spCommit, found $head" }
 $src = "$Sdk\src"
