@@ -104,6 +104,8 @@ rate, so use its `fps_max` default of 72.
 | 2026-12-24 | Start with films, photographed every 1.5 s, with the sound level; then Esc, click, Esc | Valve, Sierra, opening movie, all with sound. Each key press or click ends one film; after the third the menu. The movie was not played to its end |
 | 2026-12-24 | Main menu at 1920x1080: start a new game, menu during the game; `menutest` at 640x480 | Fills the screen, works, `city1a` starts. 640x480 unchanged: same numbers as above. Clicks by test command, not with a mouse |
 | 2026-12-24 | Runner `touch`, `change`, `save`, `300`, and HUD and effects scripts on `west1`, after these fixes | Same numbers as in the table below; three scripts identical, the fourth as before |
+| 2026-12-24 | **Owner's fourth test**, first findings | Game quits when switching away from the menu; the view sinks by itself. The crash report (06:32:35) shows a division by zero in `CGmMenuPanel::OnThink` |
+| 2026-12-24 | HUD and effects scripts on `west1` after fixing both (bugs 29, 30) | Same as before. These scripts do not cover the two bugs; the owner tests them |
 
 ### Map logic without the game
 

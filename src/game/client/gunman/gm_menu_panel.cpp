@@ -112,6 +112,8 @@ void CGmMenuPanel::OnThink()							// only while the menu is there
 {
 	int wide, tall, w, h;
 	engine->GetScreenSize( wide, tall );
+	if ( wide <= 0 || tall <= 0 )						// full screen and switched away from: there is no screen
+		return;
 	GetSize( w, h );
 	if ( w != wide || h != tall )
 		SetBounds( 0, 0, wide, tall );

@@ -147,6 +147,8 @@ Give each a number that is never used again. Move it to "Closed" with date and c
 | 26 | No kick of the view when shooting | 2026-12-24 |
 | 27 | The beam gun's beam is huge: width and speed arrive ten times too large (`delta.lst`) | 2026-12-24 |
 | 28 | After a scripted animation (gunmen jumping out of trapdoors, `west3b`) they hang in the air for a moment, then jump to their place | 2026-12-24 |
+| 29 | Switching away from the full-screen game in the menu crashes it. The screen is 0 x 0 then, and the new menu width divided by that. Came with e34dd45 | 2026-12-24, not tried in the game |
+| 30 | The view slowly turns to level, so it sinks when looking up. That is the original's own centring, which its mouse look keeps off; here Source moves the mouse, so it was never kept off. Came with the kick (e34dd45) | 2026-12-24, not tried in the game |
 
 **Not bugs: the original does it too**
 
@@ -155,6 +157,6 @@ Give each a number that is never used again. Move it to "Closed" with date and c
 | 18 | `rebar2a`: an enemy near the lift always bursts. The map's trigger `chag` closes doors and a hurting field on him | Same tick, same place with the retail DLL |
 | 22 | `city2a`: the HUD goes away after a second when the map is started directly. The map switches it over; coming from `city1a`, where it was switched off, it goes on. For the same reason it goes away for good when the game is started at `city2b` and `city2a` is entered from there. Start with "New game", or load the map again with `map` | Same messages with the retail server and client DLLs; `city1a` to `city2b` and back to `city2a` keeps it on in both |
 
-7 to 11, 13 to 17, 20 and 24 to 28 were found by the owner and are waiting for the owner's second look.
+7 to 11, 13 to 17, 20 and 24 to 30 were found by the owner and are waiting for the owner's second look.
 
 Questions about the original that nobody has answered yet are in [ROADMAP.md](ROADMAP.md#unresolved-questions).

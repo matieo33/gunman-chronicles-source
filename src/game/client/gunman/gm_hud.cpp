@@ -355,7 +355,7 @@ void CGmHud::LevelInitPostEntity()
 	GM_HudDrawLevel();
 	int wide, tall;
 	engine->GetScreenSize( wide, tall );
-	if ( wide != m_wide || tall != m_tall )
+	if ( ( wide != m_wide || tall != m_tall ) && wide >= 320 )		// 0 x 0 while switched away from full screen
 		s_engine->Resize( m_wide = wide, m_tall = tall );
 	s_engine->LevelStart( engine->GetLevelName() );
 }

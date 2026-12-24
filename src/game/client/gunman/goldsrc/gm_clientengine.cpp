@@ -1075,6 +1075,9 @@ static void CalcView( GmClientView &out )								// 10096D90, 10096A10
 	memcpy( p.simorg, s_state.origin, 12 );
 	memcpy( p.viewheight, s_state.viewheight, 12 );
 	g_host->GetViewAngles( p.cl_viewangles );
+	// The original turns the view back to level (view.cpp, V_DriftPitch) unless its own mouse look stops that every frame
+	// (inputw32.cpp, IN_MouseMove). Here Source moves the mouse, so the wanted pitch is the one the player has.
+	p.idealpitch = p.cl_viewangles[0];
 	p.health = s_state.health;
 	memcpy( p.crosshairangle, s_crosshairangle, 12 );
 	p.viewsize = 120;
