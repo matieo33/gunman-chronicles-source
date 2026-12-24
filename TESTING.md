@@ -154,6 +154,7 @@ Many are done by the runner or in photographs, see the results below. Open: proj
 | 2026-12-24 | In the game, `rust1`: save, `kill`, save again, attack key; cheats on, then a load, and `cinematic4` to `west1` | "Can't savegame with a dead player"; the last save loads with 100 health; `god`, `noclip` and `notarget` go off at the first try. The fade from black also comes after the load |
 | 2026-12-24 | Runner `touch`, `change`, `save` after these changes | 51, 63 and 62 of 72 maps with the same log, as before |
 | 2026-12-24 | Random input with AddressSanitizer: 6 `hudtest` runs with 2,000 random effect messages each, 12 `menutest` runs with 260 random actions and 30 saves each, most of them damaged | No crash and no memory error. Pictures of very many effects take `hudtest` long; that is its own drawing |
+| 2026-12-24 | The installer's package, run without its window on `original-retail` into an empty folder; compared with `C:\Dev\gunman_test`; started, menu and `city1a` | 1 min 40 s. All 72 maps and 10,500 shared files the same, but for the launcher (its own icon step) and the folder's name in one text. Missing: music and films, which this copy lacks, `readme.txt`, and 9 old liquid materials that the tools no longer write. The window opens; three wrong choices are refused. Not tried: the CD's `INSTALL.EXE`, a clean PC, the window by hand, adding to Steam |
 
 ### Map logic without the game
 

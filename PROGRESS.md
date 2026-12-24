@@ -85,3 +85,5 @@ milestones in [ROADMAP.md](ROADMAP.md).
   game code. A saved game made in `west1` before this fix keeps the player held.
 - **2026-12-24:** Read our own code for faults and fixed three: saving while dead, cheats out of step (bugs 50, 51), and `build_game.ps1`
   installing old DLLs of the original code and the client engine when their source had changed.
+- **2026-12-24:** Built the installer for a public download (`tools/release/`), not published. The owner decided to ship it with
+  the DLLs, the subtitles and the chapter picture, knowing that the reconstructed code has no licence.

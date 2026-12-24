@@ -112,8 +112,9 @@ def main():
     if (icon := game.parent / "rewolf.ico").is_file():
         jobs.append((icon, mod / "original" / "rewolf.ico"))    # the launcher shows it
     if media:
-        jobs += [(media / name, mod / "media" / name) for name in [f"Track {i}.mp3" for i in range(2, 13)] + ["rewolf.bik"]]
-        jobs.append((media / "sierra.avi", mod / "original" / "media" / "sierra.avi"))        # the menu plays this one
+        jobs += [(media / name, mod / "media" / name) for name in [f"Track {i}.mp3" for i in range(2, 13)] + ["rewolf.bik"] if (media / name).is_file()]
+        if (media / "sierra.avi").is_file():
+            jobs.append((media / "sierra.avi", mod / "original" / "media" / "sierra.avi"))    # the menu plays this one
     # What Source plays before the menu. Without a list of its own the mod would get the one of Half-Life 2.
     (mod / "media").mkdir(exist_ok=True)
     (mod / "media" / "StartupVids.txt").write_text("\n")

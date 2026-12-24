@@ -40,7 +40,8 @@ there is not enough data yet for dates. The state of each single feature is in [
 
 1. **Campaign baseline.** Retail is the default. The demo levels in `gamedata/` are not part of the retail campaign.
 2. **Publishing the game code.** `gunman_logic.dll` is built from the reconstructed SDK, which derives from Rewolf's and Valve's work,
-   and the source branch has no licence. The repository has been private since 2026-12-23. Decide again before any
+   and the source branch has no licence. The repository has been private since 2026-12-23. On 2026-12-24 the owner chose to publish the built DLLs in a download-only
+   repository (the code stays private), once the installer is tried. Decide again before any
    public release.
 3. **Multiplayer: not for now** (owner, 2026-12-24). The five multiplayer maps and the game rules exist. If it comes back: after the campaign, because the
    recommended branch targets single-player.

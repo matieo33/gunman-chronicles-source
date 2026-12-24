@@ -31,6 +31,8 @@ redesigned; the original's quirks and bugs stay where that is technically possib
 - Change, overwrite or delete the original game data: `original-retail/`, `gamedata/`, `sdk-decomps-gunman-chronicles/`.
 - Put game files, or anything converted from them, into Git or anywhere public. The repository is private; keep it so.
   The owner's one exception for Git: the subtitle texts in `captions/english.txt`.
+  The owner's exception for the public download (2026-12-24, `tools/release/package.py`): our built DLLs, the subtitle texts
+  and the chapter picture. No other game content, and each publication still needs the owner's approval.
 - Write down, print or publish the CD key in the Windows registry.
 - Force-push, or rewrite or discard history, without the owner's approval.
 - Delete important files without a clear reason.

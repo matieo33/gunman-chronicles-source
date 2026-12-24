@@ -7,6 +7,28 @@ behavioural reference, and its quirks are kept.
 **Status: the campaign is built, and the owner calls it practically fully playable. A complete playthrough is still to come.** Every feature with its state is in
 [STATUS.md](STATUS.md). To play, double-click `Gunman.exe` in the mod folder (here `C:\Dev\gunman_test`), with Steam running.
 
+## Credits and legal notice
+
+*Gunman Chronicles* was developed by Rewolf Software and published by Sierra On-Line. Half-Life, the Source engine, the
+Source SDK and Steam belong to Valve Corporation. All names, trademarks, code and game content belong to their
+respective owners.
+
+This is an unofficial, non-commercial fan project, made for preservation, research and entertainment. It is not
+affiliated with, endorsed by or sponsored by Valve, Rewolf Software, Sierra or any current rights holder. No money is
+made with it and no ownership of the original work is claimed. No rights to third-party material are granted here. It is
+provided "as is", without warranty of any kind. A rights holder who wants something changed or removed is asked to open
+an issue.
+
+Thanks to [FWGS/sdk-decomps](https://github.com/FWGS/sdk-decomps) for the reconstructed game code, and to
+[sp00nznet/gunman](https://github.com/sp00nznet/gunman) for the facts about the retail installer's format.
+
+## The installer
+
+`python -I tools/release/package.py` puts together the public download, `build/release/GunmanChroniclesSource-Setup.zip`:
+our built programs, the converters, a Python to run them and `Setup.bat`. Build the game, the shaders and `physbuild.exe`
+first. The player needs their own game, Steam and the SDK Base with the `upcoming` beta; the installer checks these,
+reads the game (a folder or the CD's `INSTALL.EXE`) and converts it into a new folder. Publishing is the owner's step.
+
 ## You need your own copy of the game
 
 No game files are in this repository. Anything derived from them (converted maps, models, textures, sounds) must also
