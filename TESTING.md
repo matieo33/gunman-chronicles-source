@@ -138,6 +138,8 @@ rate, so use its `fps_max` default of 72.
 | 2026-12-24 | Mod folder copied to `C:\Dev` with spaces and Polish letters, then renamed, then with Russian and Japanese letters: start by `Gunman.exe`, gamma and size of the window from `cfg/screen.txt`, `west1`, save, quit | All worked. `Gunman.exe` alone in an empty folder names the folder and the missing file. **Not** tried on another computer |
 | 2026-12-24 | Subtitles in `cinematic1` with the times written to the console | Each part 0.01 to 0.02 s after the calculated time; HL2's box then waits 0.25 s, as in HL2. All voices logged in the first 53 s had their text. Colors, italics and a radio sentence seen in `west1` with `gunman_caption` |
 | 2026-12-24 | `gscientist/mask4_gs.wav` (laughter, words, laughter) in `west1`, once with subtitles, once with closed captions | Only "Go and fetch!" in the first, all three parts in the second |
+| 2026-12-24 | All 686 subtitle texts by a script: reading speed, length, order of the times against the length of the sound, form | None faster than 24 letters a second, three phrases a little over 120 letters. Whether the words are right was judged by reading two transcriptions, **not** by listening |
+| 2026-12-24 | Train ride in `city1a` with closed captions, for 36 s | The news came in parts, each on time. A message begun by the General and taken over by the computer changes its color |
 
 ### Map logic without the game
 

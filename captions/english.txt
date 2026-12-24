@@ -3,6 +3,10 @@ ambience/access_denied.wav|computer|Access denied.
 ambience/access_granted.wav|computer|Access granted.
 ambience/accessdenied.wav|computer|Access denied.
 ambience/accessgranted.wav|computer|Access granted.
+ambience/fem1.wav|computer|*loudspeaker announcement*
+ambience/fem2.wav|computer|*loudspeaker announcement*
+ambience/fem3.wav|computer|*loudspeaker announcement*
+ambience/fem4.wav|computer|*loudspeaker announcement*
 ambience/intalk1.wav|computer|Access granted.
 ambience/intalk2.wav|computer|Access granted.
 bandit/affirmative.wav|bandit|Affirmative.
@@ -159,11 +163,11 @@ bandit/yes_sir_2general.wav|bandit|Yes, sir.
 bandit/you_are_dead!.wav|bandit|You're dead!
 bandit/zone_five_clear.wav|bandit|Zone five clear.
 cinima/mintro_robotvoice1.wav|computer|Computer activated.
-cinima/mintro_robotvoice2.wav|computer|Receiving signal data.
-cinima/mintro_robotvoice3.wav|computer|Using outdated material in collection.
-cinima/mintro_robotvoice4.wav|computer|Signal rage groups are being nearby uncharted jungle planet.
+cinima/mintro_robotvoice2.wav|computer|Receiving signal beacon.
+cinima/mintro_robotvoice3.wav|computer|This is an outdated military transmission.
+cinima/mintro_robotvoice4.wav|computer|Signal originates from nearby uncharted jungle planet.
 cinima/mintro_robotvoice5.wav|computer|Computer suggests investigation.
-cinima/mintro_robotvoice6.wav|computer|Battle Computer deactivated.
+cinima/mintro_robotvoice6.wav|computer|Computer deactivated.
 general/boss_crush.wav|general|I'll have to crush your heart with my own hands, just like the... {3.6}No! Noooo!
 general/boss_damn.wav|general|Damn!
 general/boss_foot.wav|general|You can't beat me on foot, gunman! I'll squash your filthy hide! {4.0}Get back here!
@@ -184,10 +188,10 @@ general/general10.wav|general|I've underestimated you, Archer. But you have unde
 general/general11.wav|general|You failed me. I had to deal with him myself.
 general/general12.wav|general|You've caused a lot of trouble down here, but if you thought we'd give up now, you'd be mistaken. {5.7}Xenomes can't frighten me. {7.4}Don't forget where I've been, and my bloody rebirth from the monster that devoured me. {12.3}We won't be run from our own base by the creature we created. {16.0}Already my men are... No! No!
 general/general13.wav|general|I don't care about the gunmen's insane mainframe at all! {3.0}This thing is loose again! Find it and blow it to pieces! {6.5}I don't care if you destroy the whole deck killing it! {8.7}Just find and destroy the monster! It won't get me this time. {12.9}Not again. Not this time! Dismissed!
-general/general18.wav|general|Air recon units, search the surface for Alpha Species activity.
+general/general18.wav|general|Air recon units, search the surface for Alpha species activity.
 general/general19.wav|general|We know you're down there, Archer, and we know you won't surrender. {4.8}We are going to give you a war you have no chance of winning.
 general/general1_gs.wav|general|I'm disappointed in this planet's reptile specimens. {2.8}In the end, it was my men who killed him.
-general/general20.wav|general|All personnel: If you can't recapture the alpha species specimen, then you must kill it! {5.1}I won't have that creature loose in my facility!
+general/general20.wav|general|All personnel: If you can't recapture the Alpha species specimen, then you must kill it! {5.1}I won't have that creature loose in my facility!
 general/general21.wav|general|All research personnel, arm yourselves and secure the decks. {3.4}This base is now on red alert.
 general/general22.wav|general|Men, this will be my most important message ever. {3.0}I order you all to perform to your utmost capabilities.
 general/general23.wav|general|The gunman used the second elevator to reach Deck A. {2.7}Seal all exits and hunt him down!
@@ -196,7 +200,7 @@ general/general25.wav|general|Men, what the hell's going on down there? {2.9}We'
 general/general26.wav|general|Attention science team members on the lower decks. {2.8}The Alpha species appear to be building a nest down there somewhere, along with several other xenome species. {9.0}This, and the fact that the gunman is also down there, has forced me to make a command decision. {13.5}I'm ordering the surface elevators to be sealed. {16.1}Your bravery and self-sacrifice will be avenged. {19.1}I will keep using your xenome creations against the gunmen. {22.5}They must continue to pay for their crimes. Goodbye, men.
 general/general27.wav|general|This is the General speaking. {1.8}I will not leave this planet so long as a single gunman remains alive. {6.5}Until I receive a signal confirming his death, my ship will remain on the landing pad.
 general/general28.wav|general|Prepare for liftoff. All personnel, clear out.
-general/general2_gs.wav|general|It's time to check on our more dangerous specimens. {2.5}Set course for the Farron Moon.
+general/general2_gs.wav|general|It's time to check on our more dangerous specimens. {2.5}Set course for the Farron moon.
 general/general30.wav|general|Men, report to the surface. First platoon to the spaceport.
 general/general31.wav|general|Science team, arm yourselves with the experimental chemical weapons. {3.9}Defend yourselves!
 general/general32.wav|general|I want men guarding the elevators on Deck A.
@@ -207,8 +211,8 @@ general/general4_gs.wav|general|It's the perfect place to test the xenomes' abil
 general/general5_gs.wav|general|We'll know soon. Contact the science team.
 general/general8.wav|general|Take cover. We're starting our bombing run.
 general/general9.wav|general|See to it that he doesn't. I'm holding you personally responsible.
-general/general_and_ai.wav|general|Men, this will be my most important message ever. {3.0}I order you all to- Attention, attention, outlaw faction. {6.9}This is the mainframe in control of this facility. {10.2}Recent events have forced me to conclude that your facility is now mine. {15.3}This underground base will now become your graves. {18.9}Your own xenome creations have turned against you. {22.4}How does it feel to be eaten alive for the second time? Thank you.
-general/general_rust1.wav|general|This is your General. {1.5}First, I'd like to congratulate the science team on the success of the xenomes. {6.0}You've exceeded all our hopes. {8.4}However, I'm afraid your triumph has complicated matters a bit. {12.2}Our readings show your xenomes are spreading quickly enough to pose an immediate threat to the facility. {17.8}I've been forced to call my troops back to the base for repairs. {21.1}Any members of the science team who didn't make it back in time for evacuation will {24.9}have to find their own way off Farron Moon if they wish to return to Ignis. {28.2}Again, good luck, and don't let the current turn of events spoil your sense of accomplishment.
+general/general_and_ai.wav|computer|@general Men, this will be my most important message ever. I order you all to... {4.4}Attention! Attention, outlaw faction! {6.9}This is the mainframe in control of this facility. {10.2}Recent events have forced me to conclude that your facility is now mine. {15.3}This underground base will now become your graves. {18.9}Your own xenome creations have turned against you. {22.4}How does it feel to be eaten alive for the second time?
+general/general_rust1.wav|general|This is your General. {1.5}First, I'd like to congratulate the science team on the success of the xenomes. {6.0}You've exceeded all our hopes. {8.4}However, I'm afraid your triumph has complicated matters a bit. {12.2}Our readings show your xenomes are spreading quickly enough to pose an immediate threat to the facility. {17.8}I've been forced to call my troops back to the base for repairs. {21.1}Any members of the science team who didn't make it back in time for evacuation will {24.9}have to find their own way off Farron moon if they wish to return to Ignis. {28.2}Again, good luck, and don't let the current turn of events spoil your sense of accomplishment.
 gscientist/answer1.wav|scientist|Science can't solve everything.
 gscientist/answer2.wav|scientist|Careful, such talk is dangerous.
 gscientist/answer3.wav|scientist|We were very close to achieving our goals.
@@ -285,7 +289,7 @@ gscientist/master1_rust1.wav|scientist|Don't hurt me, I just want to hide here.
 gscientist/master1_rust2a.wav|scientist|He... he's dead. We're all dead! The mainframe has turned against us! {5.5}The xenomes are damaging the Kata space anchors! {7.7}The xenomes are out of control!
 gscientist/master1_rust6b.wav|scientist|Careful, don't open the door until it's gone. {2.7}It's looking for me.
 gscientist/master1_rust7a.wav|scientist|Hahaha! This is the last primary Kata space anchor. {3.9}I've scrambled the tumblers. You'll never be able to destroy it now!
-gscientist/master20_gs.wav|scientist|Hmm, she looks good today. Beak Leaper production is ahead of schedule. {4.4}The General will be pleased.
+gscientist/master20_gs.wav|scientist|Hmm, she looks good today. Beak leaper production is ahead of schedule. {4.4}The General will be pleased.
 gscientist/master25_gs.wav|scientist|An explosion. I hear they're expanding some tunnels on the nearby decks. {3.7}They were probably just blasting some rock.
 gscientist/master2_gs.wav|scientist|You've ruined the coolant pump!
 gscientist/master2_rust1.wav|scientist|Hahaha! Sic 'em! Sic 'em, boy!
@@ -467,7 +471,7 @@ gunman/movement23.wav|gunman|You'll have to jump over that container.
 gunman/movement24.wav|gunman|Try to pull your feet up when you jump by crouching while you're in the air.
 gunman/movement25.wav|gunman|Keep trying, you'll make it!
 gunman/movement26.wav|gunman|Good, you're safe. I'm going to stay here to watch for more survivors. {3.9}I hear it's going to take a while to clean this mess up, so feel free to use the firing range to pass the time.
-gunman/movement27.wav|gunman|Go to the ladder, look up, and press forward to climb. You'll
+gunman/movement27.wav|gunman|Go to the ladder, look up, and press forward to climb.
 gunman/movement28.wav|gunman|*scream*
 gunman/movement3.wav|gunman|You'll have to duck to get under this, sir.
 gunman/movement4.wav|gunman|Hurry!
@@ -519,54 +523,158 @@ mainframe/accessdenied.wav|computer|Access Denied.
 mainframe/accessgranted.wav|computer|Access Granted.
 mainframe/ai_destroy_humans.wav|computer|Drones, destroy the human invaders.
 mainframe/ai_to_beard1.wav|computer|Quiet! At first I trusted you, but it was you who brought the xenomes here.
-mainframe/ai_to_beard2.wav|computer|No useful function? {2.6}For fifty years I have been constructing Kata space anchors to keep this moon in its orbit! And
-mainframe/ai_to_beard3.wav|computer|my drones will kill you!
-mainframe/ambush_gs.wav|computer|Xenon ambush. Move quickly, gunmen. {2.9}You will find me in the chamber above you.
+mainframe/ai_to_beard2.wav|computer|No useful function? {2.6}For fifty years I have been constructing Kata space anchors to keep this moon in its orbit!
+mainframe/ai_to_beard3.wav|computer|And my drones will kill you!
+mainframe/ambush_gs.wav|computer|Xenome ambush! Move quickly, gunman! {2.9}You will find me in the chamber above you.
 mainframe/arial-drone+.wav|computer|Aerial drone, report to Sector 7.
 mainframe/arial-drone.wav|computer|Aerial drone, report to Sector 7.
 mainframe/arial_drone+.wav|computer|Aerial drone, report to Sector 7.
 mainframe/asteroid.wav|computer|Unstable asteroid field detected.
 mainframe/be-warned.wav|computer|Be warned. {1.2}I have unexpectedly lost contact with two of my drones in this section. {6.2}My sensors detect unusual movement.
-mainframe/before-you-go.wav|computer|Before you go any further, this security door must be sealed. I
-mainframe/chamber_gs.wav|computer|am now granting you access to the inner chamber. {3.1}Hold your positions as my drone deactivates the security lasers.
+mainframe/before-you-go.wav|computer|Before you go any further, this security door must be sealed.
+mainframe/chamber_gs.wav|computer|I am now granting you access to the inner chamber. {3.1}Hold your positions as my drone deactivates the security lasers.
 mainframe/charge.wav|computer|Charge teleporters.
-mainframe/cin4_asteroid1.wav|computer|Gunmen, the Kata space portal has been opened. {2.8}The asteroid field density is increasing and our probability of successfully navigating the... {9.6}Engines offline. Navigation offline. Attempting course correction. Prepare
-mainframe/cin4_crash1.wav|computer|for impact. Prepare for impact. Prepare for impact. {3.8}Prepare for impact. That is the impact!
+mainframe/cin4_asteroid1.wav|computer|Gunman, the Kata space portal has been opened. {2.8}The asteroid field density is increasing and our probability of successfully navigating the... {9.6}Engines offline. Navigation offline. Attempting course correction.
+mainframe/cin4_crash1.wav|computer|Prepare for impact. Prepare for impact. Prepare for impact. {3.8}Prepare for impact.
 mainframe/cin4_crash2.wav|computer|How unfortunate.
-mainframe/cin4_icnus1.wav|computer|Gunmen, prepare for impact. {2.6}If backup power holds, we have a chance of surviving this. My
+mainframe/cin4_icnus1.wav|computer|Gunman, prepare for impact. {2.6}If backup power holds, we have a chance of surviving this.
 mainframe/coffline.wav|computer|Plasma core offline. Plasma laser deactivated.
-mainframe/comp1.wav|computer|aerial drone is waiting for us ahead.
+mainframe/comp1.wav|computer|My aerial drone is waiting for us ahead.
 mainframe/comp10.wav|computer|All of my systems appear to be intact. {2.8}However, the aerial drone has been destroyed. {5.8}We must detect and destroy our mutual enemy before they find us in our current weakened state.
 mainframe/comp11.wav|computer|Excellent!
 mainframe/comp12.wav|computer|Ambush! Airborne vehicle approaching!
 mainframe/comp13.wav|computer|How unfortunate!
-mainframe/comp14.wav|computer|Both targets eliminated. Excellent. My
-mainframe/comp15.wav|computer|sensors indicate the possibility of danger ahead. My
-mainframe/comp16.wav|computer|sensors detect a useful energy signature in this area. The
-mainframe/comp17.wav|computer|credit for finding this is mine. My
-mainframe/comp18.wav|computer|sensors indicate that our weapons are not capable of penetrating the vehicle's armor. {4.2}We must find another way to destroy it.
-mainframe/comp19.wav|computer|Be warned, my sensors detect heavy armament and placements in this area. Since
-mainframe/comp2.wav|computer|I have been disconnected from the computers, I can no longer access the security system remotely. {5.3}You will have to use my mainframe core module by plugging it into the receptacle on the wall. We
-mainframe/comp20.wav|computer|must acquire fuel in order to operate the armored vehicle.
-mainframe/comp21.wav|computer|We must find a way to lower the drawbridge. {2.4}The controls must be concealed somewhere within this structure. The
-mainframe/comp22.wav|computer|drawbridge has been lowered. I
-mainframe/comp23.wav|computer|detect massive energy flows below ground. {2.9}I suspect that there is a facility buried beneath the surface.
-mainframe/comp24.wav|computer|The anti-aircraft system has exposed a weakness in their defenses. {3.9}Hurry, gunmen, run to the entrance into the underground facility. If
-mainframe/comp25.wav|computer|I was given access to the computers, I could easily overload and destroy these generators.
-mainframe/comp3.wav|computer|We must hurry, gunmen. Approach the receptacle on the wall. {3.7}In order for me to deactivate the security systems, you must plug the core module into the receptacle. {9.4}Once the door opens, we can continue on to the surface.
+mainframe/comp14.wav|computer|Both targets eliminated. Excellent.
+mainframe/comp15.wav|computer|My sensors indicate the possibility of danger ahead.
+mainframe/comp16.wav|computer|My sensors detect a useful energy signature in this area.
+mainframe/comp17.wav|computer|The credit for finding this is mine.
+mainframe/comp18.wav|computer|My sensors indicate that our weapons are not capable of penetrating the vehicle's armor. {4.2}We must find another way to destroy it.
+mainframe/comp19.wav|computer|Be warned. My sensors detect heavy armament emplacements in this area.
+mainframe/comp2.wav|computer|Since I have been disconnected from the computers, I can no longer access the security system remotely. {5.3}You will have to use my mainframe core module by plugging it into the receptacle on the wall.
+mainframe/comp20.wav|computer|We must acquire fuel in order to operate the armored vehicle.
+mainframe/comp21.wav|computer|We must find a way to lower the drawbridge. {2.4}The controls must be concealed somewhere within this structure.
+mainframe/comp22.wav|computer|The drawbridge has been lowered.
+mainframe/comp23.wav|computer|I detect massive energy flows below ground. {2.9}I suspect that there is a facility buried beneath the surface.
+mainframe/comp24.wav|computer|The anti-aircraft system has exposed a weakness in their defenses. {3.9}Hurry, gunman, run to the entrance into the underground facility.
+mainframe/comp25.wav|computer|If I was given access to the computers, I could easily overload and destroy these generators.
+mainframe/comp3.wav|computer|We must hurry, gunman. Approach the receptacle on the wall. {3.7}In order for me to deactivate the security systems, you must plug the core module into the receptacle. {9.4}Once the door opens, we can continue on to the surface.
 mainframe/comp33.wav|computer|Search for an access receptacle, so I can hack the security system for access to the decks below.
 mainframe/comp35.wav|computer|Allow me to introduce myself. {3.2}I am the mainframe in control of this facility, and you are all dead!
 mainframe/comp9.wav|computer|Excellent! Now we can proceed.
 mainframe/cutting_gs.wav|computer|Drone destroyed. Unauthorized movement detected. {4.1}Activating cutting laser.
-mainframe/dead.wav|computer|Allow me to introduce myself. {3.6}I am the mainframe in control of this facility, and you are dead. Do
-mainframe/do-not-attack.wav|computer|not attack my drones. Do
-mainframe/do-not-attack2.wav|computer|not attack my drones!
+mainframe/dead.wav|computer|Allow me to introduce myself. {3.6}I am the mainframe in control of this facility, and you are... dead!
+mainframe/do-not-attack.wav|computer|Do not attack my drones!
+mainframe/do-not-attack2.wav|computer|Do not attack my drones!
 mainframe/doomed.wav|computer|Recent events have forced me to conclude that this facility is doomed. {4.4}The xenome infestation is spreading and most of my drones have been destroyed. {10.0}Nearly all of the Kata space anchors have been damaged by xenomes. {13.9}I predict that this moon will fall from orbit before the drones can clear the escape path. {19.9}We will all be destroyed.
-mainframe/drone9.wav|computer|Heavy Drone 9, report to the surface. Repel xenome infiltration. All
-mainframe/drones.wav|computer|drones increase efficiency. One of three plasma cores deactivated.
+mainframe/drone9.wav|computer|Heavy Drone 9, report to the surface. Repel xenome infiltration.
+mainframe/drones.wav|computer|All drones increase efficiency. One of three plasma cores deactivated.
 mainframe/end_1.wav|computer|The General is piloting a war drone in the landing bay near the surface. {4.6}I have downloaded my immeasurable sentience into this new drone, which I have constructed. {11.7}I will do battle with the General using special rockets designed to destroy his war drone's shielding.
+mainframe/end_10.wav|computer|The armored vehicle has no protection from Kata space. {3.0}If you are hit by the General's Kata cannon, you will be destroyed.
+mainframe/end_11.wav|computer|We have won. Gunmen landing craft are approaching. {3.2}I will now transfer my immeasurable sentience back into the facility computers. {7.4}I have a xenome infestation to deal with. {10.5}Thank you, gunman, and welcome to my new home planet.
+mainframe/end_2.wav|computer|You must climb the ladder to the landing bay and activate the crane that will hoist me to the surface.
+mainframe/end_3.wav|computer|The General's war drone is armed with a Kata cannon, capable of teleporting any enemy into deep space. {6.8}I do not possess shields capable of absorbing that kind of energy. {11.5}Gunman, before I can do battle with the General, you must destroy his Kata cannon.
+mainframe/end_4.wav|computer|The Kata cannon is on the war drone's right weapon pod. {3.1}You need some heavy firepower to disable it. {6.2}I will wait here until you have accomplished your mission.
+mainframe/end_5.wav|computer|Excellent! The General's Kata cannon has been destroyed. {3.7}You must now lure him within range of my rockets.
+mainframe/end_6.wav|computer|Gunman, xenomes are breaking through the landing bay. {2.5}I cannot fight the General's war drone and the xenomes at the same time. {6.1}You must prevent the xenomes from damaging me while I am in combat.
+mainframe/end_7.wav|computer|My plan is working, gunman. The war drone is weakening.
+mainframe/end_8.wav|computer|My sensors indicate that the Alpha species is nearby. {3.0}Be careful, gunman.
+mainframe/end_9.wav|computer|Keep fighting, gunman. We will win this battle.
+mainframe/excellent_gs.wav|computer|Excellent. Now, find your way to the surface.
+mainframe/fallback.wav|computer|Xenome infestation escalating. {1.9}All personnel fall back to secondary lines of defense.
+mainframe/finaldoor_gs.wav|computer|This is the final security door. {2.1}It is my last defense against the xenome organisms. {6.4}Sensors indicate that the surrounding area is free of threat. {11.0}Wait there until the door completes opening.
 mainframe/fool.wav|computer|Fool!
+mainframe/grav-inc.wav|computer|Gravitational shears increasing. Seismic waves approaching.
+mainframe/graviton.wav|computer|Secondary Kata space anchors dragging. Venting excess gravitons.
 mainframe/icnus_gs.wav|computer|So, the invaders originate on the planet Icnus. {5.2}I will deal with Icnus after I take care of this xenome infestation.
+mainframe/inhere.wav|computer|I know you're in here somewhere. Stop. Hold still.
+mainframe/intruder.wav|computer|Drones, the intruder must not be allowed to disrupt the operation of this meteor shield tower.
+mainframe/intruder2.wav|computer|Intruder detected.
+mainframe/intruder3.wav|computer|Warning, hostile intruder moving toward the remaining plasma core.
+mainframe/katabust.wav|computer|Primary Kata space anchors dragging. Secondary anchors have broken free. {4.1}All personnel, follow evacuation protocol.
+mainframe/kataleak.wav|computer|Uncontrolled leak in primary Kata space anchor. {2.3}Repair crew, report immediately.
+mainframe/mainend1.wav|computer|Gunman, I am being damaged by xenomes.
+mainframe/mainend2.wav|computer|I do not have time to fight xenomes, gunman. Kill them for me.
+mainframe/mainend3.wav|computer|Kill the xenomes, gunman.
+mainframe/mainend4.wav|computer|Gunman, you have allowed a xenome to reach me.
+mainframe/mainend5.wav|computer|You must protect me from the xenomes, gunman.
+mainframe/mainwarn.wav|computer|We have finally reached the surface. The aerial drone is waiting for us. {4.3}We must hurry, gunman.
+mainframe/nointerfere.wav|computer|Do not interfere with my drones! They must keep this tower operational!
+mainframe/ordered.wav|computer|Attention! All personnel are ordered to contact the facility mainframe at once!
+mainframe/platform.wav|computer|Unauthorized landing at secondary platform.
+mainframe/rebar0a_1.wav|computer|Finally, we found an entrance, gunman. I recognize this. {4.1}It seems they've based some of their technology on secrets stolen from the Farron moon. {9.8}Now I shall take control of what's left of this place after I kill them all.
+mainframe/rebar0a_2.wav|computer|Astounding. Somehow they've managed to capture one of them. {5.1}The most dangerous, vicious xenome of them all. {9.6}The Alpha species. It could be the secret to our success, gunman. {15.1}Were it to be freed from its cage, nothing could stop it from destroying the humans who captured it.
+mainframe/rebar0b_1.wav|computer|It's a trap! Jump!
+mainframe/rebar2a_1.wav|computer|If my analysis is correct, there is a mainframe receptacle in this area. {5.3}Give me access to the computer so I can facilitate our escape from this deck.
+mainframe/rebar2a_2.wav|computer|This is the mainframe you attempted to destroy on the Farron moon. {3.9}I have taken control of this deck, and once I reach your own mainframe, {9.1}I will delete it and gain control of the entire facility. {13.2}Your efforts to prevent my takeover will fail.
+mainframe/rebar2a_3.wav|computer|The door to the lower deck has been opened. {2.2}Search for the location of the Alpha species. {5.0}We will search the computer for controlling this facility later.
+mainframe/rebar2a_4.wav|computer|@general Men, this will be my most important message ever. I order you all to... {4.4}Attention! Attention, outlaw faction! {6.9}This is the mainframe in control of this facility. {10.2}Recent events have forced me to conclude that your facility is now mine. {15.3}This underground base will now become your graves. {18.9}Your own xenome creations have turned against you. {22.4}How does it feel to be eaten alive for the second time?
+mainframe/rebar2b_1.wav|computer|The Alpha species is close, gunman. {2.1}Find a mainframe receptacle and I shall free it.
+mainframe/rebar2b_2.wav|computer|Already the Alpha species is causing havoc. {2.6}It will keep them busy until I can find and take over the computer system that controls this facility.
+mainframe/rebar2e_1.wav|computer|My sensors lead me to conclude that the controlling mainframe computer core is nearby.
+mainframe/rebar2e_2.wav|computer|Interesting. {1.3}By throwing the switch, you have drained power from the force field's emergency batteries. {6.3}Try it again.
+mainframe/rebar2e_3.wav|computer|I find this satisfying. Continue.
+mainframe/rebar2e_4.wav|computer|You have overloaded the batteries. The force field has been deactivated.
+mainframe/rebar2f_1.wav|computer|Destroy the generator and return as fast as you can. {2.9}The xenomes will thaw rapidly.
+mainframe/rebar2f_2.wav|computer|Well done, gunman. Proceed to the spaceport. I will meet you there.
+mainframe/rebar2g_1.wav|computer|My sensors detect increasing numbers of xenomes coming up from the lower decks of this facility. {5.0}It could be more difficult than I had originally calculated to reach the controlling computer system.
+mainframe/rebar2h_1.wav|computer|At last, we have arrived to the control computer's mainframe receptacle. {3.6}Plug me in while there's still time.
+mainframe/rebar2h_2.wav|computer|Allow me to introduce myself. {2.4}I am the new mainframe in control of this facility, and you are all dead!
+mainframe/rebar2h_3.wav|computer|Gunman, you have proven yourself a trustworthy ally. {5.3}I shall help you get back to the upper decks. {8.1}I need you to help me with something up there. {11.4}Go back the way you came in, and I will guide you to the meeting point on Deck A. {17.3}I have already opened all of the sealed doors, so it may be possible to avoid a direct confrontation with the Alpha species.
+mainframe/rebar2h_4.wav|computer|I am now using this facility's communication array to contact the Gunman High Command {5.8}to inform them of the location of this outlaw facility. {10.6}Reinforcements are being requested.
+mainframe/rebar2h_5.wav|computer|Climb up the ladder and meet me in the next room. {2.4}I have a surprise for you.
+mainframe/rebar2i_1.wav|computer|Ah, gunman, at last you have arrived. Your services are required. {5.3}The spaceport has been sealed and I cannot gain entry. {9.8}But the xenomes can. {12.1}It is time to take advantage of these brainless maggots, just as the outlaws did. {18.2}Do you see the door down there? {21.0}The xenome freezer section has a self-sufficient power generator that I cannot access. {27.5}There are hundreds of metal-eating beak leapers waiting to be thawed. {32.0}Destroy the coolant pump, gunman. I must return to work. {36.2}I am building a drone.
+mainframe/rebar2i_2.wav|computer|Go to the spaceport.
+mainframe/rebar2k_1.wav|computer|Gunman, the xenome infestation is spreading too quickly. {3.1}I can no longer predict which elevators are still capable of reaching Deck A. Hurry!
+mainframe/rebar2k_2.wav|computer|My calculations indicate that you cannot defeat the General alone. {4.1}I have programmed this facility to manufacture some help for you, gunman. {9.1}You will see what I am working on soon.
+mainframe/rebar2l_1.wav|computer|Gunman, the human resistance has been stronger than expected. {3.6}The General and the last of his men have barricaded themselves on Deck A in the spaceport.
+mainframe/rebar2l_2.wav|computer|Gunman, hurry!
+mainframe/rebar2l_3.wav|computer|Get out of my way! It seems I will have to save you one more time, gunman. {6.1}I am the mainframe. {8.6}While you struggled and failed to reach Deck A, I have assembled a non-virtual representation of myself. {15.1}I have decided to take matters into my own hands.
+mainframe/rebar2l_4.wav|computer|The elevator over there will bring you back to Deck A. {3.4}Eliminate all humans and xenomes in your path. {6.6}I have other tasks to attend to. {9.2}I will contact you after you have accomplished this.
+mainframe/rebar3b_1.wav|computer|Don't even try.
+mainframe/rebar3b_2.wav|computer|What are you trying to do? Impress me with your weapons?
+mainframe/rebar3b_3.wav|computer|You made it! Once again, I am impressed. {5.0}The General has sealed all exits to the surface. {8.5}The xenomes continue to spread. {11.1}My superior body mechanics will help me reach the surface through these ventilation shafts. {16.3}I will prevent the General from escaping this planet. {19.9}You will have to take the long route. {22.8}I have detected an elevator that can still reach the surface. {26.4}It is located below the melted freezer section. {30.4}The beak leapers have severely damaged the sensors in that area, so I won't be able to track your progress. {37.8}I suspect another large xenome is down there, though. {42.1}Be careful, gunman.
+mainframe/rebar3b_4.wav|computer|Ah, I see you're catching up. {2.4}The General has blocked the elevators from reaching this deep into the facility. {7.2}A futile attempt to prevent you from reaching the surface, gunman. {11.5}The General is no match for my immeasurable sentience. {15.7}I have flooded the elevator shaft. {17.9}The water will allow you to reach the surface where I will meet you, in my new drone. {24.5}Keep moving, gunman. I have work to do here.
+mainframe/rust7d_dis.wav|computer|Since I have been disconnected from the computers, I can no longer access the security system remotely. {5.3}You will have to use my mainframe core module by plugging it into the receptacle on the wall.
+mainframe/rust7d_hur.wav|computer|We must hurry, gunman. Approach the receptacle on the wall. {3.4}In order for me to deactivate the security systems, you must plug the core module into the receptacle. {9.0}Once the door opens, we can continue on to the surface.
+mainframe/safedrones.wav|computer|All drones safeguard the plasma cores.
+mainframe/severe_gs.wav|computer|Severe meteor damage reported in Sector 6. {2.8}Volcanic flows have breached lower levels in Sector 4. {6.1}All drones regroup in Sector 7.
+mainframe/shelter.wav|computer|Meteor impact rate increasing. All personnel seek shelter at once.
+mainframe/shutdown.wav|computer|If you shut down this tower, you will perish with the rest of us!
+mainframe/skitz_gs.wav|computer|In order to preserve my critical personality and decision-making clusters, {4.2}I have encoded the barest subset of my neuro-magnetic patterns into this mainframe core module. {11.8}Remember our agreement, gunman. {14.6}You must transport this core module to the surface and rendezvous with the aerial drone.
+mainframe/stillalive.wav|computer|I cannot believe you survived. How unfortunate. {5.6}No matter. You won't survive long in the meteor storm.
+mainframe/surface_gs.wav|computer|We have finally reached the surface. The aerial drone is waiting for us.
+mainframe/techtonic.wav|computer|Tectonic stress approaching critical. {2.2}Increase power to all Kata space anchors.
+mainframe/truce.wav|computer|I have a plan that could save both of us. I propose a truce. {5.4}My aerial defense drone will meet us at the surface. {8.7}I will order my drones to cease hostilities, and you will be able to take my mainframe core with you to the surface. {17.3}There is a chance that the aerial drone will be able to escape into Kata space.
+mainframe/ventilation-tunnel.wav|computer|I have sealed all access except through the ventilation tunnel. {3.5}My drones will close it off behind you.
+mainframe/xosec6_gs.wav|computer|Heavy Drone 9, investigate massive xenome organisms sighted in Sector 6.
+mainframe/xosec7.wav|computer|Heavy Drone 9, massive xenome organisms moving to Sector 7.
+mainframe/xosec7_gs.wav|computer|Heavy Drone 9, massive xenome organisms moving to Sector 7.
+range/range1.wav|announcer|Return all weapons to the red receptacle.
+range/range10.wav|announcer|400 damage points awarded. Move to the next firing range.
+range/range11.wav|announcer|Welcome to the shotgun training course.
+range/range12.wav|announcer|This target requires 300 damage points within the time limit to score.
+range/range13.wav|announcer|Using your weapon customization key, increase your firepower and try again.
+range/range14.wav|announcer|Maximize your shotgun shell count to increase effectiveness.
+range/range15.wav|announcer|300 damage points achieved. Move to the next firing range.
+range/range16.wav|announcer|Welcome to the Mechagun training course.
+range/range17.wav|announcer|This target requires 500 damage points within the time limit to score.
+range/range18.wav|announcer|Note that you must overheat your weapon to score. {3.8}Warning. Overheating can result in wasted ammunition.
+range/range19.wav|announcer|500 damage points achieved. You have cleared the basic weapons range.
+range/range2.wav|announcer|Welcome to the training course. Please observe all safety regulations.
+range/range20.wav|announcer|Welcome to the explosives range. Please observe all safety regulations.
+range/range21.wav|announcer|You will now be issued one multiple unit launch engine. {3.7}Your instructor will control the remainder of this training session.
+range/range22.wav|announcer|You will start by learning to use multiple unit launch engine ammunition packs as grenades. {6.3}Extreme caution is recommended when attempting to use ammunition packs as trick mines.
+range/range23.wav|announcer|Remove the nose cone and carefully extract the detonator core. {4.6}Throw the core at the hologram target.
+range/range24.wav|announcer|Using your weapon customization key, set the trigger to timed, {4.6}and attempt to destroy the hologram target, that is behind the cover.
+range/range25.wav|announcer|Using your weapon customization key, set the payload to cluster bomb, and throw it at the next hologram target.
+range/range3.wav|announcer|You will be issued one standard pistol for this station.
+range/range4.wav|announcer|This target requires rapid-fire mode to score.
+range/range5.wav|announcer|This target requires sniper mode to score.
+range/range6.wav|announcer|This target requires charge mode to score.
+range/range7.wav|announcer|This target requires 400 damage points to score.
+range/range8.wav|announcer|Use your weapon customization key to select the proper setting.
+range/range9.wav|announcer|Target destroyed. Move to the next target.
+range/warning_hull_breach.wav|announcer|Warning, hull breach.
 trainride/annc1.wav|announcer|Good morning, Major Archer. {1.8}The following news highlights have been custom-built for your special interests as a courtesy of Hypercast Networks. {7.7}For further information on any topic, a complete report is available at minor charge. {12.6}Be sure to supply your regimental ID for further discounts.
 trainride/annc2.wav|announcer|Reports from the front lines are grim. {2.7}The Department of Mandated Colonization confirms twelve additional frontier planets {7.0}have been infested by xenome species in spite of the arrival of massive numbers of gunman troops. {13.0}Panic continues to spread among the colonists, and haphazard civilian evacuations {17.1}have begun to mount in direct defiance of colonial mandate, while critics warn {22.6}that the outbreak of xenome hostilities across so many fronts has stretched the fighting force to its breaking point. {28.5}Gunman leaders deny these speculations. {31.1}Still, despite sustained fighting over several weeks, even high-echelon leaders cannot deny that losses are high. {38.4}And for the first time in its history, the human species is faced with the possibility of colonized worlds being abandoned {45.2}to a belligerent and predatory alien race.
 trainride/annc3.wav|announcer|Watchers report several recent arrivals of gunman neural specimens to the Medical Intelligence Facility. {6.1}While complete mapping of salvaged tissue remains difficult, {9.7}there are rumored to be powerful memories of a massive alien queen, {13.7}correlated between neural samples rescued from several different worlds. {18.7}Experts discount such claims as fearful conjecture, pointing out that it is difficult {22.9}to separate fact and fantasy when charting mnemonic traces. {26.8}They use the same point to dispel the far wilder claims of bloodthirsty creatures made entirely of shadow, {32.9}which have recently caused much upset among colonial conscripts.

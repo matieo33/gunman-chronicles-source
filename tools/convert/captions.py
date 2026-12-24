@@ -3,7 +3,7 @@
 <texts>: one line per sound file, "folder/file.wav|speaker|text {1.9}next phrase {4}another"; {seconds} is where a phrase begins.
 Writes resource/gunman_captions.txt (when each phrase begins and ends, for src/game/server/gunman/gm_caption.cpp) and Source's own
 resource/closecaption_english.txt, which captioncompiler.exe of the SDK Base makes into the .dat the game reads. The form is HL2's: a
-color for each speaker and no names. A phrase between stars is no speech, "*laughter*": only closed captions show it. The sentences of sound/sentences.txt get the texts of the files they are made of."""
+color for each speaker and no names. A phrase between stars is no speech, "*laughter*": only closed captions show it. "@general " in front gives a phrase to somebody else. The sentences of sound/sentences.txt get the texts of the files they are made of."""
 import os, re, shutil, struct, subprocess, sys
 
 COLORS = {                      # a color for everybody, as in HL2
@@ -93,7 +93,11 @@ def main(texts, original, game, base):
         for name, (who, _, list_) in sorted(all_.items()):
             for i, (_, _, text) in enumerate(list_, 1):
                 text = text.replace('"', "'")
-                f.write(f'"gunman.{name}#{i}" "<clr:{COLORS[who]}>' + ("<sfx>" if text.startswith("*") else "") + (f"<I>{text}<I>" if who in MACHINES else text) + '"\n')
+                other = re.match(r"@(\w+) ", text)                # somebody else begins
+                if other:
+                    text = text[other.end():]
+                speaker = other[1] if other else who
+                f.write(f'"gunman.{name}#{i}" "<clr:{COLORS[speaker]}>' + ("<sfx>" if text.startswith("*") else "") + (f"<I>{text}<I>" if speaker in MACHINES else text) + '"\n')
         f.write("}\n}\n")
     # The compiler wants the file in the folder it is given with -game
     run = subprocess.run([os.path.join(base, "bin", "captioncompiler.exe"), "-game", os.path.abspath(game), "closecaption_english.txt"], cwd=folder, capture_output=True, text=True)
