@@ -26,7 +26,8 @@ Thanks to [FWGS/sdk-decomps](https://github.com/FWGS/sdk-decomps) for the recons
 
 `python -I tools/release/package.py` puts together the public download, `build/release/GunmanChroniclesSource-Setup.zip`:
 our built programs, the converters, a Python to run them and `Setup.bat`. Build the game, the shaders and `physbuild.exe`
-first. The player needs their own game, Steam and the SDK Base with the `upcoming` beta; the installer checks these,
+first. The player needs their own game, Steam and the SDK Base with the `upcoming` beta; the installer warns when these
+are missing (maps and subtitles need the SDK Base's tools; pressing Install again finishes them),
 reads the game (a folder or the CD's `INSTALL.EXE`) and converts it into a new folder.
 
 ## You need your own copy of the game

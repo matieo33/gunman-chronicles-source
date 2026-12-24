@@ -36,7 +36,7 @@ def main():
 
     for p in (ROOT / "tools/convert").glob("*.py"):
         put(p, out / "tools/convert" / p.name)
-    for name in ("inventory/verify_retail.py", "build/steam.ps1", "release/install.py"):
+    for name in ("inventory/verify_retail.py", "build/steam.ps1", "release/install.py", "release/window.py"):
         put(ROOT / "tools" / name, out / "tools" / name)
     put(ROOT / "captions/english.txt", out / "captions/english.txt")
     put(ROOT / "docs/data/retail_manifest.csv", out / "docs/data/retail_manifest.csv")

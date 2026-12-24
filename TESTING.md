@@ -56,7 +56,7 @@ and replace what it makes outdated.
 | Main menu and options against photographs | Main page, new game and quit question nearly or fully identical; other pages differ in text rendering and greyed entries |
 | Memory errors and random input (AddressSanitizer) | None found: 72 maps in the runner, random effect messages, random menu input and damaged saves |
 | In the game | Started, played in part, saved, loaded, menu, options, launcher, subtitles, films, quitting, a moved and renamed mod folder |
-| Installer, without its window, into an empty folder | 1 min 40 s; same maps and files as the working folder. Missing where the copy lacks them: music, films, `readme.txt`. Not tried: the CD's `INSTALL.EXE`, a clean PC, adding to Steam |
+| Installer into an empty folder | 42 s on 12 threads; same maps (byte for byte) and files as the working folder. Through its window with SDK Base, and pretending it is missing. The user's own run of the first version went through. Missing where the copy lacks them: music, films, `readme.txt`. Not tried: the CD's `INSTALL.EXE`, a clean PC, adding to Steam, `sourcemods`, the Steam buttons |
 
 ### Map logic without the game
 

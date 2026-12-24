@@ -406,14 +406,19 @@ class Converter:
     def light_below(self, p):
         """Light on the floor under a point, which is what GoldSrc lights models with."""
         best = None
-        for i in self.floors:
-            n, d, pts, ti = self.face_geo[i]
+        x, y = p[0], p[1]
+        for i, x0, x1, y0, y1, edges in self.floors:
+            if not (x0 <= x <= x1 and y0 <= y <= y1):          # most floors are nowhere near: the quick way out
+                continue
+            n, d = self.face_geo[i][:2]
             t = (convex.dot(n, p) - d) / n[2]
             if t < 0 or (best and t >= best[0]):
                 continue
             q = (p[0], p[1], p[2] - t)
-            if all(convex.dot(convex.cross(n, tuple(pts[(k + 1) % len(pts)][j] - a[j] for j in range(3))),
-                              tuple(q[j] - a[j] for j in range(3))) <= 0.01 for k, a in enumerate(pts)):
+            for m, a in edges:
+                if convex.dot(m, (q[0] - a[0], q[1] - a[1], q[2] - a[2])) > 0.01:
+                    break
+            else:
                 best = (t, i, q)
         if not best:
             return (0, 0, 0)
@@ -429,7 +434,15 @@ class Converter:
 
     def ambient(self):
         world = self.src.models[0]
-        self.floors = [i for i in range(world[14], world[14] + world[15]) if self.face_geo[i][0][2] > 0.1]
+        self.floors = []                                        # face, its bounds seen from above, its edges
+        for i in range(world[14], world[14] + world[15]):
+            n, _, pts, _ = self.face_geo[i]
+            if n[2] <= 0.1:
+                continue
+            edges = [(convex.cross(n, tuple(pts[(k + 1) % len(pts)][j] - a[j] for j in range(3))), a)
+                     for k, a in enumerate(pts)]
+            xs, ys = [a[0] for a in pts], [a[1] for a in pts]
+            self.floors.append((i, min(xs) - 1, max(xs) + 1, min(ys) - 1, max(ys) + 1, edges))
         index, samples = [], []
         for i in range(len(self.leafs)):
             if 0 < i <= self.clusters:

@@ -9,7 +9,8 @@ if (-not (Test-Path "$Mod\gameinfo.txt")) { throw "$Mod is not the folder of the
 
 $steam = (Get-ItemProperty 'HKCU:\Software\Valve\Steam').SteamPath.Replace('/', '\')
 $link = "$steam\steamapps\sourcemods\gunman_chronicles_source"
-if (Test-Path $link) {
+if ((Resolve-Path $Mod).Path -eq $link) {                                   # installed right there: nothing to link
+} elseif (Test-Path $link) {
     $target = (Get-Item $link).Target
     if ($target -ne (Resolve-Path $Mod).Path) { throw "$link is there already and leads to '$target'" }
 } else {

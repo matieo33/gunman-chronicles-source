@@ -7,6 +7,7 @@ WHAT YOU NEED
 
 HOW TO INSTALL
   Extract the whole zip, then run Setup.bat. Pick your game and a new folder, and press Install.
+  Without SDK Base it does what it can; install the SDK Base and press Install again to finish.
   To play, start Steam and run Gunman.exe in that folder.
 
 CREDITS AND LEGAL NOTICE

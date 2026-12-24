@@ -10,16 +10,14 @@ import csv
 import ctypes
 import hashlib
 import os
-import queue
 import re
 import shutil
 import struct
 import subprocess
 import sys
 import tempfile
-import threading
 import winreg
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -34,13 +32,25 @@ class Problem(Exception):
     """Something the player can put right: shown as it is."""
 
 
-def find_sdk():
-    """The folder of Source SDK Base 2013 Singleplayer, after checking that it is ready."""
+SDK_APP = "243730"                                  # Steam's number of the SDK Base
+LINK_NAME = "gunman_chronicles_source"              # the game's folder in Steam's sourcemods
+
+
+def find_steam():
     try:
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Valve\Steam") as key:
-            steam = Path(winreg.QueryValueEx(key, "SteamPath")[0])
+            path = Path(winreg.QueryValueEx(key, "SteamPath")[0])
     except OSError:
-        raise Problem("Steam is not installed. Install Steam first.")
+        return None
+    return path if path.is_dir() else None
+
+
+def sdk_state():
+    """(kind, folder, what to tell the player). kind: ok, beta, broken, missing or nosteam. The folder is given when its
+    tools can convert the maps and subtitles, ready or not to play."""
+    steam = find_steam()
+    if not steam:
+        return "nosteam", None, "Steam is not installed. You need it, and its SDK Base, to play."
     libraries = [steam]
     try:
         text = (steam / "steamapps/libraryfolders.vdf").read_text("utf-8", "replace")
@@ -51,21 +61,26 @@ def find_sdk():
         base = library / "steamapps/common" / SDK_NAME
         if not (base / "hl2.exe").is_file():
             continue
+        if not all((base / "bin" / name).is_file() for name in ("captioncompiler.exe", "vphysics.dll")):
+            return "broken", None, "SDK Base 2013 is incomplete. In Steam: Properties, Installed Files, Verify integrity."
         try:
-            manifest = (library / "steamapps/appmanifest_243730.acf").read_text("utf-8", "replace")
+            manifest = (library / f"steamapps/appmanifest_{SDK_APP}.acf").read_text("utf-8", "replace")
         except OSError:
             manifest = ""
         beta = re.search(r'(?i)"betakey"\s+"([^"]*)"', manifest)
         if not beta or beta[1].lower() != "upcoming":
-            raise Problem(f'{SDK_NAME} is installed, but not its "upcoming" beta.\n\nIn Steam: right-click it, Properties, '
-                          'Game Versions & Betas, choose "upcoming", wait for the update, then try again.')
-        for name in ("captioncompiler.exe", "vphysics.dll"):
-            if not (base / "bin" / name).is_file():
-                raise Problem(f"{SDK_NAME} is incomplete (bin\\{name} is missing). In Steam: Properties, Installed Files, "
-                              "Verify integrity.")
-        return base
-    raise Problem(f'{SDK_NAME} is not installed.\n\nIn Steam: Library, show "Tools", install it, then right-click it, '
-                  'Properties, Game Versions & Betas and choose "upcoming".')
+            return "beta", base, ('SDK Base 2013 needs its "upcoming" beta to play: Properties, Game Versions & Betas.')
+        return "ok", base, "SDK Base 2013 is ready."
+    return "missing", None, "SDK Base 2013 Singleplayer is not installed. It is free."
+
+
+def library_link():
+    """Where Steam's library entry for this game leads now, or None."""
+    steam = find_steam()
+    if steam:
+        link = steam / "steamapps/sourcemods" / LINK_NAME
+        if link.exists():
+            return link.resolve()
 
 
 def child(folder, name):
@@ -104,15 +119,19 @@ def different_maps(rewolf):
     return sum(hashlib.sha256(have[n].read_bytes()).hexdigest() != want[n] for n in want.keys() & have.keys()), missing
 
 
-def run(log, script, *args):
-    log.write(f"\n> {script} {' '.join(map(str, args))}\n")
+def run(log, script, *args, show=None):
+    """Runs one converter. What it says goes into the log file, and line by line to show()."""
+    said = []
+    process = subprocess.Popen([PYTHON, "-I", "-u", str(ROOT / "tools" / script), *map(str, args)], stdout=subprocess.PIPE,
+                               stderr=subprocess.STDOUT, text=True, errors="replace", creationflags=QUIET)
+    for line in process.stdout:
+        said.append(line)
+        if show:
+            show(line.rstrip())
+    log.write(f"\n> {script} {' '.join(map(str, args))}\n" + "".join(said))       # in one piece: steps run side by side
     log.flush()
-    done = subprocess.run([PYTHON, "-I", str(ROOT / "tools" / script), *map(str, args)], stdout=subprocess.PIPE,
-                          stderr=subprocess.STDOUT, text=True, errors="replace", creationflags=QUIET)
-    log.write(done.stdout)
-    log.flush()
-    if done.returncode:
-        raise Problem(f"A step failed: {Path(script).name}\n\n{done.stdout.strip()[-600:]}")
+    if process.wait():
+        raise Problem(f"A step failed: {Path(script).name}\n\n{''.join(said).strip()[-600:]}")
 
 
 def set_icon(exe, ico):
@@ -138,30 +157,35 @@ def set_icon(exe, ico):
 
 
 def check_target(target, source):
-    target = Path(target).resolve()
+    target = Path(os.path.abspath(target))              # not resolve(): a link in sourcemods stays where it is
     if target == source or source in target.parents or target in source.parents:
         raise Problem("Choose a folder apart from your original game: it is not to be changed.")
     if target.is_dir() and any(target.iterdir()) and not (target / MARKER).is_file():
+        if target.parent.name.lower() == "sourcemods" and target.resolve() != Path(os.path.abspath(target)):
+            raise Problem(f"Steam's library already has this game: it leads to {target.resolve()}.")
         raise Problem(f"{target}\nis not empty. Choose a new or empty folder.")
     if not str(target).isascii():
         raise Problem("Choose a folder whose name has only plain English letters: Source cannot read others.")
     return target
 
 
-def install(chosen, target, steam, say):
-    """say(text, done, of) tells the player what is going on. Returns notes for the end."""
+def install(chosen, target, steam, say, line=lambda text: None):
+    """say(text, done, of) tells the player what is going on, line(text) is for the log on screen.
+    Returns (notes for the end, whether the game is complete and can be played)."""
     say("Checking Steam and the SDK Base", 0, 1)
-    base = find_sdk()
+    state, base, about = sdk_state()
+    line(about)
     kind, game = find_game(chosen)
     target = check_target(target, game if kind == "folder" else game.parent)
     target.mkdir(parents=True, exist_ok=True)
     (target / MARKER).write_text("Made by the installer of Gunman Chronicles: Source.\n")
     notes = []
     with open(target / "install.log", "w", encoding="utf-8") as log, tempfile.TemporaryDirectory() as tmp:
+        log.write(about + "\n")
         if kind == "disc":
             say("Reading the game from the disc", 0, 1)
             extracted = Path(tmp) / "game"
-            run(log, "inventory/verify_retail.py", game, Path(tmp) / "manifest.csv", f"--extract={extracted}")
+            run(log, "inventory/verify_retail.py", game, Path(tmp) / "manifest.csv", f"--extract={extracted}", show=line)
             game = extracted
         rewolf = child(game, "rewolf")
         say("Checking your copy of the game", 0, 1)
@@ -175,130 +199,68 @@ def install(chosen, target, steam, say):
         for name in ("maps", "cfg", "save"):
             (target / name).mkdir(exist_ok=True)
         media = child(rewolf, "media")
-        music = bool(media and child(media, "track 2.mp3"))
-        if not music:
+        if not (media and child(media, "track 2.mp3")):
             notes.append("Your copy has no music files (on the CD it was audio tracks), so the game plays without music.")
 
-        say("Copying sounds and game files", 0, 1)
-        run(log, "convert/copy_data.py", rewolf, target, *([media] if media else []))
-        say("Converting models", 0, 1)
-        run(log, "convert/model_to_source.py", rewolf, target)
-        say("Converting sprites", 0, 1)
-        run(log, "convert/sprite_to_source.py", rewolf, target)
-        say("Converting signs and bullet holes", 0, 1)
-        run(log, "convert/decals_to_source.py", rewolf, target)
-
-        maps = sorted(p.stem for p in child(rewolf, "maps").iterdir() if p.suffix.lower() == ".bsp")
-        with ThreadPoolExecutor(max(1, min(8, (os.cpu_count() or 2) - 1))) as pool:
-            jobs = [pool.submit(run, log, "convert/bsp_to_source.py", rewolf, m, target, base / "bin") for m in maps]
-            for i, job in enumerate(jobs):
-                say(f"Converting maps ({i + 1} of {len(maps)})", i, len(maps))
-                job.result()
-
-        say("Subtitles and menu", 0, 1)
-        run(log, "convert/captions.py", ROOT / "captions/english.txt", rewolf, target, base)
-        run(log, "convert/chapter.py", ROOT / "payload/chapter1.tga", target)
+        jobs = {}                                           # job -> what to tell when it is done
+        with ThreadPoolExecutor(min(16, os.cpu_count() or 2)) as pool:          # side by side: the maps take longest
+            for text, script in (("Sounds and game files", "copy_data"), ("Models", "model_to_source"),
+                                 ("Sprites", "sprite_to_source"), ("Signs and bullet holes", "decals_to_source")):
+                extra = [media] if script == "copy_data" and media else []
+                jobs[pool.submit(run, log, f"convert/{script}.py", rewolf, target, *extra, show=line)] = text + " done"
+            if base:
+                maps = [p for p in child(rewolf, "maps").iterdir() if p.suffix.lower() == ".bsp"]
+                for p in sorted(maps, key=lambda p: -p.stat().st_size):         # big ones first: no long tail
+                    jobs[pool.submit(run, log, "convert/bsp_to_source.py", rewolf, p.stem, target, base / "bin")] = (
+                        f"Map {p.stem.lower()} converted")
+            say("Converting", 0, len(jobs))
+            try:
+                for i, job in enumerate(as_completed(jobs)):
+                    job.result()
+                    line(jobs[job])
+                    say(f"Converting ({i + 1} of {len(jobs)})", i + 1, len(jobs))
+            except BaseException:
+                pool.shutdown(cancel_futures=True)          # one failed: do not start the rest
+                raise
+        if base:
+            say("Subtitles", 1, 1)
+            run(log, "convert/captions.py", ROOT / "captions/english.txt", rewolf, target, base, show=line)
+        run(log, "convert/chapter.py", ROOT / "payload/chapter1.tga", target, show=line)
         if icon := child(game, "rewolf.ico"):
             set_icon(target / "Gunman.exe", icon)
 
-        if steam:
+        if steam and find_steam():
             say("Adding it to Steam's library", 0, 1)
-            done = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(ROOT / "tools/build/steam.ps1"),
-                                   "-Mod", str(target), "-Original", str(game)], capture_output=True, text=True, errors="replace",
-                                  creationflags=QUIET)
-            log.write(done.stdout + done.stderr)
-            notes.append("Restart Steam to see the game in your library." if not done.returncode else
-                         "It could not be added to Steam's library (another copy may be there already). See install.log.")
-    say("Done", 1, 1)
-    return notes
-
-
-def window():
-    import tkinter as tk
-    from tkinter import filedialog, messagebox, ttk
-
-    root = tk.Tk()
-    root.title(f"{TITLE} - Setup")
-    root.resizable(False, False)
-    frame = ttk.Frame(root, padding=16)
-    frame.grid()
-    source, target = tk.StringVar(), tk.StringVar(value=r"C:\Games\Gunman Chronicles Source")
-    steam, status = tk.BooleanVar(value=True), tk.StringVar(value="Steam must be installed, with " + SDK_NAME + " (upcoming beta).")
-    ttk.Label(frame, text="This unofficial fan project needs your own copy of Gunman Chronicles. Your copy is only read.",
-              wraplength=520).grid(row=0, column=0, columnspan=3, sticky="w", pady=(0, 10))
-
-    def folder(variable):
-        if chosen := filedialog.askdirectory(initialdir=variable.get() or None):
-            variable.set(os.path.normpath(chosen))
-
-    ttk.Label(frame, text="Your game (folder or CD):").grid(row=1, column=0, sticky="w")
-    ttk.Entry(frame, textvariable=source, width=52).grid(row=1, column=1, padx=6, pady=3)
-    ttk.Button(frame, text="Browse...", command=lambda: folder(source)).grid(row=1, column=2)
-    ttk.Label(frame, text="Install into:").grid(row=2, column=0, sticky="w")
-    ttk.Entry(frame, textvariable=target, width=52).grid(row=2, column=1, padx=6, pady=3)
-    ttk.Button(frame, text="Browse...", command=lambda: folder(target)).grid(row=2, column=2)
-    ttk.Checkbutton(frame, text="Add to my Steam library", variable=steam).grid(row=3, column=1, sticky="w")
-    bar = ttk.Progressbar(frame, length=520, maximum=1)
-    bar.grid(row=4, column=0, columnspan=3, pady=(10, 4))
-    ttk.Label(frame, textvariable=status, wraplength=520).grid(row=5, column=0, columnspan=3, sticky="w")
-    news = queue.Queue()
-    busy = [False]
-
-    def work(chosen, to, add):
-        try:
-            news.put(("done", install(chosen, to, add, lambda *a: news.put(("say", a))), to))
-        except Problem as problem:
-            news.put(("failed", str(problem)))
-        except Exception as error:
-            news.put(("failed", f"Unexpected error: {error!r}"))
-
-    def start():
-        if not source.get() or not target.get():
-            return messagebox.showinfo(TITLE, "Choose your game and the folder to install into.")
-        busy[0] = True
-        button.state(["disabled"])
-        threading.Thread(target=work, args=(source.get(), target.get(), steam.get()), daemon=True).start()
-
-    def poll():
-        while not news.empty():
-            item = news.get()
-            if item[0] == "say":
-                text, done, of = item[1]
-                status.set(text + "...")
-                bar["value"] = done / of
-                continue
-            busy[0] = False
-            button.state(["!disabled"])
-            if item[0] == "failed":
-                status.set("Not installed.")
-                messagebox.showerror(TITLE, item[1])
+            leads = library_link()
+            if leads and leads != target.resolve():
+                notes.append(f"Not added to Steam's library: it already has this game, leading to {leads}.")
             else:
-                status.set("Installed.")
-                text = "\n\n".join(["The game is installed. Start Steam, then play now?"] + item[1])
-                if messagebox.askyesno(TITLE, text):
-                    os.startfile(Path(item[2]) / "Gunman.exe")
-                    root.destroy()
-                    return
-        root.after(100, poll)
-
-    def close():
-        if not busy[0] or messagebox.askyesno(TITLE, "Stop the installation? The folder will be incomplete."):
-            root.destroy()
-
-    button = ttk.Button(frame, text="Install", command=start)
-    button.grid(row=6, column=2, sticky="e", pady=(10, 0))
-    root.protocol("WM_DELETE_WINDOW", close)
-    poll()
-    root.mainloop()
+                done = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
+                                       str(ROOT / "tools/build/steam.ps1"), "-Mod", str(target), "-Original", str(game)],
+                                      capture_output=True, text=True, errors="replace", creationflags=QUIET)
+                log.write(done.stdout + done.stderr)
+                notes.append("Restart Steam to see the game in your library." if not done.returncode else
+                             "It could not be added to Steam's library. See install.log.")
+        if not base:
+            notes.insert(0, "NOT FINISHED: the maps and subtitles need SDK Base 2013. Install it, then press Install again "
+                            "with the same folder.")
+        elif state != "ok":
+            notes.insert(0, about)
+        for note in notes:
+            log.write("NOTE: " + note + "\n")
+    say("Done" if base else "Done, but for the maps and subtitles", 1, 1)
+    return notes, state == "ok"
 
 
 if __name__ == "__main__":
     args = [a for a in sys.argv[1:] if a != "--steam"]
     if not args:
-        window()
+        sys.path.insert(0, str(Path(__file__).resolve().parent))       # -I leaves the script's folder out
+        import window
+        window.show(sys.modules[__name__])
     else:
         try:
-            for note in install(args[0], args[1], "--steam" in sys.argv, lambda text, *_: print(text, flush=True)):
+            for note in install(args[0], args[1], "--steam" in sys.argv, lambda text, *_: print(text, flush=True))[0]:
                 print("NOTE:", note)
         except Problem as problem:
             sys.exit(str(problem))
