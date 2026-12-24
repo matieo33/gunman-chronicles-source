@@ -56,8 +56,7 @@ def main():
     put(ROOT / "build/physbuild.exe", out / "build/physbuild.exe")
 
     mod, template = out / "payload/mod", a.sdk / "game/mod_hl2"
-    for name in ("gameinfo.txt", "resource/ClientScheme.res", "resource/HL2EP2.ttf", "resource/mod_hl2_english.txt",
-                 "cfg/server_blacklist.txt"):
+    for name in ("gameinfo.txt", "resource/ClientScheme.res", "resource/HL2EP2.ttf", "resource/mod_hl2_english.txt"):
         put(template / name, mod / name)
     for p in (template / "scripts").rglob("*"):
         if p.is_file():

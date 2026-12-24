@@ -57,6 +57,7 @@ and replace what it makes outdated.
 | Memory errors and random input (AddressSanitizer) | None found: 72 maps in the runner, random effect messages, random menu input and damaged saves |
 | In the game | Started, played in part, saved, loaded, menu, options, launcher, subtitles, films, quitting, a moved and renamed mod folder |
 | Installer into an empty folder | 42 s on 12 threads; same maps (byte for byte) and files as the working folder. Through its window with SDK Base, and pretending it is missing. The user's own run of the first version went through. Missing where the copy lacks them: music, films, `readme.txt`. Not tried: the CD's `INSTALL.EXE`, a clean PC, adding to Steam, `sourcemods`, the Steam buttons |
+| `tools/release/build.py` on a fresh clone, in a folder with a space | All built from nothing, game installed from its download and started (menu, `city1a`). On the development PC, whose tools were already installed |
 
 ### Map logic without the game
 

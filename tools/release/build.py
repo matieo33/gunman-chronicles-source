@@ -4,7 +4,7 @@
 
 Fetches what is missing (the reconstructed game code and Valve's SDK, both at the commit the port is built on), compiles, and
 puts together build/release/GunmanChroniclesSource-Setup.zip. No copy of the game is needed to build. --sdk says where Valve's
-SDK is, or is to go; without it, build/source-sdk. The first run downloads about 1 GB; a later one only compiles what changed.
+SDK is, or is to go; without it, build/source-sdk. The first run needs about 1.5 GB of disk; a later one only compiles what changed.
 """
 import argparse
 import os

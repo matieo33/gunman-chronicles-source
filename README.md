@@ -22,6 +22,22 @@ an issue.
 Thanks to [FWGS/sdk-decomps](https://github.com/FWGS/sdk-decomps) for the reconstructed game code, and to
 [sp00nznet/gunman](https://github.com/sp00nznet/gunman) for the facts about the retail installer's format.
 
+## Build it yourself
+
+Install [Git](https://git-scm.com), [Python](https://www.python.org) 3.12 or newer (with tcl/tk),
+[PowerShell 7](https://aka.ms/powershell) and Visual Studio 2026 Build Tools with "Desktop development with C++" (which
+brings the Windows SDK). Then, in a copy of this repository:
+
+```powershell
+python tools/release/build.py
+```
+
+It says what is missing, fetches the reconstructed game code and Valve's SDK, builds everything and puts the installer in
+`build/release/GunmanChroniclesSource-Setup.zip`. A copy of the game is needed to install and play, not to build. The
+chapter picture is game content and not in the repository, so your build shows a plain one.
+
+The rest of this page is for working on the port, one step at a time.
+
 ## The installer
 
 `python -I tools/release/package.py` puts together the public download, `build/release/GunmanChroniclesSource-Setup.zip`:
@@ -45,7 +61,7 @@ reads the game (a folder or the CD's `INSTALL.EXE`) and converts it into a new f
 
 ## Setup
 
-Python 3.8 or newer, standard library only. From the repository root:
+Python 3.12 or newer, standard library only. From the repository root:
 
 ```powershell
 git clone --branch gunman-chronicles https://github.com/FWGS/sdk-decomps.git sdk-decomps-gunman-chronicles
