@@ -88,7 +88,7 @@ class Converter:
         """One material for every pair of (texture, way of drawing) that a face uses."""
         src = self.src
         wads = goldsrc.Wads(goldsrc.find(self.game, w) for w in self.wad_names())
-        self.texdata, self.texnames, self.tex_kind, self.tex_ids = [], [], [], {}
+        self.texdata, self.texnames, self.tex_kind, self.tex_ids, self.fog = [], [], [], {}, {}
         mode = {}
         for ent in src.entities:
             keys = dict(ent)
@@ -125,6 +125,8 @@ class Converter:
             rows = [[n for n in (f"+{c}{name[2:]}" for c in row) if n in wads.entries] for row in ("0123456789", "abcdefghij")]
             chain, other = rows if name[1].isdigit() else rows[::-1]
         masked = name[0] == "{"
+        if name[0] == "!":                         # colour and density of the fog under it: colour 3 and a part of 4 (hw.dll 1003754C)
+            self.fog[i] = load(name)[3].ljust(768, b"\0")[9:13]
         file = "gunman/" + name.replace("{", "mask_").replace("!", "liquid_").replace("+", "anim_").replace("~", "glow_")
         frames = []
         for n in chain + other:
@@ -154,6 +156,8 @@ class Converter:
             lines += ['"$gammacolorread" "1"', '"$linearwrite" "1"']
         if way == HIDDEN:                          # the engine ignores SURF_NODRAW on see-through entities
             lines.append('"$no_draw" "1"')
+        if i in self.fog:                          # read by WallMaterial in client/gunman/gm_effects.cpp
+            lines.append('"$gunmanfog" "%d %d %d %d"' % tuple(self.fog[i]))
         proxies = []
         if frames + other > 1 and way != COLOR:
             proxies.append(f'"GunmanFrames" {{ "frames" "{frames}" "other" "{other}" }}')

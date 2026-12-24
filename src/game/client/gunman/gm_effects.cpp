@@ -92,6 +92,8 @@ bool GM_ShownEntity_( int index, GmShown &out )
 // comes out when the texture times the added light is added to the picture, as colours of the screen (see gm_hud_draw.cpp).
 // Source's own moving light cannot do it: it is bright in a small spot and then fades with the square of the distance.
 static CUtlDict<IMaterial *, int> s_walls;
+struct GmFog { int color[3], density; };
+static CUtlDict<GmFog, int> s_liquids;								// what each of them looks like from inside
 
 enum { WALL_ADD, WALL_BLEND, WALL_SOLID };
 static IMaterial *WallMaterial( const char *texture, int way = WALL_ADD )
@@ -109,14 +111,21 @@ static IMaterial *WallMaterial( const char *texture, int way = WALL_ADD )
 	Q_snprintf( path, sizeof( path ), "gunman/%s%s", word, name + ( *word ? 8 : 7 ) );
 	KeyValues *values = new KeyValues( "UnlitGeneric" );
 	values->SetString( "$basetexture", path );
-	static const char *on[] = { "$gammacolorread", "$linearwrite", "$vertexcolor", "$nofog", "$nocull", "$vertexalpha", "$translucent", "$additive", "$decal" };
+	static const char *on[] = { "$gammacolorread", "$linearwrite", "$vertexcolor", "$nocull", "$vertexalpha", "$translucent", "$additive", "$decal" };
 	for ( int i = 0; i < ARRAYSIZE( on ) - ( way == WALL_ADD ? 0 : way == WALL_BLEND ? 2 : 4 ); i++ )
 		values->SetInt( on[i], 1 );
 	KeyValues *wall = new KeyValues( "" );
 	char file[MAX_PATH];
 	Q_snprintf( file, sizeof( file ), "materials/%s.vmt", path );
-	if ( wall->LoadFromFile( filesystem, file, "GAME" ) && wall->FindKey( "Proxies" ) )
-		values->AddSubKey( wall->FindKey( "Proxies" )->MakeCopy() );	// the frame of the texture
+	if ( wall->LoadFromFile( filesystem, file, "GAME" ) )
+	{
+		if ( wall->FindKey( "Proxies" ) )
+			values->AddSubKey( wall->FindKey( "Proxies" )->MakeCopy() );	// the frame of the texture
+		GmFog fog;
+		if ( first == '!' && s_liquids.Find( texture ) == s_liquids.InvalidIndex()
+			&& sscanf( wall->GetString( "$gunmanfog" ), "%d %d %d %d", &fog.color[0], &fog.color[1], &fog.color[2], &fog.density ) == 4 )
+			s_liquids.Insert( texture, fog );
+	}
 	wall->deleteThis();
 	Q_snprintf( path, sizeof( path ), "__gunman_wall%d", s_walls.Count() );
 	IMaterial *material = g_pMaterialSystem->CreateMaterial( path, values );
@@ -150,12 +159,38 @@ static matrix3x4_t Place( C_BaseEntity *entity )
 	return place;
 }
 
+// R_SetupGL and its neighbours (1002EF81): with the eyes under water there is fog from the eye on, in the colour of the liquid
+// that was drawn last (1003736C), whichever that was
+static GmFog s_fog;
+bool GM_WaterFog( float *color, float &start, float &end )
+{
+	if ( GM_WaterLevel() <= 2 )
+		return false;
+	for ( int i = 0; i < 3; i++ )
+		color[i] = s_fog.color[i] / 255.0f;
+	start = 0;
+	end = 1536 - 4 * s_fog.density;
+	return true;
+}
+
 struct GmWaterLook { int way; unsigned char color, alpha; void *entity; };
 static void DrawWaterWall( const char *texture, const GmLitVertex *v, int count, void *data )
 {
 	const GmWaterLook &look = *(const GmWaterLook *)data;
 	CMatRenderContextPtr context( g_pMaterialSystem );
 	context->Bind( WallMaterial( texture, look.way ), look.entity );
+	bool seen = true;
+	if ( !look.entity )													// of the world only what is in sight counts
+	{
+		Vector low, high;
+		ClearBounds( low, high );
+		for ( int i = 0; i < count; i++ )
+			AddPointToBounds( Vector( v[i].pos[0], v[i].pos[1], v[i].pos[2] ), low, high );
+		seen = engine->IsBoxVisible( low, high ) && !engine->CullBox( low, high );
+	}
+	const int liquid = s_liquids.Find( texture );
+	if ( seen && liquid != s_liquids.InvalidIndex() )
+		s_fog = s_liquids[liquid];
 	IMesh *mesh = context->GetDynamicMesh();
 	CMeshBuilder builder;
 	builder.Begin( mesh, MATERIAL_TRIANGLES, count / 3 );

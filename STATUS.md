@@ -72,7 +72,7 @@ All eight weapons and the AI core run their original server code: damage, ammuni
 | Collision | Checked | All 72; the original trees are used | |
 | Doors, buttons, lifts, trains, breakables, triggers, scripts | Checked | Original code, compared offline. Seen in the game only on the first maps | City maps |
 | Animated, scrolling and see-through textures | Built | | `rebar2a` to `rebar2l` |
-| Water and lava | Checked | The original's waves, ripples and strength (`hw.dll` 1003754C), drawn by the client. The tint under water is Missing | `rust5a`, `mayan3a`, `rebar3d` |
+| Water and lava | Checked | The original's waves, ripples and strength (`hw.dll` 1003754C), and its fog under water in the colour of the liquid (1002EF81) | `rust5a`, `mayan3a`, `rebar3d`, `west2` |
 | Sky | Partial | The original hides everything behind its sky box; here distant rock shows. The sky pictures themselves are converted | `city1a`, `west1` |
 | Cameras, fades, screen texts, shaking | Built | Texts are drawn by the original client code since 2026-12-23, not looked at since | `cinematic1` to `cinematic4`, `end2` |
 | Flickering and switchable lights | Built | | |

@@ -112,6 +112,7 @@ rate, so use its `fps_max` default of 72.
 | 2026-12-24 | **Owner** | The water is good |
 | 2026-12-24 | Waves: pictures in `mayan3a` (against the original), `rust5a`, `mayan6`, `west5b`, `mayan8` | Same pattern by eye as in the original; the lava of `rust5a` changes shape between two pictures. 1291 pictures a second in `mayan8`. Not looked at: from under water, and liquids that rise or sink |
 | 2026-12-24 | Flashlight on the box in `city2b`, off and on | The box gets brighter |
+| 2026-12-24 | View under water, original and port, in `rebar3d`, `west2` and `rebar2d` | The original has a fog. Port: average colours of seven places are within 8 of 255 of the original's; the darkest points are up to 6 darker. No fog above the water (`west2`). Lava not looked at |
 | 2026-12-24 | **Owner's fourth test**, first findings | Game quits when switching away from the menu; the view sinks by itself. The crash report (06:32:35) shows a division by zero in `CGmMenuPanel::OnThink` |
 | 2026-12-24 | HUD and effects scripts on `west1` after fixing both (bugs 29, 30) | Same as before. These scripts do not cover the two bugs; the owner tests them |
 | 2026-12-24 | **Owner's fourth test**, the rest | Mouths too fast; flashlight weak; boxes cannot be moved; asks whether ammunition is right and whether weapons had an animation when changing mode; charged shot throws the view up; one sees through angled walls. While watching: HL2's health display |

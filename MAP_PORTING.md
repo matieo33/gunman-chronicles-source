@@ -66,7 +66,7 @@ ten of the 72 have been loaded in the game, and only `city1a` has been compared 
 **Known problems**
 
 - *Light styles:* switchable and flickering lights use up to four lightmaps per face; Source supports the same number.
-- *Water:* `func_water` moves (51 uses) and works through the original code, but Source does not tint the view under water.
+- *Water:* `func_water` moves (51 uses) and works through the original code.
 
 ## Textures
 
@@ -123,4 +123,7 @@ The converter gives every liquid a material that draws nothing, and the client d
   more shift the texture (1003754C). The texture repeats every 64 units, though it is 128 wide. Water of the world has no height, only the shifting.
 - *Colours:* the original mixes colours as they are on the screen, Source in linear light. `$gammacolorread` and `$linearwrite` in the materials
   `@blend` and `@add` switch that off. It applies to every see-through wall and window.
+- *Under water:* fog from the eye on, full at 1536 minus four times the density (`hw.dll` 1002EF81). Colour and density are four bytes in the palette of the
+  liquid drawn last; the converter writes them into its material as `$gunmanfog`. Source's own shaders do the mixing, by another curve, so dark places
+  come out a little darker than in the original. The sky and the effects (sparks, smoke, beams) get no fog; the original's code has it on while it draws the world.
 - *Alternative:* a shader of our own could move the corners, but Source would still need the finer pieces and the second copy in the map.

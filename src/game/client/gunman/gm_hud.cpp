@@ -22,6 +22,7 @@ static const GmClientEngine *s_engine;
 static char s_gamedir[MAX_PATH], s_dir[MAX_PATH];		// of the mod; of the original's files in it
 static float s_fov;										// what the original wants, 0: nothing yet
 static struct { int weapons, health, waterlevel; char model[64]; } s_player;		// as the server told it
+int GM_WaterLevel() { return s_player.waterlevel; }
 
 const GmClientEngine *GM_Client() { return s_engine; }
 

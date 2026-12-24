@@ -71,3 +71,4 @@ are visible. HUD and the weapon in the hand run the original client code. The ef
 - **2026-12-24:** Water: only the surface, drawn twice as in the original, and see-through walls mix their colours as the original does. On see-through
   entities Source ignores the flag for "do not draw", so the material has to say it.
 - **2026-12-24:** Waves. The client now draws all liquids itself with the original's formula, so the doubled faces of the step before are gone again.
+- **2026-12-24:** The fog under water, with the original's colours and distances.
