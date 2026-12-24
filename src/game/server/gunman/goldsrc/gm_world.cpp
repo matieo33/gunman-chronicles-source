@@ -863,6 +863,8 @@ const char *TraceTexture( edict_t *ent, const float *start, const float *end )
 {
 	static char name[17];
 	float a[3], b[3];
+	if ( s_foreign && ( !ent || ent == g_edicts ) )
+		return s_foreign->Texture( start, end );
 	int model = ent ? BrushModel( ent ) : 0;
 	if ( model < 0 || model >= s_modelCount )
 		return NULL;

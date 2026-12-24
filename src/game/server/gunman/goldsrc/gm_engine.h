@@ -169,6 +169,7 @@ struct GmForeignWorld
 	void ( *Trace )( const float *start, const float *mins, const float *maxs, const float *end, bool monsters, int ignore, GmForeignHit &out );
 	int ( *Contents )( const float *point );				// -1 empty, -2 solid, -3 water
 	void ( *Hurt )( int entity, float damage, int bits );	// a stand-in was hit. bits: DMG_..., the same as HL2's
+	const char *( *Texture )( const float *start, const float *end );	// a name of sound/materials.txt for what is hit there, or null
 };
 void GM_SetForeignWorld( const GmForeignWorld *world );		// null: the original map again
 const int GM_STANDINS = 96;

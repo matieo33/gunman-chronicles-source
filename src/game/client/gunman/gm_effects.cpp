@@ -284,6 +284,25 @@ void GM_Decal( const char *name, int entity, const float *position, bool ofmap )
 	const int index = effects->Draw_DecalIndexFromName( path );
 	const int shown = entity == 0 ? 0 : ShownIndex( entity );
 	C_BaseEntity *on = entity == 0 || shown ? ClientEntityList().GetEnt( shown ) : NULL;
+	if ( GM_SandboxMode() && C_BasePlayer::GetLocalPlayer() )
+	{
+		// EXPERIMENT: what the original takes for a wall can be a door or a prop of HL2
+		const Vector at( position[0], position[1], position[2] ), eye = C_BasePlayer::GetLocalPlayer()->EyePosition();
+		Vector way = at - eye;
+		VectorNormalize( way );
+		trace_t tr;
+		UTIL_TraceLine( eye, at + way * 16, MASK_SHOT & ~( CONTENTS_MONSTER | CONTENTS_HITBOX ), C_BasePlayer::GetLocalPlayer(), COLLISION_GROUP_NONE, &tr );
+		if ( tr.DidHit() && tr.endpos.DistToSqr( at ) < 24 * 24 )
+		{
+			C_BaseEntity *hit = tr.m_pEnt;
+			const bool brush = hit && hit->GetModel() && modelinfo->GetModelType( hit->GetModel() ) == mod_brush && !( tr.DidHitWorld() && tr.hitbox );
+			if ( !brush )
+				UTIL_ImpactTrace( &tr, DMG_BULLET );		// HL2's own mark: the original's can only be on walls
+			else if ( index >= 0 )
+				effects->DecalShoot( index, hit->entindex(), hit->GetModel(), hit->GetAbsOrigin(), hit->GetAbsAngles(), tr.endpos, NULL, 0 );
+			return;
+		}
+	}
 	if ( index < 0 || !on || !on->GetModel() || modelinfo->GetModelType( on->GetModel() ) != mod_brush )
 		return;
 	effects->DecalShoot( index, shown, on->GetModel(), on->GetAbsOrigin(), on->GetAbsAngles(),

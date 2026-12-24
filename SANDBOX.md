@@ -20,7 +20,7 @@ Nothing of Half-Life 2 is in the repository (`setup.py` copies its chapter list 
 | Console | |
 |---|---|
 | `gunman_arsenal` | 1: all guns from the start. 0: found where HL2 has its own (crowbar: knife, pistol and 357: Gauss pistol, SMG: minigun, shotgun: shotgun, AR2: beam gun, crossbow: chemical gun, RPG and grenades: DML) |
-| `gunman_damage` | Multiplies the damage of the guns, default 1 |
+| `gunman_damage` | Multiplies the damage of the guns, default 1. Creatures with a health of up to 200 get half of it anyway, see below |
 | `gunman_sandbox` | 0: HL2's own guns, from the next map on. The HUD stays Gunman's and shows old numbers |
 
 ## How it works
@@ -30,6 +30,13 @@ them. Source answers its traces, with HL2's hit boxes. What they hit, and what i
 stand-ins in the original's world (`monster_sandbox`); it reports the damage and HL2 deals it. Ammunition that does not fit stays as a
 reserve and refills the guns.
 
+- **Damage.** Gunman's bandit has a health of 100, HL2's soldier 50 and policeman 40. So creatures with up to 200 take half: a soldier
+  falls after ten shots of the minigun, as the bandit does. Larger ones, and things that break, take the full damage.
+- **Bullet holes and impacts.** They are the original's; it chooses them by texture, so HL2's materials are translated into names of its
+  `sound/materials.txt` (metal: sparks, wood, sand, tiles, concrete). On props the mark is HL2's.
+- **What lies around.** HL2's weapons, ammunition, medkits and batteries stay where they are, unseen, and work as before; an entity
+  `gunman_pickup` shows the original's model in their place. Weapons in the hands of HL2's people keep their looks.
+
 - `src/game/server/gunman/gm_hl2.cpp`: the Source side. `goldsrc/gm_sandbox.cpp`, `tools/logic/sandbox.cpp`: the original's side.
 - The original limits its world to 4096 units; for the sandbox alone it is 16384 (`EDITS` in `tools/logic/build_logic.py`).
 
@@ -38,10 +45,12 @@ reserve and refills the guns.
 By console commands and screenshots, in short runs. **Nobody has played the campaign through yet.**
 
 - Start of 13 maps from `d1_trainstation_01` to `d3_citadel_03`; HL2's menu with its chapters and their titles.
-- Every gun fires. Pistol, shotgun, minigun, beam gun, chemical gun and DML hurt Combine soldiers with the original's amounts.
+- Every gun fires. Pistol, shotgun, minigun, beam gun, chemical gun and DML hurt Combine soldiers. With half damage, measured:
+  minigun and beam gun ten hits of 5.
 - Rockets hurt the gunship (a fifth each) and the antlion guard. A direct rocket
   takes 50 of a strider's 350; HL2 lets near misses do nothing to it.
-- The knife kills a zombie in three stabs.
+- Bullet holes of the minigun, shotgun and Gauss pistol on walls and floor; a puff of dust from a wooden crate.
+- Pickups: 15 kinds laid out on `d2_coast_04`; a medkit (88 to 100) and AR2 ammunition taken; a dead soldier's shotgun; save and load.
 - Guns and ammunition survive saving, loading and a level change. After death the map starts again.
 - Gravity gun, the jeep (in, drive, out), the Citadel's weapon field and the charged gravity gun. The field does not take Gunman's guns.
 - Shots, beams and explosions 12,000 units from the middle of a map.

@@ -13,6 +13,8 @@
 #include "takedamageinfo.h"
 #include "basecombatweapon.h"
 #include "ai_basenpc.h"
+#include "decals.h"
+#include "vphysics_interface.h"
 #include "gm_hl2.h"
 #include "gm_proxy.h"
 
@@ -213,7 +215,35 @@ static void Hurt( int entity, float damage, int bits )
 			return;
 		}
 }
-static const GmForeignWorld s_world = { Trace, Contents, Hurt };
+
+// The original looks at the texture to choose between sparks, dust and splinters, and without one it draws no bullet hole.
+// These are of its sound/materials.txt; a name that is not in there is concrete.
+static const char *Texture( const float *start, const float *end )
+{
+	CSandboxFilter filter( false, NULL );
+	trace_t tr;
+	UTIL_TraceLine( ToVector( start ), ToVector( end ), MASK_SHOT & ~( CONTENTS_MONSTER | CONTENTS_HITBOX ), &filter, &tr );
+	if ( !tr.DidHit() || ( tr.surface.flags & SURF_SKY ) )
+		return NULL;
+	const surfacedata_t *surface = physprops->GetSurfaceData( tr.surface.surfaceProps );
+	switch ( surface ? surface->game.material : CHAR_TEX_CONCRETE )
+	{
+	case CHAR_TEX_METAL: case CHAR_TEX_VENT: case CHAR_TEX_GRATE: case CHAR_TEX_COMPUTER:
+		return "BOILER1";
+	case CHAR_TEX_WOOD:
+		return "BARNWOOD";
+	case CHAR_TEX_DIRT: case CHAR_TEX_SAND: case CHAR_TEX_FOLIAGE: case CHAR_TEX_SLOSH:
+		return "SANDGRAS";
+	case CHAR_TEX_TILE: case CHAR_TEX_PLASTIC:
+		return "ASPHALT1";
+	}
+	return "CONCRETE";
+}
+static const GmForeignWorld s_world = { Trace, Contents, Hurt, Texture };
+
+// The original's bandit has a health of 100 (Skill.cfg, normal), HL2's soldier 50 and its policeman 40. With half of the
+// damage they take as many hits as he does. What is large has as much in HL2 as it would have there, and things have to break.
+static float Share( CBaseEntity *victim ) { return victim->IsNPC() && victim->GetMaxHealth() <= 200 ? 0.5f : 1.0f; }
 
 // Outside of the original's code, because HL2 can do anything when something dies
 static void DealDamage( CBasePlayer *player )
@@ -233,7 +263,7 @@ static void DealDamage( CBasePlayer *player )
 		const Vector at = traced ? s.hit.endpos : victim->WorldSpaceCenter();
 		Vector way = traced && s.hit.endpos != s.hit.startpos ? s.hit.endpos - s.hit.startpos : at - player->EyePosition();
 		VectorNormalize( way );
-		CTakeDamageInfo info( player, player, injuries[i].damage * gunman_damage.GetFloat(), type );
+		CTakeDamageInfo info( player, player, injuries[i].damage * gunman_damage.GetFloat() * Share( victim ), type );
 		if ( blast )
 			CalculateExplosiveDamageForce( &info, way, at );
 		else
@@ -379,6 +409,130 @@ void GM_SandboxConsole( const char *command )			// choosing one of the original'
 }
 
 //-----------------------------------------------------------------------------
+// What lies around looks like the original's. HL2's thing stays, unseen, and does the rest.
+//-----------------------------------------------------------------------------
+class CGmPickup : public CBaseAnimating
+{
+public:
+	DECLARE_CLASS( CGmPickup, CBaseAnimating );
+	virtual int ObjectCaps() { return FCAP_DONT_SAVE; }
+};
+LINK_ENTITY_TO_CLASS( gunman_pickup, CGmPickup );
+
+static const struct { const char *item, *model; } s_looks[] = {
+	{ "weapon_crowbar", "models/w_knife.mdl" }, { "weapon_stunstick", "models/w_knife.mdl" }, { "weapon_pistol", "models/w_gauss.mdl" },
+	{ "weapon_357", "models/w_snipercase.mdl" }, { "weapon_smg1", "models/w_mechagun.mdl" }, { "weapon_shotgun", "models/w_shotgun.mdl" },
+	{ "weapon_ar2", "models/w_beam.mdl" }, { "weapon_crossbow", "models/w_chemgun.mdl" }, { "weapon_rpg", "models/w_dml.mdl" },
+	{ "weapon_frag", "models/w_grenade.mdl" },
+	{ "item_ammo_pistol", "models/guassammo.mdl" }, { "item_ammo_pistol_large", "models/guassammo.mdl" },
+	{ "item_box_srounds", "models/guassammo.mdl" }, { "item_large_box_srounds", "models/guassammo.mdl" },
+	{ "item_ammo_357", "models/guassammo.mdl" }, { "item_ammo_357_large", "models/guassammo.mdl" },
+	{ "item_ammo_smg1", "models/mechammo.mdl" }, { "item_ammo_smg1_large", "models/mechammo.mdl" },
+	{ "item_box_mrounds", "models/mechammo.mdl" }, { "item_large_box_mrounds", "models/mechammo.mdl" },
+	{ "item_box_buckshot", "models/shotgunammo.mdl" },
+	{ "item_ammo_ar2", "models/beamgunammo.mdl" }, { "item_ammo_ar2_large", "models/beamgunammo.mdl" },
+	{ "item_box_lrounds", "models/beamgunammo.mdl" }, { "item_large_box_lrounds", "models/beamgunammo.mdl" },
+	{ "item_ammo_ar2_altfire", "models/beamgunammo.mdl" },
+	{ "item_ammo_crossbow", "models/chem_ammo.mdl" }, { "item_ammo_smg1_grenade", "models/chem_ammo.mdl" },
+	{ "item_ar2_grenade", "models/chem_ammo.mdl" },
+	{ "item_rpg_round", "models/dmlammo.mdl" }, { "item_ml_grenade", "models/dmlammo.mdl" },
+	{ "item_healthkit", "models/w_medkit.mdl" }, { "item_healthvial", "models/w_medkit.mdl" }, { "item_battery", "models/w_armor.mdl" } };
+
+struct Pickup { EHANDLE item, shown; };
+static CUtlVector<Pickup> s_pickups;
+
+static bool LiesAround( CBaseEntity *item )
+{
+	CBaseCombatWeapon *weapon = item->MyCombatWeaponPointer();
+	return !item->IsMarkedForDeletion() && !item->IsEffectActive( EF_NODRAW ) && !( weapon && weapon->GetOwner() );
+}
+
+// Not with kRenderNone: the client of HL2 does not look again whether to draw a thing when only that changes
+static void Hide( CBaseEntity *item, bool hide )
+{
+	item->SetRenderMode( hide ? kRenderTransAlpha : kRenderNormal );
+	item->SetRenderColorA( hide ? 0 : 255 );
+	if ( hide )
+		item->AddEffects( EF_NOSHADOW );
+	else
+		item->RemoveEffects( EF_NOSHADOW );
+}
+
+// On the floor and upright, as things lie in the original, however HL2's has fallen
+static void PlacePickup( Pickup &p )
+{
+	CBaseEntity *item = p.item;
+	Vector mins, maxs;
+	IPhysicsObject *body = item->VPhysicsGetObject();
+	if ( body && body->GetCollide() )
+		physcollision->CollideGetAABB( &mins, &maxs, body->GetCollide(), item->GetAbsOrigin(), item->GetAbsAngles() );
+	else
+		item->CollisionProp()->WorldSpaceAABB( &mins, &maxs );
+	const Vector at( ( mins.x + maxs.x ) * 0.5f, ( mins.y + maxs.y ) * 0.5f, mins.z );
+	const QAngle turn( 0, item->GetAbsAngles().y, 0 );
+	if ( at.DistToSqr( p.shown->GetAbsOrigin() ) > 0.01f || turn != p.shown->GetAbsAngles() )
+	{
+		p.shown->SetAbsOrigin( at );
+		p.shown->SetAbsAngles( turn );
+	}
+	if ( item->GetRenderColor().a )
+		Hide( item, true );
+}
+
+static void ShowPickups()
+{
+	for ( int i = s_pickups.Count() - 1; i >= 0; i-- )
+	{
+		Pickup &p = s_pickups[i];
+		if ( p.item && p.shown && LiesAround( p.item ) )
+		{
+			PlacePickup( p );
+			continue;
+		}
+		if ( p.shown )
+			UTIL_Remove( p.shown );
+		if ( p.item )
+			Hide( p.item, false );		// somebody of HL2 took it
+		s_pickups.FastRemove( i );
+	}
+	if ( gpGlobals->tickcount % 8 )
+		return;
+	for ( CBaseEntity *e = gEntList.FirstEnt(); e; e = gEntList.NextEnt( e ) )
+	{
+		const char *name = STRING( e->m_iClassname );
+		if ( Q_strncmp( name, "item_", 5 ) && Q_strncmp( name, "weapon_", 7 ) )
+			continue;
+		bool known = false;
+		for ( int i = 0; i < s_pickups.Count() && !known; i++ )
+			known = s_pickups[i].item == e;
+		if ( known )
+			continue;
+		if ( !LiesAround( e ) )
+		{
+			if ( !e->GetRenderColor().a )				// was hidden when the game was saved
+				Hide( e, false );
+			continue;
+		}
+		for ( int i = 0; i < ARRAYSIZE( s_looks ); i++ )
+			if ( !Q_stricmp( name, s_looks[i].item ) )
+			{
+				CBaseAnimating *shown = (CBaseAnimating *)CBaseEntity::CreateNoSpawn( "gunman_pickup", e->GetAbsOrigin(), vec3_angle );
+				if ( !shown )
+					return;
+				shown->SetModel( s_looks[i].model );
+				DispatchSpawn( shown );
+				shown->SetSolid( SOLID_NONE );
+				shown->SetMoveType( MOVETYPE_NONE );
+				Pickup &p = s_pickups[s_pickups.AddToTail()];
+				p.item = e;
+				p.shown = shown;
+				PlacePickup( p );
+				break;
+			}
+	}
+}
+
+//-----------------------------------------------------------------------------
 // Maps
 //-----------------------------------------------------------------------------
 bool GM_SandboxLevel( const char *map, bool original )
@@ -386,6 +540,7 @@ bool GM_SandboxLevel( const char *map, bool original )
 	s_sandbox = !original && gunman_sandbox.GetBool() && !engine->IsInCommentaryMode() && Q_strnicmp( map, "background", 10 ) && Q_stricmp( map, "credits" );
 	s_standCount = 0;
 	s_injuries.RemoveAll();
+	s_pickups.RemoveAll();
 	s_nextTool = false;
 	s_lesson = NULL;
 	GM_SetForeignWorld( s_sandbox ? &s_world : NULL );
@@ -419,6 +574,8 @@ void GM_SandboxBegin()
 void GM_SandboxReady()
 {
 	static int indices[GM_STANDINS];
+	for ( int i = 0; i < ARRAYSIZE( s_looks ); i++ )
+		engine->PrecacheModel( s_looks[i].model, true );
 	s_standCount = GM_SandboxStart() ? GM_StandInEntities( indices ) : 0;
 	for ( int i = 0; i < s_standCount; i++ )
 	{
@@ -505,6 +662,7 @@ void GM_SandboxFrame( CBasePlayer *player )
 	if ( own > 0 && player->IsAlive() )
 		player->TakeDamage( CTakeDamageInfo( player, player, own, DMG_BLAST ) );
 	Surround( player );
+	ShowPickups();
 
 	GmPlayerInfo p;
 	GM_GetPlayerInfo( p );
