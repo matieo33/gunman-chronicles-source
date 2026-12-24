@@ -362,6 +362,46 @@ static void Changes( const std::string &map )
 	}
 }
 
+// A walk over several maps, with something triggered on some of them: "mover,>city1b:tocity1b,>city2a:tocity2a"
+static void Walk( const char *steps )
+{
+	char list[512];
+	_snprintf( list, 511, "%s", steps );
+	list[511] = 0;
+	std::vector<std::string> all;
+	for ( char *step = strtok( list, "," ); step; step = strtok( NULL, "," ) )
+		all.push_back( step );
+	for ( size_t s = 0; s < all.size(); s++ )
+	{
+		for ( int t = 0; t < 200; t++ )
+		{
+			Protect();
+			Tick();
+		}
+		Log( "WALK %s", all[s].c_str() );
+		if ( all[s][0] != '>' )
+		{
+			Log( "%d triggered", GM_FireTargets( all[s].c_str() ) );
+			continue;
+		}
+		const std::string to = all[s].substr( 1, all[s].find( ':' ) - 1 ), mark = all[s].substr( all[s].find( ':' ) + 1 );
+		for ( int e = 2; e < GM_EntityCount(); e++ )
+		{
+			edict_t *ent = GM_Entity( e );
+			if ( !ent->free && !strcmp( GM_String( ent->v.classname ), "info_landmark" ) && mark == GM_String( ent->v.targetname ) )
+				Place( ent->v.origin );
+		}
+		strncpy( sv.changemap, to.c_str(), 63 );
+		strncpy( sv.changespot, mark.c_str(), 63 );
+		sv.change = true;
+		GM_StoreLevel();
+		if ( !Start( to, GM_START_CHANGE ) )
+			return;
+	}
+	for ( int t = 0; t < 200; t++ )
+		Tick();
+}
+
 static void SaveLoad( const std::string &map, int ticks )
 {
 	for ( int i = 0; i < 150; i++ )
@@ -750,6 +790,8 @@ int main( int argc, char **argv )
 		Changes( argv[3] );
 	else if ( !strcmp( mode, "save" ) )
 		SaveLoad( argv[3], 300 );
+	else if ( !strcmp( mode, "walk" ) && argc > 6 )
+		Walk( argv[6] );
 	else if ( !strcmp( mode, "fire" ) && argc > 7 )
 		Fire( argv[6], argv[7] );
 	else if ( !strcmp( mode, "hits" ) && argc > 6 )

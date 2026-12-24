@@ -5,7 +5,7 @@
 #include "goldsrc/gm_clientengine.h"
 
 const GmClientEngine *GM_Client();								// null when the original client DLL is not there
-bool GM_ClientView( C_BasePlayer *player, Vector &eye );		// where his eyes are, and shows the weapon in his hand
+bool GM_ClientView( C_BasePlayer *player, Vector &eye, QAngle *angles );	// where his eyes are and look to, and shows the weapon in his hand
 
 // gm_hud_draw.cpp
 int GM_HudMakeTexture( const unsigned char *rgba, int wide, int tall, bool smooth );

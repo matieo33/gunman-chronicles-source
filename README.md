@@ -115,8 +115,8 @@ python -I tools/convert/decals_to_source.py original-retail/rewolf C:\Dev\gunman
 ```
 
 The command above converts signs, bullet holes and blood stains. The next one copies the original's sounds, texts, HUD and menu files and
-`vgui.dll` into the mod, and writes the original's standard keys. The last folder holds the music and the opening movie, which the
-retail installer lacks; without it both stay away.
+`vgui.dll` into the mod, and writes the original's standard keys. The last folder holds the music and the two films, which the
+retail installer lacks; without it they stay away.
 
 ```powershell
 python -I tools/convert/copy_data.py original-retail/rewolf C:\Dev\gunman_test gamedata/rewolf/media
@@ -125,17 +125,18 @@ python -I tools/convert/copy_data.py original-retail/rewolf C:\Dev\gunman_test g
 The menu's readme page needs `readme.txt` from an installed game, in the mod's `original` folder. A mod that has been played keeps its old keys
 until "Use defaults" is chosen in the options.
 
-To play, double-click `play.bat` and choose a map, or give it one: `play.bat city2b`. Steam has to be running. The mod folder
+To play, double-click `play.bat`: films, then the main menu. `play.bat city2b` starts at a map, `play.bat list` shows them all. Steam has to be running. The mod folder
 (`C:\Dev\gunman_test`) stands at the top of the file.
 
 In the game, with `sv_cheats 1`: `gunman_ents [text]` lists the entities of the original code, and `gunman <command>` gives it
-a console command, for example `gunman give weapon_shotgun`; `gunman_setpos x y z` moves the player (`setpos` does not).
+a console command, for example `gunman give weapon_shotgun`; `gunman_setpos x y z` moves the player (`setpos` does not); `gunman_fire <name>` sets off everything with that
+target name.
 The original reads `sv_cheats` when a map starts: set it before `map`, as `play.bat` does, or `impulse 101` and `give` do nothing. `noclip`, `god`, `notarget` and `kill` work as usual.
 
 ### Checking the game code without the game
 
 The runner plays every map through our engine layer twice, with our build of the code and with the retail DLL, and compares
-the logs. Its modes are described at the top of `tools/logic/runner/runner.cpp`.
+the logs. Mode `walk` goes through given triggers and level changes, to follow a route. The modes are described at the top of `tools/logic/runner/runner.cpp`.
 
 ```powershell
 pwsh -File tools/logic/runner/build.ps1

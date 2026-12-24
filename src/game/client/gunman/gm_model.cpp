@@ -109,7 +109,10 @@ void C_GmModel::PostDataUpdate( DataUpdateType_t type )
 	}
 	m_now = state;
 	if ( IsNoInterpolationFrame() || ( m_glide == 2 && m_carriedUntil >= gpGlobals->curtime ) )	// 100096B3, 1000958A
+	{
 		m_before = m_now;
+		m_oldSequence = m_now.sequence;				// 10073CB0: nothing to fade from. The old pose at the new place would hang in the air
+	}
 }
 
 // StudioSetUpTransform (1006ED60): from the last place to the present one in the time that lay between the two, and on

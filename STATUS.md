@@ -15,6 +15,8 @@ Updated 2026-12-24. Other files explain; this one only says where things stand.
 
 **Nothing is confirmed yet.** The owner played `city2a` and `city2b` on 2026-12-23: "surprisingly fine" apart from bugs 6 to 11 below. A second round
 the same day (`city1a`, `city2a`, `rebar2a`, tank and weapons): movement seems fine, `city1a` and the tank are largely fine; the rest is bugs 13 to 21.
+A third round on 2026-12-24 (menu, level changes, weapons, `west3b`): bugs 24 to 28, more on 19 and 22. The owner also asked for a menu as wide as the screen
+and a start with the films instead of a question for the map.
 "Checked" is as far as agents can take a feature.
 
 ## Player and game rules
@@ -38,7 +40,8 @@ All eight weapons and the AI core run their original server code: damage, ammuni
 | Fists and knife, gauss pistol, shotgun, minigun, beam gun, DML, DML grenades, chemical gun | Partial | Offline, gauss pistol, shotgun, minigun, beam gun, DML and chemical gun hurt a bandit, tick for tick as with the retail DLL; fists (out of reach) and DML grenades (not thrown) are not tested. | any map, with `gunman give` |
 | Weapon in the hand, its animations | Built | Placed and swayed by the original client code, drawn by Source. Seen with knife, gauss pistol, minigun and shotgun | knife in `city2b`; any map after `impulse 101` |
 | Choosing a weapon: number keys, wheel, attack to choose, `hud_fastswitch` | Built | Original client code. A weapon that is picked up is drawn at once when the hand is empty or `hud_autoswitch` is 1, the original's default. That is done by the original's client, not its server | knife in `city2b` |
-| Muzzle flashes, shells, beams, tracers, bullet holes, shot sounds from client events | Built | The original `ev_hldm.cpp` runs. Seen in the game: shells, sparks and impacts, scorch marks, the pistol's shot, rockets. The beam gun works for the owner (2026-12-23); hold the trigger, it charges for 0.73 s first. Not yet looked at: fists | any map after `impulse 101` |
+| Muzzle flashes, shells, beams, tracers, bullet holes, shot sounds from client events | Built | The original `ev_hldm.cpp` runs. Seen in the game: shells, sparks and impacts, scorch marks, the pistol's shot, rockets. The beam gun: hold the trigger, it charges for 0.73 s first; its beam is as thin as the original's since 2026-12-24. Not yet looked at: fists | any map after `impulse 101` |
+| Kick of the view when shooting | Built | The original client code turns the view; it was left out until 2026-12-24. Traced picture by picture: moves with each shot, dead still for 24 s without one | shotgun, minigun |
 | Customization menu | Built | Original client code, on the second mouse button. Seen for gauss pistol and shotgun | any map after `impulse 101` |
 | Sniper zoom | Built | Messages and field of view arrive. Never tried | gauss pistol, setting SNIPER |
 | Rockets, grenades, chemical blobs in flight | Built | Rockets with flare, trail, explosion and light seen, chemical blobs too; grenades not yet | any map, with `gunman give` |
@@ -48,7 +51,7 @@ All eight weapons and the AI core run their original server code: damage, ammuni
 | Feature | State | Note | Test on |
 |---|---|---|---|
 | Behaviour of all monsters, allies and turrets | Checked | Original code; logs compared with the retail DLL on 72 maps, not identical on all of them | `rust1`, `west1`, `mayan1` |
-| Models, animation, turning heads, attached parts | Built | Bones are Checked offline. Walking and turning glide as in the original since 2026-12-23 | `city2a`, `rust1`, `west1` |
+| Models, animation, turning heads, attached parts | Built | Bones are Checked offline. Walking and turning glide as in the original since 2026-12-23. Since 2026-12-24 nothing hangs in the air any more after a scripted animation that ends elsewhere | `city2a`, `rust1`, `west1` |
 | Positions of bones and attachments on the server | Checked | All models, offline. Decides where shots start and where a scripted animation leaves an actor | crawling soldier in `city2b` |
 | Hitboxes: head shots, damage by body part | Checked | Rule and boxes from `hw.dll`, compared with its own trace function for every model placed in the maps. In the game a sniper shot took a bandit's head off, one in the leg did not kill. Head ×3 on easy, ×2 on medium and hard; arms ×1.5 and legs ×1.25, except on hard | bandits in `rebar2a`, `west1` |
 | Paths of monsters (node graphs) | Checked | The original's own `.nod` files, for all 58 maps that have path nodes. Nothing to build by hand | |
@@ -89,19 +92,19 @@ All eight weapons and the AI core run their original server code: damage, ammuni
 
 | Feature | State | Note | Test on |
 |---|---|---|---|
-| Effects and ambient sounds | Built | Volume and distance not compared with the original | any map |
+| Effects and ambient sounds | Built | Pause in the menu and come back after a change of the audio settings. Volume and distance not compared with the original | any map |
 | Loops with cue points (321 files) | Built | Not checked | |
 | Room echo (`env_sound`) | Built | Not compared | `rust` maps |
-| Music | Built | The original code picks the track; goes on over level changes, pauses in the menu. Files come from `gamedata/`, whether they match the disc is unknown: [GAME_INVENTORY.md](GAME_INVENTORY.md#music). Not heard by an agent | `city1a` (track 5), then `city2a` |
+| Music | Built | The original code picks the track; goes on over level changes, pauses in the menu, and goes on after a change of the speakers. Files come from `gamedata/`, whether they match the disc is unknown: [GAME_INVENTORY.md](GAME_INVENTORY.md#music). Not heard by an agent | `city1a` (track 5), then `city2a` |
 
 ## HUD, menus, installation
 
 | Feature | State | Note |
 |---|---|---|
 | HUD: health, armour, ammunition, heat gauge, pickups, lock-on, tank | Built | The original client code draws it. Checked offline against the retail `client.dll`: same pictures for all but lock-on and tank, which were never shown. With `map` typed in the console, ammunition of the weapon held before stays on screen: the original's code does that |
-| Main menu | Built | The original's pages and pictures, compared with photographs of the original. New game, load, save, delete, readme, resume and quit tried in the game. Limits: [SOURCE_COMPATIBILITY.md](SOURCE_COMPATIBILITY.md#decision-draw-the-main-menu-ourselves) |
+| Main menu | Built | The original's pages and pictures, compared with photographs of the original. As wide as the screen since 2026-12-24, by the owner's wish. New game, load, save, delete, readme, resume and quit tried in the game. Limits: [SOURCE_COMPATIBILITY.md](SOURCE_COMPATIBILITY.md#decision-draw-the-main-menu-ourselves) |
 | Options | Partial | Controls, Audio and Video open Source's own window, which looks different and has HL2's difficulty as its first tab. The original's standard keys are set |
-| Opening movie | Partial | "Replay Intro" plays it, Esc ends it. It does not play by itself at the start as in the original. Playing to its end not tried |
+| Films at the start | Built | Valve's film from Source (the owner's wish), the original's Sierra film, then the opening movie, which begins with Rewolf's logo. Esc, Space, Enter or a click ends one of them. "Replay Intro" shows the opening movie. Playing it to its very end not tried |
 | Loading pictures | Missing | |
 | Setting up a mod folder | Missing | No script; `C:\Dev\gunman_test` was made by hand |
 | Converting everything with one command | Missing | One script each for maps, models, sprites, data |
@@ -119,7 +122,7 @@ Give each a number that is never used again. Move it to "Closed" with date and c
 | 4 | Some weapons have meaningless angles, in our DLL or in the retail one | Runner |
 | 5 | `rust6a` crashes in the runner when things are used that no player can use. The retail DLL does the same: not ours to fix | Runner |
 | 12 | One launch of `city2b` ended with exit code 1 around a change of the screen size, without a crash report. The mouse was moved in that window, so it may have been closed by hand. Four repeats were fine | Tool |
-| 19 | Gauss pistol: shots appear slightly off. The original starts them 5 units to the right of the eyes (`gausspistol.cpp`), so some offset is right. Not compared with the original on screen | Owner |
+| 19 | Gauss pistol: shots start higher than the gun. The single shot's beam starts at the gun. Rapid and charged shots start at eye height, 5 units to the right, in the original too (`gausspistol.cpp`), but Source held them in front of the eyes for 0.1 s; since 2026-12-24 they fly off at once. Seen for the charged shot, not for the rapid one. Not compared with the original on screen | Owner |
 | 21 | A gunman early on should tumble in zero gravity. In `city1a` the only one stands and salutes, also with the retail DLL. The tumbling one is in `city1b` (`gunman30`) and does tumble in the port. Which one was meant is open | Owner |
 | 23 | Closing the game while the opening movie plays ends in a crash. Source's own player (`binkw32.dll`) uses the sound device after it was closed; the same happens with Source's own menu (`-sourcemenu`). Nothing is lost by it | Tool |
 
@@ -139,14 +142,19 @@ Give each a number that is never used again. Move it to "Closed" with date and c
 | 16 | No flashlight | 2026-12-23 |
 | 17 | Shotgun, beam gun and chemical gun cannot be customized: the menu opened without its words, because `text/configtext.txt` was not copied into the mod | 2026-12-23 |
 | 20 | Guns, tank and explosive props show no flashes, tracers, smoke or explosions | 2026-12-23 |
+| 24 | Sounds go on in the menu | 2026-12-24 |
+| 25 | Sound is gone for good after changing the audio settings: Source stops everything and starts nothing again. Loops now start again; single sounds that were playing do not | 2026-12-24 |
+| 26 | No kick of the view when shooting | 2026-12-24 |
+| 27 | The beam gun's beam is huge: width and speed arrive ten times too large (`delta.lst`) | 2026-12-24 |
+| 28 | After a scripted animation (gunmen jumping out of trapdoors, `west3b`) they hang in the air for a moment, then jump to their place | 2026-12-24 |
 
 **Not bugs: the original does it too**
 
 | # | What | How it was checked |
 |---|---|---|
 | 18 | `rebar2a`: an enemy near the lift always bursts. The map's trigger `chag` closes doors and a hurting field on him | Same tick, same place with the retail DLL |
-| 22 | `city2a`: the HUD goes away after a second when the map is started directly. The map switches it over; coming from `city1a`, where it was switched off, it goes on | Same messages with the retail server and client DLLs |
+| 22 | `city2a`: the HUD goes away after a second when the map is started directly. The map switches it over; coming from `city1a`, where it was switched off, it goes on. For the same reason it goes away for good when the game is started at `city2b` and `city2a` is entered from there. Start with "New game", or load the map again with `map` | Same messages with the retail server and client DLLs; `city1a` to `city2b` and back to `city2a` keeps it on in both |
 
-7 to 11, 13 to 17 and 20 were found by the owner and are waiting for the owner's second look.
+7 to 11, 13 to 17, 20 and 24 to 28 were found by the owner and are waiting for the owner's second look.
 
 Questions about the original that nobody has answered yet are in [ROADMAP.md](ROADMAP.md#unresolved-questions).

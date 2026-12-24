@@ -50,6 +50,10 @@ def main():
     jobs.append((game.parent / "vgui.dll", mod / "bin" / "vgui.dll"))
     if media:
         jobs += [(media / name, mod / "media" / name) for name in [f"Track {i}.mp3" for i in range(2, 13)] + ["rewolf.bik"]]
+        jobs.append((media / "sierra.avi", mod / "original" / "media" / "sierra.avi"))        # the menu plays this one
+    # What Source plays before the menu. Without a list of its own the mod would get the one of Half-Life 2.
+    (mod / "media").mkdir(exist_ok=True)
+    (mod / "media" / "StartupVids.txt").write_text("\n")
     # Source writes the title from this file over the menu; the original's menu has its name in the picture
     text = (mod / "gameinfo.txt").read_text("latin-1")
     new = re.sub(r'(?mi)^(\s*title2?\s+)"[^"\n]*"', r'\1""', text)

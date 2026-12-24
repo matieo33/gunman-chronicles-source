@@ -993,7 +993,8 @@ static void DrawEntityBeams()							// 1006A180: those that are entities, as CBe
 		Copy3( e.origin, look.origin );
 		BEAM b;
 		memset( &b, 0, sizeof( b ) );
-		SetUpBeam( &b, e.origin, e.angles, e.model, 0, e.scale, e.body * 0.01f, FxBlend( &look ) / 255.0f, e.animtime );
+		// delta.lst, custom_entity_state_t: the network makes a tenth of the width and of the speed
+		SetUpBeam( &b, e.origin, e.angles, e.model, 0, e.scale * 0.1f, e.body * 0.01f, FxBlend( &look ) / 255.0f, e.animtime * 0.1f );
 		if ( b.modelIndex != e.model )
 			continue;
 		SetLook( &b, e.color[0] / 255.0f, e.color[1] / 255.0f, e.color[2] / 255.0f, 0, (int)e.frame );

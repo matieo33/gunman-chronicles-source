@@ -121,6 +121,7 @@ struct GmEntityInfo
 	float origin[3], angles[3];
 	int rendermode, renderamt, renderfx, color[3];
 	bool pusher;				// moves like a door or a train
+	bool prompt;				// drawn where it is now, without a delay
 	bool jumped;				// don't show it gliding to its new place
 	bool nodraw;
 	bool carried;				// a step that is not shown gliding while something else moves it (EFLAG_SLERP)
@@ -144,6 +145,7 @@ void GM_GetPlayerInfo( GmPlayerInfo &out );
 enum GmCheat { GM_CHEAT_GOD, GM_CHEAT_NOTARGET, GM_CHEAT_NOCLIP };
 void GM_SetCheat( GmCheat cheat, bool on );
 void GM_MovePlayer( const float *origin );
+int GM_FireTargets( const char *targetname );								// how many it triggered
 
 // The entities themselves. The edict structure is the original one: include gm_internal.h to read it.
 int GM_EntityCount();

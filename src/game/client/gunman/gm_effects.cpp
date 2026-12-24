@@ -169,7 +169,7 @@ static void Decal( const char *name, int entity, const float *position, bool ofm
 static void PlaySoundAt( int entity, const float *origin, int channel, const char *sample, float volume, float attenuation, int flags, int pitch )
 {
 	enum { STOP = 1 << 5, VOLUME = 1 << 6, PITCH = 1 << 7 };				// as in server/gunman/gm_host.cpp
-	const int to = ( flags & STOP ? SND_STOP : 0 ) | ( flags & VOLUME ? SND_CHANGE_VOL : 0 ) | ( flags & PITCH ? SND_CHANGE_PITCH : 0 );
+	const int to = SND_SHOULDPAUSE | ( flags & STOP ? SND_STOP : 0 ) | ( flags & VOLUME ? SND_CHANGE_VOL : 0 ) | ( flags & PITCH ? SND_CHANGE_PITCH : 0 );
 	const Vector at( origin[0], origin[1], origin[2] );
 	// Those of nobody (-1) do not cut each other off
 	const int from = entity == 1 ? engine->GetLocalPlayer() : ShownIndex( entity );

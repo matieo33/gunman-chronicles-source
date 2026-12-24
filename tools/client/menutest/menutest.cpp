@@ -1,7 +1,7 @@
 // The main menu without the game: draws a page into a picture file, and can compare it with a photograph of the original.
 //   menutest <folder "original" of the mod> <folder of saved games> <readme.txt> <output folder> <command>...
 // Commands: console, ingame (from now on), page:<number of GmMenuPage>, wait:<seconds>, mouse:<x>,<y>, down, up, double, wheel:<lines>, esc,
-//   shot:<name>, compare:<bmp of the original>,<x0>,<y0>,<x1>,<y1>[,<x0>,<y0>,<x1>,<y1> to leave out]...
+//   size:<width of the picture>, films (what is shown at the start), shot:<name>, compare:<bmp of the original>,<x0>,<y0>,<x1>,<y1>[,<x0>,<y0>,<x1>,<y1> to leave out]...
 #define _CRT_SECURE_NO_WARNINGS
 #include <windows.h>
 #include <stdio.h>
@@ -11,6 +11,7 @@
 #include "../../../src/game/client/gunman/goldsrc/gm_menu.h"
 
 static bool s_ingame;
+static int s_wide = 640;
 static double s_time = 1;
 
 static bool InGame() { return s_ingame; }
@@ -30,12 +31,12 @@ static void Frames( double seconds )
 
 static void Shot( const std::string &path )
 {
-	BITMAPFILEHEADER f = { 0x4D42, 54 + 640 * 480 * 4, 0, 0, 54 };
-	BITMAPINFOHEADER h = { 40, 640, -480, 1, 32 };
+	BITMAPFILEHEADER f = { 0x4D42, (DWORD)( 54 + s_wide * 480 * 4 ), 0, 0, 54 };
+	BITMAPINFOHEADER h = { 40, s_wide, -480, 1, 32 };
 	FILE *out = fopen( path.c_str(), "wb" );
 	fwrite( &f, sizeof( f ), 1, out );
 	fwrite( &h, sizeof( h ), 1, out );
-	fwrite( GM_MenuPicture(), 4, 640 * 480, out );
+	fwrite( GM_MenuPicture(), 4, s_wide * 480, out );
 	fclose( out );
 }
 
@@ -109,6 +110,8 @@ int main( int argc, char **argv )
 		const std::string what = argv[i];
 		if ( what == "ingame" ) { s_ingame = true; GM_MenuShow( GM_PAGE_MAIN ); Frames( 0.1 ); }
 		else if ( what == "page" ) { GM_MenuShow( (GmMenuPage)atoi( value ) ); Frames( 0.1 ); }
+		else if ( what == "films" ) { GM_MenuFilms(); Frames( 0.1 ); }
+		else if ( what == "size" ) { GM_MenuSize( s_wide = atoi( value ) ); Frames( 0.1 ); }
 		else if ( what == "wait" ) Frames( atof( value ) );
 		else if ( what == "mouse" ) { int x, y; sscanf( value, "%d,%d", &x, &y ); GM_MenuMouse( x, y ); Frames( 0.02 ); }
 		else if ( what == "down" ) { GM_MenuButton( true ); Frames( 0.02 ); }

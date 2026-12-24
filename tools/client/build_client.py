@@ -77,7 +77,7 @@ def engine(out, env, folder, header):
     """Our own code. The C++ library has to come before the old headers, which make macros of min and abs."""
     obj = WORK / "engine"
     obj.mkdir(exist_ok=True)
-    files = " ".join(f'"{f}"' for f in sorted((ROOT / "src/game/client/gunman/goldsrc").glob("*.cpp")))
+    files = " ".join(f'"{f}"' for f in sorted((ROOT / "src/game/client/gunman/goldsrc").glob("gm_client*.cpp")))
     (WORK / "engine.rsp").write_text(" ".join(FLAGS + ["/EHsc", "/FImap", "/FIstring", "/FIvector", "/FIcmath", f'/I"{ROOT / "src/game/shared"}"', f'/FI"{header}"', f'/Fo"{obj}\\\\"', files]))
     log = subprocess.run(["cl", f"@{WORK / 'engine.rsp'}"], shell=True, cwd=folder, env=env, capture_output=True, text=True, errors="replace")
     if log.returncode:

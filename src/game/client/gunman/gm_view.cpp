@@ -39,7 +39,7 @@ static float CalcBob( C_BasePlayer *player )
 
 void GM_CalcView( C_BasePlayer *player, Vector &eye )
 {
-	if ( GM_ClientView( player, eye ) )			// the original client DLL does all of this itself
+	if ( GM_ClientView( player, eye, NULL ) )			// the original client DLL does all of this itself
 		return;
 	static float oldz, lasttime;
 
@@ -59,4 +59,11 @@ void GM_CalcView( C_BasePlayer *player, Vector &eye )
 	else
 		oldz = z;
 	lasttime = gpGlobals->curtime;
+}
+
+// The leaning, the kick of the player's own shots (V_PunchAxis, which only the original client knows) and that of the server
+bool GM_CalcViewAngles( C_BasePlayer *player, QAngle &angles )
+{
+	Vector eye;
+	return GM_ClientView( player, eye, &angles );
 }

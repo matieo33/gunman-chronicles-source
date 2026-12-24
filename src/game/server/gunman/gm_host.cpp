@@ -169,12 +169,75 @@ static void HostPrecacheSound( const char *sample )
 	}
 }
 
+// Sounds without an end that are to be heard now. When the player chooses other speakers, Source starts its sound anew and
+// forgets them; the original has no such setting. The client then asks for them with "gunman_loops".
+struct GmLoop { GmSound sound; CUtlString sample; };
+static CUtlVector<GmLoop *> s_loops;
+static bool s_playLoops;
+
+static bool IsLoop( const char *sample )			// has a cue point
+{
+	static CUtlDict<bool, int> s_known;
+	const int found = s_known.Find( sample );
+	if ( found != s_known.InvalidIndex() )
+		return s_known[found];
+	CUtlBuffer file;
+	bool loop = false;
+	if ( filesystem->ReadFile( UTIL_VarArgs( "sound/%s", sample ), "GAME", file ) && file.TellPut() > 12 )
+	{
+		const char *data = (const char *)file.Base();
+		for ( unsigned at = 12, size = file.TellPut(); at + 8 <= size && !loop; )
+		{
+			unsigned length;
+			V_memcpy( &length, data + at + 4, 4 );
+			loop = !V_memcmp( data + at, "cue ", 4 );
+			if ( length > size )
+				break;
+			at += 8 + ( length + 1 & ~1u );
+		}
+	}
+	s_known.Insert( sample, loop );
+	return loop;
+}
+
+enum { ORIGINAL_STOP = 1 << 5, ORIGINAL_VOLUME = 1 << 6, ORIGINAL_PITCH = 1 << 7 };				// flags of the original engine
+
+static void RememberLoop( const GmSound &s )
+{
+	int at = 0;
+	while ( at < s_loops.Count() && !( s_loops[at]->sound.entity == s.entity && s_loops[at]->sound.ambient == s.ambient
+		&& ( s.ambient ? !Q_stricmp( s_loops[at]->sample, s.sample ) : s_loops[at]->sound.channel == s.channel ) ) )
+		at++;
+	const bool known = at < s_loops.Count();
+	if ( known && s.flags & ( ORIGINAL_VOLUME | ORIGINAL_PITCH ) && !( s.flags & ORIGINAL_STOP ) && !Q_stricmp( s_loops[at]->sample, s.sample ) )
+	{
+		if ( s.flags & ORIGINAL_VOLUME )
+			s_loops[at]->sound.volume = s.volume;
+		if ( s.flags & ORIGINAL_PITCH )
+			s_loops[at]->sound.pitch = s.pitch;
+		return;
+	}
+	if ( known )
+	{
+		delete s_loops[at];
+		s_loops.Remove( at );
+	}
+	if ( s.flags & ORIGINAL_STOP || s.sample[0] == '!' || !IsLoop( s.sample ) )
+		return;
+	GmLoop *loop = new GmLoop;
+	loop->sound = s;
+	loop->sound.flags = 0;
+	loop->sample = s.sample;
+	s_loops.AddToTail( loop );
+}
+
 static void Play( const GmSound &s )
 {
 	if ( s_missingSounds.HasElement( s.sample ) )
 		return;
-	enum { STOP = 1 << 5, VOLUME = 1 << 6, PITCH = 1 << 7 };			// flags of the original engine
-	const int flags = ( s.flags & STOP ? SND_STOP : 0 ) | ( s.flags & VOLUME ? SND_CHANGE_VOL : 0 ) | ( s.flags & PITCH ? SND_CHANGE_PITCH : 0 );
+	RememberLoop( s );
+	// In the menu the original stands still with all its sounds
+	const int flags = SND_SHOULDPAUSE | ( s.flags & ORIGINAL_STOP ? SND_STOP : 0 ) | ( s.flags & ORIGINAL_VOLUME ? SND_CHANGE_VOL : 0 ) | ( s.flags & ORIGINAL_PITCH ? SND_CHANGE_PITCH : 0 );
 	const float volume = clamp( s.volume, 0.0f, 1.0f );
 	const soundlevel_t level = ATTN_TO_SNDLVL( s.attenuation );
 	const Vector origin = ToVector( s.origin );
@@ -193,7 +256,7 @@ static void Play( const GmSound &s )
 	}
 	CPASFilter near_( origin );
 	CReliableBroadcastRecipientFilter all;
-	CRecipientFilter &filter = s.channel == CHAN_STATIC || ( s.flags & STOP ) ? (CRecipientFilter &)all : (CRecipientFilter &)near_;
+	CRecipientFilter &filter = s.channel == CHAN_STATIC || ( s.flags & ORIGINAL_STOP ) ? (CRecipientFilter &)all : (CRecipientFilter &)near_;
 	if ( s.sample[0] == '!' )
 	{
 		const int number = Q_atoi( s.sample + 1 );
@@ -216,6 +279,26 @@ static void HostPlaySound( const GmSound &s )
 		s_waiting.AddToTail( s );
 		s_waitingNames.AddToTail( CUtlString( s.sample ) );
 	}
+}
+
+CON_COMMAND_F( gunman_loops, "Gunman: starts the sounds without an end again", FCVAR_HIDDEN ) { s_playLoops = true; }
+
+static void PlayLoops()
+{
+	if ( !s_playLoops || engine->IsPaused() )
+		return;
+	s_playLoops = false;
+	CUtlVector<GmLoop *> old;
+	old.Swap( s_loops );
+	for ( int i = 0; i < old.Count(); i++ )
+	{
+		GmEntityInfo info;
+		GmSound s = old[i]->sound;
+		s.sample = old[i]->sample;
+		if ( s.entity == 0 || GM_GetEntityInfo( s.entity, info ) )
+			Play( s );
+	}
+	old.PurgeAndDeleteElements();
 }
 
 static void PlayWaiting()
@@ -670,6 +753,8 @@ void CGunmanHost::LevelInitPostEntity()
 	s_viewEntity = 1;
 	s_waiting.Purge();
 	s_waitingNames.Purge();
+	s_loops.PurgeAndDeleteElements();
+	s_playLoops = false;
 	s_mapDecals.Purge();
 	for ( int i = 0; i < MAX_PROXIES; i++ )
 		s_proxies[i] = NULL;
@@ -711,6 +796,7 @@ void CGunmanHost::FrameUpdatePostEntityThink()
 	// The original doesn't run a level before the player is in it.
 	if ( !player || !GM_PlayerJoined() || s_changing || engine->IsPaused() )
 		return;
+	PlayLoops();
 	SyncCvars();
 	GM_Frame( TICK_INTERVAL );
 
@@ -794,6 +880,12 @@ CON_COMMAND_F( gunman, "Give the original game code a console command, for examp
 {
 	if ( GM_PlayerJoined() )
 		GM_PlayerConsole( args.ArgS() );
+}
+
+CON_COMMAND_F( gunman_fire, "Trigger every entity with this name, as the map itself does: gunman_fire <target name>", FCVAR_CHEAT )
+{
+	if ( args.ArgC() == 2 && GM_PlayerJoined() )
+		Msg( "%d triggered\n", GM_FireTargets( args[1] ) );
 }
 
 CON_COMMAND_F( gunman_setpos, "Move the player: gunman_setpos x y z, the middle of the player", FCVAR_CHEAT )

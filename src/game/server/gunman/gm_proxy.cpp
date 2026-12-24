@@ -45,10 +45,16 @@ void GM_Place( CBaseEntity *shown, const GmEntityInfo &info, bool newer )
 	const QAngle angles( info.angles[0], info.angles[1], info.angles[2] );
 	if ( !IsEntityPositionReasonable( origin ) || !IsEntityQAngleReasonable( angles ) )
 		return;
+	// hw.dll 10009663: what stands, walks, steps or flies is drawn at its newest place, only the rest 0.1 s (ex_interp) late.
+	// Source does that 0.1 s for all; with these two it is one step of the server. A shot would hang before the eye at first.
+	// Doors and lifts would have the delay too, but the player rides on them and is himself drawn without one here.
+	const bool prompt = info.prompt || info.pusher;
+	if ( shown->IsSimulatedEveryTick() != prompt )
+		shown->SetSimulatedEveryTick( prompt );
+	if ( info.jumped )									// also when it comes down where it was: its animation does not fade then
+		shown->IncrementInterpolationFrame();
 	if ( origin != shown->GetAbsOrigin() || angles != shown->GetAbsAngles() )
 	{
-		if ( info.jumped )
-			shown->IncrementInterpolationFrame();
 		shown->SetAbsOrigin( origin );
 		shown->SetAbsAngles( angles );
 		newer = true;

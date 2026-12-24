@@ -96,6 +96,14 @@ rate, so use its `fps_max` default of 72.
 | 2026-12-24 | Music in the game: `city1a` to `city2a`, menu, another window in front | Track 5 goes on over the level change and pauses for the other two. Read from the console, not heard |
 | 2026-12-24 | Opening movie from the menu: Esc, and quitting while it plays | Esc returns to the menu. Quitting crashes in `binkw32.dll`, also with Source's own menu (debugger): bug 23 |
 | 2026-12-24 | Runner `touch`, `change`, `save`, `300`, and HUD and effects scripts on `west1`, after these changes | Same numbers as in the table below. Effects as before: three scripts identical, in the fourth a last digit and two pictures differ |
+| 2026-12-24 | **Owner's third test** (menu, `city2a`, `city2b`, `west3b`, weapons) | Sounds go on in the menu; gone after changing the audio settings; no HUD after `city2b` to `city2a`; no kick when shooting; beam gun's beam huge; pistol shots too high; actors jump after scripted animations |
+| 2026-12-24 | View angles traced picture by picture: idle, and with five weapons | Kick with each shot. Still for 9 s in `city2b` and 24 s in `west1` without shots. The owner saw the view shake during these runs: the test script holds the trigger, and a monster was biting |
+| 2026-12-24 | Sound level (Windows' meter, no recording): menu opened and closed, speakers changed twice, with loops and with music | Silent in the menu, back after it; loops and music come back after the change |
+| 2026-12-24 | Runner `walk`: `city1a`, `1b`, `2a`, `2b`, back to `2a` | HUD stays on, same as the retail DLL. Started at `city2b` it goes off for good in both |
+| 2026-12-24 | Pictures in the game: beam gun and pistol in `west1`, gunmen from the trapdoors in `west4a` (18 pictures across the end of the animation) | Thin beam from the tip; single shot from the gun, charged shot flies off at once; nobody hangs in the air. The trapdoors of `west3b` itself were not photographed |
+| 2026-12-24 | Start with films, photographed every 1.5 s, with the sound level; then Esc, click, Esc | Valve, Sierra, opening movie, all with sound. Each key press or click ends one film; after the third the menu. The movie was not played to its end |
+| 2026-12-24 | Main menu at 1920x1080: start a new game, menu during the game; `menutest` at 640x480 | Fills the screen, works, `city1a` starts. 640x480 unchanged: same numbers as above. Clicks by test command, not with a mouse |
+| 2026-12-24 | Runner `touch`, `change`, `save`, `300`, and HUD and effects scripts on `west1`, after these fixes | Same numbers as in the table below; three scripts identical, the fourth as before |
 
 ### Map logic without the game
 

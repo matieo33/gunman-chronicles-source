@@ -80,6 +80,7 @@ bool GM_GetEntityInfo( int index, GmEntityInfo &out )
 	for ( int i = 0; i < 3; i++ )
 		out.color[i] = (int)v.rendercolor[i];
 	out.pusher = v.movetype == MOVETYPE_PUSH;
+	out.prompt = v.movetype == MOVETYPE_NONE || ( v.movetype >= MOVETYPE_WALK && v.movetype <= MOVETYPE_FLY );
 	out.jumped = ( v.effects & EF_NOINTERP ) != 0;
 	out.nodraw = ( v.effects & EF_NODRAW ) != 0;
 	out.lightFromAbove = ( v.effects & EF_INVLIGHT ) != 0;
@@ -146,6 +147,22 @@ void GM_MovePlayer( const float *origin )
 	Copy( origin, g_edicts[1].v.origin );
 	Clear( g_edicts[1].v.velocity );
 	LinkEdict( &g_edicts[1], false );
+}
+
+int GM_FireTargets( const char *targetname )
+{
+	GmMath math;
+	int fired = 0;
+	g_globals.time = (float)GM_LevelTime();
+	for ( int i = 2; i < GM_EntityCount(); i++ )
+	{
+		edict_t *e = GM_Entity( i );
+		if ( e->free || !e->pvPrivateData || strcmp( GM_String( e->v.targetname ), targetname ) )
+			continue;
+		sv.dll.pfnUse( e, &g_edicts[1] );
+		fired++;
+	}
+	return fired;
 }
 
 void GM_PlayerKill()

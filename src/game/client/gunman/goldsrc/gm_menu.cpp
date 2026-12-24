@@ -19,8 +19,9 @@
 #pragma comment( lib, "vfw32.lib" )
 #pragma comment( lib, "gdi32.lib" )
 #pragma comment( lib, "user32.lib" )
+#pragma comment( lib, "winmm.lib" )
 
-enum { W = GM_MENU_WIDE, H = GM_MENU_TALL, BUTTON_W = 156, BUTTON_H = 26 };
+enum { H = GM_MENU_TALL, BUTTON_W = 156, BUTTON_H = 26 };
 
 struct Art
 {
@@ -44,6 +45,11 @@ struct Button
 };
 struct Text { std::string text; int x, y, w; COLORREF color; };
 struct Save { std::string file, date, name, elapsed; FILETIME time; bool fresh; };
+
+// The original has 640 only. On a wide screen the background and the galaxy are drawn wider; the rest keeps its shape and stands
+// in the middle, "s_left" further right.
+static int W = GM_MENU_WIDE, s_left;
+static std::vector<unsigned char> s_behind;		// the background in this width
 
 static GmMenuHost s_host;
 static Art s_splash, s_buttons, s_title, s_small[2][3];
@@ -362,9 +368,9 @@ static void Build( GmMenuPage page )
 		AddLine( A_README, 6, 70, y, step, true, String( 194, "View the Readme.txt file." ) );
 		AddLine( A_NONE, 59, 70, y, step, false, "Find out more about Valve's product lineup." );
 		AddLine( A_QUIT, 7, 70, y, step, true, String( 196, "Quit playing Gunman Chronicles." ) );
-		AddButton( A_MINIMIZE, -1, 592, 10, true, 19 );
-		AddButton( A_QUIT, -2, 611, 10, true, 19 );
-		AddText( "v43/1.0.0.0", 564, 459, 100, RGB( 120, 90, 31 ) );
+		AddButton( A_MINIMIZE, -1, 592 + s_left, 10, true, 19 );
+		AddButton( A_QUIT, -2, 611 + s_left, 10, true, 19 );
+		AddText( "v43/1.0.0.0", 564 * W / GM_MENU_WIDE - s_left, 459, 100, RGB( 120, 90, 31 ) );
 		break;
 	}
 	case GM_PAGE_NEWGAME:
@@ -560,9 +566,11 @@ static unsigned char *Pixel( int x, int y ) { return s_pixels + 4 * ( y * W + x 
 
 static void Fill( int x0, int y0, int x1, int y1, int r, int g, int b )
 {
+	x0 += s_left;
+	x1 += s_left;
 	for ( int y = max( y0, 0 ); y < min( y1, (int)H ); y++ )
 	{
-		for ( int x = max( x0, 0 ); x < min( x1, (int)W ); x++ )
+		for ( int x = max( x0, 0 ); x < min( x1, W ); x++ )
 		{
 			unsigned char *p = Pixel( x, y );
 			p[0] = b;
@@ -577,6 +585,7 @@ enum { M_COPY, M_LIGHTER, M_DISABLED };
 // 0043D120. A second picture can be mixed in: a button that loses its glow.
 static void Blend( const Art &art, int from, int x0, int y0, int w, int h, int mode, int other = 0, float part = 0 )
 {
+	x0 += s_left;
 	for ( int y = 0; y < h && from + y < art.h; y++ )
 	{
 		for ( int x = 0; x < w && x < art.w; x++ )
@@ -599,6 +608,7 @@ static void Write( const std::string &text, RECT r, COLORREF color, HFONT font, 
 	SelectObject( s_dc, font );
 	SetBkMode( s_dc, TRANSPARENT );
 	SetTextColor( s_dc, color );
+	OffsetRect( &r, s_left, 0 );
 	DrawTextA( s_dc, text.c_str(), (int)text.size(), &r, format | DT_NOPREFIX );
 	GdiFlush();
 }
@@ -706,6 +716,14 @@ static void DrawReadme()
 	DrawBar();
 }
 
+static int Across( int x ) { return W == GM_MENU_WIDE ? x << 8 : x * ( ( GM_MENU_WIDE - 1 ) << 8 ) / ( W - 1 ); }	// in 256ths
+
+static void Mix( unsigned char *to, const unsigned char *a, const unsigned char *b, int part )
+{
+	for ( int k = 0; k < 3; k++ )
+		to[k] = a[k] + ( ( b[k] - a[k] ) * part >> 8 );
+}
+
 static void DrawFilm()
 {
 	if ( !s_frames )
@@ -719,15 +737,18 @@ static void DrawFilm()
 	for ( int y = 0; y < 100; y++ )
 	{
 		const unsigned char *p = d + row * ( 99 - y );
-		for ( int x = 0; x < 640; x++ )
-			memcpy( Pixel( x, 70 + y ), bytes == 1 ? colors + 4 * p[x] : p + bytes * x, 3 );
+		for ( int x = 0; x < W; x++ )
+		{
+			const int at = Across( x ), a = at >> 8, b = min( a + 1, 639 );
+			Mix( Pixel( x, 70 + y ), bytes == 1 ? colors + 4 * p[a] : p + bytes * a, bytes == 1 ? colors + 4 * p[b] : p + bytes * b, at & 255 );
+		}
 	}
 }
 
 static void DrawBack()
 {
 	for ( int i = 0; i < W * H; i++ )
-		memcpy( s_pixels + 4 * i, &s_splash.bgr[3 * i], 3 );
+		memcpy( s_pixels + 4 * i, &s_behind[3 * i], 3 );
 }
 
 // The glow of the button grows into the place of the title, on the empty background: 0040A770. OR of the colours (SRCPAINT).
@@ -737,12 +758,13 @@ static void DrawMove( int step )
 	const float f = 1.0f - ( 19 - step ) * ( 19 - step ) / 400.0f;
 	const int x0 = b.x + (int)( ( 45 - b.x ) * f ), y0 = b.y + (int)( ( 45 - b.y ) * f );
 	const int x1 = b.x + BUTTON_W + (int)( ( 45 + 460 - b.x - BUTTON_W ) * f ), y1 = b.y + BUTTON_H + (int)( ( 45 + 80 - b.y - BUTTON_H ) * f );
+	const int left = x0 + s_left, right = x1 + s_left;
 	const int from = ( 3 * b.picture + 1 ) * BUTTON_H;
 	for ( int y = max( y0, 0 ); y < min( y1, (int)H ); y++ )
 	{
-		for ( int x = max( x0, 0 ); x < min( x1, (int)W ); x++ )
+		for ( int x = max( left, 0 ); x < min( right, W ); x++ )
 		{
-			const unsigned char *a = s_buttons.at( ( x - x0 ) * BUTTON_W / ( x1 - x0 ), from + ( y - y0 ) * BUTTON_H / ( y1 - y0 ) );
+			const unsigned char *a = s_buttons.at( ( x - left ) * BUTTON_W / ( right - left ), from + ( y - y0 ) * BUTTON_H / ( y1 - y0 ) );
 			unsigned char *p = Pixel( x, y );
 			for ( int k = 0; k < 3; k++ )
 				p[k] |= a[k];
@@ -760,8 +782,116 @@ static void DrawAsk()
 		DrawButton( s_ask[i], s_pressed == (int)i && s_ask[i].in );
 }
 
+// The original's window for the films (004278A0) shows media\sierra.avi first, once, and then rewolf\media\rewolf.bik, before the
+// menu. The second one is Bink, which the engine plays. Valve's film from Source goes first, because the owner wants it there.
+enum { FILM_VALVE, FILM_SIERRA, FILM_OPENING };
+static struct { bool on; int step; double start; int frame, count; double rate; PAVIFILE file; PAVISTREAM film; PGETFRAME frames; std::vector<char> sound; } s_sign;
+
+static void CloseSign()
+{
+	if ( !s_sign.sound.empty() ) PlaySoundA( NULL, NULL, 0 );
+	if ( s_sign.frames ) AVIStreamGetFrameClose( s_sign.frames );
+	if ( s_sign.film ) AVIStreamRelease( s_sign.film );
+	if ( s_sign.file ) AVIFileRelease( s_sign.file );
+	s_sign.sound.clear();
+	s_sign.frames = NULL;
+	s_sign.film = NULL;
+	s_sign.file = NULL;
+}
+
+static void ReadSignSound()							// as a wave file in memory
+{
+	PAVISTREAM stream = NULL;
+	PCMWAVEFORMAT format;
+	LONG size = sizeof( format ), bytes = 0, samples = 0;
+	if ( AVIFileGetStream( s_sign.file, &stream, streamtypeAUDIO, 0 ) )
+		return;
+	const LONG length = AVIStreamLength( stream );
+	if ( !AVIStreamReadFormat( stream, 0, &format, &size ) && format.wf.wFormatTag == WAVE_FORMAT_PCM && length > 0
+		&& (double)length * format.wf.nBlockAlign < 64e6 )
+	{
+		std::vector<char> &w = s_sign.sound;
+		w.resize( 44 + length * format.wf.nBlockAlign );
+		for ( LONG at = 0; at < length && !AVIStreamRead( stream, at, length - at, &w[44 + bytes], (LONG)w.size() - 44 - bytes, NULL, &samples ) && samples > 0; at += samples )
+			bytes += samples * format.wf.nBlockAlign;
+		const float volume = s_host.Volume ? s_host.Volume() : 1;
+		for ( LONG i = 0; i < bytes; i++ )
+		{
+			if ( format.wBitsPerSample == 8 )
+				w[44 + i] = (char)( 128 + (int)( ( (unsigned char)w[44 + i] - 128 ) * volume ) );
+			else if ( !( i & 1 ) )
+				*(short *)&w[44 + i] = (short)( *(short *)&w[44 + i] * volume );
+		}
+		const DWORD all = 36 + bytes, part = 16;
+		memcpy( &w[0], "RIFF", 4 );
+		memcpy( &w[4], &all, 4 );
+		memcpy( &w[8], "WAVEfmt ", 8 );
+		memcpy( &w[16], &part, 4 );
+		memcpy( &w[20], &format, 16 );
+		memcpy( &w[36], "data", 4 );
+		memcpy( &w[40], &bytes, 4 );
+	}
+	AVIStreamRelease( stream );
+}
+
+static void DrawSign()
+{
+	Fill( -s_left, 0, W - s_left, H, 0, 0, 0 );
+	const BITMAPINFOHEADER *h = s_sign.frames && s_sign.step == FILM_SIERRA ? (const BITMAPINFOHEADER *)AVIStreamGetFrame( s_sign.frames, s_sign.frame ) : NULL;
+	if ( !h || h->biWidth != 640 || h->biHeight != 480 || ( h->biBitCount != 24 && h->biBitCount != 32 ) )
+		return;
+	const int bytes = h->biBitCount / 8, row = ( 640 * bytes + 3 ) & ~3;
+	const unsigned char *d = (const unsigned char *)h + h->biSize;
+	for ( int y = 0; y < H; y++ )
+		for ( int x = 0; x < 640; x++ )
+			memcpy( Pixel( s_left + x, y ), d + row * ( H - 1 - y ) + bytes * x, 3 );
+}
+
+static void NextFilm( int step )
+{
+	s_sign.step = step;
+	s_sign.on = step <= FILM_OPENING;
+	s_sign.start = -1;
+	if ( step == FILM_VALVE && !( s_host.Film && s_host.Film( "valve", step ) ) )
+		NextFilm( FILM_SIERRA );
+	else if ( step == FILM_OPENING && !( s_host.movie && s_host.Film && s_host.Film( "rewolf", step ) ) )
+		NextFilm( step + 1 );
+	s_changed = true;
+}
+
+static bool SignFrame()								// true: another picture
+{
+	if ( s_sign.step != FILM_SIERRA )					// the engine shows its own over this one
+	{
+		const bool changed = s_changed;
+		s_changed = false;
+		return changed;
+	}
+	if ( s_sign.start < 0 )
+	{
+		s_sign.start = s_time;
+		if ( !s_sign.sound.empty() )
+			PlaySoundA( &s_sign.sound[0], NULL, SND_MEMORY | SND_ASYNC | SND_NODEFAULT );
+	}
+	const int frame = (int)( ( s_time - s_sign.start ) * s_sign.rate );
+	if ( s_sign.frames && frame < s_sign.count )
+	{
+		const bool other = frame != s_sign.frame;
+		s_sign.frame = frame;
+		return other;
+	}
+	CloseSign();
+	NextFilm( FILM_OPENING );
+	return true;
+}
+
 static void Draw()
 {
+	if ( s_sign.on )
+	{
+		DrawSign();
+		return;
+	}
 	DrawBack();
 	if ( s_move.on )
 	{
@@ -791,6 +921,83 @@ static void Draw()
 //-----------------------------------------------------------------------------
 // From outside
 //-----------------------------------------------------------------------------
+static bool MakePicture()								// in the width W
+{
+	BITMAPINFO info;
+	memset( &info, 0, sizeof( info ) );
+	info.bmiHeader.biSize = sizeof( info.bmiHeader );
+	info.bmiHeader.biWidth = W;
+	info.bmiHeader.biHeight = -H;
+	info.bmiHeader.biPlanes = 1;
+	info.bmiHeader.biBitCount = 32;
+	unsigned char *pixels = NULL;
+	const HBITMAP bitmap = CreateDIBSection( s_dc, &info, DIB_RGB_COLORS, (void **)&pixels, NULL, 0 );
+	if ( !bitmap )
+		return false;
+	const HGDIOBJ old = SelectObject( s_dc, bitmap );
+	if ( s_bitmap )
+		DeleteObject( s_bitmap );
+	else
+		s_oldbitmap = old;
+	s_bitmap = bitmap;
+	s_pixels = pixels;
+	s_left = ( W - GM_MENU_WIDE ) / 2;
+	s_behind.resize( 3 * W * H );
+	for ( int y = 0; y < H; y++ )
+	{
+		for ( int x = 0; x < W; x++ )
+		{
+			const int at = Across( x ), a = at >> 8;
+			Mix( &s_behind[3 * ( y * W + x )], s_splash.at( a, y ), s_splash.at( min( a + 1, GM_MENU_WIDE - 1 ), y ), at & 255 );
+		}
+	}
+	return true;
+}
+
+bool GM_MenuSize( int wide )
+{
+	wide = max( (int)GM_MENU_WIDE, min( wide, (int)GM_MENU_WIDEST ) );
+	if ( !s_dc || wide == W )
+		return false;
+	const int old = W;
+	W = wide;
+	if ( !MakePicture() )
+	{
+		W = old;
+		return false;
+	}
+	Build( s_page );
+	return true;
+}
+
+int GM_MenuLeft() { return s_left; }
+
+void GM_MenuFilms()
+{
+	if ( !s_dc || s_sign.on )
+		return;
+	s_sign.frame = -1;
+	AVISTREAMINFOA stream;
+	if ( !AVIFileOpenA( &s_sign.file, ( std::string( s_host.original ) + "/media/sierra.avi" ).c_str(), OF_READ | OF_SHARE_DENY_WRITE, NULL ) &&
+		!AVIFileGetStream( s_sign.file, &s_sign.film, streamtypeVIDEO, 0 ) && !AVIStreamInfoA( s_sign.film, &stream, sizeof( stream ) ) && stream.dwScale )
+	{
+		s_sign.count = stream.dwLength;
+		s_sign.rate = (double)stream.dwRate / stream.dwScale;
+		s_sign.frames = AVIStreamGetFrameOpen( s_sign.film, NULL );
+		ReadSignSound();
+	}
+	NextFilm( FILM_VALVE );
+}
+
+void GM_MenuFilmOver( int film )						// can come twice for one
+{
+	if ( s_sign.on && s_sign.step == film )
+		NextFilm( film + 1 );
+}
+
+bool GM_MenuInFilm() { return s_sign.on; }
+void GM_MenuSkip() { if ( s_sign.step == FILM_SIERRA ) CloseSign(); }	// the original can not do this with the first film
+
 bool GM_MenuStart( const GmMenuHost &host )
 {
 	GM_MenuStop();
@@ -801,21 +1008,12 @@ bool GM_MenuStart( const GmMenuHost &host )
 	for ( int i = 0; i < 6; i++ )
 		ReadArt( corner[i / 3][i % 3], s_small[i / 3][i % 3] );
 	ReadStrings();
-	BITMAPINFO info;
-	memset( &info, 0, sizeof( info ) );
-	info.bmiHeader.biSize = sizeof( info.bmiHeader );
-	info.bmiHeader.biWidth = W;
-	info.bmiHeader.biHeight = -H;
-	info.bmiHeader.biPlanes = 1;
-	info.bmiHeader.biBitCount = 32;
 	s_dc = CreateCompatibleDC( NULL );
-	s_bitmap = s_dc ? CreateDIBSection( s_dc, &info, DIB_RGB_COLORS, (void **)&s_pixels, NULL, 0 ) : NULL;
-	if ( !s_bitmap )
+	if ( !s_dc || !MakePicture() )
 	{
 		GM_MenuStop();
 		return false;
 	}
-	s_oldbitmap = SelectObject( s_dc, s_bitmap );
 	s_font = CreateFontA( -11, 0, 0, 0, 400, 0, 0, 0, 0, 0, 0, 0, 0, "Arial" );
 	s_bold = CreateFontA( -16, 0, 0, 0, 700, 0, 0, 0, 0, 0, 0, 0, 0, "Arial" );
 	s_oldfont = SelectObject( s_dc, s_font );
@@ -835,6 +1033,8 @@ bool GM_MenuStart( const GmMenuHost &host )
 
 void GM_MenuStop()
 {
+	CloseSign();
+	s_sign.on = false;
 	if ( s_frames ) AVIStreamGetFrameClose( s_frames );
 	if ( s_film ) AVIStreamRelease( s_film );
 	if ( s_file ) AVIFileRelease( s_file );
@@ -876,6 +1076,13 @@ bool GM_MenuFrame( double time )
 	if ( !s_dc )
 		return false;
 	s_time = time;
+	if ( s_sign.on )
+	{
+		const bool other = SignFrame();
+		if ( other )
+			Draw();
+		return other;
+	}
 	bool changed = s_changed;
 	if ( s_move.on )
 	{
@@ -925,6 +1132,7 @@ static void Scroll( int to )
 
 void GM_MenuMouse( int x, int y )
 {
+	x -= s_left;
 	s_mousex = x;
 	s_mousey = y;
 	Bar bar;
@@ -934,6 +1142,12 @@ void GM_MenuMouse( int x, int y )
 
 void GM_MenuButton( bool down )
 {
+	if ( s_sign.on )
+	{
+		if ( down )
+			GM_MenuSkip();
+		return;
+	}
 	if ( !s_dc || s_move.on )
 		return;
 	std::vector<Button> &list = s_ask.empty() ? s_list : s_ask;
@@ -999,6 +1213,11 @@ void GM_MenuWheel( int lines ) { if ( s_dc && s_ask.empty() ) Scroll( s_scroll -
 
 void GM_MenuEscape()
 {
+	if ( s_sign.on )
+	{
+		GM_MenuSkip();
+		return;
+	}
 	if ( !s_dc || s_move.on )
 		return;
 	if ( !s_ask.empty() )

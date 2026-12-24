@@ -294,8 +294,16 @@ private:
 };
 static CGmHud s_hud;
 
+// Other speakers: the engine starts its sound anew and has forgotten the sounds without an end. The server knows them.
+static void SettingChanged( IConVar *var, const char *, float )
+{
+	if ( ( !Q_stricmp( var->GetName(), "snd_surround_speakers" ) || !Q_stricmp( var->GetName(), "snd_legacy_surround" ) ) && engine->IsInGame() )
+		engine->ClientCmd_Unrestricted( "gunman_loops" );
+}
+
 bool CGmHud::Init()
 {
+	cvar->InstallGlobalChangeCallback( SettingChanged );
 	usermessages->HookMessage( "Gunman", MessageForClient );
 	Q_strncpy( s_gamedir, engine->GetGameDirectory(), sizeof( s_gamedir ) );
 	Q_snprintf( s_dir, sizeof( s_dir ), "%s/original", s_gamedir );
@@ -332,6 +340,7 @@ bool CGmHud::Init()
 
 void CGmHud::Shutdown()
 {
+	cvar->RemoveGlobalChangeCallback( SettingChanged );
 	if ( s_engine )
 		s_engine->Stop();
 	s_engine = NULL;
@@ -413,7 +422,7 @@ bool GM_GetFOV( float &fov )							// C_BasePlayer::GetFOV
 	return true;
 }
 
-bool GM_ClientView( C_BasePlayer *player, Vector &eye )
+bool GM_ClientView( C_BasePlayer *player, Vector &eye, QAngle *angles )
 {
 	static int frame = -1;
 	static float time;
@@ -433,5 +442,7 @@ bool GM_ClientView( C_BasePlayer *player, Vector &eye )
 		s_engine->Effects();
 	}
 	eye.Init( view.origin[0], view.origin[1], view.origin[2] );
+	if ( angles )
+		angles->Init( view.angles[0], view.angles[1], view.angles[2] );
 	return true;
 }

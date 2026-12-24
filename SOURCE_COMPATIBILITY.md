@@ -138,6 +138,8 @@ What it costs:
 - Effects: the original client code decides what a shot or an event shows. What `hw.dll` did for it (temporary effects, particles, beams, lights) is written
   after the disassembly in `src/game/client/gunman/goldsrc/gm_clienteffects.cpp` and `gm_clientdraw.cpp`; `gm_effects.cpp` shows it in Source. The client asks
   `server.dll` directly for entities and traces (`gm_link.h`), which works because both run in one process.
+- The view is turned by the original client code (kick, leaning, punch) instead of by Source, which knew nothing of the kick.
+- Source stops every sound when the speaker setting changes. The server remembers the original's running loops and starts them again.
 - Effects are drawn in one go after Source's see-through things. So one behind glass or water can show in front of it.
 - The original skips pixels with alpha up to 0.25, after mixing. Ours skips them in the texture and whole sprites that are fainter.
 - Left out: spectator and multiplayer parts.
@@ -156,10 +158,14 @@ Differences from the original:
 
 - Controls, Audio and Video open Source's own options: they set up another engine.
 - Shown but switched off: Multiplayer (open decision), Previews and Update (they need services outside the game) and Content control.
-- The opening movie does not play by itself at the start.
+- **Width:** on a wide screen the background and the galaxy are stretched across it, and the rest stays in the middle in its own shape; the two
+  buttons and Rewolf's sign stand at the right edge. The original has black bars there (4:3). The owner asked for this. Alternatives: keeping the bars (the original's
+  look), or stretching everything, which makes letters and buttons a third too wide. A 4:3 screen shows the original's picture unchanged.
+- **Films at the start:** the original shows `sierra.avi`, then `rewolf.bik` (`gunman.exe` 004278A0). Here Valve's film from Source comes first, because the
+  owner wants to keep it. Unlike in the original, the Sierra film can be skipped, and `-console` does not leave the films out. `-novid`, `-nosierra`, `+map` and `+load` do.
 - Esc on a page during a game closes the menu: Source takes the key first. It opens on the main page again.
 - Tab, arrow keys and Alt letters do nothing. The readme's letters stand slightly differently.
-- Music and movie come from `gamedata/`, the readme from an installed game: `original-retail/` has none of them.
+- Music and films come from `gamedata/`, the readme from an installed game: `original-retail/` has none of them.
 
 ### Decision: the original movement code, unmodified
 

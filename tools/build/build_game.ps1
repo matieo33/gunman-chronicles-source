@@ -43,6 +43,7 @@ $changes = @(
     # cl_dll/view.cpp: head bob and stairs
     , @('game\shared\baseplayer_shared.cpp', "$t${t}SmoothViewOnStairs( eyeOrigin );", "#ifdef CLIENT_DLL`n$t${t}extern void GM_CalcView( C_BasePlayer *, Vector & );`n$t${t}GM_CalcView( this, eyeOrigin );`n#endif")
     , @('game\shared\hl2\basehlcombatweapon_shared.cpp', '"cl_bob","0.002"', '"cl_bob","0.01"')
+    , @('game\shared\baseplayer_shared.cpp', "${t}CalcViewRoll( eyeAngles );`n`n$t// Apply punch angle`n${t}VectorAdd( eyeAngles, m_Local.m_vecPunchAngle, eyeAngles );", "#ifdef CLIENT_DLL`n${t}extern bool GM_CalcViewAngles( C_BasePlayer *, QAngle & );`n${t}if ( !IsLocalPlayer() || !GM_CalcViewAngles( this, eyeAngles ) )`n#endif`n${t}{`n$t${t}CalcViewRoll( eyeAngles );`n$t${t}VectorAdd( eyeAngles, m_Local.m_vecPunchAngle, eyeAngles );`n${t}}")
     # cl_dll/message.cpp, MessageAdd: one text at a time, a new one replaces the old, even one that does not exist
     , @('game\client\message.cpp', "${t}float time = gpGlobals->curtime;`n`n${t}client_textmessage_t *pMessage = NULL;", "${t}float time = gpGlobals->curtime;`n${t}for ( i = 0; i < maxHUDMessages; i++ )`n$t${t}m_pMessages[i] = NULL;`n`n${t}client_textmessage_t *pMessage = NULL;")
     # the paths of HL2's own monsters: the original's monsters use the original's .nod files, which its DLL reads and makes itself
@@ -55,6 +56,9 @@ $changes = @(
     , @('game\client\view.cpp', "view.fovViewmodel = g_pClientMode->GetViewModelFOV() - flFOVOffset;", "view.fovViewmodel = view.fov;")
     # the original's effects in the world, see src/game/client/gunman/gm_effects.cpp
     , @('game\client\viewrender.cpp', "nDetailLeafCount, pDetailLeafList );`n`n${t}// Reset the blend state.`n${t}render->SetBlend( 1 );`n}", "nDetailLeafCount, pDetailLeafList );`n`n${t}// Reset the blend state.`n${t}render->SetBlend( 1 );`n${t}extern void GM_DrawEffects();`n${t}if ( !bInSkybox && !bShadowDepth )`n$t${t}GM_DrawEffects();`n}")
+    # a click ends a film, as Escape does
+    , @('game\client\vgui_video.cpp', "${t}SetMouseInputEnabled( false );", "${t}SetMouseInputEnabled( true );")
+    , @('game\client\vgui_video.h', "${t}virtual void OnKeyCodePressed( vgui::KeyCode code );", "${t}virtual void OnKeyCodePressed( vgui::KeyCode code );`n${t}virtual void OnMousePressed( vgui::MouseCode ) { OnClose(); }")
     # HL2's own HUD stays away when the original's is there
     , @('game\client\clientmode_shared.cpp', "${t}${t}m_pViewport->SetVisible( cl_drawhud.GetBool() );", "${t}${t}extern bool GM_HasHud();`n${t}${t}m_pViewport->SetVisible( cl_drawhud.GetBool() && !GM_HasHud() );")
     # studio_render.cpp: rotations between two frames and between two poses; Source's shortcut is up to 1.7 units off (MODEL_PORTING.md)

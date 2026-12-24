@@ -62,3 +62,6 @@ are visible. HUD and the weapon in the hand run the original client code. The ef
 - **2026-12-24:** Glow shell, "explode" effect, music and the original's main menu. The menu is redrawn after the machine code of `gunman.exe` and
   compared with photographs of it. Reasons and limits in [SOURCE_COMPATIBILITY.md](SOURCE_COMPATIBILITY.md#decision-draw-the-main-menu-ourselves),
   results in [TESTING.md](TESTING.md).
+- **2026-12-24:** The owner's third test. Fixed: sound in the menu and after changing the audio settings, the kick when shooting, the beam gun's width,
+  shots hanging before the eyes, actors hanging in the air after a script. The HUD that stays away is the original's own behaviour when
+  the game is started in the middle. By the owner's wish the menu fills a wide screen, and `play.bat` starts with the films and the menu.
