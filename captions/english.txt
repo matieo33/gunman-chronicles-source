@@ -1,0 +1,507 @@
+// What is said in the sounds: file|speaker|text {second at which the next phrase begins}...
+ambience/access_denied.wav|computer|Access denied.
+ambience/access_granted.wav|computer|Access granted.
+ambience/accessdenied.wav|computer|Access denied.
+ambience/accessgranted.wav|computer|Access granted.
+ambience/intalk1.wav|computer|Access granted.
+ambience/intalk2.wav|computer|Access granted.
+bandit/affirmative.wav|bandit|Affirmative.
+bandit/affirmative_sir!.wav|bandit|Affirmative, sir.
+bandit/all_clear_sir!.wav|bandit|All clear, sir.
+bandit/away_from_tank.wav|bandit|Get away from that tank!
+bandit/bandit_badfeeling.wav|bandit|I got a bad feeling about this.
+bandit/bandit_flinch3.wav|bandit|I can take it!
+bandit/bandit_laugh1.wav|bandit|Hahahaha!
+bandit/bandit_mayan1.wav|bandit|Big dinosaurs coming toward us! Fire! Fire! Fire!
+bandit/bandit_mayan10.wav|bandit|It's a gunman! Fire! Fire! Fire!
+bandit/bandit_mayan11.wav|bandit|Oh, no! It's on auto-seeking! Don't fire! Don't fire! Nooooo!
+bandit/bandit_mayan2.wav|bandit|Uh, yes sir! We're gonna get him!
+bandit/bandit_mayan3.wav|bandit|It's not hurting him at all! Let's get out of here!
+bandit/bandit_mayan4.wav|bandit|Retreat! Retreat! The dinosaur is approaching!
+bandit/bandit_mayan5.wav|bandit|The radar just picked up the last remaining dropships. {2.5}Prepare the SAM turret.
+bandit/bandit_mayan6.wav|bandit|Yes, sir!
+bandit/bandit_mayan6_1.wav|bandit|One of the gunmen is still alive. Call for backup.
+bandit/bandit_mayan6_10.wav|bandit|Aw, crap! Let's just blow him up.
+bandit/bandit_mayan6_2.wav|bandit|There he is! Release the reptile specimens!
+bandit/bandit_mayan6_3.wav|bandit|Don't let him release those reptile specimens!
+bandit/bandit_mayan6_4.wav|bandit|Ha ha ha, we got him trapped!
+bandit/bandit_mayan6_5.wav|bandit|Let's feed him to the crocs.
+bandit/bandit_mayan6_6.wav|bandit|Ah, he got one.
+bandit/bandit_mayan6_7.wav|bandit|He killed it!
+bandit/bandit_mayan6_8.wav|bandit|He got another one.
+bandit/bandit_mayan6_9.wav|bandit|I'm changing my bet.
+bandit/bandit_mayan7.wav|bandit|The dropship is coming in too low. Automatic lock is too dangerous. {3.7}Deactivating auto-seeking on the SAM.
+bandit/bandit_mayan8.wav|bandit|Good, take it down manually.
+bandit/bandit_mayan8_1.wav|bandit|He's trying to get to the specimen container, stop him!
+bandit/bandit_mayan9.wav|bandit|Dropship is down.
+bandit/bandit_misc1.wav|bandit|Dropship is down. I'm reactivating auto-seeking.
+bandit/bandit_rebar2c_1.wav|bandit|Er, yes sir, we'll find it. It can't dig around in here forever.
+bandit/bandit_shaft1.wav|bandit|We have a surprise waiting for him in the elevator shaft.
+bandit/bandit_victorydance2.wav|bandit|Hahahaha!
+bandit/base_is_expecting_trouble.wav|bandit|Base is expecting trouble.
+bandit/base_this_is_remote.wav|bandit|Base, this is remote scout team.
+bandit/breaking_orbit.wav|bandit|Now breaking orbit, sir.
+bandit/call_for_backup!.wav|bandit|Call for backup!
+bandit/charge!.wav|bandit|Charge!
+bandit/check_your_zone_over.wav|bandit|Check your zone, over.
+bandit/cin1_bandit2.wav|bandit|Sir, course calculated. Prepare to enter gunspace.
+bandit/cin1_bandit4.wav|bandit|Steady as she goes, men.
+bandit/cin2_1.wav|bandit|Sir, aerial drone on attack vector.
+bandit/cin2_2.wav|bandit|We can't maneuver like this. I'm dropping the cargo to gain altitude. {3.1}The science team is on their own.
+bandit/cin2_3.wav|bandit|Something's wrong. I don't see the science team.
+bandit/clear out!.wav|bandit|Clear out!
+bandit/clear!.wav|bandit|Clear!
+bandit/clear_out!.wav|bandit|Clear out!
+bandit/clear_this_area!.wav|bandit|Clear this area!
+bandit/communications_check.wav|bandit|Communications check. Over.
+bandit/comp1.wav|computer|Heat seeking deactivated. Firing rockets. Heat seeking activated.
+bandit/comp2.wav|computer|Firing rockets.
+bandit/comp3.wav|computer|Heat seeking activated.
+bandit/did_you_hear.wav|bandit|Did you hear something?
+bandit/dont_forget_code.wav|bandit|Good. {0.7}Take the elevator on Deck D and don't forget your code to open the door.
+bandit/dont_move.wav|bandit|Don't move!
+bandit/double_check.wav|bandit|Double-check this zone.
+bandit/everything_ok_there.wav|bandit|Everything okay there?
+bandit/fall_out!.wav|bandit|Fall out!
+bandit/fire_in_the_hole.wav|bandit|Fire in the hole!
+bandit/follow_protocol.wav|bandit|Follow protocol five.
+bandit/general_no_like.wav|bandit|The General isn't going to like this.
+bandit/get_a_body_bag!.wav|bandit|Get a body bag!
+bandit/get_down!.wav|bandit|Get down!
+bandit/get_him!.wav|bandit|Get him!
+bandit/go!.wav|bandit|Go!
+bandit/god_dam!.wav|bandit|God damn!
+bandit/going_on_out.wav|bandit|There's something going on out there.
+bandit/got_bugs!.wav|bandit|Got bugs!
+bandit/he_broke_in.wav|bandit|He broke in!
+bandit/hostiles_clear!.wav|bandit|Scout team, are hostiles clear?
+bandit/in_position_over.wav|bandit|In position, over.
+bandit/incoming!.wav|bandit|Incoming!
+bandit/intruder!.wav|bandit|Intruder!
+bandit/lets_go!.wav|bandit|Let's go!
+bandit/listening_post_all_quiet.wav|bandit|Listening post, all quiet.
+bandit/listening_post_checkin.wav|bandit|Listening post, check in.
+bandit/look_mainframe.wav|bandit|Look, I think he's got a mainframe core! But it can't be ours.
+bandit/lookout_post1a.wav|bandit|Base to lookout post one, check in, over.
+bandit/lookout_post1b.wav|bandit|Lookout post one, you are late on your check in, respond, over.
+bandit/lookout_post2.wav|bandit|Base to lookout post two, lookout post one has failed to check in, be on alert.
+bandit/lookout_post_all_quiet.wav|bandit|Lookout post, all quiet, over.
+bandit/lost_control.wav|bandit|Quit complaining. Your science team lost control of hundreds of xenomes.
+bandit/maintain_lookout.wav|bandit|Maintain lookout for intruder.
+bandit/maintain_strict.wav|bandit|Maintain strict discipline.
+bandit/maya8_bandit_1.wav|bandit|That gunman is probably trying to get to the spacecraft.
+bandit/maya8_bandit_2.wav|bandit|The General won't leave until he gets word that the gunman is dead.
+bandit/maya8_bandit_3.wav|bandit|I'm ready for him. He's as good as dead. {2.7}Tell the General that it's safe to take off.
+bandit/maya8_bandit_4.wav|bandit|Preparing for liftoff. All personnel clear out.
+bandit/mayan0_1.wav|bandit|Sir, I have a clear shot.
+bandit/mayan0_2.wav|bandit|Yes, sir.
+bandit/mayan0_3.wav|bandit|Sir, target destroyed. Mission accomplished.
+bandit/men_check_in.wav|bandit|Men, check in.
+bandit/men_check_your_zones.wav|bandit|Men, check your zones.
+bandit/men_checkin.wav|bandit|Men, check in.
+bandit/men_stay_alert.wav|bandit|Men, stay alert.
+bandit/meteor_around.wav|bandit|Base says that a meteor landed around here somewhere, but it sure didn't sound like a meteor to me.
+bandit/move!.wav|bandit|Move!
+bandit/move_in!.wav|bandit|Move in!
+bandit/movement!.wav|bandit|Movement!
+bandit/movement_check_over.wav|bandit|Movement check, over.
+bandit/movement_this_zone.wav|bandit|Movement, this zone.
+bandit/negative.wav|bandit|Negative.
+bandit/neutralize_intruder!.wav|bandit|Neutralize intruder! No!
+bandit/no!.wav|bandit|No!
+bandit/no_sign_of_intruder.wav|bandit|No sign of intruder, sir. Over.
+bandit/no_trouble_in_this.wav|bandit|No trouble in this zone. Over.
+bandit/okay_checkin.wav|bandit|Okay, check in.
+bandit/okay_control.wav|bandit|Okay, control.
+bandit/pack_more_power.wav|bandit|He should have packed more firepower.
+bandit/quarantine_doors.wav|bandit|We're evacuating the lab so we can trap him here. {2.3}He won't be able to make it through the quarantine doors.
+bandit/relax_men.wav|bandit|Relax, men.
+bandit/remote_scout_team.wav|bandit|Remote scout team, check in.
+bandit/remote_scout_team_clear.wav|bandit|Remote scout team, clear.
+bandit/request_backup!.wav|bandit|Request backup!
+bandit/retreat_2_platform.wav|bandit|Retreat to the landing platform, that's an order.
+bandit/roger_wilco.wav|bandit|Roger, wilco.
+bandit/scout_that_sector.wav|bandit|Scout that sector.
+bandit/shit_take_him_out!.wav|bandit|Shit, take him out!
+bandit/sir_uh_zero_movement.wav|bandit|Sir, uh, zero movement, over.
+bandit/sir_zone_secure_over.wav|bandit|Sir, zone secure, over.
+bandit/stay_and_die.wav|bandit|We don't have time for them. If you want, stay and die.
+bandit/suppressing_fire!.wav|bandit|I need suppressing fire!
+bandit/take_cover!.wav|bandit|Take cover!
+bandit/take_this!.wav|bandit|Take this!
+bandit/target_acquired!.wav|bandit|Target acquired!
+bandit/that_is_affirmative.wav|bandit|That is, uh, affirmative.
+bandit/this_is_too_easy.wav|bandit|This is too easy.
+bandit/this_place_is_infested!.wav|bandit|This place is infested!
+bandit/this_sucks!.wav|bandit|This sucks!
+bandit/this_will_not_take.wav|bandit|This won't take long.
+bandit/this_zone_is_all_clear.wav|bandit|This zone is all clear.
+bandit/trapped_enough.wav|bandit|Base reports that we've trapped enough specimens. {2.1}The General is departing with his first shipment soon.
+bandit/trapper.wav|bandit|Base, to Trapper 6, there's been a little mix-up. {3.2}We think we mislabeled an animus shipping crate. {6.3}One of those little mean ones is in the wrong container. {9.2}Watch your fingers, over. Base, to Trapper 6, respond, over.
+bandit/trapper7/trapper7_1.wav|bandit|Retreat to the landing platform. That's an order.
+bandit/trapper7/trapper7_14.wav|bandit|Yes, sir!
+bandit/trapper_6_chewed.wav|bandit|Did you hear what happened to Trapper 6? {1.7}I hear he got chewed up by one of these things.
+bandit/two.wav|bandit|Sir, incoming bogey on attack vector.
+bandit/uh_we_got_heavy_fire.wav|bandit|Uh, we got heavy fire here.
+bandit/uhh_roger_that.wav|bandit|Uh, roger that.
+bandit/underground_base.wav|bandit|Sir, my men have taken heavy casualties. {2.4}The intruder is well armed, but there's no way he can blast his way into the underground base.
+bandit/watch_out!.wav|bandit|Watch out!
+bandit/we_are_ready.wav|bandit|We're ready for anything.
+bandit/we_are_stuck_here!.wav|bandit|We're stuck here!
+bandit/we_can_handle.wav|bandit|We can handle it.
+bandit/we_will_kick_your_ass!.wav|bandit|We will kick your ass!
+bandit/whoa!.wav|bandit|Whoa!
+bandit/xenome_movement.wav|bandit|Xenome movement!
+bandit/xenomes_loose.wav|bandit|Something has taken over the base computer. {2.0}We have reports of xenomes on the loose.
+bandit/xenomes_my_sector!.wav|bandit|Xenomes, my sector!
+bandit/yes_sir.wav|bandit|Yes, sir.
+bandit/yes_sir_2general.wav|bandit|Yes, sir.
+bandit/you_are_dead!.wav|bandit|You're dead!
+bandit/zone_five_clear.wav|bandit|Zone five clear.
+cinima/mintro_robotvoice1.wav|computer|Computer activated.
+cinima/mintro_robotvoice2.wav|computer|Receiving signal data.
+cinima/mintro_robotvoice3.wav|computer|Using outdated material in collection.
+cinima/mintro_robotvoice4.wav|computer|Signal rage groups are being nearby uncharted jungle planet.
+cinima/mintro_robotvoice5.wav|computer|Computer suggests investigation.
+cinima/mintro_robotvoice6.wav|computer|Battle Computer deactivated.
+general/boss_crush.wav|general|I'll have to crush your heart with my own hands, just like the... {3.6}No! Noooo!
+general/boss_damn.wav|general|Damn!
+general/boss_foot.wav|general|You can't beat me on foot, gunman! I'll squash your filthy hide! {4.0}Get back here!
+general/boss_good.wav|general|Very good! {1.2}You obviously learned from me, Archer, back when I was your leader!
+general/boss_here.wav|general|You're here to die.
+general/boss_hurt1.wav|general|Your weapons are useless, gunman.
+general/boss_hurt2.wav|general|Give up! My armor's too strong!
+general/boss_hurt3.wav|general|I can take it. Ha!
+general/boss_hurt4.wav|general|Ha! I didn't even feel that, gunman.
+general/boss_hurt5.wav|general|Pathetic!
+general/boss_that.wav|general|What the hell is that?
+general/boss_wait.wav|general|Major Archer! I've been waiting for you. {3.6}Hard to believe that one man could cause so much trouble. {7.1}Then again, I created monsters that ravaged half the galaxy. {12.0}We are men of the future. We're unstoppable! {15.6}But I won't be sharing it with you. The end is near for you, Major Archer!
+general/gen_mayan4_1.wav|general|Hello, Major Archer. I feel certain you remember me. {3.8}Think back five years. {5.3}You might recall a little scene that unfolded on Banzer Prime. {8.8}Scene of a crime, I should say. You weren't even a Major then. {12.5}You had no authority to order the retreat, not while your General was still alive. {17.5}If you'd read your science report more carefully, you'd have known that silicon life has no chance of digesting fellow gunmen {24.0}or the scientists. {25.5}But you left us all to rot in the guts of those silicon beasts. Thank you.
+general/gen_mayan4_2.wav|general|After crushing the monster's heart with my bare hands, I struggled tooth and nail to free myself, literally. {6.0}As you can imagine, an experience like that changes a man. {10.3}I felt from within that terrifying power of the beast, I had my first insight into the awesome weapon it could become. {17.0}When I had freed the undigested science team, they too saw the light of my vision. {21.9}And they have labored well to engineer a host of new xenome species.
+general/general10.wav|general|I've underestimated you, Archer. But you have underestimated my explosives.
+general/general11.wav|general|You failed me. I had to deal with him myself.
+general/general18.wav|general|Air recon units, search the surface for Alpha Species activity.
+general/general19.wav|general|We know you're down there, Archer, and we know you won't surrender. {4.8}We are going to give you a war you have no chance of winning.
+general/general1_gs.wav|general|I'm disappointed in this planet's reptile specimens. {2.8}In the end, it was my men who killed him.
+general/general20.wav|general|All personnel: If you can't recapture the alpha species specimen, then you must kill it! {5.1}I won't have that creature loose in my facility!
+general/general21.wav|general|All research personnel, arm yourselves and secure the decks. {3.4}This base is now on red alert.
+general/general22.wav|general|Men, this will be my most important message ever. {3.0}I order you all to perform to your utmost capabilities.
+general/general23.wav|general|The gunman used the second elevator to reach Deck A. {2.7}Seal all exits and hunt him down!
+general/general24.wav|general|Send reinforcements to Deck A.
+general/general28.wav|general|Prepare for liftoff. All personnel, clear out.
+general/general2_gs.wav|general|It's time to check on our more dangerous specimens. {2.5}Set course for the Farron Moon.
+general/general30.wav|general|Men, report to the surface. First platoon to the spaceport.
+general/general31.wav|general|Science team, arm yourselves with the experimental chemical weapons. {3.9}Defend yourselves!
+general/general32.wav|general|I want men guarding the elevators on Deck A.
+general/general33.wav|general|First platoon, come in. Respond. Over.
+general/general34.wav|general|Second platoon, leave the lower deck and report to the surface.
+general/general3_gs.wav|general|The report from the science team is a critical step. {3.1}If the xenomes were able to destroy the mechanized facility, {6.7}they will have proven themselves to be the finest bioweapons ever.
+general/general4_gs.wav|general|It's the perfect place to test the xenomes' abilities. {2.5}The facility was abandoned decades ago, when the moon's orbit became unstable.
+general/general5_gs.wav|general|We'll know soon. Contact the science team.
+general/general8.wav|general|Take cover. We're starting our bombing run.
+general/general9.wav|general|See to it that he doesn't. I'm holding you personally responsible.
+gscientist/answer1.wav|scientist|Science can't solve everything.
+gscientist/answer2.wav|scientist|Careful, such talk is dangerous.
+gscientist/answer3.wav|scientist|We were very close to achieving our goals.
+gscientist/answer4.wav|scientist|I don't want to talk about that.
+gscientist/answer5.wav|scientist|I'm sure we'll hear something soon.
+gscientist/answer6.wav|scientist|I don't have reliable information.
+gscientist/answer7.wav|scientist|I think there's trouble down here.
+gscientist/answer8.wav|scientist|With all this confusion, I doubt it's possible.
+gscientist/answer9.wav|scientist|Well, that could be the case, but I'm not sure.
+gscientist/beard10_gs.wav|scientist|The place is a deathtrap. {1.4}The only thing holding it together is a jerry-rigged array of Kata space anchors. {5.1}The facility's mainframe AI hasn't been defragged in ages. {8.4}I suspect by now it's technically insane.
+gscientist/beard1_rust1.wav|scientist|Where is the General? He... he was supposed to take us back... {3.9}back to...
+gscientist/beard1_rust2a.wav|scientist|Ah, you're back. I've patched together another Polaris blade for you. {3.5}Just in time, too. The barricade won't hold them back for much longer.
+gscientist/beard1_rust4a.wav|scientist|It... it wasn't my decision to come here. {2.5}It was the General who chose to test the new xenomes on the Farron moon.
+gscientist/beard2_gs.wav|scientist|I would expect that the vultures are picking his bones clean by now.
+gscientist/beard2_rust2a.wav|scientist|Wait! Who are you? A gunman? I won't let you have this weapon! {4.3}Stay back!
+gscientist/beard2_rust4a.wav|scientist|Heh, and why not? {1.5}This moon is a lifeless junkyard ruled by an obsolete mainframe that serves no useful function!
+gscientist/beard3_gs.wav|scientist|My God! What if that gunman took the mainframe AI core with him? {3.9}The AI knows everything about us!
+gscientist/beard3_rust4a.wav|scientist|My xenomes are superior to your drones, they will kill you!
+gscientist/beard4_gs.wav|scientist|That AI core was unstable, I never did trust it entirely.
+gscientist/beard5_gs.wav|scientist|But the xenomes broke out of cold storage. {3.4}They're causing severe damage and they're spreading quickly.
+gscientist/beard6_gs.wav|scientist|I'm very worried about what happened on the Farron moon. {3.1}And the system just got access to the mainframe when the AI disappeared all of a sudden.
+gscientist/beard7_gs.wav|scientist|Where are all those screams coming from? {2.6}I think I recognize voices, but I can't be sure.
+gscientist/beard8_gs.wav|scientist|I believe the reptiles in the cargo hold may have useful genotypes. {4.1}However, the latest xenome lifeforms have been nearly perfected.
+gscientist/beard9_gs.wav|scientist|There's always room for improvement. {1.9}For instance, controlling them is still a problem.
+gscientist/cower_1.wav|scientist|Please don't hurt me.
+gscientist/cower_2.wav|scientist|I give up.
+gscientist/cower_3.wav|scientist|I may be a coward, but you're the one who left us to rot on Banzer Prime.
+gscientist/cower_4.wav|scientist|You're on the wrong side, Archer.
+gscientist/cower_5.wav|scientist|The General will come down here and kick your ass.
+gscientist/eat_heart.wav|scientist|I can feel it eating my heart. I want to die.
+gscientist/generic1.wav|scientist|What are you doing? Stop.
+gscientist/generic10.wav|scientist|Xenomes!
+gscientist/generic2.wav|scientist|No, don't do that.
+gscientist/generic3.wav|scientist|You're destroying my work.
+gscientist/generic4.wav|scientist|Stop.
+gscientist/generic5.wav|scientist|Yes, sir.
+gscientist/generic6.wav|scientist|What was that?
+gscientist/generic7.wav|scientist|Hey!
+gscientist/generic8.wav|scientist|Watch out!
+gscientist/generic9.wav|scientist|Open the door!
+gscientist/hurt10.wav|scientist|Please!
+gscientist/hurt2.wav|scientist|Stop!
+gscientist/hurt3.wav|scientist|Whoa!
+gscientist/hurt4.wav|scientist|Stay away!
+gscientist/hurt5.wav|scientist|Ouch!
+gscientist/hurt6.wav|scientist|No!
+gscientist/hurt7.wav|scientist|No! Stop!
+gscientist/hurt8.wav|scientist|Oh, no!
+gscientist/hurt9.wav|scientist|Get back!
+gscientist/hurtmask1.wav|scientist|I'm hit!
+gscientist/hurtmask3.wav|scientist|Get back!
+gscientist/hurtmask4.wav|scientist|No!
+gscientist/mask10_gs.wav|scientist|Keep the damage to a minimum.
+gscientist/mask11_gs.wav|scientist|I can't believe your men were unable to kill him by now.
+gscientist/mask12_gs.wav|scientist|Stay where you are.
+gscientist/mask13_gs.wav|scientist|If we die, they die, you old fool. Get out of the way! {3.4}This thing is loaded.
+gscientist/mask14_gs.wav|scientist|The design specification says to make the hive-backed larva carry a hemorrhagic virus. {4.8}Obviously they wanted an airborne delivery agent.
+gscientist/mask15_gs.wav|scientist|True, biological integration results in slower thought activity than silicon arsenide technology, {6.0}but it is cheaper and self-replicating.
+gscientist/mask16_gs.wav|scientist|Yes, but we lost all of the data connected with that disastrous project. {4.1}The mainframe AI on Farron was stolen and has yet to be recovered.
+gscientist/mask17_gs.wav|scientist|Why can't I access the mainframe? No. No! It's not working!
+gscientist/mask18_gs.wav|scientist|I tried that! What? {2.9}It seems like some kind of virus is trying to take control!
+gscientist/mask2_gs.wav|scientist|What is going on here?
+gscientist/mask3_gs.wav|scientist|Die! Die! Die!
+gscientist/mask7_gs.wav|scientist|He's back there.
+gscientist/master11_gs.wav|scientist|Well, go and get him! Yeah, we'll finish you off.
+gscientist/master12_gs.wav|scientist|Now we're going to get you.
+gscientist/master15_gs.wav|scientist|There he is! Get security!
+gscientist/master17_gs.wav|scientist|Where's security?
+gscientist/master18_gs.wav|scientist|All the xenome cages have been opened. {1.7}They're on the decks above and below us. We've got to get out of here.
+gscientist/master19_gs.wav|scientist|Oh my god, they're everywhere. We're surrounded!
+gscientist/master1_gs.wav|scientist|Oh my god!
+gscientist/master1_rust1.wav|scientist|Don't hurt me, I just want to hide here.
+gscientist/master1_rust2a.wav|scientist|He... he's dead. We're all dead! The mainframe has turned against us! {5.5}The xenomes are damaging the Kata space anchors! {7.7}The xenomes are out of control!
+gscientist/master1_rust6b.wav|scientist|Careful, don't open the door until it's gone. {2.7}It's looking for me.
+gscientist/master1_rust7a.wav|scientist|Hahaha! This is the last primary Kata space anchor. {3.9}I've scrambled the tumblers. You'll never be able to destroy it now!
+gscientist/master20_gs.wav|scientist|Hmm, she looks good today. Beak Leaper production is ahead of schedule. {4.4}The General will be pleased.
+gscientist/master25_gs.wav|scientist|An explosion. I hear they're expanding some tunnels on the nearby decks. {3.7}They were probably just blasting some rock.
+gscientist/master2_gs.wav|scientist|You've ruined the coolant pump!
+gscientist/master2_rust1.wav|scientist|Hahaha! Sic 'em! Sic 'em, boy!
+gscientist/master3_gs.wav|scientist|The xenomes will thaw and destroy everything!
+gscientist/master3_rust1.wav|scientist|Uh-oh. Well, I didn't... Well, actually, it's not my fault.
+gscientist/master3_rust7a.wav|scientist|No, that was the last thing holding this moon in orbit. {2.8}There's no way for us to escape now.
+gscientist/master4_gs.wav|scientist|I'm making a run for it.
+gscientist/master8_gs.wav|scientist|There he is. Cut the cable. Now!
+gscientist/old1_gs.wav|scientist|Hmm. I think this specimen is getting too much heat here.
+gscientist/old1_rust1.wav|scientist|Help me reach it! I have to fix this!
+gscientist/old1_rust2b.wav|scientist|Even our most powerful weapon won't make a dent in that thing!
+gscientist/old2_gs.wav|scientist|I'd better move it to a colder spot.
+gscientist/old2_rust1.wav|scientist|Don't just stand there, the anchor could explode at any moment!
+gscientist/old2_rust2b.wav|scientist|I'll be damned if I'm the only one who's going to die here!
+gscientist/old3_gs.wav|scientist|Who are you?
+gscientist/old4_gs.wav|scientist|You're not supposed to be here!
+gscientist/old5_gs.wav|scientist|I'm going to call security at once.
+gscientist/old7_gs.wav|scientist|Hey, little fella, how are you today?
+gscientist/old8_gs.wav|scientist|They get uglier every day.
+gscientist/question1.wav|scientist|Things are going bad down here, wouldn't you agree?
+gscientist/question2.wav|scientist|The xenomes were close to perfection, weren't they?
+gscientist/question3.wav|scientist|Do you think the General has gone too far?
+gscientist/question4.wav|scientist|I was about to make a breakthrough before this happened.
+gscientist/question5.wav|scientist|Can you get any more information on your wrist computer?
+gscientist/question6.wav|scientist|Is your computer having trouble?
+gscientist/question7.wav|scientist|My experiments have always been informative.
+gscientist/question8.wav|scientist|Do you think we should find out what's going on?
+gscientist/question9.wav|scientist|We've been on alert for quite a while. I wonder when this will all be over.
+gscientist/rust1_1.wav|scientist|Help! The drones! They've turned against us!
+gscientist/rust1_2.wav|scientist|Thank you! You've helped to save my xenome!
+gscientist/rust5_1.wav|scientist|This is my safe hiding spot. It's just too dangerous down there.
+gscientist/rust5_2.wav|scientist|Keep them busy. At least I will live.
+gscientist/rust5_3.wav|scientist|We didn't bring this many xenomes here. Where are they all... {4.5}Where are they all coming from?
+gscientist/spot_player1.wav|scientist|Uh-oh, here comes trouble.
+gscientist/spot_player2.wav|scientist|This is going to turn bad, fast.
+gscientist/spot_player3.wav|scientist|Ah! Don't point that at me!
+gscientist/use_hopeless1.wav|scientist|We'll never survive.
+gscientist/use_hopeless2.wav|scientist|The xenomes will get us.
+gscientist/use_hopeless3.wav|scientist|There's no hope.
+gscientist/use_hopeless4.wav|scientist|There's nowhere safe.
+gscientist/use_hopeless5.wav|scientist|This place will be our grave.
+gscientist/use_nothing1.wav|scientist|I don't know anything.
+gscientist/use_nothing2.wav|scientist|What do you want from me?
+gscientist/use_nothing3.wav|scientist|I just work here.
+gscientist/use_nothing4.wav|scientist|I don't know what you want.
+gscientist/use_nothing5.wav|scientist|Leave me alone.
+gscientist/use_resist1.wav|scientist|I won't tell you anything.
+gscientist/use_resist2.wav|scientist|I won't talk.
+gscientist/use_resist3.wav|scientist|I will not help you.
+gscientist/use_resist4.wav|scientist|You won't get any help from me.
+gscientist/use_resist5.wav|scientist|It won't do you any good.
+gscientist/use_rude1.wav|scientist|I hope you die.
+gscientist/use_rude2.wav|scientist|You've ruined everything.
+gscientist/use_rude3.wav|scientist|It's all your fault.
+gscientist/use_rude4.wav|scientist|You won't survive this.
+gscientist/use_rude5.wav|scientist|You're to blame for this.
+gscientist/use_rust1.wav|scientist|I don't know where you came from, gunman. I won't help you.
+gscientist/use_rust2.wav|scientist|The General left us behind, but he'll be back to kick your ass.
+gscientist/use_rust3.wav|scientist|The mainframe doesn't like humans and you seem pretty human to me.
+gscientist/where_is_everyone.wav|scientist|I'm back! Wh... Where is everyone? Blood! What's going on here?
+gunman/armor1.wav|gunman|Don't forget to grab your armor, sir. Down the hall.
+gunman/armor2.wav|gunman|Ah, Major Archer, I've been expecting you. Here's your armor.
+gunman/armor3.wav|gunman|Good luck on your mission, sir. {1.2}Better hurry, the dropships are ready to take off.
+gunman/armor4.wav|gunman|Looks like a good fit. Good luck, sir.
+gunman/armor5.wav|gunman|Welcome aboard, Major Archer.
+gunman/briefing1.wav|gunman|Major Archer, I've been sent to tell you that you're expected in the briefing room.
+gunman/briefing2.wav|gunman|Sir, they're waiting for you in the briefing room.
+gunman/duck_jump_guy1.wav|gunman|Sir, I can't go with you until I fix this.
+gunman/duck_jump_guy2.wav|gunman|It's my duty to stay and repair this, Major Archer.
+gunman/duck_jump_guy3.wav|gunman|I have a job to do here, sir. Go on without me.
+gunman/explosives1.wav|gunman|Okay, you're ready to start the explosives training course. {3.0}Today you'll be learning how to use the Multiple Unit Launch Engine, or MULE.
+gunman/explosives2.wav|gunman|Also, this course will teach you how to use the MULE ammunition packs as grenades, {4.3}in case you find yourself without a launcher in combat.
+gunman/generic_wounded1.wav|gunman|I'm hurt... bad. Go on without me. I'll be okay, sir. {5.1}I'm hurt bad.
+gunman/generic_wounded2.wav|gunman|Please, Major Archer, go on without me. I'll be alright.
+gunman/generic_wounded3.wav|gunman|I've seen worse wounds. Keep going. I'll try to catch up soon.
+gunman/generic_wounded4.wav|gunman|You can't help me here, sir. Keep moving.
+gunman/generic_wounded5.wav|gunman|Don't worry about me, sir. You've got to keep going.
+gunman/gunman1.wav|gunman|Ha! I've seen baboons with better aim!
+gunman/gunman10.wav|gunman|Hey! Don't go downrange! Are you crazy?
+gunman/gunman11.wav|gunman|Hey, that wasn't bad.
+gunman/gunman12.wav|gunman|Something blew these fuses out. It's dark back there. {2.8}Be sure to use your flashlight.
+gunman/gunman13.wav|gunman|Use your flashlight key to help you see better.
+gunman/gunman14.wav|gunman|The equipment on this station is wearing out. {2.0}Must be all the asteroid dust and grit.
+gunman/gunman16.wav|gunman|Oh, what happened? Why is he attacking us? Why is he with them? {4.0}What did we do?
+gunman/gunman17.wav|gunman|Do you see these faces? These glowing faces? {2.6}I think they'll heal you if you're injured, but I'm not sure if we can trust them.
+gunman/gunman2.wav|gunman|Oh! Try again, sir.
+gunman/gunman3.wav|gunman|Nice shot!
+gunman/gunman4.wav|gunman|Hit 'em where it counts!
+gunman/gunman5.wav|gunman|I could have made that shot easy enough.
+gunman/gunman6.wav|gunman|Hey, you! You're using the wrong setting on the hologram target!
+gunman/gunman7.wav|gunman|I'm overdue for firing range practice.
+gunman/gunman8.wav|gunman|I always like to relax by blasting a few holo-xenomes.
+gunman/gunman9.wav|gunman|Yeah, the real ones are a lot harder to hit.
+gunman/hey.wav|gunman|Hey!
+gunman/hurt_soldier1.wav|gunman|Hey! We're on the same side!
+gunman/hurt_soldier10.wav|gunman|How'd you like a grenade wedgie?
+gunman/hurt_soldier11.wav|gunman|You sure you want a piece of me?
+gunman/hurt_soldier12.wav|gunman|Look, this is the last time.
+gunman/hurt_soldier13.wav|gunman|That's not funny.
+gunman/hurt_soldier2.wav|gunman|Watch it, sir.
+gunman/hurt_soldier3.wav|gunman|Stop that.
+gunman/hurt_soldier4.wav|gunman|Traitor!
+gunman/hurt_soldier5.wav|gunman|Stop that.
+gunman/hurt_soldier6.wav|gunman|I'm warning you.
+gunman/hurt_soldier7.wav|gunman|They'll court-martial you for sure.
+gunman/hurt_soldier8.wav|gunman|You do that one more time!
+gunman/hurt_soldier9.wav|gunman|That's it! You're going on report!
+gunman/landing1.wav|gunman|We're on our final approach. Hang on, sir.
+gunman/landing10.wav|gunman|Over here, sir! This way!
+gunman/landing11.wav|gunman|What was that? There's something out there. In the jungle.
+gunman/landing12.wav|gunman|We found the signal transmitter up there.
+gunman/landing13.wav|gunman|Uh, sir, we found the transmitter. {2.0}It doesn't look like it's been here for long. {4.1}I wonder who left all this equipment here.
+gunman/landing14.wav|gunman|Hey, something's happening. It just activated. {3.3}What's going on?
+gunman/landing15.wav|gunman|It's a trap! Get the hell out of here!
+gunman/landing17.wav|gunman|Sir, the enemy is holding the position with a tank and several gun turrets. {3.6}We have no chance of winning against the tank, so you need to find a way to flank the enemy bunker and take out the turrets in there. {9.2}Otherwise our dropships won't be able to take off.
+gunman/landing18.wav|gunman|Let's flank the bastards. Follow me to the bunker.
+gunman/landing19.wav|gunman|Follow me!
+gunman/landing2.wav|gunman|Let's move out!
+gunman/landing3.wav|gunman|Our standing orders are to search the area for the origin of the suspicious signal.
+gunman/landing4.wav|gunman|What's so suspicious about it?
+gunman/landing5.wav|gunman|It contains an obsolete but high-ranking gunman code.
+gunman/landing6.wav|gunman|Okay, let's get started. Split up and secure the landing zone.
+gunman/landing7.wav|gunman|These things are pretty harmless. {1.4}There doesn't seem to be anything dangerous around here.
+gunman/landing8.wav|gunman|From space, it looked to me like this whole continent was covered with ruins. {3.8}I wonder how long these ruins have been here.
+gunman/landing9.wav|gunman|Sir, they found something! Over there!
+gunman/landing_area_peace1.wav|gunman|I don't see any sign of danger, Major Archer.
+gunman/landing_area_peace2.wav|gunman|We've got to keep looking for the source of the signal.
+gunman/landing_area_peace3.wav|gunman|I think this area is secure, sir.
+gunman/landing_area_peace4.wav|gunman|Nothing to report, sir. All clear.
+gunman/landing_area_peace5.wav|gunman|I haven't found anything suspicious, Major Archer. {2.4}The area is clear.
+gunman/landing_room1.wav|gunman|I don't know where they came from, sir! It was an ambush!
+gunman/landing_room2.wav|gunman|We're taking heavy casualties, sir!
+gunman/landing_room3.wav|gunman|Keep your head down, sir!
+gunman/landing_room4.wav|gunman|It was a surprise attack, sir!
+gunman/landing_room5.wav|gunman|Major Archer, they've got us outgunned!
+gunman/mayan0a_1.wav|gunman|Okay, area secure.
+gunman/mayan0a_2.wav|gunman|Sir, check in with the other squad. I'll be patrolling this area.
+gunman/mayan0a_3.wav|gunman|Over here!
+gunman/mayan0a_4.wav|gunman|Follow me!
+gunman/mayan0a_5.wav|gunman|It's over there!
+gunman/mayan0b_1.wav|gunman|Stay close, sir.
+gunman/mayan0b_10.wav|gunman|I'm hit! Medic!
+gunman/mayan0b_11.wav|gunman|It looks like an ambush, sir!
+gunman/mayan0b_12.wav|gunman|They took out both dropships, sir!
+gunman/mayan0b_13.wav|gunman|I'll watch your back, sir!
+gunman/mayan0b_14.wav|gunman|They got the Major! He's dead! Retreat to the jungle!
+gunman/mayan0b_2.wav|gunman|Let's run for it!
+gunman/mayan0b_3.wav|gunman|I'll cover you! You make a run for the bunker!
+gunman/mayan0b_4.wav|gunman|Cover me, sir!
+gunman/mayan0b_5.wav|gunman|I'll cover you, sir!
+gunman/mayan0b_6.wav|gunman|This way!
+gunman/mayan0b_7.wav|gunman|Run! Run! Run!
+gunman/mayan0b_8.wav|gunman|Go! Go!
+gunman/mayan0b_9.wav|gunman|Keep your head down.
+gunman/mission2.wav|gunman|What's our mission, sir?
+gunman/mission4.wav|gunman|Yes, sir!
+gunman/mission5.wav|gunman|We've got a few hours. {1.0}May as well go practice on the firing range till we're ready to go.
+gunman/movement1.wav|gunman|Uh-oh. Looks like another damaged ship is about to dock. Whoa!
+gunman/movement10.wav|gunman|A gunman never leaves another gunman behind.
+gunman/movement11.wav|gunman|Hey! Up here!
+gunman/movement12.wav|gunman|That side is blocked. Get a running start and jump over to this side.
+gunman/movement13.wav|gunman|I don't have clearance to shut off this force field, but you do.
+gunman/movement14.wav|gunman|We've got to get out of here.
+gunman/movement15.wav|gunman|I think if you try your use key on that button, we'll be able to make it to safety.
+gunman/movement16.wav|gunman|The glass is cracked. {1.1}I think we'll be able to get down there if we can find something to break it with.
+gunman/movement17.wav|gunman|That should work.
+gunman/movement18.wav|gunman|Whoa, that looked like a nasty fall. Looks like you're hurt. {3.9}Look for a medical station to heal yourself with. {6.5}I'll find an easier way down, sir.
+gunman/movement19.wav|gunman|At last! The force field came on just in time. {5.1}Too late for Jones, though.
+gunman/movement2.wav|gunman|Whoa, hull breach! Let's get out of here!
+gunman/movement20.wav|gunman|You should try to get out through that vent. {1.7}You might have to push something to help you get up to it.
+gunman/movement21.wav|gunman|Are you stuck? Try breaking that vent cover.
+gunman/movement22.wav|gunman|Hey, this way! It's not safe on that asteroid. {3.4}It's been damaged by a collision.
+gunman/movement23.wav|gunman|You'll have to jump over that container.
+gunman/movement24.wav|gunman|Try to pull your feet up when you jump by crouching while you're in the air.
+gunman/movement25.wav|gunman|Keep trying, you'll make it!
+gunman/movement26.wav|gunman|Good, you're safe. I'm going to stay here to watch for more survivors. {3.9}I hear it's going to take a while to clean this mess up, so feel free to use the firing range to pass the time.
+gunman/movement27.wav|gunman|Go to the ladder, look up, and press forward to climb.
+gunman/movement3.wav|gunman|You'll have to duck to get under this, sir.
+gunman/movement4.wav|gunman|Hurry!
+gunman/movement5.wav|gunman|To get to this side, you'll have to use your duck key.
+gunman/movement6.wav|gunman|Watch it! Jump over this!
+gunman/movement7.wav|gunman|You'll have to use your jump key to get past this obstruction, sir.
+gunman/movement8.wav|gunman|Uh-oh.
+gunman/movement9.wav|gunman|I'm going to have to stay down here and stop this leak. {2.7}You go ahead and climb up the ladder.
+gunman/praise1.wav|gunman|Very good!
+gunman/praise2.wav|gunman|Good job! Let's keep going.
+gunman/praise3.wav|gunman|Excellent!
+gunman/praise4.wav|gunman|Good job!
+gunman/praise5.wav|gunman|What are you waiting for?
+gunman/praise6.wav|gunman|Come on, sir! Hurry!
+gunman/repair_guy1.wav|gunman|I can't leave till I finish this. I'll catch up later, sir.
+gunman/repair_guy2.wav|gunman|I believe they're waiting for you in the briefing room, Major Archer.
+gunman/rocket1.wav|gunman|It's time to practice against moving targets. {2.5}I'm going to release several target drones for you to shoot at. {5.7}I suggest you use your weapons customization key to experiment with the settings.
+gunman/rocket10.wav|gunman|Okay, feel free to leave this range when you're ready. {3.2}You can continue to practice with other weapons now that you've completed the explosives training.
+gunman/rocket2.wav|gunman|I think you'll notice that a homing flight path is best against airborne targets.
+gunman/rocket3.wav|gunman|Be sure not to use the cluster bomb payload against airborne targets, {4.0}but it's great for clearing an enclosed area.
+gunman/rocket4.wav|gunman|The spiral flight path mode does double the damage.
+gunman/rocket5.wav|gunman|Using a timed trigger setting, you can make your mule into a grenade launcher.
+gunman/rocket6.wav|gunman|You can use the trigger when tripped setting to create traps.
+gunman/rocket7.wav|gunman|Practice all you want.
+gunman/rocket8.wav|gunman|Another drone on its way!
+gunman/rocket9.wav|gunman|I'm sending out another drone!
+gunman/statue_room_guys1.wav|gunman|It's an honor to meet you, Major Archer.
+gunman/statue_room_guys2.wav|gunman|With you in command, we can't lose, sir.
+gunman/statue_room_guys3.wav|gunman|Major Archer, I'm proud to serve under your command.
+gunman/statue_room_guys4.wav|gunman|I can't wait to kick some xenome butts, sir.
+gunman/tank1.wav|gunman|Welcome to the vehicle training course. I know what you're thinking. {3.3}What good is a tank in space? But it's good to keep your skills sharp. {8.7}The instructor is waiting over there by the tank.
+gunman/tank2.wav|gunman|Okay, let's get started. {1.5}Enter the tank by walking up to the side and pressing your use key.
+gunman/tank3.wav|gunman|Use the strafe keys to turn the tank. The turret has independent controls.
+gunman/tank4.wav|gunman|Drive the tank to the other side of these crates.
+gunman/tank5.wav|gunman|Press the jump key to exit the vehicle.
+gunman/tank6.wav|gunman|Press your crouch key to fire the machine guns. {2.9}The other weapons have been disabled. We are in an asteroid after all.
+gunman/tank7.wav|gunman|Come on up and we'll start the next firing range. {2.7}You may have to park the tank next to the ledge to help you jump up here.
+gunman/tank8.wav|gunman|Park the tank near the wall and jump on top of it to get up here.
+gunman/tank9.wav|gunman|I'll lower the ramp for you.
+gunman/urge_on1.wav|gunman|Go ahead without me, sir.
+gunman/urge_on2.wav|gunman|I've got to stay here, Major Archer. You should keep going.
+gunman/urge_on3.wav|gunman|My orders are to stay put.
+gunman/urge_on4.wav|gunman|I can't go with you, sir.
+trainride/annc1.wav|announcer|Good morning, Major Archer. {1.8}The following news highlights have been custom-built for your special interests as a courtesy of Hypercast Networks. {7.7}For further information on any topic, a complete report is available at minor charge. {12.6}Be sure to supply your regimental ID for further discounts.
+trainride/annc2.wav|announcer|Reports from the front lines are grim. {2.7}The Department of Mandated Colonization confirms twelve additional frontier planets have been infested by xenome species in spite of the arrival of massive numbers of gunman troops. {13.0}Panic continues to spread among the colonists, and haphazard civilian evacuations have begun to mount in direct defiance of colonial mandate, {21.7}while critics warn that the outbreak of xenome hostilities across so many fronts has stretched the fighting force {26.8}to its breaking point. Gunman leaders deny these speculations. {31.1}Still, despite sustained fighting over several weeks, even high-echelon leaders cannot deny that losses are high. {38.4}And for the first time in its history, the human species is faced with the possibility of colonized worlds being abandoned {45.2}to a belligerent and predatory alien race.
+trainride/annc3.wav|announcer|Watchers report several recent arrivals of gunman neural specimens to the Medical Intelligence Facility. {6.1}While complete mapping of salvaged tissue remains difficult, {9.7}there are rumored to be powerful memories of a massive alien queen, {13.7}correlated between neural samples rescued from several different worlds. {18.7}Experts discount such claims as fearful conjecture, pointing out that it is difficult to separate fact {24.0}and fantasy when charting mnemonic traces. {26.8}They use the same point to dispel the far wilder claims of bloodthirsty creatures made entirely of shadow, {32.9}which have recently caused much upset among colonial conscripts.
+trainride/annc4.wav|announcer|Last evening, Dr. Varkas Kalhorian, civilian scientist and founder of the Citizens of Full Disclosure, {5.9}called a press conference to state his belief that the xenomes have been genetically modified and deliberately placed on inhabited planets by an unknown faction.
+trainride/annc5.wav|announcer|DMC officials declined to respond to Dr. Kalhorian, except to once again invoke the classification of all such documents as top secret under the Predatory Species Act. {11.3}Lawyers for both sides continue to prepare for what will undoubtedly be a protracted battle.
+trainride/annc6.wav|announcer|Today in technology, all gunman troops are being armed with a new line of configurable weapons first pioneered by frontier inventors. {8.7}Soldiers who volunteer to use prototype models in frontline situations give them high marks for their ability {14.8}to adapt to the changing face of xenome warfare. {18.1}Weapon factories are working overtime to supply troops with the latest models and plan to continue shipping upgrades {24.1}and modifications as they become available. {27.1}Major Archer, your regiment starts training with these weapons today.
+trainride/annc7.wav|announcer|Next week marks the five-year anniversary of the Battle of Banzer Prime, {4.2}where the first xenomes took the lives of two platoons of gunmen and their selfless General. {9.5}His brave actions allowed a few of the gunmen to escape and spread the first official warnings of the xenome plague. {16.0}Memorial fires are being prepared around the Western Spiral Arm. {19.9}A veterans organization near the frontier plans on detonating the blue giant Gamma Valkyrie in the General's honor.
+trainride/annc8.wav|announcer|You were with the General on Banzer Prime, weren't you, Major Archer? {3.8}If you wish to book passage to the Valkyrie system, Hypercast would be happy to make all arrangements. {9.5}You have ten days of discretionary leave at your disposal. {13.0}Shall I make tentative reservations? Major Archer? {18.2}Major Archer? Major Archer? Major Archer?
+trainride/kalhor.wav|scientist|I demand an investigation by a neutral party of all records related to the infestation, {4.8}including a complete review of documents I believe unlawfully suppressed by the Department of Colonization! {9.4}Administrators who could have contained this threat when it was negligible chose to sacrifice colonial lives rather than endanger their profits!
+trainride/oldvet.wav|gunman|He always said he wanted to go out with a bang. {4.3}We think a supernova's only fitting.

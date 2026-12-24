@@ -126,10 +126,10 @@ python -I tools/convert/copy_data.py original-retail/rewolf C:\Dev\gunman_test g
 The menu's readme page needs `readme.txt` from an installed game, in the mod's `original` folder. A mod that has been played keeps its old keys
 until "Use defaults" is chosen in the options.
 
-The subtitles need a list of texts, which is not in Git because it comes from the original's voices:
+The texts of the subtitles are in `captions/english.txt`, by the owner's word an exception to "nothing of the game in Git". It is edited by hand; afterwards:
 
 ```powershell
-python -I tools/convert/captions.py build/captions/english.txt original-retail/rewolf C:\Dev\gunman_test
+python -I tools/convert/captions.py captions/english.txt original-retail/rewolf C:\Dev\gunman_test
 ```
 
 To play, double-click `Gunman.exe` in the mod folder: it asks for the few things that can differ from the original, keeps the answers in `launch.ini` and starts
