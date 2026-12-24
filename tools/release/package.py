@@ -1,4 +1,4 @@
-"""Puts together the public download: build/release/GunmanChroniclesSource-Setup(.zip). Publishes nothing.
+"""Puts together the public download: build/release/GunmanChroniclesSource-Setup(.zip). It only builds; publishing is by hand.
 
   python -I tools/release/package.py [--mod C:/Dev/gunman_test] [--sdk C:/Dev/source-sdk-2013-sp]
 
