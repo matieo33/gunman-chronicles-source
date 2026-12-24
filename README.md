@@ -5,7 +5,7 @@ Source engine. It is not a remaster or a reimagining. The original game is the s
 behavioural reference, and its quirks are kept.
 
 **Status: the game is practically fully playable. A complete playthrough is still to come.** Every feature with its state is in
-[STATUS.md](STATUS.md). To play, double-click `Gunman.exe` in the mod folder (here `C:\Dev\gunman_test`), with Steam running.
+[STATUS.md](STATUS.md). To play, double-click `Gunman.exe` in the mod folder, with Steam running.
 
 ## Credits and legal notice
 
