@@ -55,24 +55,20 @@ invisible clip brushes, which route B loses or re-creates. The converter is our 
 | Trams face backwards along their track | Done: the original code moves them |
 | `rendercolor` on brushes is ignored except in render mode 1 | Done in the converter |
 | Brushes in other render modes with no `renderamt` | Invisible, as in `hw.dll` |
-| Liquid surfaces wave | Open: drawn flat |
+| Liquid surfaces wave | Done, see [Water](#water-and-see-through-walls) |
 | Black view at the start of `rust1`, `west1` and `end2` | The game moves the player elsewhere; `rust1` now starts inside the right place, the others have not been looked at again |
 | Decals | Done with other rules for size and direction, see [Decals](#decals) |
 
 **All 72 retail maps** convert. In each, the collision trees are identical to the original and 1,000 of 1,000 sampled
 points agree. The most brushes in one map is 2,470 (`rust4a`), against a limit of 8,192. This is a check of the files:
-ten of the 72 have been loaded in the game, and only `city1a` has been compared with the original by eye.
+not every map has been played yet, and only a few places were compared with the original by eye ([TESTING.md](TESTING.md)).
 
-**Known problems**
-
-- *Light styles:* switchable and flickering lights use up to four lightmaps per face; Source supports the same number.
-- *Water:* `func_water` moves (51 uses) and works through the original code.
+Switchable and flickering lights use up to four lightmaps per face; Source supports the same number.
 
 ## Textures
 
-WAD3 to VTF/VMT, scripted. 85 of the 1,061 names used are not power-of-two in size. Pad or resample them **and** correct
-the texture coordinates, without visible change. `{` is alpha-test, `!` is liquid, `+` is animated or toggled, `~` emits
-light. Keep mipmaps and filtering close to the original; no upscaling.
+WAD3 to VTF/VMT, scripted. 85 of the 1,061 names used are not power-of-two in size; they are enlarged and their coordinates corrected. `{` is alpha-test, `!` is liquid, `+` is animated or toggled, `~` emits
+light. No upscaling.
 
 ## Models and sprites
 
@@ -81,7 +77,7 @@ light. Keep mipmaps and filtering close to the original; no upscaling.
 ## Sounds
 
 - WAVs are copied as they are. The 321 with cue points have not been checked for correct looping.
-- `sentences.txt` drives much of the dialogue. Keep the names and grouping.
+- `sentences.txt` drives much of the dialogue. The original code reads it unchanged.
 
 ## Pipeline rules
 

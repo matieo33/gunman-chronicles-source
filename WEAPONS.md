@@ -25,7 +25,7 @@ the weapon in the hand and the effects of firing run the original client code. S
 ## Customization
 
 Slot 9 holds invisible `cust_*` items, one per option. The client menu (`vgui_CustomizationMenu.cpp`) sends the item's
-name and a value as a command, and the weapon's `Customize( option, value )` applies it. Only the menu has to be written again; it must send the same commands.
+name and a value as a command, and the weapon's `Customize( option, value )` applies it. The original menu runs in the port.
 
 | Weapon | Options |
 |---|---|
@@ -55,7 +55,7 @@ name and a value as a command, and the weapon's `Customize( option, value )` app
 
 - Fire, animation and heat timers use server time (`gpGlobals->time`), and most weapons also compile into the client for
   prediction (`CLIENT_DLL`).
-- Client visuals come from events in `ev_hldm.cpp` (68 KB). They are part of the weapon and need the same care.
+- Client visuals come from events in `ev_hldm.cpp` (68 KB). The port runs that file.
 - HUD parts: the heat gauge (`vgui_Temperature.cpp`), sliders, zoom (`zoom.cpp`) and the lock-on crosshair (`dmlcross.cpp`).
 - Movement of chemical blobs, rockets and grenades follows GoldSrc movement types; see
   [SOURCE_COMPATIBILITY.md](SOURCE_COMPATIBILITY.md).

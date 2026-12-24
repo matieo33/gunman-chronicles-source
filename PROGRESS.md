@@ -5,8 +5,7 @@ Updated 2026-12-24.
 The diary of the project and the state of the development machine. The state of each feature is in [STATUS.md](STATUS.md), the
 milestones in [ROADMAP.md](ROADMAP.md).
 
-**Current milestone:** M6 to M9 overlap. The complete original server code runs inside Source; monsters, items and sprites
-are visible. HUD and the weapon in the hand run the original client code. The effects do too, shots hit the bones' boxes, and the original's main menu and music are there. Next is testing by playing.
+**Where it stands:** everything up to M10 and M12 is built. Next is playing the whole campaign (M11, M13).
 
 ## Development machine
 
@@ -20,9 +19,10 @@ are visible. HUD and the weapon in the hand run the original client code. The ef
 | Valve's SDK source | `C:\Dev\source-sdk-2013-sp`, commit `77567eb` |
 | Visual C++ 6.0 | Not installed; only needed to rebuild the original DLLs |
 | WinDbg | Installed; `cdbX86.exe` debugs the 32-bit game |
-| Test mod and original clone | `C:\Dev\gunman_test`, `C:\Dev\gunman_original` (not in Git) |
+| The port, playable | `C:\Dev\gunman_test` (not in Git), started by its `Gunman.exe` |
+| Original, playable copy | `C:\Dev\gunman_original` (not in Git) |
+| Speech recogniser for the subtitles | `C:\Dev\tools\speech` (faster-whisper). It runs on the processor: the graphics card gets too hot |
 | Crowbar, disassembler | Not installed or not found; Crowbar is not needed |
-| Free space at the start | C: 10 GB, D: 88 GB, E: 37 GB |
 
 ## Log
 
@@ -76,3 +76,5 @@ are visible. HUD and the weapon in the hand run the original client code. The ef
   ragdolls. The crash when closing the game during a film is fixed. Multiplayer is put aside. Reasons in [SOURCE_COMPATIBILITY.md](SOURCE_COMPATIBILITY.md#decision-a-launcher-for-what-is-not-original).
 - **2026-12-24:** The owner's findings on the launcher and the menus (bugs 40 to 43), the game folder can lie anywhere with all its settings, and subtitles in the manner
   of HL2. Reasons in [SOURCE_COMPATIBILITY.md](SOURCE_COMPATIBILITY.md#decision-subtitles-by-sources-own-system).
+- **2026-12-24:** Texts for all voices, closed captions as a second choice in the launcher, and a tool that compares the port's files with the original's.
+- **2026-12-24:** Clean-up: outdated statements removed from the documents, old test output deleted.

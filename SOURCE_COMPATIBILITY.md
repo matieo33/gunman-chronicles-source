@@ -2,7 +2,7 @@
 
 ## 1. Engine branch
 
-**Recommendation: Source SDK 2013, `singleplayer` branch, running on Source SDK Base 2013 Singleplayer.** The M1
+**Decision: Source SDK 2013, `singleplayer` branch, running on Source SDK Base 2013 Singleplayer.** The M1
 spike on 2026-12-23 confirmed that it builds, runs, saves and changes level (below).
 
 | | SDK 2013 `singleplayer` | SDK 2013 `master` (TF2 based) | Source 2006/2007, Alien Swarm, CS:GO |
@@ -106,8 +106,6 @@ What it costs:
 - Whatever `hw.dll` did has to be right in our layer. A mistake there affects both DLLs in the comparison and stays hidden.
 - The reconstructed code stays outside Git, so building needs it.
 - 32-bit only, as the rest.
-
-For the later milestones this means: weapons, monsters and the tank already run. On the client, HUD, menus, the weapon in the hand and the effects run too.
 
 **Simplified in the engine layer so far**
 
@@ -234,19 +232,19 @@ and `gm_hull.cpp` traces them with GoldSrc's algorithm.
 The other changes to Valve's files are values and hooks, listed with their reasons in
 [build_game.ps1](tools/build/build_game.ps1).
 
-## 3. Differences that must be handled
+## 3. Differences between the engines
 
-| Area | Original | Source | Risk |
+| Area | Original | Source | State |
 |---|---|---|---|
-| Time step | Variable frames; `fps_max` 72 | Fixed ticks; SDK default `DEFAULT_TICK_INTERVAL` (0.015 s) | **High:** think timing, fire rates, tank |
-| Gravity and movement | See below | HL2 defaults differ | Medium, well specified |
+| Time step | Variable frames; `fps_max` 72 | Fixed ticks; SDK default `DEFAULT_TICK_INTERVAL` (0.015 s) | The original code runs at 66.7 frames a second; whether that can be felt is not measured |
+| Gravity and movement | See below | HL2 defaults differ | Solved: the original code moves everything |
 | Collision | Precomputed clipnode hulls | Swept boxes against brushes | Solved: original trees kept |
-| Hull origin | Player origin at the centre (−36 to 36, eyes at +28) | Origin at the feet | Medium: affects every offset |
-| Lighting | Lightmaps, overbright, texture gamma | Different gamma and lightmap encoding | **High** for appearance |
-| Rendering | Palette textures, additive sprites, no HDR | Shader-based. Own shader for chrome and flat-shaded models. No match for the sprites' alpha cutoff of 0.25 | Medium |
+| Hull origin | Player origin at the centre (−36 to 36, eyes at +28) | Origin at the feet | Solved in the layer between |
+| Lighting | Lightmaps, overbright, texture gamma | Different gamma and lightmap encoding | Solved: median difference 2 of 255 in `city1a` |
+| Rendering | Palette textures, additive sprites, no HDR | Shader-based. | Own shader for chrome and flat-shaded models. No match for the sprites' alpha cutoff of 0.25 |
 | Animation | Bone controllers, two-way blends, events by frame | Pose parameters, events by cycle; a shortcut for mixing rotations | Data solved: same numbers kept, original mixing restored ([MODEL_PORTING.md](MODEL_PORTING.md)) |
-| Sound | Engine attenuation, `env_sound` room types, sentences | Soundscapes, DSP presets, sentences still exist | Medium |
-| Client events | `.sc` events handled in `client.dll` | Temp entities and effect dispatch | Medium |
+| Sound | Engine attenuation, `env_sound` room types, sentences | Soundscapes, DSP presets, sentences still exist | Works; volume, distance and echo not compared |
+| Client events | `.sc` events handled in `client.dll` | Temp entities and effect dispatch | Solved: the original client code runs |
 | Menus and launcher | Custom `gunman.exe` and VGUI1 | GameUI and VGUI2 | Solved: launcher menu redrawn, in-game panels run the original client code and `vgui.dll`. The option pages are redrawn too |
 | Save/restore | `TYPEDESCRIPTION`, including wrong field types | Data descriptions | Solved: the original writes its own block |
 

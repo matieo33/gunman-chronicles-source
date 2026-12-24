@@ -3,32 +3,28 @@
 Each milestone ends in something that can be run and compared with the original. Complexity is relative (S, M, L, XL);
 there is not enough data yet for dates. The state of each single feature is in [STATUS.md](STATUS.md).
 
-| # | Milestone | Needs | Size | Main risk |
+| # | Milestone | Needs | Size | State or main risk |
 |---|---|---|---|---|
 | M0 | Research, repository, inventory | | S | Done |
 | M1 | **SDK spike**: build the unmodified SP branch, launch `mod_hl2`, test a save and a level transition | SDK Base, a compiler | S to M | Done, see [SOURCE_COMPATIBILITY.md](SOURCE_COMPATIBILITY.md) |
-| M2 | **Reference rig**: run the retail game, script input, record positions, timings and video | Runnable original | M | CD key prompt, old renderer |
-| M3 | **Asset pipeline**: textures, sprites, sounds, models | M1 | M | Models, sprites and textures converted, checked offline and shown in the game, see [MODEL_PORTING.md](MODEL_PORTING.md). The chrome shader is built, not yet seen in the game. Open: sound loops |
-| M4 | **Map converter** on `city1a`, then all 72 maps | M1, M3 | **XL** | Geometry, light and collision done for all 72; see [MAP_PORTING.md](MAP_PORTING.md) for open points |
+| M2 | **Reference rig**: run the retail game, script input, record positions, timings and video | Runnable original | M | Partly done: the original runs and is photographed, input is played through its DLLs offline. No video or timings of the running game |
+| M3 | **Asset pipeline**: textures, sprites, sounds, models | M1 | M | Models, sprites and textures done, see [MODEL_PORTING.md](MODEL_PORTING.md). Open: sound loops are not checked |
+| M4 | **Map converter** on `city1a`, then all 72 maps | M1, M3 | **XL** | Done for all 72; open points in [MAP_PORTING.md](MAP_PORTING.md) |
 | M5 | **Movement**: `pm_shared` | M1, M2; test map | M | Done; now runs inside the original server code (M6) |
-| M6 | **Map logic**: the original server code runs in Source, with every entity | M1 | L | Built and checked offline on all 72 maps; needs testing in the game |
-| M7 | **Vertical slice: the City chapter** (6 maps) with menu, HUD basics, scripts, saves | M3 to M6 | L | First real integration |
-| M8 | Weapons, HUD, effects and the customization menu: **client side only**, the server side runs since M6. HUD, weapon choice, customization menu and the weapon in the hand and the effects are built since 2026-12-23; the owner's test of the effects is open | M5, M6 | L | Client effects, beam gun |
-| M9 | Monsters: shown since 2026-12-23; bone positions since 2026-12-23; hitboxes since 2026-12-24; the AI itself runs since M6 | M3, M6 | L | Animation events, attachments |
-| M10 | Tank: view and models; the driving code runs since M6 | M3, M6 | M | Camera, client effects |
-| M11 | Chapters in order: Mayan, Rust, West, Rebar, End | M7 to M10 | XL | Rebar's branching state |
-| M12 | Menus, intro, music, options, loading pictures and a launcher: built since 2026-12-24. Open: the owner's test | M7 | M | No source for the launcher |
+| M6 | **Map logic**: the original server code runs in Source, with every entity | M1 | L | Built and checked offline on all 72 maps; tested in the game on some |
+| M7 | **Vertical slice: the City chapter** (6 maps) with menu, HUD basics, scripts, saves | M3 to M6 | L | Built; the owner has played these maps in part |
+| M8 | Weapons, HUD, effects and the customization menu: the server side runs since M6, the client side since 2026-12-23 | M5, M6 | L | Built; what the owner found is fixed and waits for a second look |
+| M9 | Monsters: shown since 2026-12-23; bone positions since 2026-12-23; hitboxes since 2026-12-24; the AI itself runs since M6 | M3, M6 | L | Built |
+| M10 | Tank: view and models; the driving code runs since M6 | M3, M6 | M | Built; largely fine for the owner |
+| M11 | Chapters in order: Mayan, Rust, West, Rebar, End | M7 to M10 | XL | Next. Main risk: Rebar's branching state |
+| M12 | Menus, intro, music, options, loading pictures, launcher and subtitles | M7 | M | Built since 2026-12-24 |
 | M13 | Full playthroughs on three difficulties, discrepancy list closed | All | L | |
-
-M2, M3 and M5 can run in parallel after M1. The City chapter comes first because it is the opening, has little combat, and
-exercises movement, scripts, speech, transitions and the firing range.
 
 ## Priorities now
 
-1. M2: without measurements, "faithful" cannot be shown. The original runs and can be photographed at fixed spots
-   ([tools/compare](tools/compare)).
-2. Playing the City maps in Source and fixing what turns up in the map logic (M6).
-3. The owner's test of effects, hitboxes, music and main menu (M8, M9, M12).
+1. The owner plays the campaign from start to end (M11, M13); what turns up is fixed.
+2. Comparing more with the running original, photographed at fixed spots ([tools/compare](tools/compare)): sound volumes, timings, sky.
+3. Setting up a mod folder and converting everything with one command.
 
 ## Risks
 
@@ -51,6 +47,5 @@ exercises movement, scripts, speech, transitions and the firing range.
 
 ## Unresolved questions
 
-- Does save/restore work on the `master` branch in practice?
 - Do the MP3 files in `gamedata/` match the original CD audio?
-- Are the 42 sounds missing from retail really silent in the original game?
+- The 42 sounds that maps name but the disc lacks: nobody has listened in the running original whether something plays instead.

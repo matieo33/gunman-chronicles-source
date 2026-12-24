@@ -4,8 +4,8 @@ A preservation project: the original *Gunman Chronicles* (Rewolf Software / Sier
 Source engine. It is not a remaster or a reimagining. The original game is the specification, its executable is the
 behavioural reference, and its quirks are kept.
 
-**Status: early. The maps run with their original logic, and the original's main menu is there, but much is untested.** Every feature
-with its state is in [STATUS.md](STATUS.md).
+**Status: the campaign is built, and the owner calls it practically fully playable. A complete playthrough is still to come.** Every feature with its state is in
+[STATUS.md](STATUS.md). To play, double-click `Gunman.exe` in the mod folder (here `C:\Dev\gunman_test`), with Steam running.
 
 ## You need your own copy of the game
 
@@ -16,7 +16,10 @@ stay out of it. The tools read your own retail disc.
 
 | Path | In Git | Content |
 |---|---|---|
+| `src/` | yes | The port's code |
 | `tools/` | yes | Our tools |
+| `captions/` | yes | The texts of the subtitles |
+| `build/` | **no** | What the tools build and write; can be made again |
 | `docs/data/` | yes | Generated metadata: names, counts, hashes. No game content |
 | `original-retail/` | **no** | Clean unpack of the retail installer. **The reference for all conversion work** |
 | `gamedata/` | **no** | The supplied game folder. Not pristine: see [GAME_INVENTORY.md](GAME_INVENTORY.md) |
@@ -132,12 +135,18 @@ The texts of the subtitles are in `captions/english.txt`, by the owner's word an
 python -I tools/convert/captions.py captions/english.txt original-retail/rewolf C:\Dev\gunman_test
 ```
 
-To play, double-click `Gunman.exe` in the mod folder: it asks for the few things that can differ from the original, keeps the answers in `launch.ini` and starts
+`Gunman.exe` in the mod folder asks for the few things that can differ from the original, keeps the answers in `launch.ini` and starts
 the game. `build_game.ps1` builds it; alone: `tools/launcher/build.ps1`.
 
 For testing there is `play.bat`, with console and cheats: films, then the main menu. `play.bat city2b` starts at a map, `play.bat list` shows them all. Steam has to be running. The building
 script copies it into the mod folder; from another place it uses `C:\Dev\gunman_test`. The mod folder can be copied or moved as a whole.
 `gunman_caption <folder/file.wav>` shows the subtitles of a sound, `!name` those of a sentence.
+
+This looks for files that the port lacks and the original has:
+
+```powershell
+python -I tools/convert/check_assets.py
+```
 
 In the game, with `sv_cheats 1`: `gunman_ents [text]` lists the entities of the original code, and `gunman <command>` gives it
 a console command, for example `gunman give weapon_shotgun`; `gunman_setpos x y z` moves the player (`setpos` does not); `gunman_fire <name>` sets off everything with that

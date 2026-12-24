@@ -224,11 +224,10 @@ Results of 2026-12-23, all retail files:
 
 **What this does not show**
 
-- What the game does with the files was seen in three short launches only, and not compared with the running original.
-- The shader has run only in Valve's viewer: not with map lighting, fog, water, or several lights. Smaller shell sizes and
-  the game code above are untested, as the viewer always sets full blend. The shell's moment in time was fitted, because
-  the photograph's is unknown. No picture was compared with one from the original game.
+- In the game, only the glow shell and "explode" were compared side by side with the running original.
+- The pixel comparison of the shader was made in Valve's viewer: not with map lighting, fog, water, or several lights, and always with the
+  largest shell. The shell's moment in time was fitted, because the photograph's is unknown.
 - Both sides of the pose check read the original through code written for this project. A misunderstanding of the old
   format shared by converter and checker would not appear, though it would look wrong in the viewer.
-- Few sprites have been seen on screen. That Source accepts textures whose size is not a power of two (36 sprites) was
+- That Source accepts textures whose size is not a power of two (36 sprites) was
   seen on a model in the viewer.

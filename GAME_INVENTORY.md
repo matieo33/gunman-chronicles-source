@@ -40,15 +40,15 @@ campaign: `mayan0b` → `demo6` → `demo6a` → `demo7` → `mayan4`. In that c
 | Type | Count | Format | Route to Source |
 |---|---|---|---|
 | Maps | 72 | BSP v30 | Convert |
-| Models | 304 | Studio model v10, single file each | Decompile and recompile |
+| Models | 304 | Studio model v10, single file each | Source files written directly |
 | Sprites | 262 | SPR v2 | Convert to VTF/VMT |
-| Sounds | 2,293 | PCM WAV; 67% are 11,025 Hz 8-bit mono | Reusable; check loops (321 have cue points) |
+| Sounds | 2,293 | PCM WAV; 67% are 11,025 Hz 8-bit mono | Copied; loops (321 have cue points) not checked |
 | Texture archives | 6 | WAD3 | Convert to VTF/VMT |
 | TGA / BMP | 310 / 163 | Skies, HUD, fonts, menu art | Convert |
-| Node graphs | 58 | Engine cache | Rebuild from map nodes |
+| Node graphs | 58 | Engine cache | Copied; the original code reads them |
 | Event scripts | 46 | `.sc`, all 1,778 bytes | Not data: the logic is in `client.dll` |
-| Text and configuration | about 85 | `titles.txt`, `Skill.cfg`, `sentences.txt`, `delta.lst` and others | Port as data or code |
-| Video | 1 | `logo.avi`, plus the disc's intro files | Transcode |
+| Text and configuration | about 85 | `titles.txt`, `Skill.cfg`, `sentences.txt`, `delta.lst` and others | Copied; the original code reads them |
+| Video | 1 | `logo.avi`, plus the disc's intro files | Copied |
 
 - Models: 1,652 sequences and 704 animation events. The most complex skeleton has 85 bones; 32 models use bone
   controllers.
@@ -60,7 +60,8 @@ campaign: `mayan0b` → `demo6` → `demo6a` → `demo7` → `mayan4`. In that c
 
 Retail map entities name 42 WAV files that are not in the installer, for example `ambience/tr1.wav` (`city1a`) and
 `ambience/tank_startup.wav` (`mayan0b`). `gamedata/` supplies 10 of them, of unknown origin. By our rules the port keeps
-them **silent**, as retail presumably is. **Open:** confirm in the running original.
+them **silent**, as retail presumably is. **Open:** confirm in the running original. The models name 19 more that the disc lacks, for example the raptor's
+attack (`tools/convert/check_assets.py` lists them all).
 
 ## Advertised versus actual
 

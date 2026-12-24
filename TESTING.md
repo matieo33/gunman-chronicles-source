@@ -18,7 +18,9 @@ rate, so use its `fps_max` default of 72.
 2. Run it in the original, then in the port.
 3. Record both. Mark it **match**, **accepted deviation** (with the reason) or **open**.
 
-## Planned measurements
+## Measurements
+
+Many are done by the runner or in photographs, see the results below. Open: projectiles, AI and sounds against the *running* original.
 
 | Area | Measure | Expected (code or engine defaults) |
 |---|---|---|
@@ -33,10 +35,6 @@ rate, so use its `fps_max` default of 72.
 | Triggers | Order and time of fired targets | Code |
 | Transitions | Position offset, carried entities, state on return | Original |
 | Saves | Save and load during scripts, combat and tank driving | Original |
-
-## Automatic checks to build
-
-- Converter: entity count, face count, bounds and texture names equal to the source map
 
 ## Results
 
@@ -61,7 +59,6 @@ rate, so use its `fps_max` default of 72.
 | 2026-12-23 | Light on a model at each placed entity of all 72 maps, offline | Runs, all values in range. Says nothing about whether they are right |
 | 2026-12-23 | Shader for chrome, flat shading and glow shell: 11 pictures from Valve's viewer against pictures calculated from the original's rules (`check_shader.py`) | Mean difference at most 2.6 of 255. **Not** run in the game, **not** compared with the original's picture |
 | 2026-12-23 | All 300 models converted again with the data for the shader | No differences (file check). All 299 with something to draw are drawn in Valve's viewer |
-
 | 2026-12-23 | **Owner** plays `city2a` and `city2b` | Mostly fine. Bugs 6 to 11 in [STATUS.md](STATUS.md#known-bugs-and-open-differences) |
 | 2026-12-23 | Bone and attachment positions for the server against the reference in `pose_check.cpp`: 295 models, 186,510 bones, 8,040 attachments | All within 0.0006 units (offline) |
 | 2026-12-23 | `city2b` in the runner (`fire changerer,mss4 trooper1`), our DLL and the retail one | The soldier crawls from y -688 to -759, past the wall, and runs on to his next mark. The knife breaks four of four objects after `weapon_fists`, and does nothing before |
@@ -142,6 +139,7 @@ rate, so use its `fps_max` default of 72.
 | 2026-12-24 | Train ride in `city1a` with closed captions, for 36 s | The news came in parts, each on time. A message begun by the General and taken over by the computer changes its color |
 | 2026-12-24 | `tools/convert/check_assets.py`: all 72 maps, sounds and models against the original | All 2,286 WAV files are there; 5,691 texture names of the maps checked, only Source's own invisible tool textures not in our folder. 42 files named by maps and 19 sounds named by models were never on the original's disc |
 | 2026-12-24 | `console.log` (140,000 lines, all sessions so far) searched for missing files | No game texture or model. Missing sounds are missing in the original too, except `demoman/demo_kick.wav`, which exists but is only loaded where a demoman is, as in the original's code. Unexplained: one "Bad SetLocalAngles" on a model, right before a session ended |
+| 2026-12-24 | After the clean-up: build, `city1a` in the runner and in the game, start by `Gunman.exe` into `west1` and quit | All run; exit code 0 |
 
 ### Map logic without the game
 

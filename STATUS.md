@@ -85,7 +85,7 @@ All eight weapons and the AI core run their original server code: damage, ammuni
 |---|---|---|---|
 | Light on models | Built | The original's formula; approximate on slanted surfaces | `city2a`, `rust1`, `west1` |
 | Sprites and glows | Built | | `city2a`, `rust1` |
-| Chrome and flat shading | Built | Own shader; compared pixel by pixel in Valve's viewer, not run in the game. Flat parts too dark in slanted light | `city2a` |
+| Chrome and flat shading | Built | Own shader; compared pixel by pixel in Valve's viewer, not in the game. Flat parts too dark in slanted light | `city2a` |
 | Glow shell | Built | Looks the same as in the original side by side on a test map, by eye | |
 | "Explode" effect | Built | Same check. Only `monster_gargantua` uses it, and no map has one, so it never shows in play | |
 | Beams, lasers | Built | Beams, rings and trails give the same drawing list with the retail `client.dll`. In the game only the beam gun was looked at, not the beams of maps | |
