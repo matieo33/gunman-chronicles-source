@@ -2472,6 +2472,17 @@ void X_StudioEvent( int event, const char *options, const GmShown &from )
 	g_client->HUD_StudioEvent( &info, &e );
 }
 
+// 10072DF0 for the weapon in the hand. EV_MuzzleFlash of the client DLL (ev_common.cpp) asks for it.
+void X_HandLight( const GmShown &hand )
+{
+	enum { MUZZLEFLASH = 2 };
+	if ( !( s_viewmodel.curstate.effects & MUZZLEFLASH ) )
+		return;
+	s_viewmodel.curstate.effects &= ~MUZZLEFLASH;
+	Light( AllocElight( 0 ), hand.attachment[0], 16, 255, 192, 64, 0.05f, 320 );
+	ShowLights();
+}
+
 void X_Start( const GmEffectFunctions &functions, cl_enginefunc_t &engine, triangleapi_t &tri, efx_api_t &efx, event_api_t &event )
 {
 	g_client = &functions;

@@ -441,6 +441,7 @@ bool GM_ClientView( C_BasePlayer *player, Vector &eye, QAngle *angles )
 		s_engine->CalcView( view );
 		GM_ShowViewModel( view );
 		s_engine->Effects();
+		GM_ViewModelEvents();
 	}
 	eye.Init( view.origin[0], view.origin[1], view.origin[2] );
 	if ( angles )

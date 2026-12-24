@@ -47,6 +47,7 @@ bool X_Message( int type, const char *name, const byte *data, int size );		// fa
 void X_Frame();
 void X_Draw( const GmDrawView &view );
 void X_StudioEvent( int event, const char *options, const GmShown &entity );
+void X_HandLight( const GmShown &hand );
 #endif
 
 // gm_clientvgui.cpp

@@ -68,6 +68,8 @@ $changes = @(
     # a click ends a film, as Escape does
     , @('game\client\vgui_video.cpp', "${t}SetMouseInputEnabled( false );", "${t}SetMouseInputEnabled( true );")
     , @('game\client\vgui_video.h', "${t}virtual void OnKeyCodePressed( vgui::KeyCode code );", "${t}virtual void OnKeyCodePressed( vgui::KeyCode code );`n${t}virtual void OnMousePressed( vgui::MouseCode ) { OnClose(); }")
+    # captions switched off while one was still being loaded: Valve's Reset() empties the list that ProcessAsyncWork is going through, and the game crashes
+    , @('game\client\hud_closecaption.cpp', "$t${t}if ( !closecaption.GetBool() )`n$t${t}{`n$t$t${t}Reset();`n$t$t${t}return;", "$t${t}if ( !closecaption.GetBool() )`n$t${t}{`n$t$t${t}return;")
     # HL2's own HUD stays away when the original's is there
     , @('game\client\clientmode_shared.cpp', "${t}if ( m_pViewport->IsVisible() != cl_drawhud.GetBool() )`n${t}{`n${t}${t}m_pViewport->SetVisible( cl_drawhud.GetBool() );", "${t}extern bool GM_HasHud();`n${t}const bool drawhud = cl_drawhud.GetBool() && !GM_HasHud();`n${t}if ( m_pViewport->IsVisible() != drawhud )`n${t}{`n${t}${t}m_pViewport->SetVisible( drawhud );")
     # the original's near plane (hw.dll 1002F297); with Source's 7 one sees through a wall that is close and at an angle

@@ -79,3 +79,5 @@ milestones in [ROADMAP.md](ROADMAP.md).
 - **2026-12-24:** Texts for all voices, closed captions as a second choice in the launcher, and a tool that compares the port's files with the original's.
 - **2026-12-24:** Clean-up: outdated statements removed from the documents, old test output deleted.
 - **2026-12-24:** The game in Steam's library under the name "Gunman Chronicles: Source", with the original's icon; started there it still shows the launcher.
+- **2026-12-24:** The owner's last two points: fire at the muzzle of the weapon in the hand, and one chapter on the New Game page of Source's menu. On the way a crash of
+  Valve's captions was found and fixed. The pistol's shots were compared with pictures of the running original.

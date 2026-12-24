@@ -10,7 +10,7 @@
 #ifndef GM_CLIENTENGINE_H
 #define GM_CLIENTENGINE_H
 
-#define GM_CLIENTENGINE_VERSION 3
+#define GM_CLIENTENGINE_VERSION 4
 
 struct GmLink;						// shared/gunman/gm_link.h
 
@@ -151,6 +151,7 @@ struct GmClientEngine
 	void ( *Effects )( void );														// each frame after CalcView, with the weapon at its place
 	void ( *DrawEffects )( const GmDrawView &view );								// in the world, behind everything else that can be seen through
 	void ( *StudioEvent )( int event, const char *options, const GmShown &entity );	// an animation of a model has come to it
+	void ( *HandLight )( const GmShown &hand );									// each frame after Effects: the light of a shot at the weapon in the hand
 };
 
 // The only export of the DLL

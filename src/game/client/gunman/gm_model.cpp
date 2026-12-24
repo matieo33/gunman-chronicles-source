@@ -26,6 +26,7 @@ public:
 	virtual ~C_GmModel() { delete m_doll; }
 	virtual int DrawModel( int flags );
 	void ShowInHand( const GmClientView &view );
+	void RunEvents();
 	void ShowEffect( const GmEffectModel &from );
 	virtual RenderGroup_t GetRenderGroup() { return m_inHand ? RENDER_GROUP_VIEW_MODEL_OPAQUE : BaseClass::GetRenderGroup(); }
 	virtual void PostDataUpdate( DataUpdateType_t type );
@@ -45,7 +46,6 @@ private:
 	struct State { int sequence; float frame, framerate, animtime; unsigned controllers, blending; Vector origin; QAngle angles; };
 	bool Glides() { return m_glide && !GetFollowedEntity(); }
 	float Frame( CStudioHdr *hdr, float time );
-	void RunEvents();
 	void DrawShell( int flags );
 	void PoseParameters( CStudioHdr *hdr, float time, float *pose );
 
@@ -580,10 +580,18 @@ void C_GmModel::RunEvents()
 {
 	const GmClientEngine *client = GM_Client();
 	CStudioHdr *hdr = GetModelPtr();
-	if ( !client || !hdr || m_inHand || m_doll || m_eventFrame == gpGlobals->framecount || gpGlobals->frametime <= 0
+	if ( !client || !hdr || m_doll || m_eventFrame == gpGlobals->framecount || gpGlobals->frametime <= 0
 		|| m_now.sequence < 0 || m_now.sequence >= hdr->GetNumSeq() )
 		return;
 	m_eventFrame = gpGlobals->framecount;
+	GmShown shown;
+	bool known = false;
+	if ( m_inHand )
+	{
+		GM_ShownPoints( this, shown );
+		known = true;
+		client->HandLight( shown );
+	}
 	mstudioseqdesc_t &sequence = hdr->pSeqdesc( m_now.sequence );
 	if ( !sequence.numevents )
 		return;
@@ -592,8 +600,6 @@ void C_GmModel::RunEvents()
 	float start = end - m_now.framerate * animation.fps * gpGlobals->frametime;
 	if ( m_sequenceTime == m_now.animtime && !( sequence.flags & STUDIO_LOOPING ) )
 		start = -0.01f;
-	GmShown shown;
-	bool known = false;
 	for ( int i = 0; i < sequence.numevents; i++ )
 	{
 		const mstudioevent_t *event = sequence.pEvent( i );
@@ -630,7 +636,7 @@ void C_GmModel::DrawShell( int flags )
 
 int C_GmModel::DrawModel( int flags )
 {
-	if ( flags & STUDIO_RENDER )
+	if ( flags & STUDIO_RENDER && !m_inHand )
 		RunEvents();
 	const C_BaseEntity *follow = GetFollowedEntity();
 	const bool lit = s_modelLight.Begin( m_doll ? m_doll->Middle() : follow ? follow->GetAbsOrigin() : Glides() ? m_now.origin : GetAbsOrigin(), m_lightFromAbove );
@@ -693,6 +699,14 @@ void GM_ShowViewModel( const GmClientView &view )
 		s_shown = model;
 	}
 	model->ShowInHand( view );
+}
+
+// R_DrawViewModel is there twice in hw.dll: 1002E890 runs only the events, before the world is drawn, and 1002E520 draws the
+// weapon after it. So the fire at the muzzle is among the effects of the same picture.
+void GM_ViewModelEvents()
+{
+	if ( s_shown )
+		s_shown->RunEvents();
 }
 
 //-----------------------------------------------------------------------------

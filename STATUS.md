@@ -42,7 +42,7 @@ All eight weapons and the AI core run their original server code: damage, ammuni
 | Fists and knife, gauss pistol, shotgun, minigun, beam gun, DML, DML grenades, chemical gun | Partial | Offline, gauss pistol, shotgun, minigun, beam gun, DML and chemical gun hurt a bandit, tick for tick as with the retail DLL; fists (out of reach) and DML grenades (not thrown) are not tested. | any map, with `gunman give` |
 | Weapon in the hand, its animations | Built | Placed and swayed by the original client code, drawn by Source. Seen with knife, gauss pistol, minigun and shotgun | knife in `city2b`; any map after `impulse 101` |
 | Choosing a weapon: number keys, wheel, attack to choose, `hud_fastswitch` | Built | Original client code. A weapon that is picked up is drawn at once when the hand is empty or `hud_autoswitch` is 1, the original's default. That is done by the original's client, not its server | knife in `city2b` |
-| Muzzle flashes, shells, beams, tracers, bullet holes, shot sounds from client events | Built | The original `ev_hldm.cpp` runs. Seen in the game: shells, sparks and impacts, scorch marks, the pistol's shot, rockets. The beam gun: hold the trigger, it charges for 0.73 s first; its beam is as thin as the original's since 2026-12-24. Not yet looked at: fists | any map after `impulse 101` |
+| Muzzle flashes, shells, beams, tracers, bullet holes, shot sounds from client events | Built | The original `ev_hldm.cpp` runs. Seen in the game: shells, sparks and impacts, scorch marks, the pistol's shot, rockets. The beam gun: hold the trigger, it charges for 0.73 s first; its beam is as thin as the original's since 2026-12-24. The fire at the muzzle since 2026-12-24 (bug 44), seen for pistol, shotgun and minigun; the pistol's is like the original's in pictures. Not yet looked at: fists | any map after `impulse 101` |
 | Kick of the view when shooting | Built | The original client code turns the view; it was left out until 2026-12-24. Traced picture by picture: moves with each shot, dead still for 24 s without one | shotgun, minigun |
 | Animation when the mode of a weapon changes | Built | Original code. Seen for shotgun, minigun, rocket launcher and chemical gun; the beam gun's only turns the hand a little. The pistol changes only to and from the sniper rifle | all weapons |
 | Boxes to push and pull | Built | 70 of the 88 in the maps move offline, as with the retail DLL; the others are stuck there too. One pushed in the game (`city2b`) | `rust1`, `rust7e`, `city2b` |
@@ -131,7 +131,7 @@ Give each a number that is never used again. Move it to "Closed" with date and c
 | 4 | Some weapons have meaningless angles, in our DLL or in the retail one | Runner |
 | 5 | `rust6a` crashes in the runner when things are used that no player can use. The retail DLL does the same: not ours to fix | Runner |
 | 12 | One launch of `city2b` ended with exit code 1 around a change of the screen size, without a crash report. The mouse was moved in that window, so it may have been closed by hand. Four repeats were fine | Tool |
-| 19 | Gauss pistol: shots start higher than the gun. The single shot's beam starts at the gun. Rapid and charged shots start at eye height, 5 units to the right, in the original too (`gausspistol.cpp`), but Source held them in front of the eyes for 0.1 s; since 2026-12-24 they fly off at once. Seen for the charged shot, not for the rapid one. Not compared with the original on screen | Owner |
+| 19 | Gauss pistol: shots start higher than the gun. The original does the same: the single shot's beam starts at the gun, rapid and charged shots at eye height, 5 units to the right (`gausspistol.cpp`). Compared on 2026-12-24 with pictures of the running original, single and rapid shot, the rapid one also while walking sideways: same place, same trail. Two things did differ and are fixed: Source held the shots before the eyes for 0.1 s, and the fire at the muzzle was missing (44). Waits for the owner's look | Owner |
 | 21 | A gunman early on should tumble in zero gravity. In `city1a` the only one stands and salutes, also with the retail DLL. The tumbling one is in `city1b` (`gunman30`) and does tumble in the port. Which one was meant is open | Owner |
 
 **Closed**
@@ -171,6 +171,9 @@ Give each a number that is never used again. Move it to "Closed" with date and c
 | 41 | Black square behind the small LOADING: the holes of the picture were drawn | 2026-12-24 |
 | 42 | One had to click into the console before writing. The menu took the keyboard back (came with bug 39) | 2026-12-24 |
 | 43 | Settings not kept. They were only written at the very end, where bug 40 struck; gamma and screen size are written last of all | 2026-12-24 |
+| 44 | No fire at the muzzle of the pistol, shotgun and minigun. It is an event of the weapon's animation; the port ran those of every model except the one in the hand (hw.dll 1002E890 does, before the world is drawn). With it came the short light of a shot on the weapon | 2026-12-24 |
+| 45 | The New Game page of Source's menu was empty. It has one chapter now, the beginning of the game (`tools/convert/chapter.py`) | 2026-12-24 |
+| 46 | Crash when captions were switched off in Source's options while someone spoke: a fault in Valve's `hud_closecaption.cpp`, patched by the build script. Found by a tool, three times in a row; gone in the same run after the change | 2026-12-24 |
 
 **Not bugs: the original does it too**
 
@@ -179,6 +182,6 @@ Give each a number that is never used again. Move it to "Closed" with date and c
 | 18 | `rebar2a`: an enemy near the lift always bursts. The map's trigger `chag` closes doors and a hurting field on him | Same tick, same place with the retail DLL |
 | 22 | `city2a`: the HUD goes away after a second when the map is started directly. The map switches it over; coming from `city1a`, where it was switched off, it goes on. For the same reason it goes away for good when the game is started at `city2b` and `city2a` is entered from there. Start with "New game", or load the map again with `map` | Same messages with the retail server and client DLLs; `city1a` to `city2b` and back to `city2a` keeps it on in both |
 
-7 to 11, 13 to 17, 20, 24 to 30, 41, 42 and 43 were found by the owner and are waiting for the owner's second look.
+7 to 11, 13 to 17, 20, 24 to 30 and 41 to 45 were found by the owner and are waiting for the owner's second look.
 
 Questions about the original that nobody has answered yet are in [ROADMAP.md](ROADMAP.md#unresolved-questions).

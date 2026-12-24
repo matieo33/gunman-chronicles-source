@@ -135,6 +135,12 @@ The texts of the subtitles are in `captions/english.txt`, by the owner's word an
 python -I tools/convert/captions.py captions/english.txt original-retail/rewolf C:\Dev\gunman_test
 ```
 
+The New Game page of Source's menu has one chapter, the beginning of the game. Its picture is a screenshot; how it was taken stands at the top of the script.
+
+```powershell
+python -I tools/convert/chapter.py build/ship/chapter1.tga C:\Dev\gunman_test
+```
+
 `Gunman.exe` in the mod folder asks for the few things that can differ from the original, keeps the answers in `launch.ini` and starts
 the game. `build_game.ps1` builds it; alone: `tools/launcher/build.ps1`.
 

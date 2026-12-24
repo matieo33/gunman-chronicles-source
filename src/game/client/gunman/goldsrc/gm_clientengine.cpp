@@ -1164,8 +1164,9 @@ static void Paint()														// SCR_UpdateScreen, 100350C0
 static void Effects() { if ( s_running ) X_Frame(); }
 static void DrawEffects( const GmDrawView &view ) { if ( s_running ) X_Draw( view ); }
 static void StudioEvent( int event, const char *options, const GmShown &entity ) { if ( s_running ) X_StudioEvent( event, options, entity ); }
+static void HandLight( const GmShown &hand ) { if ( s_running ) X_HandLight( hand ); }
 
 static const GmClientEngine s_engine = { GM_CLIENTENGINE_VERSION, Start, Stop, LevelStart, Resize, Message, Command, CvarChanged, Update, SetState,
-	CreateMove, CalcView, Paint, Effects, DrawEffects, StudioEvent };
+	CreateMove, CalcView, Paint, Effects, DrawEffects, StudioEvent, HandLight };
 
 extern "C" __declspec( dllexport ) const GmClientEngine *GM_GetClientEngine( void ) { return &s_engine; }

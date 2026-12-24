@@ -141,6 +141,11 @@ Many are done by the runner or in photographs, see the results below. Open: proj
 | 2026-12-24 | `console.log` (140,000 lines, all sessions so far) searched for missing files | No game texture or model. Missing sounds are missing in the original too, except `demoman/demo_kick.wav`, which exists but is only loaded where a demoman is, as in the original's code. Unexplained: one "Bad SetLocalAngles" on a model, right before a session ended |
 | 2026-12-24 | After the clean-up: build, `city1a` in the runner and in the game, start by `Gunman.exe` into `west1` and quit | All run; exit code 0 |
 | 2026-12-24 | `hl2.exe -steam -game <link in sourcemods> -novid`, as Steam starts a mod; then Enter in the launcher and `quit` | The first game ends at once, the launcher stands in front, "Start game" runs the game without `-steam` and with `-novid`; its window is named "Gunman Chronicles: Source". `config.cfg`, `screen.txt` and `launch.ini` unchanged. **Not** started from Steam's library itself, and the icons not seen on screen |
+| 2026-12-24 | Shots in the game, pictures of frames in slow time (`host_framerate`): minigun and shotgun on `west1`, all modes but the sniper rifle's of the pistol, minigun on a metal wall in `city2b` | Fire at the muzzle in each, also impact rings, sparks and holes |
+| 2026-12-24 | The same with the running original (`snapshot`) for the pistol's single and rapid shot on `west1`, standing, and the rapid one while walking sideways | By eye the same: fire, start of the beam, place of the shots, trail. Shotgun and minigun were not compared with the original on screen |
+| 2026-12-24 | HUD test program on `city2b`, minigun and pistol firing, our `client.dll` against the retail one | Pictures and log identical. The program does not run the animation of the hand, so it says nothing about the muzzle |
+| 2026-12-24 | `closecaption 0` during the speech at the start of `city1a` | Crash three times out of three (`client.dll`, `CHudCloseCaption::ProcessAsyncWork`); after the change the same run ends with exit code 0 |
+| 2026-12-24 | Source's New Game page: opened, then Enter | Picture and title are there, also with Steam in Polish; `city1a` starts. Tried with the folder `gunman_test`, not with its name in Steam |
 
 ### Map logic without the game
 
