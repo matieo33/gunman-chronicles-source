@@ -654,6 +654,11 @@ int C_GmModel::DrawModel( int flags )
 		RunEvents();
 	const C_BaseEntity *follow = GetFollowedEntity();
 	const bool lit = s_modelLight.Begin( m_doll ? m_doll->Middle() : follow ? follow->GetAbsOrigin() : Glides() ? m_now.origin : GetAbsOrigin(), m_lightFromAbove );
+	if ( m_inHand && GM_SandboxMode() )					// EXPERIMENT: the glows of HL2's turrets and cameras leave their colour behind
+	{
+		const float white[3] = { 1, 1, 1 };
+		render->SetColorModulation( white );
+	}
 	const int drawn = BaseClass::DrawModel( flags );
 	if ( m_transform == 19 && flags & STUDIO_RENDER )
 		DrawShell( flags );

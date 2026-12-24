@@ -15,6 +15,7 @@
 #include "ai_basenpc.h"
 #include "decals.h"
 #include "vphysics_interface.h"
+#include "vehicle_base.h"
 #include "gm_hl2.h"
 #include "gm_proxy.h"
 
@@ -32,7 +33,7 @@ struct StandIn
 	trace_t hit;						// the last trace that met him
 	int hitTick;
 };
-struct Injury { int stand; float damage; int bits; };
+struct Injury { int stand; float damage; int bits; Vector from; };
 
 static bool s_sandbox, s_tool, s_newGame;
 static CBaseCombatWeapon *s_lesson;		// a tool that HL2 now shows how to use
@@ -205,12 +206,12 @@ static int Contents( const float *point )
 	return contents & CONTENTS_SOLID ? -2 : contents & MASK_WATER ? -3 : -1;
 }
 
-static void Hurt( int entity, float damage, int bits )
+static void Hurt( int entity, float damage, int bits, const float *from )
 {
 	for ( int i = 0; i < s_standCount; i++ )
 		if ( s_stands[i].index == entity )
 		{
-			const Injury injury = { i, damage, bits };
+			const Injury injury = { i, damage, bits, from ? ToVector( from ) : vec3_invalid };
 			s_injuries.AddToTail( injury );
 			return;
 		}
@@ -245,6 +246,26 @@ static const GmForeignWorld s_world = { Trace, Contents, Hurt, Texture };
 // damage they take as many hits as he does. What is large has as much in HL2 as it would have there, and things have to break.
 static float Share( CBaseEntity *victim ) { return victim->IsNPC() && victim->GetMaxHealth() <= 200 ? 0.5f : 1.0f; }
 
+// HL2 asks explosions where they were and whether they are missiles: its sniper, helicopter and turrets let nothing else through
+class CGmBlast : public CPointEntity
+{
+public:
+	DECLARE_CLASS( CGmBlast, CPointEntity );
+	virtual Class_T Classify() { return CLASS_MISSILE; }
+	virtual int ObjectCaps() { return FCAP_DONT_SAVE; }
+};
+LINK_ENTITY_TO_CLASS( gunman_blast, CGmBlast );
+
+static CBaseEntity *BlastAt( const Vector &at )
+{
+	static EHANDLE s_blast;
+	if ( !s_blast )
+		s_blast = CBaseEntity::Create( "gunman_blast", at, vec3_angle );
+	if ( s_blast )
+		s_blast->SetAbsOrigin( at );
+	return s_blast;
+}
+
 // Outside of the original's code, because HL2 can do anything when something dies
 static void DealDamage( CBasePlayer *player )
 {
@@ -259,11 +280,25 @@ static void DealDamage( CBasePlayer *player )
 		const bool blast = ( injuries[i].bits & DMG_BLAST ) != 0, traced = s.hitTick == gpGlobals->tickcount;
 		// The damage types that both games have; the gravity gun's and the later ones are HL2's alone
 		const int type = injuries[i].bits & ( DMG_CRUSH | DMG_BULLET | DMG_SLASH | DMG_BURN | DMG_BLAST | DMG_CLUB | DMG_SHOCK | DMG_SONIC
-			| DMG_ENERGYBEAM | DMG_NEVERGIB | DMG_ALWAYSGIB | DMG_POISON | DMG_RADIATION | DMG_ACID );
+			| DMG_ENERGYBEAM | DMG_BUCKSHOT | DMG_NEVERGIB | DMG_ALWAYSGIB | DMG_POISON | DMG_RADIATION | DMG_ACID );
 		const Vector at = traced ? s.hit.endpos : victim->WorldSpaceCenter();
 		Vector way = traced && s.hit.endpos != s.hit.startpos ? s.hit.endpos - s.hit.startpos : at - player->EyePosition();
 		VectorNormalize( way );
-		CTakeDamageInfo info( player, player, injuries[i].damage * gunman_damage.GetFloat() * Share( victim ), type );
+		float damage = injuries[i].damage * gunman_damage.GetFloat() * Share( victim );
+		if ( blast && FClassnameIs( victim, "npc_helicopter" ) )
+			damage *= victim->GetMaxHealth() / ( 12 * 120.0f );			// 5600. A direct rocket, 120, takes a twelfth
+		CBaseEntity *source = NULL;
+		if ( blast )
+		{
+			const Vector from = injuries[i].from != vec3_invalid ? injuries[i].from : at;
+			source = BlastAt( from );
+			if ( from.DistToSqr( victim->WorldSpaceCenter() ) > 1 )
+			{
+				way = victim->WorldSpaceCenter() - from;
+				VectorNormalize( way );
+			}
+		}
+		CTakeDamageInfo info( source ? source : player, player, damage, type );
 		if ( blast )
 			CalculateExplosiveDamageForce( &info, way, at );
 		else
@@ -340,7 +375,11 @@ static void SwapWeapons( CBasePlayer *player )
 		for ( int k = 0; k < ARRAYSIZE( s_swap ); k++ )
 			for ( int g = 0; g < 2 && FClassnameIs( w, s_swap[k].weapon ); g++ )
 				if ( s_swap[k].gives[g] )
+				{
 					GM_SandboxGive( s_swap[k].gives[g] );
+					if ( !g )
+						GM_SandboxDraw( s_swap[k].gives[g] );
+				}
 		DevMsg( "Gunman: %s becomes the original's\n", w->GetClassname() );
 		if ( w->UsesClipsForAmmo1() && w->Clip1() > 0 )
 			player->GiveAmmo( w->Clip1(), w->GetPrimaryAmmoType(), true );
@@ -599,6 +638,89 @@ void GM_SandboxLeave()									// whether he goes on to another map is known onl
 }
 
 //-----------------------------------------------------------------------------
+// For trying things out
+//-----------------------------------------------------------------------------
+static CUtlString s_aim;
+
+static CBaseEntity *Nearest( const char *what, CBasePlayer *player, bool insight )
+{
+	CBaseEntity *best = NULL;
+	float distance = FLT_MAX;
+	for ( CBaseEntity *e = gEntList.FirstEnt(); e; e = gEntList.NextEnt( e ) )
+	{
+		if ( ( !FClassnameIs( e, what ) && !e->NameMatches( what ) ) || ( e->IsNPC() && !e->IsAlive() ) )
+			continue;
+		const float d = e->WorldSpaceCenter().DistToSqr( player->EyePosition() );
+		if ( d < distance && ( !insight || player->FVisible( e, MASK_SHOT ) ) )
+		{
+			best = e;
+			distance = d;
+		}
+	}
+	return best;
+}
+
+CON_COMMAND_F( gunman_goto, "Gunman, on HL2's maps: go to the nearest <class or name>, [distance]", FCVAR_CHEAT )
+{
+	CBasePlayer *player = Player();
+	CBaseEntity *e = player && args.ArgC() > 1 ? Nearest( args[1], player, false ) : NULL;
+	if ( !e )
+	{
+		Msg( "Gunman: no %s here\n", args.ArgC() > 1 ? args[1] : "such thing" );
+		return;
+	}
+	const Vector middle = e->WorldSpaceCenter();
+	const float wanted = args.ArgC() > 2 ? atof( args[2] ) : 150;
+	for ( int high = 0; high < 4; high++ )
+		for ( int turn = 0; turn < 16; turn++ )
+		{
+			Vector way;
+			AngleVectors( QAngle( -20 * high, e->GetAbsAngles().y + turn * 22.5f, 0 ), &way );
+			trace_t tr, at;
+			UTIL_TraceLine( middle, middle + way * wanted, MASK_SOLID, e, COLLISION_GROUP_NONE, &tr );
+			if ( tr.fraction < 1 )
+				continue;
+			const Vector feet = tr.endpos - Vector( 0, 0, 36 );
+			UTIL_TraceHull( feet + Vector( 0, 0, 24 ), feet + Vector( 0, 0, high ? 0 : -200 ), VEC_HULL_MIN, VEC_HULL_MAX, MASK_PLAYERSOLID, player, COLLISION_GROUP_PLAYER_MOVEMENT, &at );
+			if ( at.startsolid || ( !high && at.fraction == 1 ) )
+				continue;
+			QAngle look;
+			VectorAngles( middle - ( at.endpos + VEC_VIEW ), look );
+			player->Teleport( &at.endpos, &look, &vec3_origin );
+			player->SnapEyeAngles( look );
+			Msg( "Gunman: at %s %s, %g away\n", e->GetClassname(), STRING( e->GetEntityName() ), at.endpos.DistTo( middle ) );
+			return;
+		}
+	Msg( "Gunman: no room at %s\n", e->GetClassname() );
+}
+CON_COMMAND_F( gunman_aim, "Gunman, on HL2's maps: keep aiming at the nearest visible <class or name>; without one: stop", FCVAR_CHEAT ) { s_aim = args.ArgC() > 1 ? args[1] : ""; }
+CON_COMMAND_F( gunman_ride, "Gunman, on HL2's maps: get into the nearest <class>", FCVAR_CHEAT )
+{
+	CBasePlayer *player = Player();
+	CPropVehicleDriveable *vehicle = player && args.ArgC() > 1 ? dynamic_cast<CPropVehicleDriveable *>( Nearest( args[1], player, false ) ) : NULL;
+	if ( vehicle && !player->IsInAVehicle() )
+		player->GetInVehicle( vehicle->GetServerVehicle(), VEHICLE_ROLE_DRIVER );
+	Msg( "Gunman: %s\n", player && player->IsInAVehicle() ? "in" : "not in" );
+}
+CON_COMMAND_F( gunman_state, "Gunman, on HL2's maps: writes down how things are, [class ...]", FCVAR_CHEAT )
+{
+	CBasePlayer *player = Player();
+	if ( !player )
+		return;
+	const Vector at = player->GetAbsOrigin();
+	int stands = 0;
+	for ( int i = 0; i < s_standCount; i++ )
+		stands += s_stands[i].owner != NULL;
+	Msg( "Gunman: %s health %d armor %d at %.0f %.0f %.0f speed %.0f %s%s stand-ins %d, holds %s\n", STRING( gpGlobals->mapname ), player->GetHealth(), player->ArmorValue(),
+		at.x, at.y, at.z, player->IsInAVehicle() ? player->GetVehicleEntity()->GetSmoothedVelocity().Length() : player->GetAbsVelocity().Length(),
+		player->IsInAVehicle() ? "in " : "", player->IsInAVehicle() ? player->GetVehicleEntity()->GetClassname() : "", stands,
+		player->GetActiveWeapon() ? player->GetActiveWeapon()->GetClassname() : "Gunman's" );
+	for ( int i = 1; i < args.ArgC(); i++ )
+		for ( CBaseEntity *e = NULL; ( e = gEntList.FindEntityByClassname( e, args[i] ) ) != NULL; )
+			Msg( "Gunman:   %s %s health %d of %d, %.0f away%s\n", args[i], STRING( e->GetEntityName() ), e->GetHealth(), e->GetMaxHealth(), e->GetAbsOrigin().DistTo( at ), e->m_takedamage == DAMAGE_NO ? ", unhurtable" : "" );
+}
+
+//-----------------------------------------------------------------------------
 // Frames
 //-----------------------------------------------------------------------------
 static bool HandsAway( CBasePlayer *player )			// HL2 needs them, or shows something
@@ -616,8 +738,15 @@ void GM_SandboxCommand( CBasePlayer *player, CUserCmd *cmd )
 		GM_SandboxGive( "weapon_fists" );
 		for ( int i = 0; i < ARRAYSIZE( all ) && gunman_arsenal.GetBool(); i++ )
 			GM_SandboxGive( all[i] );
+		GM_SandboxDraw( gunman_arsenal.GetBool() ? "weapon_minigun" : "weapon_fists" );
 		s_newGame = false;
 	}
+	if ( !s_aim.IsEmpty() )
+		if ( CBaseEntity *e = Nearest( s_aim, player, true ) )
+		{
+			VectorAngles( e->BodyTarget( player->EyePosition(), false ) - player->EyePosition(), cmd->viewangles );
+			player->SnapEyeAngles( cmd->viewangles );
+		}
 	SwapWeapons( player );
 	HoldTool( player );
 	if ( player->GetDefaultFOV() != 90 )				// the original's; HL2 has 75

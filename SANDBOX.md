@@ -21,6 +21,7 @@ Nothing of Half-Life 2 is in the repository (`setup.py` copies its chapter list 
 |---|---|
 | `gunman_arsenal` | 1: all guns from the start. 0: found where HL2 has its own (crowbar: knife, pistol and 357: Gauss pistol, SMG: minigun, shotgun: shotgun, AR2: beam gun, crossbow: chemical gun, RPG and grenades: DML) |
 | `gunman_damage` | Multiplies the damage of the guns, default 1. Creatures with a health of up to 200 get half of it anyway, see below |
+| `gunman_goto`, `gunman_aim`, `gunman_ride`, `gunman_state` | For testing, with `sv_cheats 1`: go to the nearest entity of a class or name, keep aiming at it, get into a vehicle, print health and positions |
 | `gunman_sandbox` | 0: HL2's own guns, from the next map on. The HUD stays Gunman's and shows old numbers |
 
 ## How it works
@@ -32,6 +33,9 @@ reserve and refills the guns.
 
 - **Damage.** Gunman's bandit has a health of 100, HL2's soldier 50 and policeman 40. So creatures with up to 200 take half: a soldier
   falls after ten shots of the minigun, as the bandit does. Larger ones, and things that break, take the full damage.
+- **Explosions.** HL2's sniper, helicopter and ground turret ask what hit them and where it was. The original's rockets reach them as an
+  invisible `gunman_blast`, a missile in HL2's eyes. The helicopter has 5600 health: a direct rocket takes a twelfth. As in HL2,
+  bullets do nothing to it. Shotgun pellets count as buckshot.
 - **Bullet holes and impacts.** They are the original's; it chooses them by texture, so HL2's materials are translated into names of its
   `sound/materials.txt` (metal: sparks, wood, sand, tiles, concrete). On props the mark is HL2's.
 - **What lies around.** HL2's weapons, ammunition, medkits and batteries stay where they are, unseen, and work as before; an entity
@@ -44,11 +48,18 @@ reserve and refills the guns.
 
 By console commands and screenshots, in short runs. **Nobody has played the campaign through yet.**
 
-- Start of 13 maps from `d1_trainstation_01` to `d3_citadel_03`; HL2's menu with its chapters and their titles.
+- 21 maps from `d1_trainstation_06` to `d3_breen_01` one after the other in one run (seven of them by level change, six also saved and
+  loaded), with a few shots in each. HL2's menu with its chapters and their titles.
 - Every gun fires. Pistol, shotgun, minigun, beam gun, chemical gun and DML hurt Combine soldiers. With half damage, measured:
   minigun and beam gun ten hits of 5.
 - Rockets hurt the gunship (a fifth each) and the antlion guard. A direct rocket
   takes 50 of a strider's 350; HL2 lets near misses do nothing to it.
+- Helicopter of `d1_canals_13`: down after 13 rockets. Sniper and roller mine: one or two rockets. Zombie: two shotgun blasts,
+  six stabs of the knife. Metropolice, fast zombie, poison headcrab, barnacle, manhack and scanner take damage.
+- Floor turrets fall over, as in HL2, and have no health to lose. A ceiling turret takes no damage.
+- Three citizens in the squad: Gunman's guns do them no harm, they shoot soldiers and follow orders.
+- Airboat: in, drive, out; the gun comes back into the hand.
+- `gunman_arsenal 0`: only the knife at first; six of HL2's weapons picked up, each gave and drew Gunman's.
 - Bullet holes of the minigun, shotgun and Gauss pistol on walls and floor; a puff of dust from a wooden crate.
 - Pickups: 15 kinds laid out on `d2_coast_04`; a medkit (88 to 100) and AR2 ammunition taken; a dead soldier's shotgun; save and load.
 - Guns and ammunition survive saving, loading and a level change. After death the map starts again.
@@ -60,5 +71,5 @@ By console commands and screenshots, in short runs. **Nobody has played the camp
 ## Known
 
 - The first visit to a map stops for some seconds: "Node Graph out of Date. Rebuilding".
-- In a vehicle and with the gravity gun, Gunman's ammunition symbol and temperature gauge stay on the screen.
-- Untried: the airboat and its gun, helicopter, turrets, allies in a squad, `gunman_arsenal 0`, playing for long.
+- Untried: the damage of the airboat's gun, the ground turret, the friendly turrets of Nova Prospekt, marks on props that move (they rolled out
+  of the picture), playing for hours.

@@ -168,7 +168,7 @@ struct GmForeignWorld
 	// ignore: an entity of the original that is not to be hit
 	void ( *Trace )( const float *start, const float *mins, const float *maxs, const float *end, bool monsters, int ignore, GmForeignHit &out );
 	int ( *Contents )( const float *point );				// -1 empty, -2 solid, -3 water
-	void ( *Hurt )( int entity, float damage, int bits );	// a stand-in was hit. bits: DMG_..., the same as HL2's
+	void ( *Hurt )( int entity, float damage, int bits, const float *from );	// a stand-in was hit. bits: DMG_..., the same as HL2's. from: the explosion, may be null
 	const char *( *Texture )( const float *start, const float *end );	// a name of sound/materials.txt for what is hit there, or null
 };
 void GM_SetForeignWorld( const GmForeignWorld *world );		// null: the original map again
@@ -180,6 +180,7 @@ struct GmSandboxPlayer { float origin[3], eye, velocity[3], health, armor; bool 
 void GM_SandboxPlayer( const GmSandboxPlayer &p );
 float GM_SandboxOwnDamage();								// what the player did to himself since the last time
 void GM_SandboxGive( const char *item );
+void GM_SandboxDraw( const char *item );					// if he holds nothing or his fists
 void GM_SandboxHands( bool away );							// HL2 has the hands: the guns' part of the HUD goes
 int GM_SandboxAmmo( const char *name, int count, int most );	// returns how many he took; count 0: could take
 int GM_StandInEntities( int *indices );

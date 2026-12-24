@@ -6,7 +6,8 @@ gunman_client.dll        the original client: HUD, weapon selection, menus, view
 gunman_clientengine.dll  src/game/client/gunman/goldsrc: what hw.dll did for it
 
 Works like tools/logic/build_logic.py: a copy of sdk-decomps-gunman-chronicles in build/client is compiled, the source
-itself is not touched. The changes to the copy are the list EDITS below, spelling only.
+itself is not touched. The changes to the copy are the list EDITS below: spelling, and one line for
+the Half-Life 2 sandbox that does nothing without it.
 """
 import importlib.util
 import re
@@ -32,6 +33,12 @@ EDITS = [
     # file, old, new, how often. A missing return type means int in Visual C++ 6.
     ("dlls/weapons.h", "\tHasWeapon( CBasePlayerItem", "\tint HasWeapon( CBasePlayerItem", 1),
     ("cl_dll/hud_redraw.cpp", "\tstatic m_flShotTime = 0;", "\tstatic int m_flShotTime = 0;", 1),
+    # EXPERIMENT hl2-sandbox: bit 6 is only set there (SandboxHands): no gauge and no ammunition symbol while HL2 has the hands
+    ("cl_dll/health.cpp", "\tDrawHeatGauge( flTime );\n\tDrawPain",
+     "\tstatic bool s_away = false;\n\tif ( ( gHUD.m_iHideHUDDisplay & 64 ) != 0 || s_away )\n\t{\n\t\ts_away = ( gHUD.m_iHideHUDDisplay & 64 ) != 0;\n"
+     "\t\tgViewPort->m_pAmmoPanel->setVisible( !s_away );\n\t\tif ( s_away && gViewPort->m_pTemperature )\n\t\t{\n"
+     "\t\t\tgViewPort->m_pTemperature->ShowTexts( false, false, false );\n\t\t\tgViewPort->m_pTemperature->setVisible( false );\n\t\t}\n\t}\n"
+     "\tif ( !s_away )\n\t\tDrawHeatGauge( flTime );\n\tDrawPain", 1),
 ]
 
 

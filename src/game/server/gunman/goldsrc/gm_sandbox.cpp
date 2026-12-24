@@ -59,15 +59,15 @@ void GM_SetForeignWorld( const GmForeignWorld *world )
 		*edge = world ? 16384.0f : 4096.0f;				// the original's own limit
 }
 
-static void Hurt( edict_t *target, float damage, int bits )
+static void Hurt( edict_t *target, float damage, int bits, const float *from )
 {
 	if ( s_world )
-		s_world->Hurt( IndexOf( target ), damage, bits );
+		s_world->Hurt( IndexOf( target ), damage, bits, from );
 }
 
 bool GM_SandboxStart()
 {
-	typedef void ( *HurtFunction )( edict_t *, float, int );
+	typedef void ( *HurtFunction )( edict_t *, float, int, const float * );
 	HurtFunction *hurt = (HurtFunction *)ExportAddress( "g_pfnSandboxHurt" );
 	if ( hurt )
 		*hurt = Hurt;
@@ -108,6 +108,15 @@ void GM_SandboxGive( const char *item )
 	Function give = (Function)ExportAddress( "SandboxGive" );
 	if ( give && GM_PlayerJoined() )
 		give( &g_edicts[1], item );
+}
+
+void GM_SandboxDraw( const char *item )
+{
+	typedef void ( *Function )( edict_t *, const char * );
+	GmMath math;
+	Function draw = (Function)ExportAddress( "SandboxDraw" );
+	if ( draw && GM_PlayerJoined() )
+		draw( &g_edicts[1], item );
 }
 
 void GM_SandboxHands( bool away )

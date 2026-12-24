@@ -13,7 +13,7 @@ extern int gEvilImpulse101;
 
 // Things outside of this delete themselves. HL2's maps are larger than the original's; see EDITS in build_logic.py.
 SANDBOX_EXPORT float g_flSandboxWorld = 4096;
-typedef void ( *SandboxHurt )( edict_t *target, float damage, int bits );
+typedef void ( *SandboxHurt )( edict_t *target, float damage, int bits, const float *from );
 SANDBOX_EXPORT SandboxHurt g_pfnSandboxHurt = NULL;
 
 // Stands where something of HL2 is and passes on what hits it. pev->iuser1: 0 a thing, 1 an enemy, 2 a friend
@@ -41,7 +41,14 @@ public:
 	int TakeDamage( entvars_t *pevInflictor, entvars_t *pevAttacker, float flDamage, int bitsDamageType )
 	{
 		if ( pev->takedamage && g_pfnSandboxHurt )
-			g_pfnSandboxHurt( edict(), flDamage, bitsDamageType );
+		{
+			// HL2 tells pellets from bullets: DMG_BUCKSHOT, 1 << 29
+			CBaseEntity *attacker = pevAttacker ? CBaseEntity::Instance( pevAttacker ) : NULL;
+			CBasePlayerItem *gun = attacker && attacker->IsPlayer() ? ( (CBasePlayer *)attacker )->m_pActiveItem : NULL;
+			if ( ( bitsDamageType & DMG_BULLET ) && gun && FClassnameIs( gun->pev, "weapon_shotgun" ) )
+				bitsDamageType |= 1 << 29;
+			g_pfnSandboxHurt( edict(), flDamage, bitsDamageType, pevInflictor ? (const float *)pevInflictor->origin : NULL );
+		}
 		return 1;
 	}
 	int TakeHealth( float, int ) { return 0; }
@@ -65,11 +72,20 @@ SANDBOX_EXPORT void SandboxGive( edict_t *ent, const char *item )
 	gEvilImpulse101 = FALSE;
 }
 
-// While HL2 has the hands: no crosshair, no ammunition, no choosing (player.cpp sends it on when it changes)
+// The original leaves the choice to the player and starts with empty hands. Here a gun is drawn when he has nothing or his fists
+SANDBOX_EXPORT void SandboxDraw( edict_t *ent, const char *item )
+{
+	CBasePlayer *player = PlayerOf( ent );
+	if ( player && ( !player->m_pActiveItem || FClassnameIs( player->m_pActiveItem->pev, "weapon_fists" ) ) )
+		player->SelectItem( item );
+}
+
+// While HL2 has the hands: no crosshair, no ammunition, no choosing (player.cpp sends it on when it changes). 64 is ours,
+// for the gauge and the ammunition symbol: EDITS in tools/client/build_client.py
 SANDBOX_EXPORT void SandboxHands( edict_t *ent, int away )
 {
 	if ( CBasePlayer *player = PlayerOf( ent ) )
-		player->m_iHideHUD = away ? player->m_iHideHUD | HIDEHUD_WEAPONS : player->m_iHideHUD & ~HIDEHUD_WEAPONS;
+		player->m_iHideHUD = away ? player->m_iHideHUD | HIDEHUD_WEAPONS | 64 : player->m_iHideHUD & ~( HIDEHUD_WEAPONS | 64 );
 }
 
 // Gives up to count, returns how many he took. With count 0: how many he could take
