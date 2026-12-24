@@ -93,21 +93,24 @@ bool GM_ShownEntity_( int index, GmShown &out )
 // Source's own moving light cannot do it: it is bright in a small spot and then fades with the square of the distance.
 static CUtlDict<IMaterial *, int> s_walls;
 
-static IMaterial *WallMaterial( const char *texture )
+enum { WALL_ADD, WALL_BLEND, WALL_SOLID };
+static IMaterial *WallMaterial( const char *texture, int way = WALL_ADD )
 {
 	char name[MAX_PATH] = "gunman/", path[MAX_PATH];
 	Q_strncat( name, texture, sizeof( name ), 16 );
 	Q_strlower( name );
-	const int found = s_walls.Find( name );
+	char key[MAX_PATH];
+	Q_snprintf( key, sizeof( key ), "%s@%d", name, way );
+	const int found = s_walls.Find( key );
 	if ( found != s_walls.InvalidIndex() )
 		return s_walls[found];
 	const char first = name[7];										// the file names of tools/convert/bsp_to_source.py
-	const char *word = first == '{' ? "mask_" : first == '+' ? "anim_" : first == '~' ? "glow_" : "";
+	const char *word = first == '{' ? "mask_" : first == '+' ? "anim_" : first == '~' ? "glow_" : first == '!' ? "liquid_" : "";
 	Q_snprintf( path, sizeof( path ), "gunman/%s%s", word, name + ( *word ? 8 : 7 ) );
 	KeyValues *values = new KeyValues( "UnlitGeneric" );
 	values->SetString( "$basetexture", path );
-	static const char *on[] = { "$gammacolorread", "$linearwrite", "$vertexcolor", "$vertexalpha", "$translucent", "$additive", "$decal", "$nofog", "$nocull" };
-	for ( int i = 0; i < ARRAYSIZE( on ); i++ )
+	static const char *on[] = { "$gammacolorread", "$linearwrite", "$vertexcolor", "$nofog", "$nocull", "$vertexalpha", "$translucent", "$additive", "$decal" };
+	for ( int i = 0; i < ARRAYSIZE( on ) - ( way == WALL_ADD ? 0 : way == WALL_BLEND ? 2 : 4 ); i++ )
 		values->SetInt( on[i], 1 );
 	KeyValues *wall = new KeyValues( "" );
 	char file[MAX_PATH];
@@ -117,7 +120,7 @@ static IMaterial *WallMaterial( const char *texture )
 	wall->deleteThis();
 	Q_snprintf( path, sizeof( path ), "__gunman_wall%d", s_walls.Count() );
 	IMaterial *material = g_pMaterialSystem->CreateMaterial( path, values );
-	s_walls.Insert( name, material );
+	s_walls.Insert( key, material );
 	return material;
 }
 
@@ -139,6 +142,69 @@ static void DrawWall( const char *texture, const GmLitVertex *v, int count, void
 	mesh->Draw();
 }
 
+// RenderableToWorldTransform is empty for an entity that has never moved from 0 0 0, as most walls have not
+static matrix3x4_t Place( C_BaseEntity *entity )
+{
+	matrix3x4_t place;
+	AngleMatrix( entity->GetRenderAngles(), entity->GetRenderOrigin(), place );
+	return place;
+}
+
+struct GmWaterLook { int way; unsigned char color, alpha; void *entity; };
+static void DrawWaterWall( const char *texture, const GmLitVertex *v, int count, void *data )
+{
+	const GmWaterLook &look = *(const GmWaterLook *)data;
+	CMatRenderContextPtr context( g_pMaterialSystem );
+	context->Bind( WallMaterial( texture, look.way ), look.entity );
+	IMesh *mesh = context->GetDynamicMesh();
+	CMeshBuilder builder;
+	builder.Begin( mesh, MATERIAL_TRIANGLES, count / 3 );
+	for ( int i = 0; i < count; i++, v++ )
+	{
+		builder.Position3fv( v->pos );
+		builder.TexCoord2f( 0, v->u, v->v );
+		builder.Color4ub( look.color, look.color, look.color, look.alpha );
+		builder.AdvanceVertex();
+	}
+	builder.End();
+	mesh->Draw();
+}
+
+void GM_DrawWater( C_GmProxy *entity )
+{
+	GmWaterLook look = { WALL_SOLID, 255, 255, NULL };
+	const Vector eye = CurrentViewOrigin();
+	if ( !entity )
+	{
+		GM_Water( 0, eye, eye.z, 0, 0, DrawWaterWall, &look );
+		return;
+	}
+	const char *name = entity->GetModel() ? modelinfo->GetModelName( entity->GetModel() ) : "";
+	if ( name[0] != '*' )
+		return;
+	const int amount = entity->GetRenderColor().a;
+	if ( entity->m_adds )
+	{
+		look.way = WALL_ADD;
+		look.color = amount;
+	}
+	else if ( entity->GetRenderMode() != kRenderNormal )
+	{
+		look.way = WALL_BLEND;
+		look.alpha = amount;
+	}
+	look.entity = entity->GetClientRenderable();
+	GM_BeginDrawWorld();
+	CMatRenderContextPtr context( g_pMaterialSystem );
+	context->MatrixMode( MATERIAL_MODEL );
+	context->PushMatrix();
+	context->LoadMatrix( Place( entity ) );
+	GM_Water( atoi( name + 1 ), eye, eye.z, entity->GetRenderOrigin().z, entity->m_flWave, DrawWaterWall, &look );
+	context->MatrixMode( MATERIAL_MODEL );
+	context->PopMatrix();
+	GM_EndDrawWorld();
+}
+
 // After everything opaque, before what one can look through
 void GM_DrawWallLights()
 {
@@ -146,6 +212,7 @@ void GM_DrawWallLights()
 		return;
 	const Vector eye = CurrentViewOrigin();
 	GM_BeginDrawWorld();
+	GM_DrawWater( NULL );
 	GM_LightWalls( 0, vec3_origin, eye, DrawWall, NULL );
 	CMatRenderContextPtr context( g_pMaterialSystem );
 	for ( int i = 0; i < GM_BrushCount(); i++ )
@@ -154,7 +221,7 @@ void GM_DrawWallLights()
 		const char *name = brush->GetModel() ? modelinfo->GetModelName( brush->GetModel() ) : "";
 		if ( name[0] != '*' || !brush->ShouldDraw() || brush->IsDormant() || brush->GetRenderMode() != kRenderNormal )
 			continue;														// the others are drawn without light
-		const matrix3x4_t &place = brush->RenderableToWorldTransform();
+		const matrix3x4_t place = Place( brush );
 		Vector local;
 		VectorITransform( eye, place, local );
 		context->MatrixMode( MATERIAL_MODEL );

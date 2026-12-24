@@ -44,6 +44,10 @@ public:
 	void Walls( int model, const float eye[3], const int *styles, const GmMovingLight *moving, int movingCount, GmLitWall wall,
 		void *data ) const;
 
+	// The liquids of a model as they are now, to be drawn in this order. height: of the eye in the world. up: how far the
+	// entity is above its place in the map. wave: its "scale".
+	void Water( int model, const float eye[3], float height, float up, float wave, double time, GmLitWall wall, void *data ) const;
+
 private:
 	bool Point( int node, const float start[3], const float end[3], const int *styles, int rgb[3] ) const;
 	int Surface( int node, const float start[3], const float end[3] ) const;

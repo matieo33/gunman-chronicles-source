@@ -114,11 +114,13 @@ Differences: a decal under such a light gets the light of the wall behind it, so
 
 ## Water and see-through walls
 
-- *Which surfaces:* of a brush entity's liquid the original draws only level surfaces above its lowest one (`hw.dll` 10031F8F to 10031FCB). The converter
-  gives the others a material that draws nothing. The original decides this again in every picture, with the entity's height; we decide it once. So
-  water that has sunk does not show its bottom, which then lies in the floor.
-- *Twice:* the original draws such a surface from both sides, and the file has it once for each side. So it is blended twice. For blended water the
-  converter turns the unused faces into a second copy. Source leaves such a copy out if the material adds; there the material proxy `GunmanTwice`
-  doubles the strength.
+The converter gives every liquid a material that draws nothing, and the client draws it from the original map (`CGmLight::Water`, `GM_DrawWater`).
+
+- *Which surfaces:* of a brush entity the original draws only level surfaces above its lowest place (`hw.dll` 10031F8F to 10031FCB), of the world all
+  that face the eye.
+- *Twice:* it draws those of an entity from both sides, and the map has each once for either side. So see-through water is blended twice.
+- *Waves:* the surface is cut into pieces of 64 units (10036AE2). Two sine waves lift their corners, as high as the entity's `WaveHeight` says, and two
+  more shift the texture (1003754C). The texture repeats every 64 units, though it is 128 wide. Water of the world has no height, only the shifting.
 - *Colours:* the original mixes colours as they are on the screen, Source in linear light. `$gammacolorread` and `$linearwrite` in the materials
   `@blend` and `@add` switch that off. It applies to every see-through wall and window.
+- *Alternative:* a shader of our own could move the corners, but Source would still need the finer pieces and the second copy in the map.

@@ -367,6 +367,11 @@ void GM_LightWalls( int model, const Vector &origin, const Vector &eye, GmLitWal
 	s_modelLight.m_light.Walls( model, eye.Base(), styles, here, count, wall, data );
 }
 
+void GM_Water( int model, const Vector &eye, float height, float up, float wave, GmLitWall wall, void *data )
+{
+	s_modelLight.m_light.Water( model, eye.Base(), height, up, wave, gpGlobals->curtime, wall, data );
+}
+
 bool CGmModelLight::Begin( const Vector &origin, bool fromAbove )
 {
 	if ( !m_light.IsLoaded() )

@@ -33,9 +33,9 @@ DISPLAY_GAMMA = 2.2
 GOLDSRC_LIGHT = [min(1023, i * 264 * 338 >> 14) / 1023 for i in range(256)]
 # How the original engine draws a brush entity depends on its render mode (hw.dll, 10031B30 and 10030900). Only modes 0
 # and 4 use the lightmap; the others show the plain texture, blended. Source takes this from the material, so a texture
-# gets one material per way it is used. Liquids never have light.
+# gets one material per way it is used.
 LIT, BLEND, ADD, COLOR = "", "@blend", "@add", "@color"
-HIDDEN = "@hidden"                                 # not drawn at all
+HIDDEN = "@hidden"                                 # liquids, which move: the client draws them (CGmLight::Water)
 MODES = {"0": LIT, "1": COLOR, "2": BLEND, "3": BLEND, "4": LIT, "5": ADD}
 
 
@@ -89,7 +89,7 @@ class Converter:
         src = self.src
         wads = goldsrc.Wads(goldsrc.find(self.game, w) for w in self.wad_names())
         self.texdata, self.texnames, self.tex_kind, self.tex_ids = [], [], [], {}
-        mode = self.mode = {}
+        mode = {}
         for ent in src.entities:
             keys = dict(ent)
             if keys.get("model", "").startswith("*"):
@@ -105,9 +105,7 @@ class Converter:
                 texture = src.texinfo[src.faces[f][4]][8]
                 if self.tex_kind[texture][0] == "world":
                     way = mode.get(m, LIT)
-                    self.face_way[f] = BLEND if way == LIT and src.textures[texture][0][0] == "!" else way
-        for m in range(1, len(src.models)):
-            self.water(m)
+                    self.face_way[f] = HIDDEN if src.textures[texture][0][0] == "!" else way
         used = {(ti[8], LIT) for ti in src.texinfo} | {(src.texinfo[f[4]][8], w) for f, w in zip(src.faces, self.face_way)}
         images = {}
         for i, way in sorted(used):
@@ -116,27 +114,6 @@ class Converter:
                     images[i] = self.image(i, wads)
                 self.material(i, way, *images[i])
         self.stats["materials"] = len(self.texdata)
-
-    def water(self, m):
-        """Of a brush entity's liquid the original draws only level surfaces above the lowest one (hw.dll 10031F8F to
-        10031FCB, gl_watersides 0). Those it draws from both sides (10032050), and every surface is in the file twice,
-        once facing each way: so it is blended twice. Source draws only the one that faces the viewer. For blended
-        water the faces that are not drawn become the second copy. Source leaves out such a copy if the material adds,
-        so that one adds at double strength (GunmanTwice)."""
-        src = self.src
-        first, count = src.models[m][14:16]
-        liquid = [f for f in range(first, first + count)
-                  if src.textures[src.texinfo[src.faces[f][4]][8]] and src.textures[src.texinfo[src.faces[f][4]][8]][0][0] == "!"]
-        shown = [f for f in liquid if src.planes[src.faces[f][0]][2] == 1 and src.planes[src.faces[f][0]][3] > src.models[m][2]]
-        free = [f for f in liquid if f not in shown]
-        copies = shown if self.mode.get(m, LIT) == BLEND else []
-        if len(copies) > len(free):
-            raise ValueError(f"model {m}: no room for the second copy of its water")
-        for f in free:
-            self.face_way[f] = HIDDEN
-        for f, original in zip(free, copies):
-            src.faces[f], self.face_way[f] = src.faces[original], self.face_way[original]
-        self.stats["water faces hidden"] = self.stats.get("water faces hidden", 0) + len(free) - len(copies)
 
     def image(self, i, wads):
         """Write the texture with all its frames; returns (file, reflectivity, normal frames, alternate frames)."""
@@ -182,8 +159,6 @@ class Converter:
             proxies.append(f'"GunmanFrames" {{ "frames" "{frames}" "other" "{other}" }}')
         if base.startswith("gunman/scroll"):
             proxies.append(f'"GunmanScroll" {{ "width" "{w}" }}')
-        if way == ADD and base.startswith("gunman/liquid_"):
-            proxies.append('"GunmanTwice" { }')
         if proxies:
             lines += ['"Proxies"', "{", *("\t" + p for p in proxies), "}"]
         shader = "UnlitGeneric" if way else "LightmappedGeneric"

@@ -1,6 +1,8 @@
 // What the original renderer does with textures by their names. The map converter writes these into the materials.
 #include "cbase.h"
 #include "gm_proxy.h"
+#include "gm_hud.h"
+#include "model_types.h"
 #include "materialsystem/imaterial.h"
 #include "materialsystem/imaterialvar.h"
 #include "materialsystem/imaterialproxy.h"
@@ -12,13 +14,23 @@
 
 IMPLEMENT_CLIENTCLASS_DT( C_GmProxy, DT_GmProxy, CGmProxy )
 	RecvPropFloat( RECVINFO( m_flScroll ) ),
+	RecvPropFloat( RECVINFO( m_flWave ) ),
+	RecvPropBool( RECVINFO( m_adds ) ),
 	RecvPropBool( RECVINFO( m_blocksGlow ) ),
 END_RECV_TABLE()
 
 static CUtlVector<C_GmProxy *> s_brushes;
 
-C_GmProxy::C_GmProxy() : m_flScroll( 0 ), m_blocksGlow( false ) { s_brushes.AddToTail( this ); }
+C_GmProxy::C_GmProxy() : m_flScroll( 0 ), m_flWave( 0 ), m_adds( false ), m_blocksGlow( false ) { s_brushes.AddToTail( this ); }
 C_GmProxy::~C_GmProxy() { s_brushes.FindAndRemove( this ); }
+
+int C_GmProxy::DrawModel( int flags )
+{
+	const int drawn = BaseClass::DrawModel( flags );
+	if ( ( flags & STUDIO_RENDER ) && !( flags & STUDIO_SHADOWDEPTHTEXTURE ) )
+		GM_DrawWater( this );
+	return drawn;
+}
 
 int GM_BrushCount() { return s_brushes.Count(); }
 C_GmProxy *GM_Brush( int number ) { return s_brushes[number]; }
@@ -122,18 +134,3 @@ private:
 	float m_width;
 };
 EXPOSE_INTERFACE( CGmScroll, IMaterialProxy, "GunmanScroll" IMATERIAL_PROXY_INTERFACE_VERSION );
-
-// Liquid of an additive entity. The original draws it twice in the same place (tools/convert/bsp_to_source.py, water()).
-// Source leaves out a second copy, so it is added once at twice the strength.
-class CGmTwice : public CGmMaterialProxy
-{
-public:
-	virtual bool Init( IMaterial *material, KeyValues *keys ) { return Find( material, "$alpha" ); }
-	virtual void OnBind( void *bound )
-	{
-		C_BaseEntity *entity = Entity( bound );
-		if ( entity )
-			m_var->SetFloatValue( MIN( entity->GetRenderColor().a * 2 / 255.0f, 1.0f ) );
-	}
-};
-EXPOSE_INTERFACE( CGmTwice, IMaterialProxy, "GunmanTwice" IMATERIAL_PROXY_INTERFACE_VERSION );

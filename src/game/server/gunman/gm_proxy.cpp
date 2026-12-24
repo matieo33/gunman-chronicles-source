@@ -8,13 +8,15 @@ LINK_ENTITY_TO_CLASS( gunman_proxy, CGmProxy );
 
 IMPLEMENT_SERVERCLASS_ST( CGmProxy, DT_GmProxy )
 	SendPropFloat( SENDINFO( m_flScroll ), 0, SPROP_NOSCALE ),
+	SendPropFloat( SENDINFO( m_flWave ), 0, SPROP_NOSCALE ),
+	SendPropBool( SENDINFO( m_adds ) ),
 	SendPropBool( SENDINFO( m_blocksGlow ) ),
 END_SEND_TABLE()
 
 CGmProxy::CGmProxy()
 {
-	m_flScroll = 0;
-	m_blocksGlow = false;
+	m_flScroll = m_flWave = 0;
+	m_adds = m_blocksGlow = false;
 	m_submodel = 0;
 	m_isView = false;
 }
@@ -125,6 +127,12 @@ void CGmProxy::Update( const GmEntityInfo &info, bool isView )
 	GM_SetVisible( this, shown );
 	if ( m_blocksGlow != info.blocksGlow )
 		m_blocksGlow = info.blocksGlow;
+
+	if ( m_flWave != info.scale )
+		m_flWave = info.scale;
+	const bool adds = info.rendermode == 5;
+	if ( m_adds != adds )
+		m_adds = adds;
 
 	// The rest is for the material proxies in client/gunman/gm_materials.cpp
 	const int frame = info.frame != 0;

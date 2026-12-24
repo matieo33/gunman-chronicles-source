@@ -486,3 +486,145 @@ void CGmLight::Walls( int model, const float eye[3], const int *styles, const Gm
 			wall( name, out, count, data );
 	}
 }
+
+//-----------------------------------------------------------------------------
+// Liquids
+//-----------------------------------------------------------------------------
+struct Drop { float pos[3]; };
+struct Pool
+{
+	enum { MAX_CORNERS = 64, MAX_OUT = 3 * 256 };
+	const BspTexinfo *tex;
+	const char *name;
+	float height, wave;
+	double time;
+	GmLitWall wall;
+	void *data;
+	bool begun;
+	int count;
+	GmLitVertex out[MAX_OUT];
+
+	void Flush()
+	{
+		if ( count )
+			wall( name, out, count, data );
+		count = 0;
+	}
+};
+
+static float Turbulence( double at )							// the table at 100DC330: 8 * sin
+{
+	return (float)( 8 * sin( ( (int)at & 255 ) * ( 3.14159265358979 / 128 ) ) );
+}
+
+// EmitWaterPolys (1003754C)
+static void Ripple( Pool &pool, const Drop *in, int count )
+{
+	if ( !pool.begun && in[0].pos[2] >= pool.height )			// 10037582: from below the waves go down
+		pool.wave = -pool.wave;
+	pool.begun = true;
+	GmLitVertex v[Pool::MAX_CORNERS + 4];
+	for ( int i = 0; i < count; i++ )
+	{
+		const float *p = in[i].pos;
+		const float s = p[0] * pool.tex->vecs[0][0] + p[1] * pool.tex->vecs[0][1] + p[2] * pool.tex->vecs[0][2];
+		const float t = p[0] * pool.tex->vecs[1][0] + p[1] * pool.tex->vecs[1][1] + p[2] * pool.tex->vecs[1][2];
+		const float up = Turbulence( pool.time * 160 + p[1] + p[0] ) + 8 + ( Turbulence( p[0] * 5 + pool.time * 171 - p[1] ) + 8 ) * 0.8f;
+		v[i].pos[0] = p[0];
+		v[i].pos[1] = p[1];
+		v[i].pos[2] = p[2] + up * pool.wave;
+		v[i].u = ( s + Turbulence( ( t * 0.125 + pool.time ) * 40.743665 ) ) / 64;		// whatever the size of the texture
+		v[i].v = ( t + Turbulence( ( s * 0.125 + pool.time ) * 40.743665 ) ) / 64;
+		memset( v[i].color, 255, 4 );
+	}
+	if ( pool.count + 3 * ( count - 2 ) > Pool::MAX_OUT )
+		pool.Flush();
+	for ( int i = 2; i < count; i++ )
+	{
+		pool.out[pool.count++] = v[0];
+		pool.out[pool.count++] = v[i - 1];
+		pool.out[pool.count++] = v[i];
+	}
+}
+
+// SubdividePolygon (10036AE2): pieces of 64 units
+static void Subdivide( Pool &pool, const Drop *in, int count, int depth )
+{
+	if ( count < 3 )
+		return;
+	for ( int axis = 0; axis < 3 && count <= Pool::MAX_CORNERS && depth < 32; axis++ )
+	{
+		float low = in[0].pos[axis], high = low;
+		for ( int i = 1; i < count; i++ )
+		{
+			low = in[i].pos[axis] < low ? in[i].pos[axis] : low;
+			high = in[i].pos[axis] > high ? in[i].pos[axis] : high;
+		}
+		const float at = 64 * (float)floor( ( low + high ) * 0.5f / 64 + 0.5f );
+		if ( high - at < 8 || at - low < 8 )
+			continue;
+		Drop side[2][Pool::MAX_CORNERS + 4];
+		int n[2] = { 0, 0 };
+		for ( int i = 0; i < count; i++ )
+		{
+			const Drop &p = in[i], &q = in[( i + 1 ) % count];
+			const float a = p.pos[axis] - at, b = q.pos[axis] - at;
+			if ( a >= 0 )
+				side[0][n[0]++] = p;
+			if ( a <= 0 )
+				side[1][n[1]++] = p;
+			if ( a == 0 || b == 0 || ( a > 0 ) == ( b > 0 ) )
+				continue;
+			Drop cut;
+			for ( int k = 0; k < 3; k++ )
+				cut.pos[k] = p.pos[k] + ( q.pos[k] - p.pos[k] ) * a / ( a - b );
+			side[0][n[0]++] = side[1][n[1]++] = cut;
+		}
+		Subdivide( pool, side[0], n[0], depth + 1 );
+		Subdivide( pool, side[1], n[1], depth + 1 );
+		return;
+	}
+	Ripple( pool, in, count );
+}
+
+// Of the world what faces the eye. Of an entity (R_DrawBrushModel, 10031F8F to 10032062) only level surfaces above its lowest
+// place, those from both sides. The map has each surface once for either side, so what one can look through is blended twice.
+void CGmLight::Water( int model, const float eye[3], float height, float up, float wave, double time, GmLitWall wall, void *data ) const
+{
+	if ( !IsLoaded() || model < 0 || model >= m_modelCount )
+		return;
+	static Pool pool;
+	pool.height = height;
+	pool.time = time;
+	pool.wall = wall;
+	pool.data = data;
+	pool.count = 0;
+	const int first = m_models[model * 16 + 14], last = first + m_models[model * 16 + 15];
+	const float lowest = ( (const float *)m_models )[model * 16 + 2] + up;
+	for ( int f = first < 0 ? 0 : first; f < last && f < m_faceCount; f++ )
+	{
+		const BspFace &face = m_faces[f];
+		if ( m_kind[f] == KIND_BAD || face.edges > Pool::MAX_CORNERS )
+			continue;
+		const char *name = m_textures + ( (const int *)m_textures )[1 + m_texinfo[face.texinfo].miptex];
+		if ( name[0] != '!' )
+			continue;
+		const GmPlane &plane = m_planes[face.plane];
+		if ( model ? plane.normal[2] != 1 || plane.dist <= lowest : ( Side( plane, eye ) < 0 ) != ( face.side != 0 ) )
+			continue;
+		if ( pool.count && pool.name != name )
+			pool.Flush();
+		pool.tex = &m_texinfo[face.texinfo];
+		pool.name = name;
+		pool.wave = wave;
+		pool.begun = false;
+		Drop corners[Pool::MAX_CORNERS];
+		for ( int i = 0; i < face.edges; i++ )
+		{
+			const int e = m_surfedges[face.firstedge + i];
+			memcpy( corners[i].pos, m_vertices + 3 * m_edges[( e < 0 ? -e : e ) * 2 + ( e < 0 )], 12 );
+		}
+		Subdivide( pool, corners, face.edges, 0 );
+	}
+	pool.Flush();
+}

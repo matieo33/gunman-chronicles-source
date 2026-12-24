@@ -10,8 +10,10 @@ public:
 	C_GmProxy();
 	virtual ~C_GmProxy();
 
-	float m_flScroll;
-	bool m_blocksGlow;
+	virtual int DrawModel( int flags );
+
+	float m_flScroll, m_flWave;
+	bool m_adds, m_blocksGlow;
 };
 
 int GM_BrushCount();

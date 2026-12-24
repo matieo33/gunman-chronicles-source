@@ -72,7 +72,7 @@ All eight weapons and the AI core run their original server code: damage, ammuni
 | Collision | Checked | All 72; the original trees are used | |
 | Doors, buttons, lifts, trains, breakables, triggers, scripts | Checked | Original code, compared offline. Seen in the game only on the first maps | City maps |
 | Animated, scrolling and see-through textures | Built | | `rebar2a` to `rebar2l` |
-| Water | Checked | Only the surface is drawn, as strong as in the original: measured in `mayan6`, `mayan3a` and `west5b`. It is flat; the original's waves are Missing, and so is the tint under water | `rust5a`, `mayan6`, `mayan8` |
+| Water and lava | Checked | The original's waves, ripples and strength (`hw.dll` 1003754C), drawn by the client. The tint under water is Missing | `rust5a`, `mayan3a`, `rebar3d` |
 | Sky | Partial | The original hides everything behind its sky box; here distant rock shows. The sky pictures themselves are converted | `city1a`, `west1` |
 | Cameras, fades, screen texts, shaking | Built | Texts are drawn by the original client code since 2026-12-23, not looked at since | `cinematic1` to `cinematic4`, `end2` |
 | Flickering and switchable lights | Built | | |
@@ -160,6 +160,7 @@ Give each a number that is never used again. Move it to "Closed" with date and c
 | 35 | HL2's health display on top of the original's, after `give item_suit` (HL2's own command). It was only hidden because the player had no suit; now it always is | 2026-12-24 |
 | 36 | The pistol's charged shot throws the view up. No fault: the original does it, 10 degrees up and back in 0.8 s, measured in both. Where one aims stays the same. With bug 30 the view may have sunk as well | Original's own |
 | 37 | Water flickers, and its sides and bottom can be seen. Of a water entity the original only draws the top (`hw.dll` 10031F8F), we drew every surface. Its strength was wrong too, and so were the colours of all see-through walls and windows: Source mixes them in another way | 2026-12-24 |
+| 38 | Flashlight and explosions did not light doors, boxes and other walls that can move: Source has no position ready for what never moved | 2026-12-24 |
 
 **Not bugs: the original does it too**
 
