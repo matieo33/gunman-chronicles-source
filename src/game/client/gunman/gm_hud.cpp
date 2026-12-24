@@ -1,6 +1,10 @@
 // Runs the original client DLL in Source: messages, commands, settings, input, view. Drawing is in gm_hud_draw.cpp.
 #include "cbase.h"
 #include "gm_hud.h"
+#include "gunman/gm_link.h"
+#include "in_buttons.h"
+#include "hudelement.h"
+#include "iclientmode.h"
 #include "igamesystem.h"
 #include "filesystem.h"
 #include "usermessages.h"
@@ -25,6 +29,13 @@ static struct { int weapons, health, waterlevel; char model[64]; } s_player;		//
 int GM_WaterLevel() { return s_player.waterlevel; }
 
 const GmClientEngine *GM_Client() { return s_engine; }
+
+// EXPERIMENT hl2-sandbox: 0 a map of the original, 1 one of HL2, 2 the same and HL2 has the hands: gravity gun, vehicle, camera
+int GM_SandboxMode()
+{
+	const GmLink *link = engine->IsInGame() ? GM_Link() : NULL;
+	return link ? link->Sandbox() : 0;
+}
 
 //-----------------------------------------------------------------------------
 // Files and texts
@@ -75,6 +86,17 @@ static void RunCommand( const CCommand &args )
 		argv[0] = "+custom";
 	else if ( !Q_stricmp( argv[0], "-attack2" ) )
 		argv[0] = "-custom";
+	// EXPERIMENT: HL2 has its own use for these. To the original "speed" is walking slowly.
+	const bool speed = !Q_stricmp( argv[0] + 1, "speed" ), second = !Q_stricmp( argv[0] + 1, "custom" );
+	const int sandbox = speed || second ? GM_SandboxMode() : 0;
+	if ( sandbox && ( speed || sandbox == 2 || argv[0][0] == '-' ) )
+	{
+		for ( int i = 0; i < s_new.Count(); i++ )
+			if ( s_old[i] && s_new[i]->GetName()[0] == argv[0][0] && !Q_stricmp( s_new[i]->GetName() + 1, speed ? "speed" : "attack2" ) )
+				s_old[i]->Dispatch( args );
+		if ( argv[0][0] != '-' )
+			return;
+	}
 	if ( s_engine )
 		s_engine->Command( args.ArgC(), argv );
 	// Source's mouse asks for this one
@@ -384,6 +406,27 @@ void CGmHud::Update( float )
 		s_engine->Resize( m_wide = wide, m_tall = tall );
 	if ( m_frame != gpGlobals->framecount )
 		Tell();
+
+	// EXPERIMENT: on HL2's maps its HUD is there too, without what the original's shows itself
+	static int s_mode = -1;
+	const int mode = GM_SandboxMode();
+	if ( mode != s_mode )
+	{
+		static const struct { const char *name; int bits; } parts[] = {
+			{ "CHudHealth", HIDEHUD_HEALTH | HIDEHUD_PLAYERDEAD | HIDEHUD_NEEDSUIT }, { "CHudBattery", HIDEHUD_HEALTH | HIDEHUD_NEEDSUIT },
+			{ "CHudAmmo", HIDEHUD_HEALTH | HIDEHUD_PLAYERDEAD | HIDEHUD_NEEDSUIT | HIDEHUD_WEAPONSELECTION },
+			{ "CHudSecondaryAmmo", HIDEHUD_HEALTH | HIDEHUD_WEAPONSELECTION | HIDEHUD_PLAYERDEAD | HIDEHUD_NEEDSUIT },
+			{ "CHudWeaponSelection", HIDEHUD_WEAPONSELECTION | HIDEHUD_NEEDSUIT | HIDEHUD_PLAYERDEAD | HIDEHUD_INVEHICLE },
+			{ "CHudCrosshair", HIDEHUD_PLAYERDEAD | HIDEHUD_CROSSHAIR }, { "CHUDQuickInfo", HIDEHUD_CROSSHAIR } };
+		for ( int i = 0; i < ARRAYSIZE( parts ); i++ )
+			if ( CHudElement *part = gHUD.FindElement( parts[i].name ) )
+				part->SetHiddenBits( mode == 1 || ( mode == 2 && i < 5 ) ? ~0 : parts[i].bits );
+		s_mode = mode;
+	}
+	// In a vehicle or behind a camera nobody asks for the view, and the gun would hang in the air
+	Vector eye;
+	if ( mode == 2 && C_BasePlayer::GetLocalPlayer() )
+		GM_ClientView( C_BasePlayer::GetLocalPlayer(), eye, NULL );
 }
 
 //-----------------------------------------------------------------------------
@@ -404,8 +447,9 @@ void GM_EndMove( CUserCmd *cmd )
 {
 	if ( !s_engine )
 		return;
-	cmd->buttons = s_move.buttons;
-	cmd->impulse = s_move.impulse;
+	const int sandbox = GM_SandboxMode(), hl2 = sandbox ? cmd->buttons & ( IN_SPEED | IN_WALK | IN_ZOOM | IN_ALT1 | ( sandbox == 2 ? IN_ATTACK2 : 0 ) ) : 0;
+	cmd->buttons = s_move.buttons | hl2;
+	cmd->impulse = s_move.impulse || !sandbox ? s_move.impulse : cmd->impulse;
 	cmd->forwardmove = s_move.forwardmove + cmd->forwardmove;		// Source's own are from a mouse or a joystick
 	cmd->sidemove = s_move.sidemove + cmd->sidemove;
 	cmd->upmove = s_move.upmove;
@@ -415,10 +459,18 @@ void GM_EndMove( CUserCmd *cmd )
 // View
 //-----------------------------------------------------------------------------
 bool GM_HasHud() { return s_engine != NULL; }			// then HL2's own stays away: clientmode_shared.cpp
+bool GM_HidesHud() { return GM_HasHud() && !GM_SandboxMode(); }
+float GM_HandFOV( float eyes, float hl2 )				// view.cpp
+{
+	return GM_SandboxMode() == 2 ? hl2 : eyes;
+}
 bool GM_GetFOV( float &fov )							// C_BasePlayer::GetFOV
 {
 	if ( !s_engine || !s_fov )
 		return false;
+	if ( const int sandbox = GM_SandboxMode() )			// only the sniper's sight; HL2 has its own cameras
+		if ( sandbox == 2 || s_fov == 90 )
+			return false;
 	fov = s_fov;
 	return true;
 }
@@ -439,10 +491,14 @@ bool GM_ClientView( C_BasePlayer *player, Vector &eye, QAngle *angles )
 		State( player, state );
 		s_engine->SetState( state );
 		s_engine->CalcView( view );
+		if ( GM_SandboxMode() == 2 )
+			view.model = NULL;
 		GM_ShowViewModel( view );
 		s_engine->Effects();
 		GM_ViewModelEvents();
 	}
+	if ( GM_SandboxMode() == 2 )
+		return false;
 	eye.Init( view.origin[0], view.origin[1], view.origin[2] );
 	if ( angles )
 		angles->Init( view.angles[0], view.angles[1], view.angles[2] );

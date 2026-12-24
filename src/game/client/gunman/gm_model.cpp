@@ -11,6 +11,8 @@
 #include "gm_ragdoll.h"
 #include "gm_launch.h"
 #include "model_types.h"
+#include "dlight.h"
+#include "iefx.h"
 #include "tier0/vprof.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -556,8 +558,20 @@ void GM_SetModelLights( const GmEffectLight *lights, int count )
 {
 	s_modelLight.m_movingCount = 1;
 	s_modelLight.m_entityLights.RemoveAll();
+	const bool sandbox = GM_SandboxMode() != 0;			// EXPERIMENT: HL2's walls are lit by its own lights
 	for ( int i = 0; i < count; i++ )
 	{
+		if ( sandbox && lights[i].slot < 32 )
+			if ( dlight_t *light = effects->CL_AllocDlight( LIGHT_INDEX_TE_DYNAMIC + lights[i].slot ) )
+			{
+				light->origin.Init( lights[i].origin[0], lights[i].origin[1], lights[i].origin[2] );
+				light->radius = lights[i].radius;
+				light->color.r = lights[i].color[0];
+				light->color.g = lights[i].color[1];
+				light->color.b = lights[i].color[2];
+				light->color.exponent = 1;
+				light->die = gpGlobals->curtime + 0.05f;
+			}
 		if ( lights[i].slot >= 32 )
 		{
 			s_modelLight.m_entityLights.AddToTail( lights[i] );

@@ -168,6 +168,7 @@ void InfoSet( char *info, const char *key, const char *value );	// info: 256 byt
 extern char g_physinfo[256], g_userinfo[256];
 
 // gm_linkserver.cpp
+void SetForeign( const GmForeignWorld *world );	// gm_world.cpp: the sandbox
 void RememberFlash( int index );				// for the client: this entity has fired
 
 // gm_save.cpp

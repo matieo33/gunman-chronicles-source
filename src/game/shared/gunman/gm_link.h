@@ -5,7 +5,7 @@
 #ifndef GM_LINK_H
 #define GM_LINK_H
 
-#define GM_LINK_VERSION 1
+#define GM_LINK_VERSION 2
 
 struct GmLinkEntity
 {
@@ -44,6 +44,7 @@ struct GmLink
 	const char *( *ModelName )( int model );	// "" after the last one
 	int ( *ModelKind )( int model );
 	float ( *Cvar )( const char *name );
+	int ( *Sandbox )( void );				// EXPERIMENT: 0 a map of the original, 1 not, 2 not and HL2 has the hands (GmSandboxMode)
 };
 
 // server.dll exports it, and the number of the Source entity that shows an original one (0: none)

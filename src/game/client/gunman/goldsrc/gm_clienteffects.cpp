@@ -1838,6 +1838,13 @@ struct Reader
 	int Short() { const int low = Byte(); return (short)( low | Byte() << 8 ); }
 	float Coord() { return Short() / 8.0f; }
 	void Vector( float *v ) { for ( int i = 0; i < 3; i++ ) v[i] = Coord(); }
+	// A place. EXPERIMENT: it has 16 bits, enough for the original's maps. HL2's are larger: there it is the one nearest to the eyes.
+	void Place( float *v )
+	{
+		Vector( v );
+		for ( int i = 0; i < 3 && Link() && Link()->Sandbox(); i++ )
+			v[i] += 8192 * floorf( ( s_eye[i] - v[i] ) / 8192 + 0.5f );
+	}
 };
 
 static void DecalMessage( int decal, int entity, float *pos, int flags = 0 )
@@ -1864,11 +1871,11 @@ static void TempEntity( Reader &r )
 		if ( type == TE_BEAMENTPOINT || type == TE_BEAMENTS || type == TE_BEAMRING )
 			first = r.Short();
 		else
-			r.Vector( a );
+			r.Place( a );
 		if ( type == TE_BEAMENTS || type == TE_BEAMRING )
 			second = r.Short();
 		else
-			r.Vector( b );
+			r.Place( b );
 		const int model = r.Short(), start = r.Byte();
 		const float framerate = r.Byte() * 0.1f, life = r.Byte() * 0.1f;
 		const bool round = type == TE_BEAMTORUS || type == TE_BEAMDISK || type == TE_BEAMCYLINDER;
@@ -1888,59 +1895,59 @@ static void TempEntity( Reader &r )
 		break;
 	}
 	case TE_GUNSHOT:
-		r.Vector( a );
+		r.Place( a );
 		RunParticleEffect( a, s_zero, 0, 20 );
 		RicochetSound( a );
 		break;
 	case TE_EXPLOSION:
 	{
-		r.Vector( a );
+		r.Place( a );
 		const int model = r.Short();
 		const float scale = r.Byte() * 0.1f, framerate = (float)r.Byte();
 		Explosion( a, model, scale, framerate, r.Byte() );
 		break;
 	}
 	case TE_TAREXPLOSION:
-		r.Vector( a );
+		r.Place( a );
 		BlobExplosion( a );
 		RandomSound( a, "weapons/explode%d.wav", 3, 1, 1, 1, 100 );
 		break;
 	case TE_SMOKE:
 	{
-		r.Vector( a );
+		r.Place( a );
 		const int model = r.Short();
 		const float scale = r.Byte() * 0.1f;
 		SpriteSmoke( DefaultSprite( a, model, (float)r.Byte() ), scale );
 		break;
 	}
 	case TE_TRACER:
-		r.Vector( a );
-		r.Vector( b );
+		r.Place( a );
+		r.Place( b );
 		TracerEffect( a, b );
 		break;
 	case TE_LIGHTNING:
 	{
-		r.Vector( a );
-		r.Vector( b );
+		r.Place( a );
+		r.Place( b );
 		const float life = r.Byte() * 0.1f, width = r.Byte() * 0.1f, amplitude = r.Byte() * 0.01f;
 		s_efx->R_BeamLightning( a, b, r.Short(), life, width, amplitude, 0.6f, 3.5f );
 		break;
 	}
 	case TE_SPARKS:
-		r.Vector( a );
+		r.Place( a );
 		SparkEffect( a, 8, -200, 200 );
 		break;
 	case TE_LAVASPLASH:
-		r.Vector( a );
+		r.Place( a );
 		LavaSplash( a );
 		break;
 	case TE_TELEPORT:
-		r.Vector( a );
+		r.Place( a );
 		TeleportSplash( a );
 		break;
 	case TE_EXPLOSION2:
 	{
-		r.Vector( a );
+		r.Place( a );
 		const int color = r.Byte();
 		ParticleExplosion2( a, color, r.Byte() );
 		Light( AllocDlight( 0 ), a, 350, 250, 250, 150, 0.5f, 300 );
@@ -1949,14 +1956,14 @@ static void TempEntity( Reader &r )
 	}
 	case TE_BSPDECAL:
 	{
-		r.Vector( a );
+		r.Place( a );
 		const int decal = r.Short(), entity = r.Short();
 		DecalMessage( decal, entity, a, 1 );
 		break;
 	}
 	case TE_IMPLOSION:
 	{
-		r.Vector( a );
+		r.Place( a );
 		const float radius = (float)r.Byte();
 		const int count = r.Byte();
 		Implosion( a, radius, count, r.Byte() / 10.0f );
@@ -1964,8 +1971,8 @@ static void TempEntity( Reader &r )
 	}
 	case TE_SPRITETRAIL:
 	{
-		r.Vector( a );
-		r.Vector( b );
+		r.Place( a );
+		r.Place( b );
 		const int model = r.Short(), count = r.Byte();
 		const float life = r.Byte() * 0.1f;
 		const int size = r.Byte();
@@ -1978,7 +1985,7 @@ static void TempEntity( Reader &r )
 		break;
 	case TE_SPRITE:
 	{
-		r.Vector( a );
+		r.Place( a );
 		const int model = r.Short();
 		const float scale = r.Byte() * 0.1f;
 		TempSprite( a, s_zero, scale, model, 5, 0, r.Byte() / 255.0f, 0, FTENT_SPRANIMATE );
@@ -1986,8 +1993,8 @@ static void TempEntity( Reader &r )
 	}
 	case TE_BEAMSPRITE:
 	{
-		r.Vector( a );
-		r.Vector( b );
+		r.Place( a );
+		r.Place( b );
 		const int beam = r.Short(), sprite = r.Short();
 		s_efx->R_BeamPoints( a, b, beam, 0.01f, 0.4f, 0, RandomFloat( 0.5f, 0.655f ), 5, 0, 0, 1, 0, 0 );
 		TempSprite( b, s_zero, 0.1f, sprite, 5, 0, 0.35f, 0.01f, 0 );
@@ -2003,7 +2010,7 @@ static void TempEntity( Reader &r )
 	}
 	case TE_GLOWSPRITE:
 	{
-		r.Vector( a );
+		r.Place( a );
 		const int model = r.Short();
 		const float life = r.Byte() * 0.1f, scale = r.Byte() * 0.1f;
 		TempSprite( a, s_zero, scale, model, 3, 14, r.Byte() / 255.0f, life, FTENT_FADEOUT );
@@ -2011,7 +2018,7 @@ static void TempEntity( Reader &r )
 	}
 	case TE_STREAK_SPLASH:
 	{
-		r.Vector( a );
+		r.Place( a );
 		r.Vector( b );
 		const int color = r.Byte(), count = r.Short(), speed = r.Short(), random = r.Short();
 		StreakSplash( a, b, color, count, (float)speed, -random, random );
@@ -2021,7 +2028,7 @@ static void TempEntity( Reader &r )
 	case TE_ELIGHT:
 	{
 		const int key = type == TE_ELIGHT ? r.Short() : 0;
-		r.Vector( a );
+		r.Place( a );
 		const float radius = type == TE_ELIGHT ? r.Coord() : r.Byte() * 10.0f;
 		const int red = r.Byte(), green = r.Byte(), blue = r.Byte();
 		const float life = r.Byte() * 0.1f;
@@ -2034,16 +2041,16 @@ static void TempEntity( Reader &r )
 	case 30:													// TE_LINE and TE_BOX, not in the headers of the game
 	case 31:
 	{
-		r.Vector( a );
-		r.Vector( b );
+		r.Place( a );
+		r.Place( b );
 		const float life = r.Short() * 0.1f;
 		const int red = r.Byte(), green = r.Byte(), blue = r.Byte();
 		( type == 31 ? ParticleBox : ParticleLine )( a, b, (byte)red, (byte)green, (byte)blue, life );
 		break;
 	}
 	case TE_SHOWLINE:
-		r.Vector( a );
-		r.Vector( b );
+		r.Place( a );
+		r.Place( b );
 		ShowLine( a, b );
 		break;
 	case TE_KILLBEAM:
@@ -2051,7 +2058,7 @@ static void TempEntity( Reader &r )
 		break;
 	case TE_LARGEFUNNEL:
 	{
-		r.Vector( a );
+		r.Place( a );
 		const int model = r.Short(), flags = r.Short();
 		LargeFunnel( a, flags );
 		FunnelSprite( a, model, flags );
@@ -2060,7 +2067,7 @@ static void TempEntity( Reader &r )
 	case TE_BLOODSTREAM:
 	case TE_BLOOD:
 	{
-		r.Vector( a );
+		r.Place( a );
 		r.Vector( b );
 		const int color = r.Byte();
 		( type == TE_BLOOD ? Blood : BloodStream )( a, b, color, r.Byte() );
@@ -2069,14 +2076,14 @@ static void TempEntity( Reader &r )
 	case TE_DECAL:
 	case TE_DECALHIGH:
 	{
-		r.Vector( a );
+		r.Place( a );
 		const int decal = r.Byte() + ( type == TE_DECALHIGH ? 256 : 0 );
 		DecalMessage( decal, r.Short(), a );
 		break;
 	}
 	case TE_WORLDDECAL:
 	case TE_WORLDDECALHIGH:
-		r.Vector( a );
+		r.Place( a );
 		DecalMessage( r.Byte() + ( type == TE_WORLDDECALHIGH ? 256 : 0 ), 0, a );
 		break;
 	case TE_FIZZ:
@@ -2087,7 +2094,7 @@ static void TempEntity( Reader &r )
 	}
 	case TE_MODEL:
 	{
-		r.Vector( a );
+		r.Place( a );
 		r.Vector( b );
 		Set3( c, 0, r.Byte() * 360 / 256.0f, 0 );
 		const int model = r.Short(), sound = r.Byte();
@@ -2096,7 +2103,7 @@ static void TempEntity( Reader &r )
 	}
 	case TE_EXPLODEMODEL:
 	{
-		r.Vector( a );
+		r.Place( a );
 		const float speed = r.Coord();
 		const int model = r.Short(), count = r.Short();
 		TempSphereModel( a, speed, r.Byte() * 0.1f, count, model );
@@ -2104,7 +2111,7 @@ static void TempEntity( Reader &r )
 	}
 	case TE_BREAKMODEL:
 	{
-		r.Vector( a );
+		r.Place( a );
 		r.Vector( b );
 		r.Vector( c );
 		const float random = r.Byte() * 10.0f;
@@ -2115,7 +2122,7 @@ static void TempEntity( Reader &r )
 	}
 	case TE_GUNSHOTDECAL:
 	{
-		r.Vector( a );
+		r.Place( a );
 		const int entity = r.Short(), decal = r.Byte();
 		BulletImpactParticles( a );
 		if ( RandomLong( 0, 32767 ) < 16383 )
@@ -2126,7 +2133,7 @@ static void TempEntity( Reader &r )
 	case TE_SPRITE_SPRAY:
 	case TE_SPRAY:
 	{
-		r.Vector( a );
+		r.Place( a );
 		r.Vector( b );
 		const int model = r.Short(), count = r.Byte(), speed = r.Byte() * ( type == TE_SPRITE_SPRAY ? 2 : 1 ), noise = r.Byte();
 		if ( type == TE_SPRITE_SPRAY )
@@ -2136,14 +2143,14 @@ static void TempEntity( Reader &r )
 		break;
 	}
 	case TE_ARMOR_RICOCHET:
-		r.Vector( a );
+		r.Place( a );
 		RicochetSprite( a, RicochetModel(), 0.1f, r.Byte() * 0.1f );
 		RicochetSound( a );
 		break;
 	case TE_PLAYERDECAL:
 	{
 		r.Byte();
-		r.Vector( a );
+		r.Place( a );
 		const int entity = r.Short(), decal = r.Byte();
 		DecalMessage( decal, entity, a, 4 );
 		break;
@@ -2151,8 +2158,8 @@ static void TempEntity( Reader &r )
 	case TE_BUBBLES:
 	case TE_BUBBLETRAIL:
 	{
-		r.Vector( a );
-		r.Vector( b );
+		r.Place( a );
+		r.Place( b );
 		const float height = r.Coord();
 		const int model = r.Short(), count = r.Byte();
 		( type == TE_BUBBLES ? Bubbles : BubbleTrail )( a, b, height, model, count, r.Coord() );
@@ -2160,14 +2167,14 @@ static void TempEntity( Reader &r )
 	}
 	case TE_BLOODSPRITE:
 	{
-		r.Vector( a );
+		r.Place( a );
 		const int impact = r.Short(), drops = r.Short(), color = r.Byte();
 		BloodSprite( a, color, impact, drops, (float)r.Byte() );
 		break;
 	}
 	case TE_PROJECTILE:
 	{
-		r.Vector( a );
+		r.Place( a );
 		r.Vector( b );
 		const int model = r.Short(), life = r.Byte();
 		Projectile( a, b, model, life, r.Byte(), NULL );
@@ -2181,14 +2188,14 @@ static void TempEntity( Reader &r )
 	}
 	case TE_PARTICLEBURST:
 	{
-		r.Vector( a );
+		r.Place( a );
 		const int radius = r.Short(), color = r.Byte();
 		ParticleBurst( a, radius, color, r.Byte() * 0.1f );
 		break;
 	}
 	case TE_FIREFIELD:
 	{
-		r.Vector( a );
+		r.Place( a );
 		const int radius = r.Short(), model = r.Short(), count = r.Byte(), flags = r.Byte();
 		FireField( a, radius, model, count, flags, r.Byte() * 0.1f );
 		break;
@@ -2206,7 +2213,7 @@ static void TempEntity( Reader &r )
 		break;
 	case TE_MULTIGUNSHOT:
 	{
-		r.Vector( a );
+		r.Place( a );
 		r.Vector( b );
 		for ( int i = 0; i < 3; i++ )
 			b[i] *= 0.1f;
@@ -2220,7 +2227,7 @@ static void TempEntity( Reader &r )
 	}
 	case TE_USERTRACER:
 	{
-		r.Vector( a );
+		r.Place( a );
 		r.Vector( b );
 		const float life = r.Byte() * 0.1f;
 		const int color = r.Byte();
@@ -2336,7 +2343,7 @@ bool X_Message( int type, const char *name, const byte *data, int size )
 	else if ( type == SVC_PARTICLE )											// 10067A90
 	{
 		float org[3], dir[3];
-		r.Vector( org );
+		r.Place( org );
 		for ( int i = 0; i < 3; i++ )
 			dir[i] = r.Char() / 16.0f;
 		const int count = r.Byte(), color = r.Byte();

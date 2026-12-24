@@ -1,0 +1,535 @@
+// EXPERIMENT (branch experiment/hl2-sandbox): the original's guns in Half-Life 2.
+//
+// HL2 runs its map, its creatures and its player as always. The original code runs beside it on an empty map (goldsrc/gm_sandbox.cpp)
+// and only has the player's guns and what flies out of them. Its traces are answered here, with HL2's hit boxes. Whatever they hit
+// that can be hurt or pushed gets a stand-in in the original's world; the stand-in reports the damage and HL2 deals it.
+// HL2's own guns become the original's when the player takes them. The gravity gun and the bugbait stay: the game needs them.
+#include "cbase.h"
+#include "player.h"
+#include "usercmd.h"
+#include "in_buttons.h"
+#include "ammodef.h"
+#include "soundent.h"
+#include "takedamageinfo.h"
+#include "basecombatweapon.h"
+#include "ai_basenpc.h"
+#include "gm_hl2.h"
+#include "gm_proxy.h"
+
+// memdbgon must be the last include file in a .cpp file!!!
+#include "tier0/memdbgon.h"
+
+static ConVar gunman_sandbox( "gunman_sandbox", "1", FCVAR_ARCHIVE, "Gunman: its guns on maps that are not its own. Read when a map starts" );
+static ConVar gunman_arsenal( "gunman_arsenal", "1", FCVAR_ARCHIVE, "Gunman, on HL2's maps: 1 all guns from the start, 0 they are found where HL2 has its own" );
+static ConVar gunman_damage( "gunman_damage", "1", FCVAR_ARCHIVE, "Gunman, on HL2's maps: damage of its guns is multiplied by this" );
+
+struct StandIn
+{
+	int index;							// in the original's world
+	EHANDLE owner;						// whom it stands for
+	trace_t hit;						// the last trace that met him
+	int hitTick;
+};
+struct Injury { int stand; float damage; int bits; };
+
+static bool s_sandbox, s_tool, s_newGame;
+static CBaseCombatWeapon *s_lesson;		// a tool that HL2 now shows how to use
+static StandIn s_stands[GM_STANDINS];
+static int s_standCount;
+static CUtlVector<Injury> s_injuries;
+static CUtlVector<char> s_carried;		// the player's state on his way to the next map
+
+bool GM_Sandbox() { return s_sandbox; }
+static Vector ToVector( const float v[3] ) { return Vector( v[0], v[1], v[2] ); }
+static CBasePlayer *Player() { return UTIL_PlayerByIndex( 1 ); }
+
+//-----------------------------------------------------------------------------
+// Stand-ins
+//-----------------------------------------------------------------------------
+static bool IsTarget( CBaseEntity *e )
+{
+	if ( !e || e->IsWorld() || e->IsPlayer() || e->IsMarkedForDeletion() || dynamic_cast<IGmShown *>( e ) )
+		return false;
+	if ( e->IsNPC() )
+		return e->m_takedamage != DAMAGE_NO || e->IsAlive();
+	return e->m_takedamage != DAMAGE_NO || ( e->GetMoveType() == MOVETYPE_VPHYSICS && e->VPhysicsGetObject() );
+}
+
+static void Place( StandIn &s )
+{
+	CBaseEntity *e = s.owner;
+	if ( !e )
+	{
+		GM_PlaceStandIn( s.index, NULL, NULL, NULL, GM_STAND_THING );
+		return;
+	}
+	GmStandKind kind = GM_STAND_THING;
+	if ( CAI_BaseNPC *npc = e->MyNPCPointer() )
+	{
+		CBasePlayer *player = Player();
+		const Disposition_t feels = player ? npc->IRelationType( player ) : D_NU;
+		kind = !npc->IsAlive() ? GM_STAND_THING : feels == D_HT || feels == D_FR ? GM_STAND_ENEMY : GM_STAND_FRIEND;
+	}
+	Vector mins, maxs;
+	e->CollisionProp()->WorldSpaceAABB( &mins, &maxs );
+	const Vector middle = ( mins + maxs ) * 0.5f, half = ( maxs - mins ) * 0.5f, low = -half;
+	GM_PlaceStandIn( s.index, middle.Base(), low.Base(), half.Base(), kind );
+}
+
+static int StandInOf( CBaseEntity *e, bool make )		// number in s_stands, or -1
+{
+	int empty = -1, far_ = -1;
+	float distance = -1;
+	CBasePlayer *player = Player();
+	for ( int i = 0; i < s_standCount; i++ )
+	{
+		CBaseEntity *owner = s_stands[i].owner;
+		if ( owner == e )
+			return i;
+		if ( !owner )
+			empty = i;
+		else if ( player && s_stands[i].hitTick != gpGlobals->tickcount )
+		{
+			const float d = owner->GetAbsOrigin().DistToSqr( player->GetAbsOrigin() );
+			if ( d > distance )
+				distance = d, far_ = i;
+		}
+	}
+	const int i = empty >= 0 ? empty : make ? far_ : -1;
+	if ( i >= 0 )
+	{
+		s_stands[i].owner = e;
+		s_stands[i].hitTick = -1;
+		Place( s_stands[i] );
+	}
+	return i;
+}
+
+// Explosions ask for what is near without a trace, so everything near the player or one of his projectiles has a stand-in
+static void Surround( CBasePlayer *player )
+{
+	for ( int i = 0; i < s_standCount; i++ )
+	{
+		CBaseEntity *owner = s_stands[i].owner;
+		if ( owner && !IsTarget( owner ) )
+			s_stands[i].owner = NULL;
+		Place( s_stands[i] );
+	}
+	static CUtlVector<Vector> places;
+	places.RemoveAll();
+	places.AddToTail( player->GetAbsOrigin() );
+	for ( int i = 2; i < GM_EntityCount() && places.Count() < 24; i++ )
+	{
+		GmEntityInfo info;
+		if ( GM_GetEntityInfo( i, info ) && !info.nodraw && !info.beam && info.model && !info.follow )
+			places.AddToTail( ToVector( info.origin ) );
+	}
+	for ( int creatures = 1; creatures >= 0; creatures-- )
+		for ( CBaseEntity *e = gEntList.FirstEnt(); e; e = gEntList.NextEnt( e ) )
+		{
+			if ( ( e->IsNPC() ? 1 : 0 ) != creatures || !e->IsSolid() || !IsTarget( e ) )
+				continue;
+			for ( int k = 0; k < places.Count(); k++ )
+				if ( e->GetAbsOrigin().DistToSqr( places[k] ) < Square( k ? 600.0f : creatures ? 2048.0f : 800.0f ) )
+				{
+					if ( StandInOf( e, false ) < 0 )
+						return;							// all taken
+					break;
+				}
+		}
+}
+
+//-----------------------------------------------------------------------------
+// The world, as the original's code asks for it
+//-----------------------------------------------------------------------------
+class CSandboxFilter : public CTraceFilterSimple
+{
+public:
+	CSandboxFilter( bool monsters, CBaseEntity *ignore ) : CTraceFilterSimple( ignore, COLLISION_GROUP_NONE ), m_monsters( monsters )
+	{
+		CBasePlayer *player = Player();
+		m_vehicle = player && player->IsInAVehicle() ? player->GetVehicleEntity() : NULL;
+	}
+	virtual bool ShouldHitEntity( IHandleEntity *handle, int mask )
+	{
+		CBaseEntity *e = EntityFromEntityHandle( handle );
+		if ( e && ( e->IsPlayer() || e == m_vehicle || ( !m_monsters && e->IsNPC() ) || dynamic_cast<IGmShown *>( e ) ) )
+			return false;
+		return CTraceFilterSimple::ShouldHitEntity( handle, mask );
+	}
+private:
+	bool m_monsters;
+	CBaseEntity *m_vehicle;
+};
+
+static void Trace( const float *start, const float *mins, const float *maxs, const float *end, bool monsters, int ignore, GmForeignHit &out )
+{
+	CBaseEntity *without = NULL;
+	for ( int i = 0; i < s_standCount && ignore > 1; i++ )
+		if ( s_stands[i].index == ignore )
+			without = s_stands[i].owner;
+	CSandboxFilter filter( monsters, without );
+	trace_t tr;
+	const Vector low = ToVector( mins ), high = ToVector( maxs );
+	if ( low == high )
+		UTIL_TraceLine( ToVector( start ), ToVector( end ), monsters ? MASK_SHOT : MASK_SHOT & ~( CONTENTS_MONSTER | CONTENTS_HITBOX ), &filter, &tr );
+	else
+		UTIL_TraceHull( ToVector( start ), ToVector( end ), low, high, monsters ? MASK_SHOT_HULL : MASK_SHOT_HULL & ~CONTENTS_MONSTER, &filter, &tr );
+	out.fraction = tr.fraction;
+	out.startsolid = tr.startsolid;
+	out.allsolid = tr.allsolid;
+	for ( int i = 0; i < 3; i++ )
+	{
+		out.endpos[i] = tr.endpos[i];
+		out.normal[i] = tr.plane.normal[i];
+	}
+	out.dist = tr.plane.dist;
+	out.entity = 0;
+	if ( tr.DidHit() && IsTarget( tr.m_pEnt ) )
+	{
+		const int i = StandInOf( tr.m_pEnt, true );
+		if ( i >= 0 )
+		{
+			s_stands[i].hit = tr;
+			s_stands[i].hitTick = gpGlobals->tickcount;
+			out.entity = s_stands[i].index;
+		}
+	}
+}
+
+static int Contents( const float *point )
+{
+	const int contents = UTIL_PointContents( ToVector( point ) );
+	return contents & CONTENTS_SOLID ? -2 : contents & MASK_WATER ? -3 : -1;
+}
+
+static void Hurt( int entity, float damage, int bits )
+{
+	for ( int i = 0; i < s_standCount; i++ )
+		if ( s_stands[i].index == entity )
+		{
+			const Injury injury = { i, damage, bits };
+			s_injuries.AddToTail( injury );
+			return;
+		}
+}
+static const GmForeignWorld s_world = { Trace, Contents, Hurt };
+
+// Outside of the original's code, because HL2 can do anything when something dies
+static void DealDamage( CBasePlayer *player )
+{
+	CUtlVector<Injury> injuries;
+	injuries.Swap( s_injuries );
+	for ( int i = 0; i < injuries.Count(); i++ )
+	{
+		StandIn &s = s_stands[injuries[i].stand];
+		CBaseEntity *victim = s.owner;
+		if ( !victim || injuries[i].damage <= 0 )
+			continue;
+		const bool blast = ( injuries[i].bits & DMG_BLAST ) != 0, traced = s.hitTick == gpGlobals->tickcount;
+		// The damage types that both games have; the gravity gun's and the later ones are HL2's alone
+		const int type = injuries[i].bits & ( DMG_CRUSH | DMG_BULLET | DMG_SLASH | DMG_BURN | DMG_BLAST | DMG_CLUB | DMG_SHOCK | DMG_SONIC
+			| DMG_ENERGYBEAM | DMG_NEVERGIB | DMG_ALWAYSGIB | DMG_POISON | DMG_RADIATION | DMG_ACID );
+		const Vector at = traced ? s.hit.endpos : victim->WorldSpaceCenter();
+		Vector way = traced && s.hit.endpos != s.hit.startpos ? s.hit.endpos - s.hit.startpos : at - player->EyePosition();
+		VectorNormalize( way );
+		CTakeDamageInfo info( player, player, injuries[i].damage * gunman_damage.GetFloat(), type );
+		if ( blast )
+			CalculateExplosiveDamageForce( &info, way, at );
+		else
+			CalculateMeleeDamageForce( &info, way, at );
+		info.SetDamagePosition( at );
+		const float before = victim->GetHealth();
+		if ( blast || !traced )
+			victim->TakeDamage( info );
+		else
+		{
+			ClearMultiDamage();
+			victim->DispatchTraceAttack( info, way, &s.hit );
+			ApplyMultiDamage();
+			UTIL_ImpactTrace( &s.hit, type );
+		}
+		DevMsg( "Gunman: %s takes %g (type %x), health %g to %d\n", STRING( victim->m_iClassname ), info.GetDamage(), type, before, victim->GetHealth() );
+	}
+}
+
+//-----------------------------------------------------------------------------
+// HL2's guns and ammunition become the original's
+//-----------------------------------------------------------------------------
+static const struct { const char *weapon, *gives[2]; } s_swap[] = {
+	{ "weapon_crowbar", { "weapon_fists", "cust_1fistsKnife" } },
+	{ "weapon_stunstick", { "weapon_fists", "cust_1fistsKnife" } },
+	{ "weapon_pistol", { "weapon_gausspistol", NULL } },
+	{ "weapon_357", { "weapon_gausspistol", "cust_2GaussPistolSniper" } },
+	{ "weapon_smg1", { "weapon_minigun", NULL } },
+	{ "weapon_shotgun", { "weapon_shotgun", NULL } },
+	{ "weapon_ar2", { "weapon_beamgun", "cust_2MinigunCooled" } },
+	{ "weapon_crossbow", { "weapon_SPchemicalgun", NULL } },
+	{ "weapon_rpg", { "weapon_dml", NULL } },
+	{ "weapon_frag", { "weapon_dmlGrenade", NULL } } };
+
+// most: WEAPONS.md. rate: of the original's for one of HL2's
+static const struct { const char *ammo, *becomes; int most, rate; } s_ammo[] = {
+	{ "Pistol", "uranium", 150, 1 }, { "357", "uranium", 150, 4 }, { "SMG1", "9mm", 200, 1 }, { "Buckshot", "buckshot", 90, 1 },
+	{ "AR2", "battery", 100, 1 }, { "AR2AltFire", "battery", 100, 20 }, { "XBowBolt", "ChemicalAcid", 50, 3 },
+	{ "SMG1_Grenade", "ChemicalAcid", 50, 5 }, { "RPG_Round", "missiles", 6, 1 }, { "Grenade", "missiles", 6, 1 } };
+
+static bool IsTool( CBaseCombatWeapon *w ) { return FClassnameIs( w, "weapon_physcannon" ) || FClassnameIs( w, "weapon_bugbait" ); }
+
+static CBaseCombatWeapon *NextTool( CBasePlayer *player, CBaseCombatWeapon *after )
+{
+	CBaseCombatWeapon *physcannon = player->Weapon_OwnsThisType( "weapon_physcannon" ), *bugbait = player->Weapon_OwnsThisType( "weapon_bugbait" );
+	return !after ? physcannon ? physcannon : bugbait : after == physcannon ? bugbait : NULL;
+}
+
+static bool Teaches( int tool )							// 0 gravity gun: from Alyx, and charged in the Citadel. 1 bugbait
+{
+	const char *map = STRING( gpGlobals->mapname );
+	return tool ? !Q_strnicmp( map, "d2_coast_1", 10 ) : !Q_stricmp( map, "d1_eli_02" ) || !Q_stricmp( map, "d3_citadel_03" );
+}
+
+static void SwapWeapons( CBasePlayer *player )
+{
+	static bool s_had[2];
+	static float s_time;
+	bool has[2] = { false, false };
+	for ( int i = 0; i < MAX_WEAPONS; i++ )
+	{
+		CBaseCombatWeapon *w = player->GetWeapon( i );
+		if ( !w )
+			continue;
+		if ( IsTool( w ) )
+		{
+			// Taken out at once only where HL2 teaches it
+			const int which = FClassnameIs( w, "weapon_bugbait" ) ? 1 : 0;
+			has[which] = true;
+			if ( !s_had[which] && gpGlobals->curtime >= s_time && Teaches( which ) )
+				s_lesson = w;
+			continue;
+		}
+		for ( int k = 0; k < ARRAYSIZE( s_swap ); k++ )
+			for ( int g = 0; g < 2 && FClassnameIs( w, s_swap[k].weapon ); g++ )
+				if ( s_swap[k].gives[g] )
+					GM_SandboxGive( s_swap[k].gives[g] );
+		DevMsg( "Gunman: %s becomes the original's\n", w->GetClassname() );
+		if ( w->UsesClipsForAmmo1() && w->Clip1() > 0 )
+			player->GiveAmmo( w->Clip1(), w->GetPrimaryAmmoType(), true );
+		const bool active = player->GetActiveWeapon() == w;
+		player->RemovePlayerItem( w );
+		if ( active )
+		{
+			player->ClearActiveWeapon();
+			player->HideViewModels();
+		}
+		UTIL_Remove( w );
+	}
+	s_had[0] = has[0];
+	s_had[1] = has[1];
+	s_time = gpGlobals->curtime;
+	s_tool = ( s_tool || s_lesson ) && ( has[0] || has[1] );
+
+	// What the original has no room for stays in HL2's pocket as a reserve
+	for ( int i = 0; i < ARRAYSIZE( s_ammo ); i++ )
+	{
+		const int index = GetAmmoDef()->Index( s_ammo[i].ammo ), have = index >= 0 ? player->GetAmmoCount( index ) : 0;
+		const int most = have > 0 ? GM_SandboxAmmo( s_ammo[i].becomes, 0, s_ammo[i].most ) / s_ammo[i].rate : 0, use = MIN( have, most );
+		if ( use > 0 && GM_SandboxAmmo( s_ammo[i].becomes, use * s_ammo[i].rate, s_ammo[i].most ) > 0 )
+			player->RemoveAmmo( use, index );
+	}
+}
+
+static bool s_nextTool;
+CON_COMMAND( gunman_tool, "Gunman, on HL2's maps: gravity gun, bugbait, and back to the guns" ) { s_nextTool = true; }
+
+static void HoldTool( CBasePlayer *player )
+{
+	CBaseCombatWeapon *active = player->GetActiveWeapon();
+	if ( player->IsInAVehicle() )
+		return;
+	if ( s_lesson )
+	{
+		if ( s_lesson != active )
+			player->Weapon_Switch( s_lesson );
+		active = player->GetActiveWeapon();
+		s_lesson = NULL;
+	}
+	if ( s_nextTool )
+	{
+		CBaseCombatWeapon *next = NextTool( player, s_tool ? active : NULL );
+		s_tool = next != NULL;
+		if ( next && next != active )
+			player->Weapon_Switch( next );
+		active = player->GetActiveWeapon();
+	}
+	s_nextTool = false;
+	if ( !s_tool && active )
+	{
+		active->Holster();
+		player->ClearActiveWeapon();
+		player->HideViewModels();
+	}
+	else if ( s_tool && !active )
+		player->Weapon_Switch( NextTool( player, NULL ) );
+}
+
+void GM_SandboxConsole( const char *command )			// choosing one of the original's guns puts the tool away
+{
+	if ( s_sandbox && ( !Q_strnicmp( command, "weapon_", 7 ) || !Q_stricmp( command, "lastinv" ) ) )
+		s_tool = false;
+}
+
+//-----------------------------------------------------------------------------
+// Maps
+//-----------------------------------------------------------------------------
+bool GM_SandboxLevel( const char *map, bool original )
+{
+	s_sandbox = !original && gunman_sandbox.GetBool() && !engine->IsInCommentaryMode() && Q_strnicmp( map, "background", 10 ) && Q_stricmp( map, "credits" );
+	s_standCount = 0;
+	s_injuries.RemoveAll();
+	s_nextTool = false;
+	s_lesson = NULL;
+	GM_SetForeignWorld( s_sandbox ? &s_world : NULL );
+	GM_SetSandboxMode( s_sandbox ? GM_SANDBOX_AWAY : GM_SANDBOX_OFF );
+	return s_sandbox;
+}
+
+GmStart GM_SandboxStartKind( bool loading, CUtlVector<char> &saved )
+{
+	s_newGame = false;
+	if ( loading )
+		return GM_START_LOAD;
+	saved.Purge();
+	if ( gpGlobals->eLoadType == MapLoad_Transition && s_carried.Count() )
+	{
+		saved.Swap( s_carried );
+		return GM_START_LOAD;
+	}
+	s_newGame = true;
+	s_tool = false;
+	return GM_START_NEW;
+}
+
+void GM_SandboxBegin()
+{
+	if ( gpGlobals->eLoadType == MapLoad_Transition )
+		GM_SandboxForget();
+	GM_SetEngineCvar( "sv_cheats", "1" );				// read when a map starts; for impulse 101
+}
+
+void GM_SandboxReady()
+{
+	static int indices[GM_STANDINS];
+	s_standCount = GM_SandboxStart() ? GM_StandInEntities( indices ) : 0;
+	for ( int i = 0; i < s_standCount; i++ )
+	{
+		s_stands[i].index = indices[i];
+		s_stands[i].owner = NULL;
+		s_stands[i].hitTick = 0;
+		Place( s_stands[i] );
+	}
+	Msg( "Gunman: its guns on %s, %d stand-ins, %s\n", STRING( gpGlobals->mapname ), s_standCount, s_newGame ? "new game" : "what the player had is back" );
+}
+
+void GM_SandboxLeave()									// whether he goes on to another map is known only there
+{
+	s_carried.Purge();
+	if ( !s_sandbox || !GM_PlayerJoined() )
+		return;
+	std::vector<char> data;
+	GM_SaveGame( data );
+	if ( data.size() )
+		s_carried.CopyArray( &data[0], (int)data.size() );
+}
+
+//-----------------------------------------------------------------------------
+// Frames
+//-----------------------------------------------------------------------------
+static bool HandsAway( CBasePlayer *player )			// HL2 needs them, or shows something
+{
+	CBaseEntity *camera = player->GetViewEntity();
+	return s_tool || !player->IsAlive() || player->IsInAVehicle() || ( camera && camera != player ) || ( player->m_Local.m_iHideHUD & HIDEHUD_ALL );
+}
+
+void GM_SandboxCommand( CBasePlayer *player, CUserCmd *cmd )
+{
+	if ( s_newGame )
+	{
+		static const char *const all[] = { "weapon_shotgun", "weapon_gausspistol", "cust_2GaussPistolSniper", "weapon_SPchemicalgun", "weapon_beamgun",
+			"weapon_minigun", "cust_2MinigunCooled", "weapon_dml", "weapon_dmlGrenade", "cust_1fistsKnife" };
+		GM_SandboxGive( "weapon_fists" );
+		for ( int i = 0; i < ARRAYSIZE( all ) && gunman_arsenal.GetBool(); i++ )
+			GM_SandboxGive( all[i] );
+		s_newGame = false;
+	}
+	SwapWeapons( player );
+	HoldTool( player );
+	if ( player->GetDefaultFOV() != 90 )				// the original's; HL2 has 75
+		player->SetDefaultFOV( 90 );
+
+	const bool away = HandsAway( player ), ducked = ( player->GetFlags() & FL_DUCKING ) != 0;
+	GM_SetSandboxMode( away ? GM_SANDBOX_AWAY : GM_SANDBOX_GUNS );
+	GM_SandboxHands( away );
+
+	GmSandboxPlayer p;
+	const Vector middle = player->GetAbsOrigin() + Vector( 0, 0, ducked ? 18 : 36 ), velocity = player->GetAbsVelocity();
+	V_memcpy( p.origin, middle.Base(), sizeof( p.origin ) );
+	V_memcpy( p.velocity, velocity.Base(), sizeof( p.velocity ) );
+	p.eye = player->EyePosition().z - middle.z;
+	p.health = player->GetHealth();
+	p.armor = player->ArmorValue();
+	p.ground = player->GetGroundEntity() != NULL;
+	GM_SandboxPlayer( p );
+
+	GmCommand c;
+	V_memset( &c, 0, sizeof( c ) );
+	c.msec = (int)( TICK_INTERVAL * 1000.0f + 0.5f );
+	// Only what the guns need: the original's own +use would look for something of its world and buzz
+	c.buttons = ( away ? 0 : cmd->buttons & ( IN_ATTACK | IN_ATTACK2 | IN_RELOAD ) ) | ( ducked ? IN_DUCK : 0 );
+	const bool hl2 = cmd->impulse == 100 || cmd->impulse == 50;			// flashlight, squad
+	c.impulse = hl2 ? 0 : cmd->impulse;
+	for ( int i = 0; i < 3; i++ )
+		c.viewangles[i] = cmd->viewangles[i];
+	GM_PlayerCommand( c );
+	DealDamage( player );
+
+	if ( !away )
+		cmd->buttons &= ~( IN_ATTACK | IN_ATTACK2 | IN_RELOAD );
+	if ( !hl2 )
+		cmd->impulse = 0;
+}
+
+void GM_SandboxFrame( CBasePlayer *player )
+{
+	DealDamage( player );
+	const float own = GM_SandboxOwnDamage();			// his own rockets
+	if ( own > 0 && player->IsAlive() )
+		player->TakeDamage( CTakeDamageInfo( player, player, own, DMG_BLAST ) );
+	Surround( player );
+
+	GmPlayerInfo p;
+	GM_GetPlayerInfo( p );
+	const QAngle punch( p.punchangle[0], p.punchangle[1], p.punchangle[2] );
+	if ( punch != vec3_angle )							// otherwise HL2's own, when he is hit
+	{
+		player->m_Local.m_vecPunchAngle = punch;
+		player->m_Local.m_vecPunchAngleVel = vec3_angle;
+	}
+	GM_TakePlayerView();
+}
+
+void GM_SandboxNoise()
+{
+	static float s_next;
+	CBasePlayer *player = Player();
+	if ( !player || ( gpGlobals->curtime < s_next && s_next < gpGlobals->curtime + 1 ) )
+		return;
+	s_next = gpGlobals->curtime + 0.2f;
+	CSoundEnt::InsertSound( SOUND_COMBAT, player->GetAbsOrigin(), 1500, 0.2f, player );
+}
+
+bool GM_SandboxMessage( CBasePlayer *, const GmMessage &m )
+{
+	if ( m.type == GM_EVENT )							// most guns are heard through one
+		GM_SandboxNoise();
+	return Q_strcmp( m.name, "Damage" ) != 0;			// HL2 shows where he was hit from
+}

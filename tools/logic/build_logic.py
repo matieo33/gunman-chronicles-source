@@ -24,7 +24,14 @@ FLAGS = ("/nologo /c /O2 /MT /W0 /MP12 /arch:IA32 /permissive /Zc:forScope- /Zc:
 EDITS = [
     # file, old, new, how often. A missing return type means int in Visual C++ 6.
     ("dlls/weapons.h", "\tHasWeapon( CBasePlayerItem", "\tint HasWeapon( CBasePlayerItem", 1),
-]
+    # EXPERIMENT hl2-sandbox: the edge of the world, 4096 as before unless the sandbox changes it (sandbox.cpp)
+    ("dlls/cbase.cpp", "BOOL CBaseEntity :: IsInWorld( void )", 'extern "C" __declspec( dllexport ) float g_flSandboxWorld;\nBOOL CBaseEntity :: IsInWorld( void )', 1),
+    ("dlls/cbase.cpp", " >= 4096) return FALSE", " >= g_flSandboxWorld) return FALSE", 3),
+    ("dlls/cbase.cpp", " <= -4096) return FALSE", " <= -g_flSandboxWorld) return FALSE", 3),
+    ("dlls/beamgun.cpp", "void CBallLightning::MoveThink( void )", 'extern "C" __declspec( dllexport ) float g_flSandboxWorld;\nvoid CBallLightning::MoveThink( void )', 1),
+] + [("dlls/beamgun.cpp", f"pev->origin.{a} < -4096 || pev->origin.{a} > 4096", f"pev->origin.{a} < -g_flSandboxWorld || pev->origin.{a} > g_flSandboxWorld", 1)
+     for a in "xyz"]
+EXTRA = Path(__file__).with_name("sandbox.cpp")        # EXPERIMENT hl2-sandbox: ours, compiled along
 
 
 def compiler():
@@ -40,7 +47,7 @@ def compiler():
 def prepare():
     """Fresh copy with EDITS applied; files fixed in an earlier build of the same source are kept."""
     stamp = WORK / "stamp"
-    newest = max([Path(__file__).stat().st_mtime] + [f.stat().st_mtime for d in FOLDERS for f in (SDK / d).rglob("*") if f.is_file()])
+    newest = max([Path(__file__).stat().st_mtime, EXTRA.stat().st_mtime] + [f.stat().st_mtime for d in FOLDERS for f in (SDK / d).rglob("*") if f.is_file()])
     if stamp.exists() and stamp.stat().st_mtime > newest:
         return
     if WORK.exists():
@@ -53,6 +60,7 @@ def prepare():
         if text.count(old) != count:
             sys.exit(f"{name}: expected {count} times, found {text.count(old)}: {old}")
         f.write_text(text.replace(old, new), encoding="latin-1", newline="")
+    shutil.copy(EXTRA, WORK / "dlls" / EXTRA.name)
     stamp.touch()
 
 
@@ -82,7 +90,7 @@ def main(out):
     prepare()
     env, dlls, obj = compiler(), WORK / "dlls", WORK / "obj"
     obj.mkdir(exist_ok=True)
-    files = sorted({m for m in re.findall(r"^SOURCE=(\S+\.c(?:pp)?)\s*$", (dlls / "hl.dsp").read_text(encoding="latin-1"), re.M)})
+    files = sorted({m for m in re.findall(r"^SOURCE=(\S+\.c(?:pp)?)\s*$", (dlls / "hl.dsp").read_text(encoding="latin-1"), re.M)} | {EXTRA.name})
     fixed = 0
     todo = [f for f in files if not (obj / (Path(f).stem + ".obj")).exists()]
     for _ in range(12):                        # each round can uncover errors behind the ones it fixed

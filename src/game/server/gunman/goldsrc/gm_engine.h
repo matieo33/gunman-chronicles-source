@@ -162,18 +162,29 @@ class CGmCollision;
 const CGmCollision &GM_Collision();
 
 // EXPERIMENT: a map that is not the original's, see gm_sandbox.cpp. Coordinates are the original's (the player's middle).
-struct GmForeignHit { float fraction, endpos[3], normal[3], dist; bool startsolid, allsolid; };
+struct GmForeignHit { float fraction, endpos[3], normal[3], dist; bool startsolid, allsolid; int entity; };	// entity: a stand-in, or 0
 struct GmForeignWorld
 {
-	void ( *Trace )( const float *start, const float *mins, const float *maxs, const float *end, GmForeignHit &out );
+	// ignore: an entity of the original that is not to be hit
+	void ( *Trace )( const float *start, const float *mins, const float *maxs, const float *end, bool monsters, int ignore, GmForeignHit &out );
 	int ( *Contents )( const float *point );				// -1 empty, -2 solid, -3 water
+	void ( *Hurt )( int entity, float damage, int bits );	// a stand-in was hit. bits: DMG_..., the same as HL2's
 };
 void GM_SetForeignWorld( const GmForeignWorld *world );		// null: the original map again
-const int GM_STANDINS = 48;
+const int GM_STANDINS = 96;
 const void *GM_SandboxMap( int &size );
-void GM_SandboxPlayer( const float *origin, const float *velocity, bool onGround, float health, float armor );
+bool GM_SandboxStart();										// after GM_LevelStart. False: the DLL has no stand-ins
+void GM_SandboxForget();									// after GM_LoadGame: only the player and what he carries go along
+struct GmSandboxPlayer { float origin[3], eye, velocity[3], health, armor; bool ground; };
+void GM_SandboxPlayer( const GmSandboxPlayer &p );
+float GM_SandboxOwnDamage();								// what the player did to himself since the last time
+void GM_SandboxGive( const char *item );
+void GM_SandboxHands( bool away );							// HL2 has the hands: the guns' part of the HUD goes
+int GM_SandboxAmmo( const char *name, int count, int most );	// returns how many he took; count 0: could take
 int GM_StandInEntities( int *indices );
-void GM_PlaceStandIn( int index, const float *origin, const float *mins, const float *maxs );
-float GM_TakeStandInDamage( int index );
+enum GmStandKind { GM_STAND_THING, GM_STAND_ENEMY, GM_STAND_FRIEND };
+void GM_PlaceStandIn( int index, const float *origin, const float *mins, const float *maxs, GmStandKind kind );
+enum GmSandboxMode { GM_SANDBOX_OFF, GM_SANDBOX_GUNS, GM_SANDBOX_AWAY };	// AWAY: HL2 has the hands (vehicle, gravity gun, camera)
+void GM_SetSandboxMode( GmSandboxMode mode );				// for the client, see gm_link.h
 
 #endif

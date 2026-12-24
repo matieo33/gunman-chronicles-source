@@ -8,7 +8,9 @@ int g_groupmask, g_groupop;
 
 static CGmCollision s_map;
 static const GmForeignWorld *s_foreign;				// the sandbox: the host has the walls
-void GM_SetForeignWorld( const GmForeignWorld *world ) { s_foreign = world; }
+static bool s_foreignMonsters;						// for the trace that is being made
+static int s_foreignIgnore;
+void SetForeign( const GmForeignWorld *world ) { s_foreign = world; }
 static std::vector<char> s_entities;
 const CGmCollision &GM_Collision() { return s_map; }
 const char *WorldEntities() { return &s_entities[0]; }
@@ -234,7 +236,7 @@ void ClipMoveToEntity( edict_t *ent, const float *start, const float *mins, cons
 	if ( s_foreign && ent == g_edicts )
 	{
 		GmForeignHit world;
-		s_foreign->Trace( start, mins, maxs, end, world );
+		s_foreign->Trace( start, mins, maxs, end, s_foreignMonsters, s_foreignIgnore, world );
 		memset( &out, 0, sizeof( out ) );
 		out.fraction = world.fraction;
 		out.startsolid = world.startsolid;
@@ -244,7 +246,7 @@ void ClipMoveToEntity( edict_t *ent, const float *start, const float *mins, cons
 		Copy( world.normal, out.normal );
 		Copy( world.endpos, out.endpos );
 		if ( world.fraction < 1 || world.startsolid )
-			out.ent = ent;
+			out.ent = &g_edicts[world.entity];
 		return;
 	}
 
@@ -562,7 +564,11 @@ GmMoveTrace Move( const float *start, const float *mins, const float *maxs, cons
 	bool monsterclip, bool ignoretrans )
 {
 	MoveClip clip;
+	s_foreignMonsters = type != 1;
+	s_foreignIgnore = IndexOf( pass );
 	ClipMoveToEntity( g_edicts, start, mins, maxs, end, clip.trace );
+	s_foreignMonsters = false;
+	s_foreignIgnore = 0;
 	if ( clip.trace.fraction != 0 )
 	{
 		float fraction = clip.trace.fraction;

@@ -28,7 +28,7 @@ public:
 	}
 	virtual void Update( float )
 	{
-		CHudCloseCaption *hud = m_on && GM_HasHud() ? GET_HUDELEMENT( CHudCloseCaption ) : NULL;
+		CHudCloseCaption *hud = m_on && GM_HasHud() && !GM_SandboxMode() ? GET_HUDELEMENT( CHudCloseCaption ) : NULL;
 		if ( !hud )
 			return;
 		const vgui::VPANEL parent = enginevgui->GetPanel( PANEL_CLIENTDLL );

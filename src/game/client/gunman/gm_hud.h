@@ -7,6 +7,7 @@
 
 const GmClientEngine *GM_Client();								// null when the original client DLL is not there
 bool GM_HasHud();
+int GM_SandboxMode();											// EXPERIMENT hl2-sandbox: 0 no, 1 yes, 2 HL2 has the hands
 bool GM_ClientView( C_BasePlayer *player, Vector &eye, QAngle *angles );	// where his eyes are and look to, and shows the weapon in his hand
 
 // gm_loading.cpp

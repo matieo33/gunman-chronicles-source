@@ -1,10 +1,8 @@
 // EXPERIMENT, not part of the port: the original's guns on a map that is not the original's (branch experiment/hl2-sandbox).
 // The original code gets an empty map of its own, every trace against "the world" is answered by the host, the host says
-// where the player is, and hidden stand-ins of type monster_generic take the damage meant for the host's creatures.
+// where the player is, and hidden stand-ins (monster_sandbox, tools/logic/sandbox.cpp) report what hits the host's things.
 #include "gm_internal.h"
 #include <string>
-
-static const float STANDIN_HEALTH = 100000;
 
 // An original map (version 30) with nothing in it but the world, a start, and the stand-ins
 const void *GM_SandboxMap( int &size )
@@ -12,7 +10,7 @@ const void *GM_SandboxMap( int &size )
 	static std::vector<char> map;
 	std::string entities = "{\n\"classname\" \"worldspawn\"\n}\n{\n\"classname\" \"info_player_start\"\n\"origin\" \"0 0 0\"\n}\n";
 	for ( int i = 0; i < GM_STANDINS; i++ )
-		entities += "{\n\"classname\" \"monster_generic\"\n\"model\" \"models/scientist.mdl\"\n\"origin\" \"0 0 64\"\n}\n";
+		entities += "{\n\"classname\" \"monster_sandbox\"\n\"origin\" \"0 0 64\"\n}\n";
 
 	const float plane[4] = { 0, 0, 1, 0 };
 	const int planeType = 2, noTextures = 0;
@@ -52,21 +50,80 @@ const void *GM_SandboxMap( int &size )
 	return &map[0];
 }
 
+static const GmForeignWorld *s_world;
+void GM_SetForeignWorld( const GmForeignWorld *world )
+{
+	s_world = world;
+	SetForeign( world );
+	if ( float *edge = (float *)ExportAddress( "g_flSandboxWorld" ) )
+		*edge = world ? 16384.0f : 4096.0f;				// the original's own limit
+}
+
+static void Hurt( edict_t *target, float damage, int bits )
+{
+	if ( s_world )
+		s_world->Hurt( IndexOf( target ), damage, bits );
+}
+
+bool GM_SandboxStart()
+{
+	typedef void ( *HurtFunction )( edict_t *, float, int );
+	HurtFunction *hurt = (HurtFunction *)ExportAddress( "g_pfnSandboxHurt" );
+	if ( hurt )
+		*hurt = Hurt;
+	return hurt != NULL;
+}
+
 // The host moves the player. The original code only holds him where he is told to be.
-void GM_SandboxPlayer( const float *origin, const float *velocity, bool onGround, float health, float armor )
+void GM_SandboxPlayer( const GmSandboxPlayer &p )
 {
 	if ( !GM_PlayerJoined() )
 		return;
 	entvars_t &v = g_edicts[1].v;
-	Copy( origin, v.origin );
-	Copy( velocity, v.velocity );
+	Copy( p.origin, v.origin );
+	Copy( p.velocity, v.velocity );
+	v.view_ofs[2] = p.eye;
 	v.movetype = MOVETYPE_NOCLIP;						// no gravity and no walls of its own
-	v.flags |= FL_GODMODE;
-	v.flags = onGround ? v.flags | FL_ONGROUND : v.flags & ~FL_ONGROUND;
+	v.flags |= FL_GODMODE;								// the host counts his health
+	v.flags = p.ground ? v.flags | FL_ONGROUND : v.flags & ~FL_ONGROUND;
 	v.groundentity = g_edicts;
-	v.health = health < 1 ? 1 : health;
-	v.armorvalue = armor;
+	v.health = p.health < 1 ? 1 : p.health;
+	v.armorvalue = p.armor;
 	LinkEdict( &g_edicts[1], false );
+}
+
+float GM_SandboxOwnDamage()							// counted even for gods: CBaseMonster::TakeDamage, combat.cpp:1204
+{
+	if ( !GM_PlayerJoined() )
+		return 0;
+	const float damage = g_edicts[1].v.dmg_take;
+	g_edicts[1].v.dmg_take = 0;
+	return damage;
+}
+
+void GM_SandboxGive( const char *item )
+{
+	typedef void ( *Function )( edict_t *, const char * );
+	GmMath math;
+	Function give = (Function)ExportAddress( "SandboxGive" );
+	if ( give && GM_PlayerJoined() )
+		give( &g_edicts[1], item );
+}
+
+void GM_SandboxHands( bool away )
+{
+	typedef void ( *Function )( edict_t *, int );
+	Function hands = (Function)ExportAddress( "SandboxHands" );
+	if ( hands && GM_PlayerJoined() )
+		hands( &g_edicts[1], away );
+}
+
+int GM_SandboxAmmo( const char *name, int count, int most )
+{
+	typedef int ( *Function )( edict_t *, const char *, int, int );
+	GmMath math;
+	Function ammo = (Function)ExportAddress( "SandboxAmmo" );
+	return ammo && GM_PlayerJoined() ? ammo( &g_edicts[1], name, count, most ) : 0;
 }
 
 int GM_StandInEntities( int *indices )
@@ -75,47 +132,29 @@ int GM_StandInEntities( int *indices )
 	for ( int i = 2; i < GM_EntityCount() && count < GM_STANDINS; i++ )
 	{
 		const edict_t *e = GM_Entity( i );
-		if ( !e->free && e->pvPrivateData && !strcmp( GM_String( e->v.classname ), "monster_generic" ) )
+		if ( !e->free && e->pvPrivateData && !strcmp( GM_String( e->v.classname ), "monster_sandbox" ) )
 			indices[count++] = i;
 	}
 	return count;
 }
 
-// Puts a stand-in over a creature of the host, or with null takes it out of the world
-void GM_PlaceStandIn( int index, const float *origin, const float *mins, const float *maxs )
+// Puts a stand-in over something of the host, or with null takes it out of the world. It is never solid: the host's traces
+// find the thing itself. Explosions and rockets that look for a target find the stand-in.
+void GM_PlaceStandIn( int index, const float *origin, const float *mins, const float *maxs, GmStandKind kind )
 {
 	edict_t *e = GM_Entity( index );
 	if ( !e || e->free )
 		return;
 	entvars_t &v = e->v;
-	v.nextthink = 0;									// no mind of its own
-	v.movetype = MOVETYPE_NONE;
-	v.modelindex = 0;									// shots meet the box, and nothing is drawn
-	v.model = 0;
-	v.effects |= EF_NODRAW;
-	v.velocity[0] = v.velocity[1] = v.velocity[2] = 0;
-	v.health = v.max_health = STANDIN_HEALTH;
-	v.deadflag = DEAD_NO;
-	v.solid = origin ? SOLID_SLIDEBOX : SOLID_NOT;
-	v.takedamage = origin ? DAMAGE_AIM : DAMAGE_NO;
-	v.flags = origin ? v.flags | FL_MONSTER : v.flags & ~FL_MONSTER;
+	v.iuser1 = kind;
+	v.takedamage = origin ? ( kind == GM_STAND_ENEMY ? DAMAGE_AIM : DAMAGE_YES ) : DAMAGE_NO;
+	v.flags = origin && kind == GM_STAND_ENEMY ? v.flags | FL_MONSTER : v.flags & ~FL_MONSTER;
 	if ( origin )
 	{
 		Copy( origin, v.origin );
 		Copy( mins, v.mins );
 		Copy( maxs, v.maxs );
-		for ( int i = 0; i < 3; i++ )
-			v.size[i] = maxs[i] - mins[i];
+		Sub( maxs, mins, v.size );
 	}
 	LinkEdict( e, false );
-}
-
-float GM_TakeStandInDamage( int index )
-{
-	edict_t *e = GM_Entity( index );
-	if ( !e || e->free )
-		return 0;
-	const float hurt = STANDIN_HEALTH - e->v.health;
-	e->v.health = STANDIN_HEALTH;
-	return hurt;
 }

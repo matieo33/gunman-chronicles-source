@@ -114,9 +114,13 @@ static bool LinkTakeFlash( int index )
 	return flash && !g_edicts[index].free;
 }
 
+static GmSandboxMode s_sandboxMode;
+void GM_SetSandboxMode( GmSandboxMode mode ) { s_sandboxMode = mode; }
+static int LinkSandbox() { return s_sandboxMode; }
+
 static int LinkModelKind( int model ) { return GM_ModelKind( model ); }
 
 static const GmLink s_link = { GM_LINK_VERSION, LinkRunning, LinkTrace, LinkContents, LinkTexture, LinkInSight, LinkCount, LinkEntity, LinkTakeFlash,
-	GM_ModelName, LinkModelKind, CvarFloat };
+	GM_ModelName, LinkModelKind, CvarFloat, LinkSandbox };
 
 extern "C" __declspec( dllexport ) const GmLink *GM_GetLink( void ) { return &s_link; }

@@ -47,13 +47,13 @@ $changes = @(
     # cl_dll/message.cpp, MessageAdd: one text at a time, a new one replaces the old, even one that does not exist
     , @('game\client\message.cpp', "${t}float time = gpGlobals->curtime;`n`n${t}client_textmessage_t *pMessage = NULL;", "${t}float time = gpGlobals->curtime;`n${t}for ( i = 0; i < maxHUDMessages; i++ )`n$t${t}m_pMessages[i] = NULL;`n`n${t}client_textmessage_t *pMessage = NULL;")
     # the paths of HL2's own monsters: the original's monsters use the original's .nod files, which its DLL reads and makes itself
-    , @('game\server\ai_networkmanager.cpp', "void CAI_NetworkManager::DelayedInit( void )`n{", "extern bool GM_LevelRunning();`nvoid CAI_NetworkManager::DelayedInit( void )`n{`n${t}if ( GM_LevelRunning() )`n${t}{`n$t${t}SetThink( NULL );`n$t${t}return;`n${t}}")
+    , @('game\server\ai_networkmanager.cpp', "void CAI_NetworkManager::DelayedInit( void )`n{", "extern bool GM_LevelRunning();`nextern bool GM_Sandbox();`nvoid CAI_NetworkManager::DelayedInit( void )`n{`n${t}if ( GM_LevelRunning() && !GM_Sandbox() )`n${t}{`n$t${t}SetThink( NULL );`n$t${t}return;`n${t}}")
     # the original client DLL, see src/game/client/gunman/gm_hud.cpp: its messages, its input, its field of view (the weapon in the hand has the same)
     , @('game\shared\hl2\hl2_usermessages.cpp', "${t}usermessages->Register( `"Geiger`", 1 );", "${t}usermessages->Register( `"Gunman`", -1 );`n${t}usermessages->Register( `"Geiger`", 1 );")
     , @('game\client\in_main.cpp', "${t}cmd->tick_count = gpGlobals->tickcount;`n`n${t}QAngle viewangles;", "${t}cmd->tick_count = gpGlobals->tickcount;`n`n${t}extern void GM_BeginMove( float, bool );`n${t}GM_BeginMove( input_sample_frametime, active );`n${t}QAngle viewangles;")
     , @('game\client\in_main.cpp', "${t}m_flLastForwardMove = cmd->forwardmove;", "${t}extern void GM_EndMove( CUserCmd * );`n${t}GM_EndMove( cmd );`n${t}m_flLastForwardMove = cmd->forwardmove;")
     , @('game\client\c_baseplayer.cpp', "float C_BasePlayer::GetFOV( void )`n{", "extern bool GM_GetFOV( float & );`nfloat C_BasePlayer::GetFOV( void )`n{`n${t}float gmfov;`n${t}if ( IsLocalPlayer() && GM_GetFOV( gmfov ) )`n$t${t}return gmfov;")
-    , @('game\client\view.cpp', "view.fovViewmodel = g_pClientMode->GetViewModelFOV() - flFOVOffset;", "view.fovViewmodel = view.fov;")
+    , @('game\client\view.cpp', "view.fovViewmodel = g_pClientMode->GetViewModelFOV() - flFOVOffset;", "extern float GM_HandFOV( float, float );`n${t}view.fovViewmodel = GM_HandFOV( view.fov, g_pClientMode->GetViewModelFOV() - flFOVOffset );")
     # the original's effects in the world, see src/game/client/gunman/gm_effects.cpp
     , @('game\client\viewrender.cpp', "nDetailLeafCount, pDetailLeafList );`n`n${t}// Reset the blend state.`n${t}render->SetBlend( 1 );`n}", "nDetailLeafCount, pDetailLeafList );`n`n${t}// Reset the blend state.`n${t}render->SetBlend( 1 );`n${t}extern void GM_DrawEffects();`n${t}if ( !bInSkybox && !bShadowDepth )`n$t${t}GM_DrawEffects();`n}")
     , @('game\client\viewrender.cpp', "void CRendering3dView::DrawTranslucentRenderables( bool bInSkybox, bool bShadowDepth )`n{", "extern void GM_DrawWallLights();`nvoid CRendering3dView::DrawTranslucentRenderables( bool bInSkybox, bool bShadowDepth )`n{`n${t}if ( !bInSkybox && !bShadowDepth )`n${t}${t}GM_DrawWallLights();")
@@ -71,7 +71,7 @@ $changes = @(
     # captions switched off while one was still being loaded: Valve's Reset() empties the list that ProcessAsyncWork is going through, and the game crashes
     , @('game\client\hud_closecaption.cpp', "$t${t}if ( !closecaption.GetBool() )`n$t${t}{`n$t$t${t}Reset();`n$t$t${t}return;", "$t${t}if ( !closecaption.GetBool() )`n$t${t}{`n$t$t${t}return;")
     # HL2's own HUD stays away when the original's is there
-    , @('game\client\clientmode_shared.cpp', "${t}if ( m_pViewport->IsVisible() != cl_drawhud.GetBool() )`n${t}{`n${t}${t}m_pViewport->SetVisible( cl_drawhud.GetBool() );", "${t}extern bool GM_HasHud();`n${t}const bool drawhud = cl_drawhud.GetBool() && !GM_HasHud();`n${t}if ( m_pViewport->IsVisible() != drawhud )`n${t}{`n${t}${t}m_pViewport->SetVisible( drawhud );")
+    , @('game\client\clientmode_shared.cpp', "${t}if ( m_pViewport->IsVisible() != cl_drawhud.GetBool() )`n${t}{`n${t}${t}m_pViewport->SetVisible( cl_drawhud.GetBool() );", "${t}extern bool GM_HidesHud();`n${t}const bool drawhud = cl_drawhud.GetBool() && !GM_HidesHud();`n${t}if ( m_pViewport->IsVisible() != drawhud )`n${t}{`n${t}${t}m_pViewport->SetVisible( drawhud );")
     # the original's near plane (hw.dll 1002F297); with Source's 7 one sees through a wall that is close and at an angle
     , @('game\client\view.cpp', "${t}return VIEW_NEARZ;", "${t}return 4;")
     # studio_render.cpp: rotations between two frames and between two poses; Source's shortcut is up to 1.7 units off (MODEL_PORTING.md)
@@ -103,7 +103,7 @@ $shared = "$t$t$t`$File$t`"`$SRCDIR\game\shared\gunman"
 $lists = @{
     server = @("$shared\gm_hull.cpp`"$plain", "$shared\gm_pmhost.cpp`"$plain", "$shared\original\pm_math.c`"$($plain.Replace('/arch:IA32', '/arch:IA32 /TC'))") +
         ('client', 'engine', 'linkserver', 'physics', 'sandbox', 'save', 'services', 'studio', 'world' | ForEach-Object { "$t$t$t`$File$t`"gunman\goldsrc\gm_$_.cpp`"$plain" }) +
-        ('host', 'proxy', 'model', 'sprite', 'caption' | ForEach-Object { "$t$t$t`$File$t`"gunman\gm_$_.cpp`"" })
+        ('host', 'hl2', 'proxy', 'model', 'sprite', 'caption' | ForEach-Object { "$t$t$t`$File$t`"gunman\gm_$_.cpp`"" })
     client = @("$shared\gm_hull.cpp`"$plain", "$t$t$t`$File$t`"gunman\gm_light.cpp`"$plain") +
         ('view', 'materials', 'model', 'sprite' | ForEach-Object { "$t$t$t`$File$t`"gunman\gm_$_.cpp`"" })
 }

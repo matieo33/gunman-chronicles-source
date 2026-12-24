@@ -512,6 +512,19 @@ bool GM_LoadGame( const char *data, int size )
 	return r.Ok();
 }
 
+// EXPERIMENT, gm_sandbox.cpp: into the next map of HL2 go the player, what he carries and the empty world. What is marked
+// as removed is not made again, and pointers to it become null.
+void GM_SandboxForget()
+{
+	for ( Levels::iterator l = s_levels.begin(); l != s_levels.end(); ++l )
+		for ( size_t i = 0; i < l->second.entities.size(); i++ )
+		{
+			SavedEntity &e = l->second.entities[i];
+			if ( e.id > 1 && e.classname.compare( 0, 7, "weapon_" ) && e.classname.compare( 0, 5, "cust_" ) && e.classname != "monster_sandbox" )
+				e.flags |= FENTTABLE_REMOVED;
+		}
+}
+
 void RestoreGlobals()
 {
 	sv.dll.pfnResetGlobalState();
