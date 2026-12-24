@@ -140,6 +140,8 @@ rate, so use its `fps_max` default of 72.
 | 2026-12-24 | `gscientist/mask4_gs.wav` (laughter, words, laughter) in `west1`, once with subtitles, once with closed captions | Only "Go and fetch!" in the first, all three parts in the second |
 | 2026-12-24 | All 686 subtitle texts by a script: reading speed, length, order of the times against the length of the sound, form | None faster than 24 letters a second, three phrases a little over 120 letters. Whether the words are right was judged by reading two transcriptions, **not** by listening |
 | 2026-12-24 | Train ride in `city1a` with closed captions, for 36 s | The news came in parts, each on time. A message begun by the General and taken over by the computer changes its color |
+| 2026-12-24 | `tools/convert/check_assets.py`: all 72 maps, sounds and models against the original | All 2,286 WAV files are there; 5,691 texture names of the maps checked, only Source's own invisible tool textures not in our folder. 42 files named by maps and 19 sounds named by models were never on the original's disc |
+| 2026-12-24 | `console.log` (140,000 lines, all sessions so far) searched for missing files | No game texture or model. Missing sounds are missing in the original too, except `demoman/demo_kick.wav`, which exists but is only loaded where a demoman is, as in the original's code. Unexplained: one "Bad SetLocalAngles" on a model, right before a session ended |
 
 ### Map logic without the game
 

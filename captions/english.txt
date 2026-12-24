@@ -3,9 +3,9 @@ ambience/access_denied.wav|computer|Access denied.
 ambience/access_granted.wav|computer|Access granted.
 ambience/accessdenied.wav|computer|Access denied.
 ambience/accessgranted.wav|computer|Access granted.
-ambience/fem1.wav|computer|*loudspeaker announcement*
-ambience/fem2.wav|computer|*loudspeaker announcement*
-ambience/fem3.wav|computer|*loudspeaker announcement*
+ambience/fem1.wav|computer|Warning: any unauthorized... will lead to complete personality erasure. {5.9}Thank you.
+ambience/fem2.wav|computer|Due to a change in the... of the space station, gravity is increased by...
+ambience/fem3.wav|computer|...all personnel... please report to the...
 ambience/fem4.wav|computer|*loudspeaker announcement*
 ambience/intalk1.wav|computer|Access granted.
 ambience/intalk2.wav|computer|Access granted.
