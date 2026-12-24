@@ -111,3 +111,14 @@ that times the texture is the picture. So the port draws the texture times the a
 - *Source's projected flashlight* is a cone from the eye, with shading by angle. The original has neither.
 
 Differences: a decal under such a light gets the light of the wall behind it, so it looks a little too bright. Walls with `scroll` textures are left out.
+
+## Water and see-through walls
+
+- *Which surfaces:* of a brush entity's liquid the original draws only level surfaces above its lowest one (`hw.dll` 10031F8F to 10031FCB). The converter
+  gives the others a material that draws nothing. The original decides this again in every picture, with the entity's height; we decide it once. So
+  water that has sunk does not show its bottom, which then lies in the floor.
+- *Twice:* the original draws such a surface from both sides, and the file has it once for each side. So it is blended twice. For blended water the
+  converter turns the unused faces into a second copy. Source leaves such a copy out if the material adds; there the material proxy `GunmanTwice`
+  doubles the strength.
+- *Colours:* the original mixes colours as they are on the screen, Source in linear light. `$gammacolorread` and `$linearwrite` in the materials
+  `@blend` and `@add` switch that off. It applies to every see-through wall and window.

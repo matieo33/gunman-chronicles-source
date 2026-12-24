@@ -35,6 +35,7 @@ GOLDSRC_LIGHT = [min(1023, i * 264 * 338 >> 14) / 1023 for i in range(256)]
 # and 4 use the lightmap; the others show the plain texture, blended. Source takes this from the material, so a texture
 # gets one material per way it is used. Liquids never have light.
 LIT, BLEND, ADD, COLOR = "", "@blend", "@add", "@color"
+HIDDEN = "@hidden"                                 # not drawn at all
 MODES = {"0": LIT, "1": COLOR, "2": BLEND, "3": BLEND, "4": LIT, "5": ADD}
 
 
@@ -88,7 +89,7 @@ class Converter:
         src = self.src
         wads = goldsrc.Wads(goldsrc.find(self.game, w) for w in self.wad_names())
         self.texdata, self.texnames, self.tex_kind, self.tex_ids = [], [], [], {}
-        mode = {}
+        mode = self.mode = {}
         for ent in src.entities:
             keys = dict(ent)
             if keys.get("model", "").startswith("*"):
@@ -105,6 +106,8 @@ class Converter:
                 if self.tex_kind[texture][0] == "world":
                     way = mode.get(m, LIT)
                     self.face_way[f] = BLEND if way == LIT and src.textures[texture][0][0] == "!" else way
+        for m in range(1, len(src.models)):
+            self.water(m)
         used = {(ti[8], LIT) for ti in src.texinfo} | {(src.texinfo[f[4]][8], w) for f, w in zip(src.faces, self.face_way)}
         images = {}
         for i, way in sorted(used):
@@ -113,6 +116,27 @@ class Converter:
                     images[i] = self.image(i, wads)
                 self.material(i, way, *images[i])
         self.stats["materials"] = len(self.texdata)
+
+    def water(self, m):
+        """Of a brush entity's liquid the original draws only level surfaces above the lowest one (hw.dll 10031F8F to
+        10031FCB, gl_watersides 0). Those it draws from both sides (10032050), and every surface is in the file twice,
+        once facing each way: so it is blended twice. Source draws only the one that faces the viewer. For blended
+        water the faces that are not drawn become the second copy. Source leaves out such a copy if the material adds,
+        so that one adds at double strength (GunmanTwice)."""
+        src = self.src
+        first, count = src.models[m][14:16]
+        liquid = [f for f in range(first, first + count)
+                  if src.textures[src.texinfo[src.faces[f][4]][8]] and src.textures[src.texinfo[src.faces[f][4]][8]][0][0] == "!"]
+        shown = [f for f in liquid if src.planes[src.faces[f][0]][2] == 1 and src.planes[src.faces[f][0]][3] > src.models[m][2]]
+        free = [f for f in liquid if f not in shown]
+        copies = shown if self.mode.get(m, LIT) == BLEND else []
+        if len(copies) > len(free):
+            raise ValueError(f"model {m}: no room for the second copy of its water")
+        for f in free:
+            self.face_way[f] = HIDDEN
+        for f, original in zip(free, copies):
+            src.faces[f], self.face_way[f] = src.faces[original], self.face_way[original]
+        self.stats["water faces hidden"] = self.stats.get("water faces hidden", 0) + len(free) - len(copies)
 
     def image(self, i, wads):
         """Write the texture with all its frames; returns (file, reflectivity, normal frames, alternate frames)."""
@@ -149,11 +173,17 @@ class Converter:
             lines += ['"$alphatest" "1"', '"$alphatestreference" "0.5"']
         if way == ADD:
             lines.append('"$additive" "1"')
+        if way in (BLEND, ADD):                    # mix the colours as they are on the screen, not in linear light
+            lines += ['"$gammacolorread" "1"', '"$linearwrite" "1"']
+        if way == HIDDEN:                          # the engine ignores SURF_NODRAW on see-through entities
+            lines.append('"$no_draw" "1"')
         proxies = []
         if frames + other > 1 and way != COLOR:
             proxies.append(f'"GunmanFrames" {{ "frames" "{frames}" "other" "{other}" }}')
         if base.startswith("gunman/scroll"):
             proxies.append(f'"GunmanScroll" {{ "width" "{w}" }}')
+        if way == ADD and base.startswith("gunman/liquid_"):
+            proxies.append('"GunmanTwice" { }')
         if proxies:
             lines += ['"Proxies"', "{", *("\t" + p for p in proxies), "}"]
         shader = "UnlitGeneric" if way else "LightmappedGeneric"
@@ -189,7 +219,8 @@ class Converter:
             kind, w, h = self.tex_kind[ti[8]]
             if kind is None:
                 raise ValueError("texinfo without a texture")
-            flags = {"sky": SURF_SKY | SURF_SKY2D | SURF_NOLIGHT, "tool": SURF_NODRAW | SURF_NOLIGHT}.get(kind, SURF_NOLIGHT if way else 0)
+            flags = {"sky": SURF_SKY | SURF_SKY2D | SURF_NOLIGHT, "tool": SURF_NODRAW | SURF_NOLIGHT}.get(
+                kind, SURF_NODRAW | SURF_NOLIGHT if way == HIDDEN else SURF_NOLIGHT if way else 0)
             light = [v / 16 for v in ti[:8]]
             # The engine divides by the size of the resized image, so the coordinates grow with it.
             sx, sy = vtf.next_pow2(w) / w, vtf.next_pow2(h) / h

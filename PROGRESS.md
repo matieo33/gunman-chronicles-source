@@ -68,3 +68,5 @@ are visible. HUD and the weapon in the hand run the original client code. The ef
 - **2026-12-24:** Two faults of the last change fixed at once: a crash when switching away from the full-screen menu, and the view turning to level by itself.
 - **2026-12-24:** The owner's fourth test. Fixed: boxes that cannot be pushed, mouths, the flashlight and with it all moving lights on walls, seeing through
   near walls, HL2's health display. Right as they were: ammunition and the charged shot's kick. Two new modes of the runner, `push` and `ammo`.
+- **2026-12-24:** Water: only the surface, drawn twice as in the original, and see-through walls mix their colours as the original does. On see-through
+  entities Source ignores the flag for "do not draw", so the material has to say it.

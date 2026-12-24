@@ -122,3 +122,18 @@ private:
 	float m_width;
 };
 EXPOSE_INTERFACE( CGmScroll, IMaterialProxy, "GunmanScroll" IMATERIAL_PROXY_INTERFACE_VERSION );
+
+// Liquid of an additive entity. The original draws it twice in the same place (tools/convert/bsp_to_source.py, water()).
+// Source leaves out a second copy, so it is added once at twice the strength.
+class CGmTwice : public CGmMaterialProxy
+{
+public:
+	virtual bool Init( IMaterial *material, KeyValues *keys ) { return Find( material, "$alpha" ); }
+	virtual void OnBind( void *bound )
+	{
+		C_BaseEntity *entity = Entity( bound );
+		if ( entity )
+			m_var->SetFloatValue( MIN( entity->GetRenderColor().a * 2 / 255.0f, 1.0f ) );
+	}
+};
+EXPOSE_INTERFACE( CGmTwice, IMaterialProxy, "GunmanTwice" IMATERIAL_PROXY_INTERFACE_VERSION );
