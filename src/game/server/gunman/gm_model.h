@@ -27,7 +27,8 @@ private:
 	CNetworkVar( int, m_transform );			// render effect that is done at the client: 15, 16, 18, 19 or 0
 	CNetworkVar( int, m_shell );				// glow shell (19): red, green, blue, amount from the lowest byte up
 	CNetworkVar( bool, m_lightFromAbove );
-	CNetworkVar( int, m_glide );				// 0, 1: step, 2: step unless it is carried
+	CNetworkVar( int, m_glide );
+	CNetworkVar( bool, m_dead );				// 0, 1: step, 2: step unless it is carried
 	float m_animtime;							// in the original's time
 	int m_model;
 	bool m_isView;

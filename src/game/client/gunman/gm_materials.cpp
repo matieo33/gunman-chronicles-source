@@ -17,11 +17,12 @@ IMPLEMENT_CLIENTCLASS_DT( C_GmProxy, DT_GmProxy, CGmProxy )
 	RecvPropFloat( RECVINFO( m_flWave ) ),
 	RecvPropBool( RECVINFO( m_adds ) ),
 	RecvPropBool( RECVINFO( m_blocksGlow ) ),
+	RecvPropBool( RECVINFO( m_solid ) ),
 END_RECV_TABLE()
 
 static CUtlVector<C_GmProxy *> s_brushes;
 
-C_GmProxy::C_GmProxy() : m_flScroll( 0 ), m_flWave( 0 ), m_adds( false ), m_blocksGlow( false ) { s_brushes.AddToTail( this ); }
+C_GmProxy::C_GmProxy() : m_flScroll( 0 ), m_flWave( 0 ), m_adds( false ), m_blocksGlow( false ), m_solid( false ) { s_brushes.AddToTail( this ); }
 C_GmProxy::~C_GmProxy() { s_brushes.FindAndRemove( this ); }
 
 int C_GmProxy::DrawModel( int flags )

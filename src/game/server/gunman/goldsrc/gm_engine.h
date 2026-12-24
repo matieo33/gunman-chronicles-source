@@ -128,6 +128,7 @@ struct GmEntityInfo
 	bool step;					// moves ten times a second and is shown gliding from place to place, like a monster
 	bool blocksGlow;			// hides the glow sprites behind it
 	bool lightFromAbove;		// hangs from the ceiling and is lit like it, not like the floor
+	bool dead, solid;			// dying or dead; a wall
 	int sequence, body, skin, controller[4], blending[2];
 	float frame, framerate, scale, mins[3], maxs[3];
 	float animtime, age;		// when frame was right, and how long ago that is

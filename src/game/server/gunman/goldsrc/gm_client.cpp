@@ -88,6 +88,8 @@ bool GM_GetEntityInfo( int index, GmEntityInfo &out )
 	out.carried = v.animtime != 0 && v.velocity[0] == 0 && v.velocity[1] == 0 && v.velocity[2] == 0;
 	out.step = v.movetype == MOVETYPE_STEP || out.carried;
 	out.blocksGlow = v.solid == SOLID_BSP && v.rendermode == 0;
+	out.dead = index != 1 && ( v.deadflag == DEAD_DYING || v.deadflag == DEAD_DEAD );
+	out.solid = v.solid == SOLID_BSP;
 	out.sequence = v.sequence;
 	out.body = v.body;
 	out.skin = v.skin;

@@ -37,6 +37,7 @@ private:
 	CNetworkVar( float, m_flWave );							// height of the waves of a liquid
 	CNetworkVar( bool, m_adds );							// its liquid is added to the picture (render mode 5)
 	CNetworkVar( bool, m_blocksGlow );
+	CNetworkVar( bool, m_solid );							// for the ragdolls: client/gunman/gm_ragdoll.cpp
 	int m_submodel;
 	bool m_isView;
 };

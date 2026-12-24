@@ -156,16 +156,37 @@ The menu lives in `gunman.exe`, for which there is no source. `gm_menu.cpp` draw
 
 Differences from the original:
 
-- Controls, Audio and Video open Source's own options: they set up another engine.
-- Shown but switched off: Multiplayer (open decision), Previews and Update (they need services outside the game) and Content control.
+- **Options:** each setting changes what plays its part in Source. Shown grey, because nothing does: brightness, screen size, high quality sound, A3D, EAX and
+  joystick look. Mouse look cannot be changed during a game.
+- **No choice of renderer** (software, OpenGL, Direct3D) and nothing that belongs to it, by the owner's wish: Source only draws with Direct3D 9.
+- Content control keeps a short checksum of the password, not the password. It hinders a child, not someone who opens `config.cfg`.
+- Shown but switched off: Multiplayer (left out for now), Previews and Update (they need services outside the game).
 - **Width:** on a wide screen the background and the galaxy are stretched across it, and the rest stays in the middle in its own shape; the two
   buttons and Rewolf's sign stand at the right edge. The original has black bars there (4:3). The owner asked for this. Alternatives: keeping the bars (the original's
   look), or stretching everything, which makes letters and buttons a third too wide. A 4:3 screen shows the original's picture unchanged.
 - **Films at the start:** the original shows `sierra.avi`, then `rewolf.bik` (`gunman.exe` 004278A0). Here Valve's film from Source comes first, because the
   owner wants to keep it. Unlike in the original, the Sierra film can be skipped, and `-console` does not leave the films out. `-novid`, `-nosierra`, `+map` and `+load` do.
 - Esc on a page during a game closes the menu: Source takes the key first. It opens on the main page again.
-- Tab, arrow keys and Alt letters do nothing. The readme's letters stand slightly differently.
+- Tab and Alt letters do nothing; the arrow keys only work in lists. The readme's letters stand slightly differently.
 - Music and films come from `gamedata/`, the readme from an installed game: `original-retail/` has none of them.
+
+### Decision: a launcher for what is not original
+
+The owner asked for a window before the game with three choices. `tools/launcher` builds it as `Gunman.exe`, drawn by the same code as the menu. It writes
+`launch.ini` in the mod folder, which the game reads when it starts. Without that file, or without the launcher, the game is the original in all three.
+
+| Choice | If changed |
+|---|---|
+| Original menu | Source's own menu and options |
+| Original loading screen | Source's loading window |
+| Source ragdolls (off) | Bodies fall by Source's physics instead of the original's death animation |
+
+- **Ragdolls** are made from the original's hit boxes and bones; how far a joint bends is measured in the model's own animations. The alternative, ragdolls made by
+  hand for each model, would be new content. They exist only on the screen: the original code still plays its animation, and shots and gibs meet the body there.
+  So a body can lie beside the place where it is hit. Machines keep their animation, and so do bodies that already lay there when a level or a saved game starts.
+- **Loading screen:** the pictures are the original's (`cached.wad`, `gfx.wad`).
+- **Films and quitting:** Source's film player needs the sound device, which the engine closes first. The client now ends all films when `quit`, `exit` or
+  the window's close button is used.
 
 ### Decision: the original movement code, unmodified
 
@@ -199,7 +220,7 @@ The other changes to Valve's files are values and hooks, listed with their reaso
 | Animation | Bone controllers, two-way blends, events by frame | Pose parameters, events by cycle; a shortcut for mixing rotations | Data solved: same numbers kept, original mixing restored ([MODEL_PORTING.md](MODEL_PORTING.md)) |
 | Sound | Engine attenuation, `env_sound` room types, sentences | Soundscapes, DSP presets, sentences still exist | Medium |
 | Client events | `.sc` events handled in `client.dll` | Temp entities and effect dispatch | Medium |
-| Menus and launcher | Custom `gunman.exe` and VGUI1 | GameUI and VGUI2 | Solved: launcher menu redrawn, in-game panels run the original client code and `vgui.dll`. Options stay Source's |
+| Menus and launcher | Custom `gunman.exe` and VGUI1 | GameUI and VGUI2 | Solved: launcher menu redrawn, in-game panels run the original client code and `vgui.dll`. The option pages are redrawn too |
 | Save/restore | `TYPEDESCRIPTION`, including wrong field types | Data descriptions | Solved: the original writes its own block |
 
 **Verified** engine defaults, read from cvar tables in retail `hw.dll`: `sv_gravity` 800, `sv_maxspeed` 320,

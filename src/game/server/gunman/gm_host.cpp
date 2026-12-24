@@ -717,8 +717,22 @@ bool CGunmanHost::StartEngine()
 // Color and direction of the sun, for the light on models. The entity light_environment sets them.
 static ConVar gunman_skylight( "gunman_skylight", "0 0 0 0 0 0", FCVAR_REPLICATED | FCVAR_DONTRECORD | FCVAR_HIDDEN );
 
+// The pages of the original's menu set these
+static ConVar sv_aim( "sv_aim", "1", FCVAR_ARCHIVE, "Gunman: the game helps to aim" );
+static ConVar gunman_contentlock( "gunman_contentlock", "", FCVAR_ARCHIVE | FCVAR_HIDDEN, "Gunman: content control is on, and what is left of its password" );
+
 void CGunmanHost::SyncCvars()						// what the player can set in Source's menus and console
 {
+	static ConVarRef suit( "suitvolume" );
+	if ( Q_strcmp( GM_EngineCvar( "sv_aim" ), sv_aim.GetString() ) )
+		GM_SetEngineCvar( "sv_aim", sv_aim.GetString() );
+	if ( Q_strcmp( GM_EngineCvar( "suitvolume" ), suit.GetString() ) )
+		GM_SetEngineCvar( "suitvolume", suit.GetString() );
+	const char *blood = gunman_contentlock.GetString()[0] ? "0" : "1";
+	static const char *const violence[] = { "violence_hblood", "violence_ablood", "violence_hgibs", "violence_agibs" };
+	for ( int i = 0; i < ARRAYSIZE( violence ); i++ )
+		if ( Q_strcmp( GM_EngineCvar( violence[i] ), blood ) )
+			GM_SetEngineCvar( violence[i], blood );
 	static ConVarRef cheats( "sv_cheats" ), dev( "developer" );
 	if ( Q_atoi( GM_EngineCvar( "sv_cheats" ) ) != cheats.GetInt() )
 		GM_SetEngineCvar( "sv_cheats", cheats.GetString() );

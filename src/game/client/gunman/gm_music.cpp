@@ -24,6 +24,7 @@ static bool s_enabled = true;				// 4D4600
 static bool s_away;							// 4D4608: paused because the player is in the menu or in another program
 static int s_volume = -1;
 static UINT_PTR s_timer;
+static ConVar bgmvolume( "bgmvolume", "1", FCVAR_CLIENTDLL | FCVAR_ARCHIVE, "Gunman: 0: no music. The page Audio of the menu sets it" );
 
 static bool Mci( const char *command, char *answer = NULL, int size = 0 )
 {
@@ -101,7 +102,7 @@ static void Resume()						// 00403B80
 static void CALLBACK Tick( HWND, UINT, UINT_PTR, DWORD )
 {
 	const bool playing = engine->IsDrawingLoadingImage() || ( engine->IsInGame() && !enginevgui->IsGameUIVisible() );
-	const bool away = !playing || !engine->IsActiveApp();
+	const bool away = !playing || !engine->IsActiveApp() || bgmvolume.GetFloat() <= 0;
 	if ( away && !s_away && s_playing )
 	{
 		s_away = true;

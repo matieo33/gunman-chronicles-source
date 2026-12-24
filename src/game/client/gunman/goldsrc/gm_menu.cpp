@@ -34,7 +34,9 @@ struct Art
 enum Action
 {
 	A_NONE, A_CONSOLE, A_RESUME, A_NEWGAME, A_INTRO, A_CONFIG, A_LOADPAGE, A_SAVELOADPAGE, A_SAVEPAGE, A_README, A_QUIT, A_MINIMIZE,
-	A_EASY, A_MEDIUM, A_DIFFICULT, A_BACK, A_OPTIONS, A_LOAD, A_SAVE, A_DELETE, A_OK, A_CANCEL
+	A_EASY, A_MEDIUM, A_DIFFICULT, A_BACK, A_LOAD, A_SAVE, A_DELETE, A_OK, A_CANCEL,
+	A_CONTROLS, A_ADVANCED, A_AUDIO, A_VIDEO, A_VIDEOOPTIONS, A_VIDEOMODES, A_CONTENT, A_DEFAULTS, A_KEYS_OK, A_KEYS_CANCEL, A_KEYS_LEAVE,
+	A_MODE_OK, A_PASSWORD, A_WRONG, A_LAUNCH
 };
 
 struct Button
@@ -43,7 +45,7 @@ struct Button
 	bool enabled, in;					// the mouse is in it
 	double left;						// when the mouse left it
 };
-struct Text { std::string text; int x, y, w; COLORREF color; };
+struct Text { std::string text; int x, y, w; COLORREF color; HFONT font; };
 struct Save { std::string file, date, name, elapsed; FILETIME time; bool fresh; };
 
 // The original has 640 only. On a wide screen the background and the galaxy are drawn wider; the rest keeps its shape and stands
@@ -52,13 +54,13 @@ static int W = GM_MENU_WIDE, s_left;
 static std::vector<unsigned char> s_behind;		// the background in this width
 
 static GmMenuHost s_host;
-static Art s_splash, s_buttons, s_title, s_small[2][3];
+static Art s_splash, s_buttons, s_title, s_small[2][3], s_box[2], s_knob, s_sample;
 static std::map<int, std::string> s_strings;
 static unsigned char *s_pixels;
 static HDC s_dc;
 static HBITMAP s_bitmap;
 static HGDIOBJ s_oldbitmap, s_oldfont;
-static HFONT s_font, s_bold;
+static HFONT s_font, s_bold, s_label, s_labelbold, s_heading, s_prompt;
 static PAVIFILE s_file;
 static PAVISTREAM s_film;
 static PGETFRAME s_frames;
@@ -259,6 +261,167 @@ static void ReadSaves( bool fresh )					// 00425420; with a place for a new one 
 //-----------------------------------------------------------------------------
 // Pages
 //-----------------------------------------------------------------------------
+// A setting that is on or off, and one with a slider. "factor" lies between the setting and the slider's own numbers.
+struct Check { std::string setting; int x, y; std::string label; bool on, enabled, bold; };
+struct Slider { std::string setting; int x, y; float low, high, factor, value; bool enabled; };
+struct KeyRow { std::string command, text, key[2]; };	// without a command: only a line of text
+static std::vector<Check> s_checks;
+static std::vector<Slider> s_sliders;
+static int s_sliding = -1;
+static std::vector<KeyRow> s_rows;
+static std::map<std::string, int> s_keynumbers;			// kb_keys.lst: the key with the higher number stands in the first column
+static int s_column;									// 0: the name of the command, 1 and 2: its keys
+static bool s_taking, s_keyschanged;
+static std::vector<std::pair<int, int> > s_modes;
+static struct { bool on, again; std::string text, first; } s_password;
+
+static const char *Setting( const char *name ) { return s_host.Setting ? s_host.Setting( name ) : NULL; }
+static void Set( const std::string &name, const std::string &value ) { if ( s_host.Set ) s_host.Set( name.c_str(), value.c_str() ); }
+
+static void AddCheck( const char *setting, int x, int y, const std::string &label, bool bold = false, bool otherwise = false )
+{
+	const char *value = Setting( setting );
+	const bool fixed = value && *value == '!';				// is so, and cannot be changed now
+	if ( fixed )
+		value++;
+	Check k = { setting, x, y, label, value ? !strcmp( setting, "m_pitch" ) ? atof( value ) < 0 : atof( value ) != 0 : otherwise, value && !fixed, bold };
+	s_checks.push_back( k );
+}
+
+static void AddSlider( const char *setting, int x, int y, float low, float high, float factor, float otherwise )
+{
+	const char *value = Setting( setting );
+	const float v = value ? (float)atof( value ) * factor : otherwise;
+	Slider l = { setting, x, y, low, high, factor, max( low, min( v, high ) ), value != NULL };
+	s_sliders.push_back( l );
+}
+
+// The next text in quotation marks of a line of the .lst files
+static bool Quoted( const std::string &line, size_t &at, std::string &out )
+{
+	const size_t a = line.find( '"', at );
+	if ( a == std::string::npos )
+		return false;
+	size_t b = line.find( '"', a + 1 );
+	if ( b == a + 1 && b + 1 < line.size() && line[b + 1] == '"' )	// the quotation mark itself
+		b++;
+	if ( b == std::string::npos )
+		return false;
+	out = line.substr( a + 1, b - a - 1 );
+	at = b + 1;
+	return true;
+}
+
+static std::vector<std::string> ReadLines( const char *name )
+{
+	std::vector<std::string> lines;
+	std::string s;
+	ReadAll( std::string( s_host.original ) + "/gfx/shell/" + name, s );
+	for ( size_t at = 0; at < s.size(); )
+	{
+		size_t end = s.find( '\n', at );
+		if ( end == std::string::npos )
+			end = s.size();
+		lines.push_back( s.substr( at, end - at ) );
+		at = end + 1;
+	}
+	return lines;
+}
+
+static std::string Upper( std::string s )
+{
+	for ( size_t i = 0; i < s.size(); i++ )
+		s[i] = (char)toupper( (unsigned char)s[i] );
+	return s;
+}
+
+static int KeyNumber( const std::string &key )
+{
+	const std::map<std::string, int>::const_iterator i = s_keynumbers.find( Upper( key ) );
+	return i == s_keynumbers.end() ? 0 : i->second;
+}
+
+static void AddKey( const std::string &key, const std::string &command )
+{
+	for ( size_t i = 0; i < s_rows.size(); i++ )
+	{
+		KeyRow &row = s_rows[i];
+		if ( row.command.empty() || _stricmp( row.command.c_str(), command.c_str() ) )
+			continue;
+		const std::string k = Upper( key );
+		if ( row.key[0].empty() || KeyNumber( k ) > KeyNumber( row.key[0] ) )
+		{
+			row.key[1] = row.key[0];
+			row.key[0] = k;
+		}
+		else if ( row.key[1].empty() || KeyNumber( k ) > KeyNumber( row.key[1] ) )
+			row.key[1] = k;
+		return;
+	}
+}
+
+static void ReadKeys( bool defaults )
+{
+	std::vector<std::string> lines;
+	std::string a, b;
+	if ( s_keynumbers.empty() )
+	{
+		lines = ReadLines( "kb_keys.lst" );
+		for ( size_t i = 0; i < lines.size(); i++ )
+		{
+			size_t at = 0;
+			if ( Quoted( lines[i], at, a ) )
+				s_keynumbers[Upper( a )] = atoi( lines[i].c_str() );
+		}
+	}
+	s_rows.clear();
+	lines = ReadLines( "kb_act.lst" );
+	for ( size_t i = 0; i < lines.size(); i++ )
+	{
+		size_t at = 0;
+		KeyRow row;
+		if ( !Quoted( lines[i], at, row.command ) || !Quoted( lines[i], at, row.text ) )
+			continue;
+		if ( row.command == "blank" )
+			row.command.clear();
+		s_rows.push_back( row );
+	}
+	if ( defaults )
+	{
+		lines = ReadLines( "kb_def.lst" );
+		for ( size_t i = 0; i < lines.size(); i++ )
+		{
+			size_t at = 0;
+			if ( Quoted( lines[i], at, a ) && Quoted( lines[i], at, b ) )
+				AddKey( a, b );
+		}
+		return;
+	}
+	char key[64], command[256];
+	for ( int i = 0, is; s_host.Bindings && ( is = s_host.Bindings( i, key, command, sizeof( command ) ) ) != 0; i++ )
+		if ( is > 0 )
+			AddKey( key, command );
+}
+
+// Everything that is not in the list stays as it is
+static void WriteKeys()
+{
+	if ( !s_host.Bind )
+		return;
+	std::vector<KeyRow> now = s_rows, before;
+	ReadKeys( false );
+	before.swap( s_rows );
+	s_rows = now;
+	for ( size_t i = 0; i < before.size(); i++ )
+		for ( int k = 0; k < 2; k++ )
+			if ( !before[i].key[k].empty() )
+				s_host.Bind( before[i].key[k].c_str(), "" );
+	for ( size_t i = 0; i < now.size(); i++ )
+		for ( int k = 0; k < 2; k++ )
+			if ( !now[i].key[k].empty() )
+				s_host.Bind( now[i].key[k].c_str(), now[i].command.c_str() );
+}
+
 static bool InGame() { return s_host.InGame && s_host.InGame(); }
 static void Sound( const char *name ) { if ( s_host.Sound ) s_host.Sound( name ); }
 
@@ -268,9 +431,9 @@ static void AddButton( int action, int picture, int x, int y, bool enabled = tru
 	s_list.push_back( b );
 }
 
-static void AddText( const std::string &text, int x, int y, int w, COLORREF color = RGB( 255, 255, 255 ) )
+static void AddText( const std::string &text, int x, int y, int w, COLORREF color = RGB( 255, 255, 255 ), HFONT font = NULL )
 {
-	Text t = { text, x, y, w, color };
+	Text t = { text, x, y, w, color, font ? font : s_font };
 	s_texts.push_back( t );
 }
 
@@ -333,12 +496,16 @@ static void SaveButtons()							// 004257D0, 0045C5F0
 
 static void Build( GmMenuPage page )
 {
-	static const char *const titles[] = { "", "head_newgame", "head_config", "head_load", "head_save", "head_saveload", "head_readme" };
+	static const char *const titles[] = { "", "head_newgame", "head_config", "head_load", "head_save", "head_saveload", "head_readme",
+		"head_controls", "head_advoptions", "head_audio", "head_video", "head_vidoptions", "head_vidmodes", "head_gore", "head_config" };
 	s_page = page;
 	s_list.clear();
 	s_ask.clear();
 	s_texts.clear();
-	s_pressed = s_dragging = -1;
+	s_checks.clear();
+	s_sliders.clear();
+	s_password.on = s_taking = false;
+	s_pressed = s_dragging = s_sliding = -1;
 	s_changed = true;
 	s_title = Art();
 	if ( titles[page][0] )
@@ -380,10 +547,10 @@ static void Build( GmMenuPage page )
 		AddLine( A_BACK, 14, 50, y, 32, true, back );
 		break;
 	case GM_PAGE_CONFIG:
-		AddLine( A_OPTIONS, 18, 50, y, 32, true, "Change keyboard, mouse, and joystick settings." );
-		AddLine( A_OPTIONS, 17, 50, y, 32, true, "Change sound volume and quality." );
-		AddLine( A_OPTIONS, 16, 50, y, 32, true, "Change screen size, video mode, gamma, and glare reduction." );
-		AddLine( A_NONE, 56, 50, y, 32, false, "Disable visuals inappropriate for younger players and multiplayer." );
+		AddLine( A_CONTROLS, 18, 50, y, 32, true, "Change keyboard, mouse, and joystick settings." );
+		AddLine( A_AUDIO, 17, 50, y, 32, true, "Change sound volume and quality." );
+		AddLine( A_VIDEO, 16, 50, y, 32, true, "Change screen size, video mode, gamma, and glare reduction." );
+		AddLine( A_CONTENT, 56, 50, y, 32, true, "Disable visuals inappropriate for younger players and multiplayer." );
 		AddLine( A_NONE, 52, 50, y, 32, false, String( 324, "Download the latest version." ) );
 		AddLine( A_BACK, 19, 50, y, 32, true, back );
 		break;
@@ -418,6 +585,125 @@ static void Build( GmMenuPage page )
 		s_scroll = 0;
 		ReadReadme();
 		break;
+	case GM_PAGE_CONTROLS:
+		AddButton( A_DEFAULTS, 21, 50, 140 );
+		AddButton( A_ADVANCED, 25, 50, 172 );
+		AddButton( A_KEYS_OK, 22, 50, 204 );
+		AddButton( A_KEYS_CANCEL, 14, 50, 236 );
+		AddText( "Use your mouse or the arrow keys to select an item.  Double-click or press Enter to change an item.  Press Delete to clear an item.",
+			56, 268, 156 );
+		AddText( "Action", 230, 140, 100 );
+		AddText( "Key / button", 401, 140, 100 );
+		AddText( "Alternate", 504, 140, 90 );
+		break;												// the keys are read when it is opened, not on the way back from the next page
+	case GM_PAGE_ADVANCED:							// 0045F9C9
+	{
+		static const struct { const char *setting, *label, *help; } lines[] = {
+			{ "crosshair", "Crosshair", "Enable the weapon aiming crosshair." },
+			{ "m_pitch", "Reverse mouse", "Reverse mouse up/down axis." },
+			{ "+mlook", "Mouse look", "Use the mouse to look around instead of using the mouse to move." },
+			{ "lookspring", "Look spring", "Causes the screen to \"spring\" back to looking straight ahead when you move forward." },
+			{ "lookstrafe", "Look strafe", "In combination with your mouse look modifier, causes left-right movements to strafe instead of turn." },
+			{ "m_filter", "Mouse filter", "Average mouse inputs over the last two frames to smooth out movements." },
+			{ "joystick", "Joystick", "Enable the joystick." },
+			{ "+jlook", "Joystick look", "Use the joystick to look around instead of using the joystick to move." },
+			{ "sv_aim", "Autoaim", "" } };
+		for ( int i = 0; i < 9; i++, y += 30 )
+		{
+			AddCheck( lines[i].setting, 50, y, lines[i].label );
+			AddText( i == 8 ? String( 398, "Allow the game to help you aim at enemies." ) : lines[i].help, 216, y + 6, 414 );
+		}
+		AddSlider( "sensitivity", 50, 410, 0, 20, 1, 3 );
+		AddText( "Mouse sensitivity.", 216, 416, 414 );
+		AddButton( A_BACK, 19, 50, 440 );
+		break;
+	}
+	case GM_PAGE_AUDIO:								// 00402177
+		AddButton( A_BACK, 19, 50, 140 );
+		AddText( "Game sound volume", 206, 140, 190, RGB( 255, 255, 255 ), s_heading );
+		AddSlider( "volume", 206, 159, 0, 100, 100, 70 );
+		AddText( String( 144, "Player sound volume" ), 206, 191, 200, RGB( 255, 255, 255 ), s_heading );
+		AddSlider( "suitvolume", 206, 210, 0, 100, 100, 25 );
+		AddCheck( "bgmvolume", 206, 242, "Play CD music.", true );
+		AddCheck( "hisound", 206, 274, "High quality sound (for fast computers)", true, true );
+		AddCheck( "s_a3d", 206, 306, "Enable A3D hardware support", true );
+		AddCheck( "s_eax", 206, 338, "Enable EAX hardware support", true );
+		AddText( "Set CD volume with the Windows multimedia accessory for volume control.", 396, 140, 190 );
+		break;
+	case GM_PAGE_VIDEO:
+		AddLine( A_VIDEOOPTIONS, 23, 50, y, 32, true, "Set video options such as screen size, gamma, and glare reduction." );
+		AddLine( A_VIDEOMODES, 24, 50, y, 32, true, "Set video modes." );		// "and configure 3D accelerators": there is only one here
+		AddLine( A_BACK, 19, 50, y, 32, true, "Go back to the previous menu." );
+		break;
+	case GM_PAGE_VIDEOOPTIONS:						// 004672F8. "Draw faster software sprites" is left out: there is no software renderer
+		if ( !s_sample.w && ReadArt( "gamma", s_sample ) && s_sample.w == 288 && s_sample.h == 280 )	// 280 x 278 in its frame
+		{
+			Art narrow = s_sample;
+			narrow.w = 280;
+			narrow.h = 278;
+			narrow.bgr.resize( 3 * 280 * 278 );
+			for ( int sy = 0; sy < 278; sy++ )
+				for ( int sx = 0; sx < 280; sx++ )
+					memcpy( &narrow.bgr[3 * ( sy * 280 + sx )], s_sample.at( ( 2 * sx + 1 ) * 288 / 560, ( 2 * sy + 1 ) * 280 / 556 ), 3 );
+			s_sample = narrow;
+		}
+		AddText( "Screen size", 50, 140, 156, RGB( 255, 255, 255 ), s_heading );
+		AddSlider( "viewsize", 50, 159, 3, 12, 0.1f, 12 );
+		AddText( "Gamma", 50, 191, 156, RGB( 255, 255, 255 ), s_heading );
+		AddSlider( "gamma", 50, 210, 18, 30, 10, 25 );
+		AddText( "Glare reduction", 50, 242, 156, RGB( 255, 255, 255 ), s_heading );
+		AddSlider( "brightness", 50, 261, 0, 10, 10, 0 );
+		AddButton( A_BACK, 19, 50, 293 );
+		break;
+	case GM_PAGE_VIDEOMODES:						// 00468883. Without the choice of Software, OpenGL and Direct3D, by the owner's wish
+	{
+		AddButton( A_MODE_OK, 22, 50, 140 );
+		AddButton( A_BACK, 14, 50, 172 );
+		AddText( "Display mode", 251, 172, 200 );
+		int wide = 0, tall = 0;
+		bool window = false;
+		if ( s_host.GetMode )
+			s_host.GetMode( wide, tall, window );
+		s_modes.clear();
+		s_selected = s_scroll = 0;
+		for ( int i = 0, w, h; s_host.Mode && s_host.Mode( i, w, h ); i++ )
+		{
+			if ( w == wide && h == tall )
+				s_selected = i;
+			s_modes.push_back( std::make_pair( w, h ) );
+		}
+		s_scroll = max( 0, min( s_selected - 5, (int)s_modes.size() - 12 ) );
+		Check k = { "", 246, 384, "Run in a window", window, true, false };
+		s_checks.push_back( k );
+		break;
+	}
+	case GM_PAGE_LAUNCH:							// not of the original: tools/launcher
+	{
+		static const struct { const char *setting, *label, *help; } lines[] = {
+			{ "menu", "Original menu", "The original's menu with all its pages.  Unchecked: the menu of the Source SDK." },
+			{ "loading", "Original loading screen", "The last picture of the game stays, with LOADING in its middle.  Unchecked: Source's loading window." },
+			{ "ragdolls", "Source ragdolls", "Bodies fall freely, moved by the physics of the Source engine.  Unchecked: the original's death animations." },
+			{ "testing", "Console and cheats", "For testing: opens the console, writes console.log and allows cheats such as impulse 101." } };
+		AddLine( A_LAUNCH, 50, 50, y, 32, true, "Play Gunman Chronicles with the choices below." );
+		AddLine( A_QUIT, 33, 50, y, 32, true, "Leave.  The choices are kept." );
+		y += 26;
+		for ( int i = 0; i < 4; i++, y += 38 )
+		{
+			AddCheck( lines[i].setting, 50, y, lines[i].label );
+			AddText( lines[i].help, 216, y + 6, 400 );
+		}
+		break;
+	}
+	case GM_PAGE_CONTENT:							// 004138F0
+	{
+		AddButton( A_BACK, 19, 50, 140 );
+		const char *lock = Setting( "contentlock" );
+		Check k = { "contentlock", 216, 140, "Activate content control", lock && *lock, lock != NULL, false };
+		s_checks.push_back( k );
+		AddText( "Check this box and enter password to disable visuals inappropriate for younger players and multiplayer.  Anyone wishing to change this setting will need to use this password.",
+			216, 172, 374 );
+		break;
+	}
 	}
 }
 
@@ -477,6 +763,62 @@ static void Leave( const std::string &line )		// to the game
 	Command( line );
 }
 
+// 00413A70: the password is asked for twice when the control is switched on, and once to switch it off
+static std::string Hidden( const std::string &password )			// what is stored instead of the password
+{
+	unsigned hash = 2166136261u;
+	for ( size_t i = 0; i < password.size(); i++ )
+		hash = ( hash ^ (unsigned char)password[i] ) * 16777619u;
+	char text[16];
+	sprintf( text, "%08x", hash );
+	return text;
+}
+
+static void AskPassword( const std::string &question )
+{
+	s_ask.clear();
+	s_question = question;
+	s_asked = A_PASSWORD;
+	s_password.on = true;
+	s_password.text.clear();
+	Button ok = { A_OK, 120 + 168, 145 + 158, 106, 22, true, false, -100 }, cancel = { A_CANCEL, 120 + 274, 145 + 158, 106, 14, true, false, -100 };
+	s_ask.push_back( ok );
+	s_ask.push_back( cancel );
+	s_changed = true;
+}
+
+static void Password()
+{
+	const std::string text = s_password.text;
+	const char *lock = Setting( "contentlock" );
+	s_password.on = false;
+	if ( lock && *lock )
+	{
+		if ( Hidden( text ) != lock )
+		{
+			Ask( A_WRONG, "Incorrect password" );
+			return;
+		}
+		Set( "contentlock", "" );
+		Build( s_page );
+	}
+	else if ( text.empty() )
+		return;
+	else if ( !s_password.again )
+	{
+		s_password.first = text;
+		s_password.again = true;
+		AskPassword( "Enter again to confirm:" );
+	}
+	else if ( text != s_password.first )
+		Ask( A_WRONG, "The passwords you entered did not match, please try again." );
+	else
+	{
+		Set( "contentlock", Hidden( text ) );
+		Build( s_page );
+	}
+}
+
 static void Do( int action )						// what no question is asked about, or not any more
 {
 	switch ( action )
@@ -503,6 +845,8 @@ static void Do( int action )						// what no question is asked about, or not any
 		}
 		break;
 	case A_QUIT: Command( "quit" ); break;
+	case A_KEYS_LEAVE: Back(); break;
+	case A_PASSWORD: Password(); break;
 	}
 }
 
@@ -520,7 +864,43 @@ static void Press( const Button &b )
 	case A_SAVEPAGE: Open( GM_PAGE_SAVE, b ); break;
 	case A_SAVELOADPAGE: Open( GM_PAGE_SAVELOAD, b ); break;
 	case A_README: Open( GM_PAGE_README, b ); break;
-	case A_OPTIONS: if ( s_host.Options ) s_host.Options(); break;
+	case A_CONTROLS:
+		ReadKeys( false );
+		s_selected = s_scroll = s_column = 0;
+		s_keyschanged = false;
+		Open( GM_PAGE_CONTROLS, b );
+		break;
+	case A_ADVANCED: Open( GM_PAGE_ADVANCED, b ); break;
+	case A_AUDIO: Open( GM_PAGE_AUDIO, b ); break;
+	case A_VIDEO: Open( GM_PAGE_VIDEO, b ); break;
+	case A_VIDEOOPTIONS: Open( GM_PAGE_VIDEOOPTIONS, b ); break;
+	case A_VIDEOMODES: Open( GM_PAGE_VIDEOMODES, b ); break;
+	case A_CONTENT: Open( GM_PAGE_CONTENT, b ); break;
+	case A_DEFAULTS:
+		ReadKeys( true );
+		s_keyschanged = true;
+		break;
+	case A_KEYS_OK:
+		if ( s_keyschanged )
+			WriteKeys();
+		Back();
+		break;
+	case A_KEYS_CANCEL:
+		if ( s_keyschanged )
+			Ask( A_KEYS_LEAVE, "Exit without saving changes?" );
+		else
+			Back();
+		break;
+	case A_LAUNCH: Command( "launch" ); break;
+	case A_MODE_OK:
+		if ( s_host.SetMode && s_selected < (int)s_modes.size() )
+		{
+			const std::pair<int, int> mode = s_modes[s_selected];
+			const bool window = s_checks[0].on;
+			Back();
+			s_host.SetMode( mode.first, mode.second, window );
+		}
+		break;
 	case A_MINIMIZE: if ( s_host.Minimize ) s_host.Minimize(); break;
 	case A_BACK: Back(); break;
 	case A_OK:
@@ -532,6 +912,7 @@ static void Press( const Button &b )
 	}
 	case A_CANCEL:
 		s_ask.clear();
+		s_password.on = false;
 		s_changed = true;
 		break;
 	case A_EASY: case A_MEDIUM: case A_DIFFICULT:
@@ -636,24 +1017,34 @@ static void DrawButton( const Button &b, bool pressed )
 		Blend( s_buttons, row, b.x, b.y, b.w, BUTTON_H, M_LIGHTER, row + BUTTON_H, Glow( b ) );
 }
 
-static void Arrow( int y, bool up )
+static void Arrow( int x, int y, bool up )
 {
 	for ( int i = 0; i < 5; i++ )
-		Fill( 579 - 1 - i, up ? y + i : y + 4 - i, 579 + 1 + i, ( up ? y + i : y + 4 - i ) + 1, 0, 0, 0 );
+		Fill( x - 1 - i, up ? y + i : y + 4 - i, x + 1 + i, ( up ? y + i : y + 4 - i ) + 1, 0, 0, 0 );
 }
 
-struct Bar { int rows, shown, top, bottom; };			// of the list or the text that can be moved
+struct Bar { int rows, shown, top, bottom, x, knob; };			// of the list or the text that can be moved
 
 static bool GetBar( Bar &bar )
 {
 	if ( s_page == GM_PAGE_README )
 	{
-		Bar b = { (int)s_lines.size(), 20, 143, 427 };
+		Bar b = { (int)s_lines.size(), 20, 143, 427, 571, 16 };
 		bar = b;
 	}
 	else if ( s_page == GM_PAGE_LOAD || s_page == GM_PAGE_SAVE )
 	{
-		Bar b = { (int)s_saves.size(), 17, 159, 427 };
+		Bar b = { (int)s_saves.size(), 17, 159, 427, 571, 16 };
+		bar = b;
+	}
+	else if ( s_page == GM_PAGE_CONTROLS )
+	{
+		Bar b = { (int)s_rows.size(), 12, 156, 420, 589, 59 };	// a thirteenth is shown but for its last line
+		bar = b;
+	}
+	else if ( s_page == GM_PAGE_VIDEOMODES )
+	{
+		Bar b = { (int)s_modes.size(), 12, 191, 371, 571, 16 };
 		bar = b;
 	}
 	else
@@ -663,7 +1054,7 @@ static bool GetBar( Bar &bar )
 
 static int Knob( const Bar &bar )						// its upper edge
 {
-	const int room = bar.bottom - bar.top - 48;
+	const int room = bar.bottom - bar.top - 32 - bar.knob;
 	return bar.top + 16 + room * s_scroll / max( 1, bar.rows - bar.shown );
 }
 
@@ -672,13 +1063,13 @@ static void DrawBar()
 	Bar bar;
 	if ( !GetBar( bar ) )
 		return;
-	Fill( 571, bar.top, 587, bar.bottom, 80, 80, 80 );
-	Fill( 571, bar.top, 587, bar.top + 16, 85, 85, 85 );
-	Fill( 571, bar.bottom - 16, 587, bar.bottom, 85, 85, 85 );
-	Arrow( bar.top + 5, true );
-	Arrow( bar.bottom - 10, false );
+	Fill( bar.x, bar.top, bar.x + 16, bar.bottom, 80, 80, 80 );
+	Fill( bar.x, bar.top, bar.x + 16, bar.top + 16, 85, 85, 85 );
+	Fill( bar.x, bar.bottom - 16, bar.x + 16, bar.bottom, 85, 85, 85 );
+	Arrow( bar.x + 8, bar.top + 5, true );
+	Arrow( bar.x + 8, bar.bottom - 10, false );
 	const int y = Knob( bar );
-	Fill( 575, y + 4, 583, y + 12, 0, 0, 0 );
+	Fill( bar.x + 4, y + 4, bar.x + 12, y + bar.knob - 4, 0, 0, 0 );
 }
 
 static void DrawSaves()
@@ -714,6 +1105,137 @@ static void DrawReadme()
 		Write( s_lines[s_scroll + i], r, RGB( 240, 127, 24 ), s_font, DT_SINGLELINE );
 	}
 	DrawBar();
+}
+
+static void DrawKeys()
+{
+	Fill( 226, 156, 589, 420, 128, 128, 128 );
+	Fill( 229, 159, 586, 417, 0, 0, 0 );
+	static const int left[4] = { 229, 399, 503, 590 }, right[3] = { 394, 498, 586 }, text[3] = { 236, 406, 510 };
+	for ( int i = s_scroll; i < (int)s_rows.size() && i < s_scroll + 13; i++ )
+	{
+		const KeyRow &row = s_rows[i];
+		const int y = 159 + 20 * ( i - s_scroll );
+		for ( int k = 0; k < 3; k++ )
+		{
+			const bool here = i == s_selected && k == s_column;
+			if ( i == s_selected )
+				Fill( left[k], y, right[k], min( y + 19, 417 ), here ? 156 : 80, here ? 96 : 56, here ? 0 : 24 );
+			const RECT r = { text[k], y + 2, right[k], min( y + 19, 417 ) };
+			Write( k ? row.key[k - 1] : row.text, r, k ? RGB( 240, 180, 24 ) : i == s_selected ? RGB( 255, 200, 24 ) : RGB( 255, 127, 24 ), s_font, DT_SINGLELINE );
+		}
+	}
+	DrawBar();
+	if ( !s_taking )
+		return;
+	const int y = 159 + 20 * ( s_selected - s_scroll ), k = s_column, box = y + 25 + 27 > 417 ? y - 33 : y + 25;
+	Fill( left[k] - 2, y - 2, right[k] + 2, y + 21, 255, 180, 56 );
+	Fill( left[k] + 1, y + 1, right[k] - 1, y + 18, 56, 56, 56 );
+	const RECT r = { text[k], y + 2, right[k] - 1, y + 19 }, p = { 350, box + 6, 583, box + 26 };
+	Write( s_rows[s_selected].key[k - 1], r, RGB( 240, 180, 24 ), s_font, DT_SINGLELINE );
+	Fill( 346, box, 584, box + 27, 255, 180, 56 );
+	Fill( 347, box + 1, 583, box + 26, 56, 56, 56 );
+	Write( "Press a key or button.", p, RGB( 255, 180, 56 ), s_labelbold, DT_SINGLELINE );
+}
+
+static void DrawModes()
+{
+	Fill( 246, 188, 590, 374, 56, 56, 56 );
+	Fill( 249, 191, 587, 371, 0, 0, 0 );
+	Bar bar;
+	const int right = GetBar( bar ) ? 571 : 587;
+	for ( int i = s_scroll; i < (int)s_modes.size() && i < s_scroll + 12; i++ )
+	{
+		const int y = 191 + 15 * ( i - s_scroll );
+		if ( i == s_selected )
+			Fill( 249, y, right, y + 14, 80, 56, 24 );
+		char text[32];
+		sprintf( text, "%d x %d", s_modes[i].first, s_modes[i].second );
+		const RECT r = { 251, y, right, y + 15 };
+		Write( text, r, i == s_selected ? RGB( 255, 200, 24 ) : RGB( 255, 127, 24 ), s_font, DT_SINGLELINE );
+	}
+	DrawBar();
+}
+
+static const int kSlider = 135;							// how far its knob can go
+
+static void DrawSettings()
+{
+	for ( size_t i = 0; i < s_checks.size(); i++ )
+	{
+		const Check &k = s_checks[i];
+		Blend( s_box[k.on ? 1 : 0], 0, k.x + 2, k.y + 2, 19, 19, M_COPY );
+		const RECT r = { k.x + 23, k.y + 5, k.x + 390, k.y + 26 };
+		Write( k.label, r, k.enabled ? RGB( 192, 192, 192 ) : RGB( 128, 128, 128 ), k.bold ? s_labelbold : s_label, DT_SINGLELINE );
+	}
+	for ( size_t i = 0; i < s_sliders.size(); i++ )
+	{
+		const Slider &l = s_sliders[i];
+		Fill( l.x, l.y + 9, l.x + 156, l.y + 17, 69, 69, 69 );
+		Fill( l.x + 3, l.y + 12, l.x + 153, l.y + 14, 0, 0, 0 );
+		Blend( s_knob, 0, l.x + (int)( ( l.value - l.low ) / ( l.high - l.low ) * kSlider + 0.5f ), l.y + 9, 21, 8, M_COPY );
+	}
+	if ( s_page == GM_PAGE_VIDEOOPTIONS && s_sample.w )
+	{
+		Fill( 246, 140, 534, 420, 63, 63, 63 );
+		Blend( s_sample, 0, 250, 141, 280, 278, M_COPY );
+		Fill( 246, 140, 534, 141, 255, 0, 0 );
+		Fill( 246, 419, 534, 420, 255, 0, 0 );
+		Fill( 246, 140, 247, 420, 255, 0, 0 );
+		Fill( 533, 140, 534, 420, 255, 0, 0 );
+	}
+}
+
+static void SetSlider( Slider &l, int x )
+{
+	const float part = max( 0.0f, min( ( x - l.x - 10 ) / (float)kSlider, 1.0f ) );
+	const float value = l.low + part * ( l.high - l.low );
+	if ( value == l.value )
+		return;
+	l.value = value;
+	s_changed = true;
+	char text[32];
+	sprintf( text, "%g", value / l.factor );
+	Set( l.setting, text );
+}
+
+static bool PressSetting()								// a click on the page
+{
+	for ( size_t i = 0; i < s_sliders.size(); i++ )
+	{
+		Slider &l = s_sliders[i];
+		if ( !l.enabled || s_mousex < l.x || s_mousex >= l.x + 156 || s_mousey < l.y || s_mousey >= l.y + 26 )
+			continue;
+		s_sliding = (int)i;
+		SetSlider( l, s_mousex );
+		return true;
+	}
+	for ( size_t i = 0; i < s_checks.size(); i++ )
+	{
+		Check &k = s_checks[i];
+		const int wide = s_page == GM_PAGE_AUDIO ? 312 : s_page == GM_PAGE_CONTENT ? 374 : 156;
+		if ( !k.enabled || s_mousex < k.x || s_mousex >= k.x + wide || s_mousey < k.y || s_mousey >= k.y + 26 )
+			continue;
+		Sound( "launch_select2" );
+		if ( k.setting == "contentlock" )
+		{
+			s_password.again = false;
+			AskPassword( "Enter password:" );
+			return true;
+		}
+		k.on = !k.on;
+		if ( k.setting == "m_pitch" )
+		{
+			const char *value = Setting( "m_pitch" );
+			char text[32];
+			sprintf( text, "%g", fabs( value ? atof( value ) : 0.022 ) * ( k.on ? -1 : 1 ) );
+			Set( k.setting, text );
+		}
+		else if ( !k.setting.empty() )
+			Set( k.setting, k.on ? "1" : "0" );
+		return true;
+	}
+	return false;
 }
 
 static int Across( int x ) { return W == GM_MENU_WIDE ? x << 8 : x * ( ( GM_MENU_WIDE - 1 ) << 8 ) / ( W - 1 ); }	// in 256ths
@@ -774,6 +1296,18 @@ static void DrawMove( int step )
 
 static void DrawAsk()
 {
+	if ( s_password.on )
+	{
+		Fill( 120, 145, 520, 335, 56, 56, 56 );
+		const RECT r = { 120 + 10, 145 + 10, 520 - 20, 145 + 118 }, t = { 120 + 13, 145 + 132, 120 + 377, 145 + 150 };
+		Write( s_question, r, RGB( 0, 250, 250 ), s_prompt, DT_WORDBREAK );
+		Fill( 130, 145 + 128, 500, 145 + 153, 128, 128, 128 );
+		Fill( 133, 145 + 131, 497, 145 + 150, 0, 0, 0 );
+		Write( std::string( s_password.text.size(), '*' ) + "|", t, RGB( 0, 250, 250 ), s_label, DT_SINGLELINE );
+		for ( size_t i = 0; i < s_ask.size(); i++ )
+			DrawButton( s_ask[i], s_pressed == (int)i && s_ask[i].in );
+		return;
+	}
 	Fill( 160, 160, 480, 320, 100, 100, 100 );
 	Fill( 161, 161, 479, 319, 56, 56, 56 );
 	const RECT r = { 160 + 15, 160 + 16, 480 - 15, 160 + 120 };
@@ -907,13 +1441,18 @@ static void Draw()
 	for ( size_t i = 0; i < s_texts.size(); i++ )
 	{
 		const Text &t = s_texts[i];
-		const RECT r = { t.x, t.y, t.x + t.w, t.y + 60 };
-		Write( t.text, r, t.color, s_font, DT_WORDBREAK );
+		const RECT r = { t.x, t.y, t.x + t.w, t.y + 100 };
+		Write( t.text, r, t.color, t.font, DT_WORDBREAK );
 	}
 	if ( s_page == GM_PAGE_LOAD || s_page == GM_PAGE_SAVE )
 		DrawSaves();
 	if ( s_page == GM_PAGE_README )
 		DrawReadme();
+	DrawSettings();
+	if ( s_page == GM_PAGE_CONTROLS )
+		DrawKeys();
+	if ( s_page == GM_PAGE_VIDEOMODES )
+		DrawModes();
 	if ( !s_ask.empty() )
 		DrawAsk();
 }
@@ -1007,6 +1546,9 @@ bool GM_MenuStart( const GmMenuHost &host )
 	static const char *const corner[2][3] = { { "min_n", "min_f", "min_d" }, { "cls_n", "cls_f", "cls_d" } };
 	for ( int i = 0; i < 6; i++ )
 		ReadArt( corner[i / 3][i % 3], s_small[i / 3][i % 3] );
+	ReadArt( "cb_empty", s_box[0] );
+	ReadArt( "cb_checked", s_box[1] );
+	ReadArt( "slider", s_knob );
 	ReadStrings();
 	s_dc = CreateCompatibleDC( NULL );
 	if ( !s_dc || !MakePicture() )
@@ -1016,6 +1558,10 @@ bool GM_MenuStart( const GmMenuHost &host )
 	}
 	s_font = CreateFontA( -11, 0, 0, 0, 400, 0, 0, 0, 0, 0, 0, 0, 0, "Arial" );
 	s_bold = CreateFontA( -16, 0, 0, 0, 700, 0, 0, 0, 0, 0, 0, 0, 0, "Arial" );
+	s_label = CreateFontA( -12, 0, 0, 0, 400, 0, 0, 0, 0, 0, 0, 0, 0, "Arial" );
+	s_labelbold = CreateFontA( -12, 0, 0, 0, 700, 0, 0, 0, 0, 0, 0, 0, 0, "Arial" );
+	s_heading = CreateFontA( -14, 0, 0, 0, 700, 0, 0, 0, 0, 0, 0, 0, 0, "Arial" );
+	s_prompt = CreateFontA( -18, 0, 0, 0, 700, 0, 0, 0, 0, 0, 0, 0, 0, "Arial" );
 	s_oldfont = SelectObject( s_dc, s_font );
 	// The galaxy turns on the main page
 	AVIFileInit();
@@ -1044,8 +1590,13 @@ void GM_MenuStop()
 		if ( s_oldfont ) SelectObject( s_dc, s_oldfont );
 		if ( s_oldbitmap ) SelectObject( s_dc, s_oldbitmap );
 		if ( s_bitmap ) DeleteObject( s_bitmap );
-		if ( s_font ) DeleteObject( s_font );
-		if ( s_bold ) DeleteObject( s_bold );
+		HFONT *const fonts[] = { &s_font, &s_bold, &s_label, &s_labelbold, &s_heading, &s_prompt };
+		for ( int i = 0; i < 6; i++ )
+		{
+			if ( *fonts[i] )
+				DeleteObject( *fonts[i] );
+			*fonts[i] = NULL;
+		}
 		DeleteDC( s_dc );
 	}
 	s_frames = NULL;
@@ -1054,7 +1605,6 @@ void GM_MenuStop()
 	s_dc = NULL;
 	s_bitmap = NULL;
 	s_oldbitmap = s_oldfont = NULL;
-	s_font = s_bold = NULL;
 	s_pixels = NULL;
 }
 
@@ -1135,9 +1685,14 @@ void GM_MenuMouse( int x, int y )
 	x -= s_left;
 	s_mousex = x;
 	s_mousey = y;
+	if ( s_sliding >= 0 && s_sliding < (int)s_sliders.size() )
+		SetSlider( s_sliders[s_sliding], x );
 	Bar bar;
 	if ( s_dragging >= 0 && GetBar( bar ) )
-		Scroll( ( ( y - s_dragging - bar.top - 16 ) * ( bar.rows - bar.shown ) + ( bar.bottom - bar.top - 48 ) / 2 ) / ( bar.bottom - bar.top - 48 ) );
+	{
+		const int room = bar.bottom - bar.top - 32 - bar.knob;
+		Scroll( ( ( y - s_dragging - bar.top - 16 ) * ( bar.rows - bar.shown ) + room / 2 ) / room );
+	}
 }
 
 void GM_MenuButton( bool down )
@@ -1155,7 +1710,7 @@ void GM_MenuButton( bool down )
 	if ( !down )
 	{
 		const int pressed = s_pressed;
-		s_pressed = s_dragging = -1;
+		s_pressed = s_dragging = s_sliding = -1;
 		if ( pressed >= 0 && pressed < (int)list.size() && list[pressed].in )
 		{
 			const Button b = list[pressed];			// the list is a new one after this
@@ -1174,8 +1729,10 @@ void GM_MenuButton( bool down )
 	}
 	if ( !s_ask.empty() )
 		return;
+	if ( PressSetting() )
+		return;
 	Bar bar;
-	if ( GetBar( bar ) && s_mousex >= 571 && s_mousex < 587 && s_mousey >= bar.top && s_mousey < bar.bottom )
+	if ( GetBar( bar ) && s_mousex >= bar.x && s_mousex < bar.x + 16 && s_mousey >= bar.top && s_mousey < bar.bottom )
 	{
 		const int knob = Knob( bar );
 		if ( s_mousey < bar.top + 16 )
@@ -1184,7 +1741,7 @@ void GM_MenuButton( bool down )
 			Scroll( s_scroll + 1 );
 		else if ( s_mousey < knob )
 			Scroll( s_scroll - bar.shown );
-		else if ( s_mousey >= knob + 16 )
+		else if ( s_mousey >= knob + bar.knob )
 			Scroll( s_scroll + bar.shown );
 		else
 			s_dragging = s_mousey - knob;
@@ -1196,12 +1753,105 @@ void GM_MenuButton( bool down )
 			s_selected = row;
 		SaveButtons();
 	}
+	else if ( s_page == GM_PAGE_CONTROLS && s_mousex >= 229 && s_mousex < 586 && s_mousey >= 159 && s_mousey < 417 )
+	{
+		const int row = s_scroll + ( s_mousey - 159 ) / 20;
+		if ( row >= (int)s_rows.size() )
+			return;
+		s_selected = row;
+		s_column = s_rows[row].command.empty() || s_mousex < 397 ? 0 : s_mousex < 501 ? 1 : 2;
+	}
+	else if ( s_page == GM_PAGE_VIDEOMODES && s_mousex >= 249 && s_mousex < 587 && s_mousey >= 191 && s_mousey < 371 )
+	{
+		const int row = s_scroll + ( s_mousey - 191 ) / 15;
+		if ( row < (int)s_modes.size() )
+			s_selected = row;
+	}
+}
+
+static bool OnKeys() { return s_dc && !s_sign.on && !s_move.on && s_ask.empty() && s_page == GM_PAGE_CONTROLS && s_selected < (int)s_rows.size(); }
+
+static void TakeKey()									// on the name of the command the original does nothing
+{
+	if ( OnKeys() && s_column && !s_rows[s_selected].command.empty() )
+		s_taking = s_changed = true;
+}
+
+bool GM_MenuWantsKey() { return s_taking && OnKeys(); }
+
+void GM_MenuTakeKey( const char *key )
+{
+	if ( !GM_MenuWantsKey() )
+		return;
+	s_taking = false;
+	s_changed = true;
+	if ( !key || !*key )
+		return;
+	const std::string k = Upper( key );
+	for ( size_t i = 0; i < s_rows.size(); i++ )
+		for ( int n = 0; n < 2; n++ )
+			if ( s_rows[i].key[n] == k )
+				s_rows[i].key[n].clear();
+	s_rows[s_selected].key[s_column - 1] = k;
+	s_keyschanged = true;
+}
+
+void GM_MenuKey( GmMenuKey key )
+{
+	if ( s_dc && s_password.on )
+	{
+		if ( key == GM_KEY_BACKSPACE && !s_password.text.empty() )
+			s_password.text.resize( s_password.text.size() - 1 );
+		s_changed = true;
+		if ( key == GM_KEY_ENTER )
+		{
+			s_ask.clear();
+			Password();
+		}
+		return;
+	}
+	const bool modes = s_dc && !s_move.on && s_ask.empty() && s_page == GM_PAGE_VIDEOMODES;
+	if ( !OnKeys() && !modes )
+		return;
+	const int rows = modes ? (int)s_modes.size() : (int)s_rows.size();
+	if ( key == GM_KEY_UP || key == GM_KEY_DOWN )
+	{
+		s_selected = max( 0, min( s_selected + ( key == GM_KEY_UP ? -1 : 1 ), rows - 1 ) );
+		if ( s_selected < s_scroll )
+			Scroll( s_selected );
+		else if ( s_selected >= s_scroll + 12 )
+			Scroll( s_selected - 11 );
+	}
+	else if ( modes )
+		return;
+	else if ( key == GM_KEY_LEFT || key == GM_KEY_RIGHT )
+		s_column = max( 0, min( s_column + ( key == GM_KEY_LEFT ? -1 : 1 ), 2 ) );
+	else if ( key == GM_KEY_ENTER )
+		TakeKey();
+	else if ( key == GM_KEY_DELETE && s_column && !s_rows[s_selected].key[s_column - 1].empty() )
+	{
+		s_rows[s_selected].key[s_column - 1].clear();
+		s_keyschanged = true;
+	}
+	if ( !modes && s_rows[s_selected].command.empty() )
+		s_column = 0;
+	s_changed = true;
+}
+
+void GM_MenuLetter( char letter )
+{
+	if ( !s_dc || !s_password.on || (unsigned char)letter < 32 || s_password.text.size() >= 32 )
+		return;
+	s_password.text += letter;
+	s_changed = true;
 }
 
 void GM_MenuDoubleClick()								// on a saved game the same as the first button: 004AB210, 004AF398
 {
 	const bool list = s_dc && !s_move.on && s_ask.empty() && ( s_page == GM_PAGE_LOAD || s_page == GM_PAGE_SAVE );
 	GM_MenuButton( true );
+	if ( s_mousex >= 397 && s_mousex < 586 && s_mousey >= 159 && s_mousey < 417 )
+		TakeKey();
 	if ( list && s_mousex >= 219 && s_mousex < 571 && s_mousey >= 159 && s_scroll + ( s_mousey - 159 ) / 15 == s_selected && CanLoad() && s_list[0].enabled )
 	{
 		const Button b = s_list[0];
@@ -1220,11 +1870,19 @@ void GM_MenuEscape()
 	}
 	if ( !s_dc || s_move.on )
 		return;
+	if ( s_taking )
+	{
+		GM_MenuTakeKey( NULL );
+		return;
+	}
 	if ( !s_ask.empty() )
 	{
 		s_ask.clear();
+		s_password.on = false;
 		s_changed = true;
 	}
+	else if ( s_page == GM_PAGE_CONTROLS && s_keyschanged )
+		Ask( A_KEYS_LEAVE, "Exit without saving changes?" );
 	else if ( !s_back.empty() )
 		Back();
 	else if ( InGame() && s_host.Resume )

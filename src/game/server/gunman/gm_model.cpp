@@ -19,6 +19,7 @@ IMPLEMENT_SERVERCLASS_ST( CGmModel, DT_GmModel )
 	SendPropInt( SENDINFO( m_shell ), 32, SPROP_UNSIGNED ),
 	SendPropBool( SENDINFO( m_lightFromAbove ) ),
 	SendPropInt( SENDINFO( m_glide ), 2, SPROP_UNSIGNED ),
+	SendPropBool( SENDINFO( m_dead ) ),
 END_SEND_TABLE()
 
 CGmModel::CGmModel()
@@ -32,6 +33,7 @@ CGmModel::CGmModel()
 	m_shell = 0;
 	m_lightFromAbove = false;
 	m_glide = 0;
+	m_dead = false;
 	m_animtime = -1;
 	m_model = 0;
 	m_isView = false;
@@ -111,6 +113,7 @@ void CGmModel::Update( const GmEntityInfo &info, bool isView )
 	Set( m_shell, shell ? info.color[0] & 255 | ( info.color[1] & 255 ) << 8 | ( info.color[2] & 255 ) << 16 | clamp( info.renderamt, 0, 255 ) << 24 : 0 );
 	Set( m_lightFromAbove, info.lightFromAbove );
 	Set( m_glide, info.carried ? 2 : info.step ? 1 : 0 );
+	Set( m_dead, info.dead );
 	Set( m_nBody, info.body );
 
 	// A skin that the model does not have is skin 0 (1007342F); the bandits ask for one. Only the first third of the skins are

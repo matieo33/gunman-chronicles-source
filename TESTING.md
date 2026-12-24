@@ -123,6 +123,14 @@ rate, so use its `fps_max` default of 72.
 | 2026-12-24 | Mouth of a speaker in `city2a` for 7 s | Source 16.4 changes a second, ours 11.0. Not compared with the original on the screen |
 | 2026-12-24 | Weapons photographed while their mode changes, a box pushed in `city2b`, a rocket's explosion in `rust1` | Animations are shown; the box moves; the explosion lights the walls. The view through angled walls was not looked at |
 | 2026-12-24 | Runner `touch`, `change`, `save`, `300`, and HUD and effects scripts on `west1`, after these fixes | Same numbers as in the table below; three scripts identical, two lines differ in the fourth |
+| 2026-12-24 | Option pages against photographs of the original (`menutest`), pixels that differ | Content control and Video options 0 (without the line for the software renderer), Advanced 406, Audio 3356 (words that are grey here), Video 738 (shorter text), Video modes 753, Controls 509 outside the texts of the list |
+| 2026-12-24 | Options in the game, with test clicks and real key presses | Jump put on another key and saved; password typed twice and content control on; sensitivity, music and look strafe saved. Before the fix no key arrived (bug 39). Not tried: a real mouse, changing the video mode |
+| 2026-12-24 | Content control on, a bandit shot in `west1` | No blood. Original death animation with ragdolls off |
+| 2026-12-24 | Loading screens photographed by the game itself: from the menu, again after `disconnect`, and `west1` to `west2` | The original's pictures. 295 pictures a second with them, 293 without. Start of the program: no City 17 any more |
+| 2026-12-24 | Launcher: every box clicked on and off, "Start game" twice; all three choices at Source's side | `launch.ini` as clicked, the game starts and closes with exit code 0; Source's menu shows |
+| 2026-12-24 | Ragdolls: bandit, gunman, raptor, small scorpion, xenome in `west1`, a bandit on a floor that is an entity in `rebar2d` | All fall and lie on the ground, joints at most 1.6 units apart. Angles: most within the limits, between 2 of 63 and 23 of 93 more than 5 degrees over, at most 40 |
+| 2026-12-24 | Quitting during a film, by command and by the title bar; from the menu | Exit code 0 each time. Before: 0xC0000005 (bug 23) |
+| 2026-12-24 | Runner `touch`, `change`, `save`; HUD script on `west1`, our `client.dll` against the retail one, after these changes | 51, 63 and 62 of 72 maps with the same log, as before; four HUD pictures identical |
 
 ### Map logic without the game
 

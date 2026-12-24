@@ -8,6 +8,8 @@
 #include "gm_mouth.h"
 #include "gm_light.h"
 #include "gm_hud.h"
+#include "gm_ragdoll.h"
+#include "gm_launch.h"
 #include "model_types.h"
 #include "tier0/vprof.h"
 
@@ -21,6 +23,7 @@ public:
 	DECLARE_CLIENTCLASS();
 
 	C_GmModel();
+	virtual ~C_GmModel() { delete m_doll; }
 	virtual int DrawModel( int flags );
 	void ShowInHand( const GmClientView &view );
 	void ShowEffect( const GmEffectModel &from );
@@ -29,6 +32,9 @@ public:
 	virtual const QAngle &GetRenderAngles();
 	virtual bool Interpolate( float time );
 	virtual bool ShouldInterpolate() { return m_glide || BaseClass::ShouldInterpolate(); }
+	virtual void GetRenderBounds( Vector &mins, Vector &maxs );
+	void Fall();
+	void Fallen();
 	virtual ShadowType_t ShadowCastType() { return SHADOWS_NONE; }		// the original has none
 	virtual void DoAnimationEvents( CStudioHdr * ) {}						// see RunEvents
 	virtual void StandardBlendingRules( CStudioHdr *hdr, Vector pos[], Quaternion q[], float time, int boneMask );
@@ -54,6 +60,8 @@ private:
 	int m_oldSequence;					// the sequence that is being left,
 	float m_sequenceTime, m_oldFrame;	// since when, and the frame it was left at
 	int m_modelIndexSeen;
+	bool m_dead, m_wasDead;
+	CGmRagdoll *m_doll;					// the body, if Source moves it: gm_ragdoll.cpp
 	int m_eventFrame;					// the frame of the screen in which the events were run
 	QAngle m_renderAngles;
 };
@@ -68,13 +76,15 @@ IMPLEMENT_CLIENTCLASS_DT( C_GmModel, DT_GmModel, CGmModel )
 	RecvPropInt( RECVINFO( m_shell ) ),
 	RecvPropBool( RECVINFO( m_lightFromAbove ) ),
 	RecvPropInt( RECVINFO( m_glide ) ),
+	RecvPropBool( RECVINFO( m_dead ) ),
 END_RECV_TABLE()
 
 C_GmModel::C_GmModel()
 {
 	m_flGmFrame = m_flGmFrameRate = m_flGmAnimTime = 0;
 	m_controllers = m_blending = m_transform = m_glide = m_shell = 0;
-	m_lightFromAbove = m_inHand = false;
+	m_lightFromAbove = m_inHand = m_dead = m_wasDead = false;
+	m_doll = NULL;
 	V_memset( &m_now, 0, sizeof( m_now ) );
 	m_carriedUntil = -1;
 	m_before = m_now;
@@ -82,6 +92,9 @@ C_GmModel::C_GmModel()
 	m_sequenceTime = m_oldFrame = 0;
 	m_modelIndexSeen = m_eventFrame = -1;
 }
+
+static ConVar gunman_ragdolls( "gunman_ragdolls", "0", FCVAR_CLIENTDLL | FCVAR_DONTRECORD, "Gunman: bodies fall as ragdolls. The launcher sets it" );
+static CUtlVector<CHandle<C_GmModel> > s_dying;
 
 // As R_UpdateLatchedVars (10073BD0) and R_ResetLatched (10073CB0)
 void C_GmModel::PostDataUpdate( DataUpdateType_t type )
@@ -92,10 +105,21 @@ void C_GmModel::PostDataUpdate( DataUpdateType_t type )
 	if ( type == DATA_UPDATE_CREATED || GetModelIndex() != m_modelIndexSeen )
 	{
 		m_modelIndexSeen = GetModelIndex();
+		m_wasDead = m_dead;								// a body that was there before stays as it lies
+		delete m_doll;
+		m_doll = NULL;
 		m_now = m_before = state;
 		m_sequenceTime = 0;
 		m_carriedUntil = -1;
 		return;
+	}
+	if ( m_dead != m_wasDead )
+	{
+		m_wasDead = m_dead;
+		if ( m_dead )
+			s_dying.AddToTail( this );
+		delete m_doll;
+		m_doll = NULL;
 	}
 	if ( state.animtime != m_now.animtime )
 		m_before = m_now;
@@ -247,6 +271,13 @@ void C_GmModel::BuildTransformations( CStudioHdr *hdr, Vector *pos, Quaternion q
 	CBoneBitList &computed )
 {
 	BaseClass::BuildTransformations( hdr, pos, q, camera, boneMask, computed );
+	if ( m_doll )
+	{
+		for ( int i = 0; i < hdr->numbones(); i++ )
+			if ( hdr->boneFlags( i ) & boneMask )
+				m_doll->Bone( i, GetBoneForWrite( i ) );
+		return;
+	}
 	if ( !m_transform || m_transform == 19 || IsEffectActive( EF_BONEMERGE ) )
 		return;
 	if ( m_transform == 18 )
@@ -297,6 +328,82 @@ void C_GmModel::BuildTransformations( CStudioHdr *hdr, Vector *pos, Quaternion q
 		bone[stretch][3] = middle[i] + ( bone[stretch][3] - middle[i] ) * scale;
 	}
 }
+
+//-----------------------------------------------------------------------------
+// Ragdolls
+//-----------------------------------------------------------------------------
+void C_GmModel::Fall()										// from the pose it died in
+{
+	CStudioHdr *hdr = GetModelPtr();
+	matrix3x4_t bones[MAXSTUDIOBONES];
+	if ( m_doll || !m_dead || !hdr || IsDormant() || IsEffectActive( EF_NODRAW ) || GetFollowedEntity()
+		|| !SetupBones( bones, MAXSTUDIOBONES, BONE_USED_BY_ANYTHING, gpGlobals->curtime ) )
+		return;
+	Vector velocity( 0, 0, 0 );
+	const float time = m_now.animtime - m_before.animtime;
+	if ( time > 0.01f && time < 0.5f )
+		velocity = ( m_now.origin - m_before.origin ) / time;
+	if ( velocity.Length() > 1000 )
+		velocity.Init();
+	m_doll = CGmRagdoll::Create( this, hdr, bones, velocity );
+	Fallen();
+}
+
+void C_GmModel::Fallen()									// what it looks like has moved
+{
+	if ( !m_doll )
+		return;
+	InvalidateBoneCache();
+	if ( GetRenderHandle() != INVALID_CLIENT_RENDER_HANDLE )
+		ClientLeafSystem()->RenderableChanged( GetRenderHandle() );
+}
+
+void C_GmModel::GetRenderBounds( Vector &mins, Vector &maxs )
+{
+	if ( !m_doll )
+	{
+		BaseClass::GetRenderBounds( mins, maxs );
+		return;
+	}
+	const float radius = m_doll->Radius( GetRenderOrigin() );	// however it is turned
+	mins.Init( -radius, -radius, -radius );
+	maxs.Init( radius, radius, radius );
+}
+
+class CGmFalling : public CAutoGameSystemPerFrame
+{
+public:
+	CGmFalling() : CAutoGameSystemPerFrame( "GunmanFalling" ) {}
+	virtual void PostInit() { gunman_ragdolls.SetValue( GM_LaunchChoice( "ragdolls", 0 ) ); }
+	virtual void LevelShutdownPreEntity()
+	{
+		s_dying.Purge();
+		m_fallen.Purge();
+	}
+	virtual void Update( float )
+	{
+		for ( int i = 0; i < s_dying.Count(); i++ )
+		{
+			C_GmModel *model = s_dying[i];
+			if ( !model || !gunman_ragdolls.GetBool() )
+				continue;
+			model->Fall();
+			m_fallen.AddToTail( model );
+		}
+		s_dying.RemoveAll();
+		for ( int i = m_fallen.Count() - 1; i >= 0; i-- )
+		{
+			if ( m_fallen[i] )
+				m_fallen[i]->Fallen();
+			else
+				m_fallen.Remove( i );
+		}
+	}
+
+private:
+	CUtlVector<CHandle<C_GmModel> > m_fallen;
+};
+static CGmFalling s_falling;
 
 //-----------------------------------------------------------------------------
 // Light. Source would light a model evenly, with the light of the room; the original looks at the floor below it.
@@ -473,7 +580,7 @@ void C_GmModel::RunEvents()
 {
 	const GmClientEngine *client = GM_Client();
 	CStudioHdr *hdr = GetModelPtr();
-	if ( !client || !hdr || m_inHand || m_eventFrame == gpGlobals->framecount || gpGlobals->frametime <= 0
+	if ( !client || !hdr || m_inHand || m_doll || m_eventFrame == gpGlobals->framecount || gpGlobals->frametime <= 0
 		|| m_now.sequence < 0 || m_now.sequence >= hdr->GetNumSeq() )
 		return;
 	m_eventFrame = gpGlobals->framecount;
@@ -526,7 +633,7 @@ int C_GmModel::DrawModel( int flags )
 	if ( flags & STUDIO_RENDER )
 		RunEvents();
 	const C_BaseEntity *follow = GetFollowedEntity();
-	const bool lit = s_modelLight.Begin( follow ? follow->GetAbsOrigin() : Glides() ? m_now.origin : GetAbsOrigin(), m_lightFromAbove );
+	const bool lit = s_modelLight.Begin( m_doll ? m_doll->Middle() : follow ? follow->GetAbsOrigin() : Glides() ? m_now.origin : GetAbsOrigin(), m_lightFromAbove );
 	const int drawn = BaseClass::DrawModel( flags );
 	if ( m_transform == 19 && flags & STUDIO_RENDER )
 		DrawShell( flags );

@@ -59,6 +59,12 @@ $changes = @(
     , @('game\client\viewrender.cpp', "void CRendering3dView::DrawTranslucentRenderables( bool bInSkybox, bool bShadowDepth )`n{", "extern void GM_DrawWallLights();`nvoid CRendering3dView::DrawTranslucentRenderables( bool bInSkybox, bool bShadowDepth )`n{`n${t}if ( !bInSkybox && !bShadowDepth )`n${t}${t}GM_DrawWallLights();")
     # the original's fog under water
     , @('game\client\viewrender.cpp', "void CRendering3dView::EnableWorldFog( void )`n{`n${t}VPROF(`"CViewRender::EnableWorldFog`");`n${t}CMatRenderContextPtr pRenderContext( materials );`n", "extern bool GM_WaterFog( float *, float &, float & );`nvoid CRendering3dView::EnableWorldFog( void )`n{`n${t}VPROF(`"CViewRender::EnableWorldFog`");`n${t}CMatRenderContextPtr pRenderContext( materials );`n${t}float gmcolor[3], gmstart, gmend;`n${t}if ( GM_WaterFog( gmcolor, gmstart, gmend ) )`n${t}{`n${t}${t}pRenderContext->FogMode( MATERIAL_FOG_LINEAR );`n${t}${t}pRenderContext->FogColor3fv( gmcolor );`n${t}${t}pRenderContext->FogStart( gmstart );`n${t}${t}pRenderContext->FogEnd( gmend );`n${t}${t}pRenderContext->FogMaxDensity( 1 );`n${t}${t}return;`n${t}}`n")
+    # the original's loading screen keeps the last picture, see src/game/client/gunman/gm_loading.cpp
+    , @('game\client\viewrender.cpp', "$t${t}render->VGui_Paint( PAINT_INGAMEPANELS );`n", "$t${t}render->VGui_Paint( PAINT_INGAMEPANELS );`n$t${t}extern void GM_KeepPicture();`n$t${t}GM_KeepPicture();`n")
+    # a film that still plays when the game is closed has to end before the sound does
+    , @('game\client\vgui_video.cpp', "VideoPanel::VideoPanel( unsigned int nXPos", "static CUtlVector<VideoPanel *> s_gunmanFilms;`nvoid GM_CloseFilms()`n{`n${t}if ( !s_gunmanFilms.Count() )`n$t${t}return;`n${t}vgui::input()->ReleaseAppModalSurface();`n${t}vgui::surface()->RestrictPaintToSinglePanel( NULL );`n${t}enginesound->NotifyEndMoviePlayback();`n${t}while ( s_gunmanFilms.Count() )`n$t${t}delete s_gunmanFilms[0];`n}`n`nVideoPanel::VideoPanel( unsigned int nXPos")
+    , @('game\client\vgui_video.cpp', "${t}m_szExitCommand[0] = '\0';`n", "${t}m_szExitCommand[0] = '\0';`n${t}s_gunmanFilms.AddToTail( this );`n")
+    , @('game\client\vgui_video.cpp', "VideoPanel::~VideoPanel( void )`n{", "VideoPanel::~VideoPanel( void )`n{`n${t}s_gunmanFilms.FindAndRemove( this );")
     # a click ends a film, as Escape does
     , @('game\client\vgui_video.cpp', "${t}SetMouseInputEnabled( false );", "${t}SetMouseInputEnabled( true );")
     , @('game\client\vgui_video.h', "${t}virtual void OnKeyCodePressed( vgui::KeyCode code );", "${t}virtual void OnKeyCodePressed( vgui::KeyCode code );`n${t}virtual void OnMousePressed( vgui::MouseCode ) { OnClose(); }")
@@ -102,7 +108,7 @@ $lists = @{
 $lists.server += "$t$t$t`$File$t`"gunman\goldsrc\gm_hudstate.cpp`"$plain"
 $lists.server += "$t$t$t`$File$t`"gunman\gm_message.cpp`""
 $lists.client += "$t$t$t`$File$t`"gunman\goldsrc\gm_menu.cpp`"$plain"
-$lists.client += 'effects', 'mouth', 'hud', 'hud_draw', 'music', 'menu_panel' | ForEach-Object { "$t$t$t`$File$t`"gunman\gm_$_.cpp`"" }
+$lists.client += 'effects', 'mouth', 'hud', 'hud_draw', 'music', 'menu_panel', 'ragdoll', 'loading' | ForEach-Object { "$t$t$t`$File$t`"gunman\gm_$_.cpp`"" }
 $regenerate = $false
 foreach ($side in 'server', 'client') {
     $f = "$src\game\$side\${side}_hl2.vpc"
@@ -157,3 +163,5 @@ if ($Out) { Copy-Item "$repo\build\gunman_logic.dll" $Out -Force; "copied to $Ou
 # The original client and its engine side; vgui.dll comes with tools/convert/copy_data.py
 if (-not (Test-Path "$repo\build\gunman_clientengine.dll")) { python -I "$repo\tools\client\build_client.py" }
 if ($Out) { Copy-Item "$repo\build\gunman_client.dll", "$repo\build\gunman_clientengine.dll" $Out -Force }
+# The window before the game lies next to gameinfo.txt
+if ($Out) { & "$repo\tools\launcher\build.ps1" -Out (Split-Path $Out) }

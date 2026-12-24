@@ -1,6 +1,6 @@
 // The main menu without the game: draws a page into a picture file, and can compare it with a photograph of the original.
 //   menutest <folder "original" of the mod> <folder of saved games> <readme.txt> <output folder> <command>...
-// Commands: console, ingame (from now on), page:<number of GmMenuPage>, wait:<seconds>, mouse:<x>,<y>, down, up, double, wheel:<lines>, esc,
+// Commands: console, ingame (from now on), page:<number of GmMenuPage>, wait:<seconds>, mouse:<x>,<y>, down, up, double, wheel:<lines>, esc, key:<number of GmMenuKey>, take:<key>, type:<text>, click:<x>,<y> (and waits until nothing moves),
 //   size:<width of the picture>, films (what is shown at the start), shot:<name>, compare:<bmp of the original>,<x0>,<y0>,<x1>,<y1>[,<x0>,<y0>,<x1>,<y1> to leave out]...
 #define _CRT_SECURE_NO_WARNINGS
 #include <windows.h>
@@ -18,7 +18,37 @@ static bool InGame() { return s_ingame; }
 static void Sound( const char *name ) { printf( "sound %s\n", name ); }
 static void Command( const char *line ) { printf( "command %s\n", line ); }
 static void Resume() { puts( "resume" ); }
-static void Options() { puts( "options" ); }
+static const char *Setting( const char *name )
+{
+	static const char *const known[] = { "crosshair", "0", "m_pitch", "0.022", "+mlook", "0", "lookspring", "0", "lookstrafe", "0", "m_filter", "0", "joystick", "0",
+		"sv_aim", "1", "sensitivity", "3", "volume", "0.7", "suitvolume", "0.25", "bgmvolume", "1", "gamma", "2.5", "contentlock", "" };
+	for ( int i = 0; i < sizeof( known ) / sizeof( known[0] ); i += 2 )
+		if ( !strcmp( known[i], name ) )
+			return known[i + 1];
+	return NULL;
+}
+static void Set( const char *name, const char *value ) { printf( "set %s %s\n", name, value ); }
+static int Bindings( int number, char *key, char *command, int )
+{
+	static const char *const keys[] = { "w", "+forward", "UPARROW", "+forward", "MOUSE1", "+attack", "z", "something" };
+	if ( number >= 4 )
+		return 0;
+	strcpy( key, keys[number * 2] );
+	strcpy( command, keys[number * 2 + 1] );
+	return 1;
+}
+static void Bind( const char *key, const char *command ) { printf( "bind %s \"%s\"\n", key, command ); }
+static bool Mode( int number, int &wide, int &tall )
+{
+	static const int modes[7][2] = { { 400, 300 }, { 512, 384 }, { 640, 480 }, { 800, 600 }, { 1024, 768 }, { 1152, 864 }, { 1280, 960 } };
+	if ( number >= 7 )
+		return false;
+	wide = modes[number][0];
+	tall = modes[number][1];
+	return true;
+}
+static void GetMode( int &wide, int &tall, bool &window ) { wide = 400; tall = 300; window = true; }
+static void SetMode( int wide, int tall, bool window ) { printf( "mode %d %d %d\n", wide, tall, window ); }
 static void Minimize() { puts( "minimize" ); }
 static const char *KeyFor( const char *command ) { return strstr( command, "save" ) ? "F6" : "F7"; }
 
@@ -94,7 +124,8 @@ int main( int argc, char **argv )
 {
 	if ( argc < 6 )
 		return puts( "see the top of menutest.cpp" ), 2;
-	GmMenuHost host = { argv[1], argv[2], argv[3], true, true, InGame, Sound, Command, Resume, Options, Minimize, KeyFor };
+	GmMenuHost host = { argv[1], argv[2], argv[3], true, true, InGame, Sound, Command, Resume, Minimize, KeyFor, NULL, NULL,
+		Setting, Set, Bindings, Bind, Mode, GetMode, SetMode };
 	bool ok = true;
 	for ( int i = 5; i < argc; i++ )
 		if ( !strcmp( argv[i], "noconsole" ) )
@@ -118,6 +149,10 @@ int main( int argc, char **argv )
 		else if ( what == "up" ) { GM_MenuButton( false ); Frames( 0.02 ); }
 		else if ( what == "double" ) { GM_MenuDoubleClick(); Frames( 0.02 ); }
 		else if ( what == "wheel" ) { GM_MenuWheel( atoi( value ) ); Frames( 0.02 ); }
+		else if ( what == "key" ) { GM_MenuKey( (GmMenuKey)atoi( value ) ); Frames( 0.02 ); }
+		else if ( what == "take" ) { GM_MenuTakeKey( value ); Frames( 0.02 ); }
+		else if ( what == "type" ) { while ( *value ) GM_MenuLetter( *value++ ); Frames( 0.02 ); }
+		else if ( what == "click" ) { int x, y; sscanf( value, "%d,%d", &x, &y ); GM_MenuMouse( x, y ); Frames( 0.02 ); GM_MenuButton( true ); Frames( 0.02 ); GM_MenuButton( false ); GM_MenuMouse( -1, -1 ); Frames( 1.0 ); }
 		else if ( what == "esc" ) { GM_MenuEscape(); Frames( 0.02 ); }
 		else if ( what == "shot" ) Shot( std::string( argv[4] ) + "/" + value + ".bmp" );
 		else if ( what == "compare" ) ok &= Compare( value );

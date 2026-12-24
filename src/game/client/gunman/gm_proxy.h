@@ -13,7 +13,7 @@ public:
 	virtual int DrawModel( int flags );
 
 	float m_flScroll, m_flWave;
-	bool m_adds, m_blocksGlow;
+	bool m_adds, m_blocksGlow, m_solid;
 };
 
 int GM_BrushCount();

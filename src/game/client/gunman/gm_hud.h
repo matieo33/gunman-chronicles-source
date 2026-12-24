@@ -6,7 +6,12 @@
 #include "gm_light.h"
 
 const GmClientEngine *GM_Client();								// null when the original client DLL is not there
+bool GM_HasHud();
 bool GM_ClientView( C_BasePlayer *player, Vector &eye, QAngle *angles );	// where his eyes are and look to, and shows the weapon in his hand
+
+// gm_loading.cpp
+bool GM_PaintLoading( int wide, int tall );						// the original's loading screen, if it is the time for it
+void GM_ForgetPicture();										// the game is over: the next one begins without a last picture
 
 // gm_hud_draw.cpp
 int GM_HudMakeTexture( const unsigned char *rgba, int wide, int tall, bool smooth );

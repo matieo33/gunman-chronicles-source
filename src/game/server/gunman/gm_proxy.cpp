@@ -11,12 +11,13 @@ IMPLEMENT_SERVERCLASS_ST( CGmProxy, DT_GmProxy )
 	SendPropFloat( SENDINFO( m_flWave ), 0, SPROP_NOSCALE ),
 	SendPropBool( SENDINFO( m_adds ) ),
 	SendPropBool( SENDINFO( m_blocksGlow ) ),
+	SendPropBool( SENDINFO( m_solid ) ),
 END_SEND_TABLE()
 
 CGmProxy::CGmProxy()
 {
 	m_flScroll = m_flWave = 0;
-	m_adds = m_blocksGlow = false;
+	m_adds = m_blocksGlow = m_solid = false;
 	m_submodel = 0;
 	m_isView = false;
 }
@@ -127,6 +128,8 @@ void CGmProxy::Update( const GmEntityInfo &info, bool isView )
 	GM_SetVisible( this, shown );
 	if ( m_blocksGlow != info.blocksGlow )
 		m_blocksGlow = info.blocksGlow;
+	if ( m_solid != info.solid )
+		m_solid = info.solid;
 
 	if ( m_flWave != info.scale )
 		m_flWave = info.scale;

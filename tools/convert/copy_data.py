@@ -2,7 +2,7 @@
 
   python -I copy_data.py <original-retail/rewolf> <mod folder> [<gamedata/rewolf/media>]
 
-Nothing is converted. Sounds, the sentences and the texts go where Source looks for them. The files that the original
+Nothing is converted but one picture. Sounds, the sentences and the texts go where Source looks for them. The files that the original
 game code reads itself go into the mod's folder "original": Source has files with the same names but other formats.
 Source's dialog for the keys gets the original's list of commands and the original's standard keys.
 
@@ -11,8 +11,12 @@ and not files, and the opening movie. Without it the game runs without them. See
 """
 import re
 import shutil
+import struct
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+import vtf
 
 
 def keys(source, target):
@@ -28,6 +32,32 @@ def keys(source, target):
     (target.parent.parent / "scripts" / "kb_act.lst").write_text(text, "latin-1")
 
 
+def startup(source, folder):
+    """Source shows a picture of Half-Life 2 while the program starts, before there is a menu: the menu's own background instead.
+    The engine reads these files by their names, without materials."""
+    target = folder / "background01.vtf"
+    if target.exists() and target.stat().st_mtime >= source.stat().st_mtime:
+        return
+    d = source.read_bytes()
+    at, w, h, bits = struct.unpack_from("<I", d, 10)[0], *struct.unpack_from("<2i", d, 18), struct.unpack_from("<H", d, 28)[0]
+    size = struct.unpack_from("<I", d, 14)[0]
+    assert d[:2] == b"BM" and h > 0 and bits in (8, 24)
+    row, colors = (w * bits // 8 + 3) & ~3, d[14 + size:]
+    rgb = bytearray()
+    for y in range(h - 1, -1, -1):
+        line = d[at + y * row:at + y * row + w * bits // 8]
+        if bits == 8:
+            line = b"".join(colors[4 * i:4 * i + 3] for i in line)
+        line = bytearray(line)
+        line[0::3], line[2::3] = line[2::3], line[0::3]
+        rgb += line
+    folder.mkdir(parents=True, exist_ok=True)
+    flags = vtf.CLAMP_S | vtf.CLAMP_T
+    vtf.write(target, 1024, 512, [vtf.resize(w, h, bytes(rgb), 3, 1024, 512)], flags=flags, mips=False)
+    shutil.copyfile(target, folder / "background01_widescreen.vtf")
+    vtf.write(folder / "startup_loading.vtf", 64, 16, [bytes(64 * 16 * 4)], alpha=True, flags=flags, mips=False)    # its small "Loading..." sign: nothing
+
+
 def main():
     game, mod = Path(sys.argv[1]), Path(sys.argv[2])
     media = Path(sys.argv[3]) if len(sys.argv) > 3 else None
@@ -41,13 +71,15 @@ def main():
                                      "sprites/*.txt", "gfx/vgui/**/*", "*_textscheme.txt", "text/*.txt",
                                      "gfx/shell/*", "media/*.wav", "media/logo.avi")
             for p in game.glob(pattern, case_sensitive=False) if p.is_file()]
-    data += [game / "skill.cfg", game / "titles.txt", game / "decals.wad", game / "gfx.wad", game / "fonts.wad"]
+    data += [game / "skill.cfg", game / "titles.txt", game / "decals.wad", game / "gfx.wad", game / "fonts.wad", game / "cached.wad"]
     jobs += [(p, mod / "original" / p.relative_to(game).as_posix().lower()) for p in data]
     jobs += [(p, mod / "sound" / "media" / p.name.lower()) for p in (game / "media").glob("launch_*.wav")]     # of the menu
     if (readme := game.parent / "readme.txt").is_file():        # lies in the folder of an installed game
         jobs.append((readme, mod / "original" / "readme.txt"))
     # The library that draws the panels of the original HUD. It lies next to the game folder.
     jobs.append((game.parent / "vgui.dll", mod / "bin" / "vgui.dll"))
+    if (icon := game.parent / "rewolf.ico").is_file():
+        jobs.append((icon, mod / "original" / "rewolf.ico"))    # the launcher shows it
     if media:
         jobs += [(media / name, mod / "media" / name) for name in [f"Track {i}.mp3" for i in range(2, 13)] + ["rewolf.bik"]]
         jobs.append((media / "sierra.avi", mod / "original" / "media" / "sierra.avi"))        # the menu plays this one
@@ -61,6 +93,7 @@ def main():
     if new != text:
         (mod / "gameinfo.txt").write_text(new, "latin-1", newline="")
     keys(game / "gfx/shell/kb_def.lst", mod / "cfg" / "config_default.cfg")
+    startup(game / "gfx/shell/splash.bmp", mod / "materials" / "console")
     copied = 0
     for source, target in jobs:
         info = source.stat()

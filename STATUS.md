@@ -77,7 +77,7 @@ All eight weapons and the AI core run their original server code: damage, ammuni
 | Cameras, fades, screen texts, shaking | Built | Texts are drawn by the original client code since 2026-12-23, not looked at since | `cinematic1` to `cinematic4`, `end2` |
 | Flickering and switchable lights | Built | | |
 | Decals placed in maps (1,057) | Built | Also after saving and loading. Seen in `city2a`. Bullet holes and blood stains are gone after loading or a level change. Limits in [MAP_PORTING.md](MAP_PORTING.md#decals) | signs in `city1a`, `city2a`, `rebar2a` |
-| The five multiplayer maps | Partial | Converted. Multiplayer itself: see [ROADMAP.md](ROADMAP.md#open-decisions) | |
+| The five multiplayer maps | Partial | Converted. Multiplayer itself is left out for now, by the owner's decision of 2026-12-24: [ROADMAP.md](ROADMAP.md#open-decisions) | |
 
 ## Drawing
 
@@ -107,9 +107,11 @@ All eight weapons and the AI core run their original server code: damage, ammuni
 |---|---|---|
 | HUD: health, armour, ammunition, heat gauge, pickups, lock-on, tank | Built | The original client code draws it. Checked offline against the retail `client.dll`: same pictures for all but lock-on and tank, which were never shown. With `map` typed in the console, ammunition of the weapon held before stays on screen: the original's code does that |
 | Main menu | Built | The original's pages and pictures, compared with photographs of the original. As wide as the screen since 2026-12-24, by the owner's wish. New game, load, save, delete, readme, resume and quit tried in the game. Limits: [SOURCE_COMPATIBILITY.md](SOURCE_COMPATIBILITY.md#decision-draw-the-main-menu-ourselves) |
-| Options | Partial | Controls, Audio and Video open Source's own window, which looks different and has HL2's difficulty as its first tab. The original's standard keys are set |
+| Options | Built | All the original's pages, in its look: controls, advanced controls, audio, video options, video modes, content control. Changing a key, the password, volume and sensitivity tried in the game by an agent. What Source has no counterpart for is shown grey; the choice between software, OpenGL and Direct3D is left out by the owner's wish. Limits: [SOURCE_COMPATIBILITY.md](SOURCE_COMPATIBILITY.md#decision-draw-the-main-menu-ourselves) |
 | Films at the start | Built | Valve's film from Source (the owner's wish), the original's Sierra film, then the opening movie, which begins with Rewolf's logo. Esc, Space, Enter or a click ends one of them. "Replay Intro" shows the opening movie. Playing it to its very end not tried |
-| Loading pictures | Missing | |
+| Loading pictures | Built | A new or loaded game from the menu shows the original's dark clouds with a large LOADING; a level change keeps the last picture of the game with a small LOADING in the middle. Source's picture of City 17 at the start is replaced by the menu's background. Not photographed: loading a saved game during a game |
+| Launcher (`Gunman.exe` in the mod folder) | Built | Not of the original, by the owner's wish. Original or Source's menu, original or Source's loading screen, ragdolls or the original's death animations, console and cheats. Without a choice everything is as in the original. How: [SOURCE_COMPATIBILITY.md](SOURCE_COMPATIBILITY.md#decision-a-launcher-for-what-is-not-original) |
+| Ragdolls (off unless chosen) | Built | Bandit, gunman, raptor, small scorpion and xenome fell and stayed together in the game. Joints can bend up to 40 degrees further than in the animations. Not tried: bodies on lifts and trains, all other monsters. The body only looks different: what one hits stays where the original has it |
 | Setting up a mod folder | Missing | No script; `C:\Dev\gunman_test` was made by hand |
 | Converting everything with one command | Missing | One script each for maps, models, sprites, data |
 | Running without Source SDK Base 2013 | Missing | Not investigated |
@@ -128,7 +130,6 @@ Give each a number that is never used again. Move it to "Closed" with date and c
 | 12 | One launch of `city2b` ended with exit code 1 around a change of the screen size, without a crash report. The mouse was moved in that window, so it may have been closed by hand. Four repeats were fine | Tool |
 | 19 | Gauss pistol: shots start higher than the gun. The single shot's beam starts at the gun. Rapid and charged shots start at eye height, 5 units to the right, in the original too (`gausspistol.cpp`), but Source held them in front of the eyes for 0.1 s; since 2026-12-24 they fly off at once. Seen for the charged shot, not for the rapid one. Not compared with the original on screen | Owner |
 | 21 | A gunman early on should tumble in zero gravity. In `city1a` the only one stands and salutes, also with the retail DLL. The tumbling one is in `city1b` (`gunman30`) and does tumble in the port. Which one was meant is open | Owner |
-| 23 | Closing the game while the opening movie plays ends in a crash. Source's own player (`binkw32.dll`) uses the sound device after it was closed; the same happens with Source's own menu (`-sourcemenu`). Nothing is lost by it | Tool |
 
 **Closed**
 
@@ -161,6 +162,8 @@ Give each a number that is never used again. Move it to "Closed" with date and c
 | 36 | The pistol's charged shot throws the view up. No fault: the original does it, 10 degrees up and back in 0.8 s, measured in both. Where one aims stays the same. With bug 30 the view may have sunk as well | Original's own |
 | 37 | Water flickers, and its sides and bottom can be seen. Of a water entity the original only draws the top (`hw.dll` 10031F8F), we drew every surface. Its strength was wrong too, and so were the colours of all see-through walls and windows: Source mixes them in another way | 2026-12-24 |
 | 38 | Flashlight and explosions did not light doors, boxes and other walls that can move: Source has no position ready for what never moved | 2026-12-24 |
+| 23 | Closing the game while a film plays ended in a crash. The engine closes the sound first and Source's film player still used it; films now end as soon as the game is told to quit | 2026-12-24 |
+| 39 | The menu got no keys at all from the keyboard but Esc: Source's own menu, hidden behind it, took them. Found while testing the new option pages | 2026-12-24 |
 
 **Not bugs: the original does it too**
 

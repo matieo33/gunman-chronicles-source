@@ -17,7 +17,7 @@ there is not enough data yet for dates. The state of each single feature is in [
 | M9 | Monsters: shown since 2026-12-23; bone positions since 2026-12-23; hitboxes since 2026-12-24; the AI itself runs since M6 | M3, M6 | L | Animation events, attachments |
 | M10 | Tank: view and models; the driving code runs since M6 | M3, M6 | M | Camera, client effects |
 | M11 | Chapters in order: Mayan, Rust, West, Rebar, End | M7 to M10 | XL | Rebar's branching state |
-| M12 | Menus, intro, music, options: main menu, music and replaying the intro built since 2026-12-24. Open: the original's option pages, the intro at the start, loading pictures | M7 | M | No source for the launcher |
+| M12 | Menus, intro, music, options, loading pictures and a launcher: built since 2026-12-24. Open: the owner's test | M7 | M | No source for the launcher |
 | M13 | Full playthroughs on three difficulties, discrepancy list closed | All | L | |
 
 M2, M3 and M5 can run in parallel after M1. The City chapter comes first because it is the opening, has little combat, and
@@ -46,7 +46,7 @@ exercises movement, scripts, speech, transitions and the firing range.
 2. **Publishing the game code.** `gunman_logic.dll` is built from the reconstructed SDK, which derives from Rewolf's and Valve's work,
    and the source branch has no licence. The repository has been private since 2026-12-23. Decide again before any
    public release.
-3. **Multiplayer.** The five multiplayer maps and the game rules exist. Suggested: after the campaign, because the
+3. **Multiplayer: not for now** (owner, 2026-12-24). The five multiplayer maps and the game rules exist. If it comes back: after the campaign, because the
    recommended branch targets single-player.
 
 ## Unresolved questions
