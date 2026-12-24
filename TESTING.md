@@ -153,6 +153,7 @@ Many are done by the runner or in photographs, see the results below. Open: proj
 | 2026-12-24 | All 72 maps in the runner built with AddressSanitizer (`touch`, `change`, `save`), and `hudtest` on 3 maps with weapons firing; the compiler's `/analyze` over our C++ files | No memory errors; the serious-looking warnings were false alarms |
 | 2026-12-24 | In the game, `rust1`: save, `kill`, save again, attack key; cheats on, then a load, and `cinematic4` to `west1` | "Can't savegame with a dead player"; the last save loads with 100 health; `god`, `noclip` and `notarget` go off at the first try. The fade from black also comes after the load |
 | 2026-12-24 | Runner `touch`, `change`, `save` after these changes | 51, 63 and 62 of 72 maps with the same log, as before |
+| 2026-12-24 | Random input with AddressSanitizer: 6 `hudtest` runs with 2,000 random effect messages each, 12 `menutest` runs with 260 random actions and 30 saves each, most of them damaged | No crash and no memory error. Pictures of very many effects take `hudtest` long; that is its own drawing |
 
 ### Map logic without the game
 
