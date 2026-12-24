@@ -181,6 +181,7 @@ The owner asked for a window before the game with choices. `tools/launcher` buil
 | Original loading screen | Source's loading window |
 | Source ragdolls (off) | Bodies fall by Source's physics instead of the original's death animation |
 | Subtitles (off) | What is said is written at the bottom of the screen |
+| Closed captions (off) | The same, and voices without words: `*laughter*`, `*scream*` |
 
 - **Ragdolls** are made from the original's hit boxes and bones; how far a joint bends is measured in the model's own animations. The alternative, ragdolls made by
   hand for each model, would be new content. They exist only on the screen: the original code still plays its animation, and shots and gibs meet the body there.
@@ -198,8 +199,10 @@ said, and `gm_subtitles.cpp` (client), which shows HL2's box although the rest o
 - HL2 splits a long line with `<delay>` inside one text, by the clock. Here each part is sent on its own when its time has come: so it waits when the game is
   paused, and it stays away when the speaker is interrupted.
 - A voice too far away to be heard gets no text. The radio sentences of `sentences.txt` get the texts of the files they are made of, with their speed.
-- `tools/convert/captions.py` makes the files from a list of texts. The list was made with a speech recogniser running on the development machine
-  (faster-whisper, large-v3), then corrected by hand. The texts of the Remake were only used to compare. Nobody has listened to all of it yet.
+- Voices without words are marked as HL2 marks its sound effects, so "subtitles" leaves them out. Cries of the dying have no text; HL2 has none either.
+  Doors, shots and creatures have none so far.
+- `tools/convert/captions.py` makes the files from `captions/english.txt`, which the owner allowed in Git. The list was made with a speech recogniser running on
+  the development machine (`tools/speech/transcribe.py`: faster-whisper, large-v3), then corrected by hand. The texts of the Remake were only used to compare. Nobody has listened to all of it yet; the owner settled four doubtful lines by ear.
 
 ### Decision: everything in one folder
 

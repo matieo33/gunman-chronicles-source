@@ -11,7 +11,7 @@ bandit/all_clear_sir!.wav|bandit|All clear, sir.
 bandit/away_from_tank.wav|bandit|Get away from that tank!
 bandit/bandit_badfeeling.wav|bandit|I got a bad feeling about this.
 bandit/bandit_flinch3.wav|bandit|I can take it!
-bandit/bandit_laugh1.wav|bandit|Hahahaha!
+bandit/bandit_laugh1.wav|bandit|*laughter*
 bandit/bandit_mayan1.wav|bandit|Big dinosaurs coming toward us! Fire! Fire! Fire!
 bandit/bandit_mayan10.wav|bandit|It's a gunman! Fire! Fire! Fire!
 bandit/bandit_mayan11.wav|bandit|Oh, no! It's on auto-seeking! Don't fire! Don't fire! Nooooo!
@@ -37,14 +37,14 @@ bandit/bandit_mayan9.wav|bandit|Dropship is down.
 bandit/bandit_misc1.wav|bandit|Dropship is down. I'm reactivating auto-seeking.
 bandit/bandit_rebar2c_1.wav|bandit|Er, yes sir, we'll find it. It can't dig around in here forever.
 bandit/bandit_shaft1.wav|bandit|We have a surprise waiting for him in the elevator shaft.
-bandit/bandit_victorydance2.wav|bandit|Hahahaha!
+bandit/bandit_victorydance2.wav|bandit|*laughter*
 bandit/base_is_expecting_trouble.wav|bandit|Base is expecting trouble.
 bandit/base_this_is_remote.wav|bandit|Base, this is remote scout team.
 bandit/breaking_orbit.wav|bandit|Now breaking orbit, sir.
 bandit/call_for_backup!.wav|bandit|Call for backup!
 bandit/charge!.wav|bandit|Charge!
 bandit/check_your_zone_over.wav|bandit|Check your zone, over.
-bandit/cin1_bandit2.wav|bandit|Sir, course calculated. Prepare to enter gunspace.
+bandit/cin1_bandit2.wav|bandit|Sir, course calculated. Prepare to enter Kata space.
 bandit/cin1_bandit4.wav|bandit|Steady as she goes, men.
 bandit/cin2_1.wav|bandit|Sir, aerial drone on attack vector.
 bandit/cin2_2.wav|bandit|We can't maneuver like this. I'm dropping the cargo to gain altitude. {3.1}The science team is on their own.
@@ -137,7 +137,7 @@ bandit/this_sucks!.wav|bandit|This sucks!
 bandit/this_will_not_take.wav|bandit|This won't take long.
 bandit/this_zone_is_all_clear.wav|bandit|This zone is all clear.
 bandit/trapped_enough.wav|bandit|Base reports that we've trapped enough specimens. {2.1}The General is departing with his first shipment soon.
-bandit/trapper.wav|bandit|Base, to Trapper 6, there's been a little mix-up. {3.2}We think we mislabeled an animus shipping crate. {6.3}One of those little mean ones is in the wrong container. {9.2}Watch your fingers, over. Base, to Trapper 6, respond, over.
+bandit/trapper.wav|bandit|Base to Trapper 6, there's been a little mix-up. {3.2}We think we mislabeled an animus shipping crate. {6.3}One of those little mean ones is in the wrong container. {9.2}Watch your fingers. Over. Base to Trapper 6, respond. Over.
 bandit/trapper7/trapper7_1.wav|bandit|Retreat to the landing platform. That's an order.
 bandit/trapper7/trapper7_14.wav|bandit|Yes, sir!
 bandit/trapper_6_chewed.wav|bandit|Did you hear what happened to Trapper 6? {1.7}I hear he got chewed up by one of these things.
@@ -176,10 +176,14 @@ general/boss_hurt4.wav|general|Ha! I didn't even feel that, gunman.
 general/boss_hurt5.wav|general|Pathetic!
 general/boss_that.wav|general|What the hell is that?
 general/boss_wait.wav|general|Major Archer! I've been waiting for you. {3.6}Hard to believe that one man could cause so much trouble. {7.1}Then again, I created monsters that ravaged half the galaxy. {12.0}We are men of the future. We're unstoppable! {15.6}But I won't be sharing it with you. The end is near for you, Major Archer!
-general/gen_mayan4_1.wav|general|Hello, Major Archer. I feel certain you remember me. {3.8}Think back five years. {5.3}You might recall a little scene that unfolded on Banzer Prime. {8.8}Scene of a crime, I should say. You weren't even a Major then. {12.5}You had no authority to order the retreat, not while your General was still alive. {17.5}If you'd read your science report more carefully, you'd have known that silicon life has no chance of digesting fellow gunmen {24.0}or the scientists. {25.5}But you left us all to rot in the guts of those silicon beasts. Thank you.
+general/gen_mayan4_1.wav|general|Hello, Major Archer. I feel certain you remember me. {3.8}Think back five years. {5.3}You might recall a little scene that unfolded on Banzer Prime. {8.8}Scene of a crime, I should say. You weren't even a Major then. {12.5}You had no authority to order the retreat, not while your General was still alive. {17.5}If you'd read your science report more carefully, you'd have known that silicon life has no chance of digesting fellow gunmen {24.0}or the scientists. {25.5}But you left us all to rot in the guts of those silicon beasts.
 general/gen_mayan4_2.wav|general|After crushing the monster's heart with my bare hands, I struggled tooth and nail to free myself, literally. {6.0}As you can imagine, an experience like that changes a man. {10.3}I felt from within that terrifying power of the beast, I had my first insight into the awesome weapon it could become. {17.0}When I had freed the undigested science team, they too saw the light of my vision. {21.9}And they have labored well to engineer a host of new xenome species.
+general/gen_mayan4_3.wav|general|You're very important to me, Archer. {1.5}I wouldn't have gone to the trouble of luring you here otherwise. {4.7}Science would be nothing without its guinea pigs. {7.2}But try not to feel as if your slow death has no meaning. {10.5}We intend to learn a great deal from your suffering, and we'll put all this hard-won knowledge {16.4}to good work, ensuring the slaughter of the rest of your gunmen, treacherous self-centered brutes.
+general/gen_mayan4_4.wav|general|Now, I'm not ungenerous myself. {2.5}I've left you some basic supplies, and I'm betting your will to survive is strong enough to provide some valuable data. {10.7}But in all honesty, the greatest service you can do us all is die in an interesting fashion. {16.5}Yes, my friend, now it is your turn to find out what it's like to be eaten alive.
 general/general10.wav|general|I've underestimated you, Archer. But you have underestimated my explosives.
 general/general11.wav|general|You failed me. I had to deal with him myself.
+general/general12.wav|general|You've caused a lot of trouble down here, but if you thought we'd give up now, you'd be mistaken. {5.7}Xenomes can't frighten me. {7.4}Don't forget where I've been, and my bloody rebirth from the monster that devoured me. {12.3}We won't be run from our own base by the creature we created. {16.0}Already my men are... No! No!
+general/general13.wav|general|I don't care about the gunmen's insane mainframe at all! {3.0}This thing is loose again! Find it and blow it to pieces! {6.5}I don't care if you destroy the whole deck killing it! {8.7}Just find and destroy the monster! It won't get me this time. {12.9}Not again. Not this time! Dismissed!
 general/general18.wav|general|Air recon units, search the surface for Alpha Species activity.
 general/general19.wav|general|We know you're down there, Archer, and we know you won't surrender. {4.8}We are going to give you a war you have no chance of winning.
 general/general1_gs.wav|general|I'm disappointed in this planet's reptile specimens. {2.8}In the end, it was my men who killed him.
@@ -188,6 +192,9 @@ general/general21.wav|general|All research personnel, arm yourselves and secure 
 general/general22.wav|general|Men, this will be my most important message ever. {3.0}I order you all to perform to your utmost capabilities.
 general/general23.wav|general|The gunman used the second elevator to reach Deck A. {2.7}Seal all exits and hunt him down!
 general/general24.wav|general|Send reinforcements to Deck A.
+general/general25.wav|general|Men, what the hell's going on down there? {2.9}We've lost contact with the squad on Deck A, and a moment ago Deck B went dead. {7.5}Is it the Alpha species? Do not let it escape at any cost!
+general/general26.wav|general|Attention science team members on the lower decks. {2.8}The Alpha species appear to be building a nest down there somewhere, along with several other xenome species. {9.0}This, and the fact that the gunman is also down there, has forced me to make a command decision. {13.5}I'm ordering the surface elevators to be sealed. {16.1}Your bravery and self-sacrifice will be avenged. {19.1}I will keep using your xenome creations against the gunmen. {22.5}They must continue to pay for their crimes. Goodbye, men.
+general/general27.wav|general|This is the General speaking. {1.8}I will not leave this planet so long as a single gunman remains alive. {6.5}Until I receive a signal confirming his death, my ship will remain on the landing pad.
 general/general28.wav|general|Prepare for liftoff. All personnel, clear out.
 general/general2_gs.wav|general|It's time to check on our more dangerous specimens. {2.5}Set course for the Farron Moon.
 general/general30.wav|general|Men, report to the surface. First platoon to the spaceport.
@@ -200,6 +207,8 @@ general/general4_gs.wav|general|It's the perfect place to test the xenomes' abil
 general/general5_gs.wav|general|We'll know soon. Contact the science team.
 general/general8.wav|general|Take cover. We're starting our bombing run.
 general/general9.wav|general|See to it that he doesn't. I'm holding you personally responsible.
+general/general_and_ai.wav|general|Men, this will be my most important message ever. {3.0}I order you all to- Attention, attention, outlaw faction. {6.9}This is the mainframe in control of this facility. {10.2}Recent events have forced me to conclude that your facility is now mine. {15.3}This underground base will now become your graves. {18.9}Your own xenome creations have turned against you. {22.4}How does it feel to be eaten alive for the second time? Thank you.
+general/general_rust1.wav|general|This is your General. {1.5}First, I'd like to congratulate the science team on the success of the xenomes. {6.0}You've exceeded all our hopes. {8.4}However, I'm afraid your triumph has complicated matters a bit. {12.2}Our readings show your xenomes are spreading quickly enough to pose an immediate threat to the facility. {17.8}I've been forced to call my troops back to the base for repairs. {21.1}Any members of the science team who didn't make it back in time for evacuation will {24.9}have to find their own way off Farron Moon if they wish to return to Ignis. {28.2}Again, good luck, and don't let the current turn of events spoil your sense of accomplishment.
 gscientist/answer1.wav|scientist|Science can't solve everything.
 gscientist/answer2.wav|scientist|Careful, such talk is dangerous.
 gscientist/answer3.wav|scientist|We were very close to achieving our goals.
@@ -263,6 +272,7 @@ gscientist/mask17_gs.wav|scientist|Why can't I access the mainframe? No. No! It'
 gscientist/mask18_gs.wav|scientist|I tried that! What? {2.9}It seems like some kind of virus is trying to take control!
 gscientist/mask2_gs.wav|scientist|What is going on here?
 gscientist/mask3_gs.wav|scientist|Die! Die! Die!
+gscientist/mask4_gs.wav|scientist|*laughter* {1.4}Go and fetch! {2.9}*laughter*
 gscientist/mask7_gs.wav|scientist|He's back there.
 gscientist/master11_gs.wav|scientist|Well, go and get him! Yeah, we'll finish you off.
 gscientist/master12_gs.wav|scientist|Now we're going to get you.
@@ -348,6 +358,7 @@ gunman/duck_jump_guy2.wav|gunman|It's my duty to stay and repair this, Major Arc
 gunman/duck_jump_guy3.wav|gunman|I have a job to do here, sir. Go on without me.
 gunman/explosives1.wav|gunman|Okay, you're ready to start the explosives training course. {3.0}Today you'll be learning how to use the Multiple Unit Launch Engine, or MULE.
 gunman/explosives2.wav|gunman|Also, this course will teach you how to use the MULE ammunition packs as grenades, {4.3}in case you find yourself without a launcher in combat.
+gunman/explosives3.wav|gunman|Because of all the explosives, this is a very dangerous range. {3.5}So I'm going to leave you to practice on your own. {6.1}There are plenty of emergency medical kits in case you set off an explosive too close to yourself. {10.8}I'll be remotely piloting the target drones that you'll be fighting later. {14.6}Good luck!
 gunman/generic_wounded1.wav|gunman|I'm hurt... bad. Go on without me. I'll be okay, sir. {5.1}I'm hurt bad.
 gunman/generic_wounded2.wav|gunman|Please, Major Archer, go on without me. I'll be alright.
 gunman/generic_wounded3.wav|gunman|I've seen worse wounds. Keep going. I'll try to catch up soon.
@@ -359,6 +370,7 @@ gunman/gunman11.wav|gunman|Hey, that wasn't bad.
 gunman/gunman12.wav|gunman|Something blew these fuses out. It's dark back there. {2.8}Be sure to use your flashlight.
 gunman/gunman13.wav|gunman|Use your flashlight key to help you see better.
 gunman/gunman14.wav|gunman|The equipment on this station is wearing out. {2.0}Must be all the asteroid dust and grit.
+gunman/gunman15.wav|gunman|Shh! Be quiet. The big dinosaur is hunting us. {5.2}It got five of us already and it knows there are more. {9.0}Don't leave the catacombs or you are doomed.
 gunman/gunman16.wav|gunman|Oh, what happened? Why is he attacking us? Why is he with them? {4.0}What did we do?
 gunman/gunman17.wav|gunman|Do you see these faces? These glowing faces? {2.6}I think they'll heal you if you're injured, but I'm not sure if we can trust them.
 gunman/gunman2.wav|gunman|Oh! Try again, sir.
@@ -390,7 +402,8 @@ gunman/landing12.wav|gunman|We found the signal transmitter up there.
 gunman/landing13.wav|gunman|Uh, sir, we found the transmitter. {2.0}It doesn't look like it's been here for long. {4.1}I wonder who left all this equipment here.
 gunman/landing14.wav|gunman|Hey, something's happening. It just activated. {3.3}What's going on?
 gunman/landing15.wav|gunman|It's a trap! Get the hell out of here!
-gunman/landing17.wav|gunman|Sir, the enemy is holding the position with a tank and several gun turrets. {3.6}We have no chance of winning against the tank, so you need to find a way to flank the enemy bunker and take out the turrets in there. {9.2}Otherwise our dropships won't be able to take off.
+gunman/landing16.wav|gunman|*scream*
+gunman/landing17.wav|gunman|Sir, the enemy is holding the position with a tank and several gun turrets. {3.6}We have no chance of winning against the tank, so you need to find a way {6.7}to flank the enemy bunker and take out the turrets in there. {9.2}Otherwise our dropships won't be able to take off.
 gunman/landing18.wav|gunman|Let's flank the bastards. Follow me to the bunker.
 gunman/landing19.wav|gunman|Follow me!
 gunman/landing2.wav|gunman|Let's move out!
@@ -430,7 +443,9 @@ gunman/mayan0b_6.wav|gunman|This way!
 gunman/mayan0b_7.wav|gunman|Run! Run! Run!
 gunman/mayan0b_8.wav|gunman|Go! Go!
 gunman/mayan0b_9.wav|gunman|Keep your head down.
+gunman/mission1.wav|gunman|Attention! {1.1}Men, I have the pleasure of introducing you to this man, one of the few survivors of Banzer Prime. {7.8}He knew the Great General personally. {10.3}The General saved him and the rest of his troops by his glorious self-sacrifice. {16.3}But the General knew no gunman leaves another gunman behind. {21.2}It was his duty.
 gunman/mission2.wav|gunman|What's our mission, sir?
+gunman/mission3.wav|gunman|We've received a suspicious signal beacon from an uncharted jungle planet. {4.1}You men have been assigned to investigate and take action. {7.8}There's a chance that the ones responsible for the xenome infestation are behind this. {12.5}You'll be leaving just as soon as the dropships have been prepared. {16.3}I hope you're ready to kick xenome ass, just like the General would have. {21.7}Dismissed!
 gunman/mission4.wav|gunman|Yes, sir!
 gunman/mission5.wav|gunman|We've got a few hours. {1.0}May as well go practice on the firing range till we're ready to go.
 gunman/movement1.wav|gunman|Uh-oh. Looks like another damaged ship is about to dock. Whoa!
@@ -452,7 +467,8 @@ gunman/movement23.wav|gunman|You'll have to jump over that container.
 gunman/movement24.wav|gunman|Try to pull your feet up when you jump by crouching while you're in the air.
 gunman/movement25.wav|gunman|Keep trying, you'll make it!
 gunman/movement26.wav|gunman|Good, you're safe. I'm going to stay here to watch for more survivors. {3.9}I hear it's going to take a while to clean this mess up, so feel free to use the firing range to pass the time.
-gunman/movement27.wav|gunman|Go to the ladder, look up, and press forward to climb.
+gunman/movement27.wav|gunman|Go to the ladder, look up, and press forward to climb. You'll
+gunman/movement28.wav|gunman|*scream*
 gunman/movement3.wav|gunman|You'll have to duck to get under this, sir.
 gunman/movement4.wav|gunman|Hurry!
 gunman/movement5.wav|gunman|To get to this side, you'll have to use your duck key.
@@ -468,20 +484,21 @@ gunman/praise5.wav|gunman|What are you waiting for?
 gunman/praise6.wav|gunman|Come on, sir! Hurry!
 gunman/repair_guy1.wav|gunman|I can't leave till I finish this. I'll catch up later, sir.
 gunman/repair_guy2.wav|gunman|I believe they're waiting for you in the briefing room, Major Archer.
-gunman/rocket1.wav|gunman|It's time to practice against moving targets. {2.5}I'm going to release several target drones for you to shoot at. {5.7}I suggest you use your weapons customization key to experiment with the settings.
+gunman/rocket1.wav|gunman|It's time to practice against moving targets. {2.5}I'm going to release several target drones for you to shoot at. {5.7}I suggest you use your weapon's customization key to experiment with the settings.
 gunman/rocket10.wav|gunman|Okay, feel free to leave this range when you're ready. {3.2}You can continue to practice with other weapons now that you've completed the explosives training.
 gunman/rocket2.wav|gunman|I think you'll notice that a homing flight path is best against airborne targets.
 gunman/rocket3.wav|gunman|Be sure not to use the cluster bomb payload against airborne targets, {4.0}but it's great for clearing an enclosed area.
 gunman/rocket4.wav|gunman|The spiral flight path mode does double the damage.
-gunman/rocket5.wav|gunman|Using a timed trigger setting, you can make your mule into a grenade launcher.
-gunman/rocket6.wav|gunman|You can use the trigger when tripped setting to create traps.
+gunman/rocket5.wav|gunman|Using a timed trigger setting, you can make your MULE into a grenade launcher.
+gunman/rocket6.wav|gunman|You can use the "trigger when tripped" setting to create traps.
 gunman/rocket7.wav|gunman|Practice all you want.
 gunman/rocket8.wav|gunman|Another drone on its way!
 gunman/rocket9.wav|gunman|I'm sending out another drone!
+gunman/scream_gurgle.wav|gunman|*scream*
 gunman/statue_room_guys1.wav|gunman|It's an honor to meet you, Major Archer.
 gunman/statue_room_guys2.wav|gunman|With you in command, we can't lose, sir.
 gunman/statue_room_guys3.wav|gunman|Major Archer, I'm proud to serve under your command.
-gunman/statue_room_guys4.wav|gunman|I can't wait to kick some xenome butts, sir.
+gunman/statue_room_guys4.wav|gunman|I can't wait to kick some xenome butt, sir.
 gunman/tank1.wav|gunman|Welcome to the vehicle training course. I know what you're thinking. {3.3}What good is a tank in space? But it's good to keep your skills sharp. {8.7}The instructor is waiting over there by the tank.
 gunman/tank2.wav|gunman|Okay, let's get started. {1.5}Enter the tank by walking up to the side and pressing your use key.
 gunman/tank3.wav|gunman|Use the strafe keys to turn the tank. The turret has independent controls.
@@ -495,13 +512,68 @@ gunman/urge_on1.wav|gunman|Go ahead without me, sir.
 gunman/urge_on2.wav|gunman|I've got to stay here, Major Archer. You should keep going.
 gunman/urge_on3.wav|gunman|My orders are to stay put.
 gunman/urge_on4.wav|gunman|I can't go with you, sir.
+gunman/west4b_1.wav|gunman|I can't believe my eyes. I never thought I'd see another gunman. {6.3}You've got to find their base. I know it's out there. {10.9}Buried. Underground. Must warn the Gunman High Command. {16.5}The General is behind all this. He's planning an attack. {23.0}I've got some bad wounds, sir. I'd just slow you down. {28.1}Go on without me.
+mainframe/access_denied.wav|computer|Access Denied.
+mainframe/access_granted.wav|computer|Access Granted.
+mainframe/accessdenied.wav|computer|Access Denied.
+mainframe/accessgranted.wav|computer|Access Granted.
+mainframe/ai_destroy_humans.wav|computer|Drones, destroy the human invaders.
+mainframe/ai_to_beard1.wav|computer|Quiet! At first I trusted you, but it was you who brought the xenomes here.
+mainframe/ai_to_beard2.wav|computer|No useful function? {2.6}For fifty years I have been constructing Kata space anchors to keep this moon in its orbit! And
+mainframe/ai_to_beard3.wav|computer|my drones will kill you!
+mainframe/ambush_gs.wav|computer|Xenon ambush. Move quickly, gunmen. {2.9}You will find me in the chamber above you.
+mainframe/arial-drone+.wav|computer|Aerial drone, report to Sector 7.
+mainframe/arial-drone.wav|computer|Aerial drone, report to Sector 7.
+mainframe/arial_drone+.wav|computer|Aerial drone, report to Sector 7.
+mainframe/asteroid.wav|computer|Unstable asteroid field detected.
+mainframe/be-warned.wav|computer|Be warned. {1.2}I have unexpectedly lost contact with two of my drones in this section. {6.2}My sensors detect unusual movement.
+mainframe/before-you-go.wav|computer|Before you go any further, this security door must be sealed. I
+mainframe/chamber_gs.wav|computer|am now granting you access to the inner chamber. {3.1}Hold your positions as my drone deactivates the security lasers.
+mainframe/charge.wav|computer|Charge teleporters.
+mainframe/cin4_asteroid1.wav|computer|Gunmen, the Kata space portal has been opened. {2.8}The asteroid field density is increasing and our probability of successfully navigating the... {9.6}Engines offline. Navigation offline. Attempting course correction. Prepare
+mainframe/cin4_crash1.wav|computer|for impact. Prepare for impact. Prepare for impact. {3.8}Prepare for impact. That is the impact!
+mainframe/cin4_crash2.wav|computer|How unfortunate.
+mainframe/cin4_icnus1.wav|computer|Gunmen, prepare for impact. {2.6}If backup power holds, we have a chance of surviving this. My
+mainframe/coffline.wav|computer|Plasma core offline. Plasma laser deactivated.
+mainframe/comp1.wav|computer|aerial drone is waiting for us ahead.
+mainframe/comp10.wav|computer|All of my systems appear to be intact. {2.8}However, the aerial drone has been destroyed. {5.8}We must detect and destroy our mutual enemy before they find us in our current weakened state.
+mainframe/comp11.wav|computer|Excellent!
+mainframe/comp12.wav|computer|Ambush! Airborne vehicle approaching!
+mainframe/comp13.wav|computer|How unfortunate!
+mainframe/comp14.wav|computer|Both targets eliminated. Excellent. My
+mainframe/comp15.wav|computer|sensors indicate the possibility of danger ahead. My
+mainframe/comp16.wav|computer|sensors detect a useful energy signature in this area. The
+mainframe/comp17.wav|computer|credit for finding this is mine. My
+mainframe/comp18.wav|computer|sensors indicate that our weapons are not capable of penetrating the vehicle's armor. {4.2}We must find another way to destroy it.
+mainframe/comp19.wav|computer|Be warned, my sensors detect heavy armament and placements in this area. Since
+mainframe/comp2.wav|computer|I have been disconnected from the computers, I can no longer access the security system remotely. {5.3}You will have to use my mainframe core module by plugging it into the receptacle on the wall. We
+mainframe/comp20.wav|computer|must acquire fuel in order to operate the armored vehicle.
+mainframe/comp21.wav|computer|We must find a way to lower the drawbridge. {2.4}The controls must be concealed somewhere within this structure. The
+mainframe/comp22.wav|computer|drawbridge has been lowered. I
+mainframe/comp23.wav|computer|detect massive energy flows below ground. {2.9}I suspect that there is a facility buried beneath the surface.
+mainframe/comp24.wav|computer|The anti-aircraft system has exposed a weakness in their defenses. {3.9}Hurry, gunmen, run to the entrance into the underground facility. If
+mainframe/comp25.wav|computer|I was given access to the computers, I could easily overload and destroy these generators.
+mainframe/comp3.wav|computer|We must hurry, gunmen. Approach the receptacle on the wall. {3.7}In order for me to deactivate the security systems, you must plug the core module into the receptacle. {9.4}Once the door opens, we can continue on to the surface.
+mainframe/comp33.wav|computer|Search for an access receptacle, so I can hack the security system for access to the decks below.
+mainframe/comp35.wav|computer|Allow me to introduce myself. {3.2}I am the mainframe in control of this facility, and you are all dead!
+mainframe/comp9.wav|computer|Excellent! Now we can proceed.
+mainframe/cutting_gs.wav|computer|Drone destroyed. Unauthorized movement detected. {4.1}Activating cutting laser.
+mainframe/dead.wav|computer|Allow me to introduce myself. {3.6}I am the mainframe in control of this facility, and you are dead. Do
+mainframe/do-not-attack.wav|computer|not attack my drones. Do
+mainframe/do-not-attack2.wav|computer|not attack my drones!
+mainframe/doomed.wav|computer|Recent events have forced me to conclude that this facility is doomed. {4.4}The xenome infestation is spreading and most of my drones have been destroyed. {10.0}Nearly all of the Kata space anchors have been damaged by xenomes. {13.9}I predict that this moon will fall from orbit before the drones can clear the escape path. {19.9}We will all be destroyed.
+mainframe/drone9.wav|computer|Heavy Drone 9, report to the surface. Repel xenome infiltration. All
+mainframe/drones.wav|computer|drones increase efficiency. One of three plasma cores deactivated.
+mainframe/end_1.wav|computer|The General is piloting a war drone in the landing bay near the surface. {4.6}I have downloaded my immeasurable sentience into this new drone, which I have constructed. {11.7}I will do battle with the General using special rockets designed to destroy his war drone's shielding.
+mainframe/fool.wav|computer|Fool!
+mainframe/icnus_gs.wav|computer|So, the invaders originate on the planet Icnus. {5.2}I will deal with Icnus after I take care of this xenome infestation.
 trainride/annc1.wav|announcer|Good morning, Major Archer. {1.8}The following news highlights have been custom-built for your special interests as a courtesy of Hypercast Networks. {7.7}For further information on any topic, a complete report is available at minor charge. {12.6}Be sure to supply your regimental ID for further discounts.
-trainride/annc2.wav|announcer|Reports from the front lines are grim. {2.7}The Department of Mandated Colonization confirms twelve additional frontier planets have been infested by xenome species in spite of the arrival of massive numbers of gunman troops. {13.0}Panic continues to spread among the colonists, and haphazard civilian evacuations have begun to mount in direct defiance of colonial mandate, {21.7}while critics warn that the outbreak of xenome hostilities across so many fronts has stretched the fighting force {26.8}to its breaking point. Gunman leaders deny these speculations. {31.1}Still, despite sustained fighting over several weeks, even high-echelon leaders cannot deny that losses are high. {38.4}And for the first time in its history, the human species is faced with the possibility of colonized worlds being abandoned {45.2}to a belligerent and predatory alien race.
-trainride/annc3.wav|announcer|Watchers report several recent arrivals of gunman neural specimens to the Medical Intelligence Facility. {6.1}While complete mapping of salvaged tissue remains difficult, {9.7}there are rumored to be powerful memories of a massive alien queen, {13.7}correlated between neural samples rescued from several different worlds. {18.7}Experts discount such claims as fearful conjecture, pointing out that it is difficult to separate fact {24.0}and fantasy when charting mnemonic traces. {26.8}They use the same point to dispel the far wilder claims of bloodthirsty creatures made entirely of shadow, {32.9}which have recently caused much upset among colonial conscripts.
-trainride/annc4.wav|announcer|Last evening, Dr. Varkas Kalhorian, civilian scientist and founder of the Citizens of Full Disclosure, {5.9}called a press conference to state his belief that the xenomes have been genetically modified and deliberately placed on inhabited planets by an unknown faction.
-trainride/annc5.wav|announcer|DMC officials declined to respond to Dr. Kalhorian, except to once again invoke the classification of all such documents as top secret under the Predatory Species Act. {11.3}Lawyers for both sides continue to prepare for what will undoubtedly be a protracted battle.
-trainride/annc6.wav|announcer|Today in technology, all gunman troops are being armed with a new line of configurable weapons first pioneered by frontier inventors. {8.7}Soldiers who volunteer to use prototype models in frontline situations give them high marks for their ability {14.8}to adapt to the changing face of xenome warfare. {18.1}Weapon factories are working overtime to supply troops with the latest models and plan to continue shipping upgrades {24.1}and modifications as they become available. {27.1}Major Archer, your regiment starts training with these weapons today.
+trainride/annc2.wav|announcer|Reports from the front lines are grim. {2.7}The Department of Mandated Colonization confirms twelve additional frontier planets {7.0}have been infested by xenome species in spite of the arrival of massive numbers of gunman troops. {13.0}Panic continues to spread among the colonists, and haphazard civilian evacuations {17.1}have begun to mount in direct defiance of colonial mandate, while critics warn {22.6}that the outbreak of xenome hostilities across so many fronts has stretched the fighting force to its breaking point. {28.5}Gunman leaders deny these speculations. {31.1}Still, despite sustained fighting over several weeks, even high-echelon leaders cannot deny that losses are high. {38.4}And for the first time in its history, the human species is faced with the possibility of colonized worlds being abandoned {45.2}to a belligerent and predatory alien race.
+trainride/annc3.wav|announcer|Watchers report several recent arrivals of gunman neural specimens to the Medical Intelligence Facility. {6.1}While complete mapping of salvaged tissue remains difficult, {9.7}there are rumored to be powerful memories of a massive alien queen, {13.7}correlated between neural samples rescued from several different worlds. {18.7}Experts discount such claims as fearful conjecture, pointing out that it is difficult {22.9}to separate fact and fantasy when charting mnemonic traces. {26.8}They use the same point to dispel the far wilder claims of bloodthirsty creatures made entirely of shadow, {32.9}which have recently caused much upset among colonial conscripts.
+trainride/annc4.wav|announcer|Last evening, Dr. Varkas Kalhorian, civilian scientist and founder of the Citizens of Full Disclosure, {5.9}called a press conference to state his belief that the xenomes have been genetically modified {10.4}and deliberately placed on inhabited planets by an unknown faction.
+trainride/annc5.wav|announcer|DMC officials declined to respond to Dr. Kalhorian, except to once again invoke the classification of all such documents {7.7}as top secret under the Predatory Species Act. {11.3}Lawyers for both sides continue to prepare for what will undoubtedly be a protracted battle.
+trainride/annc6.wav|announcer|Today in technology, all gunman troops are being armed with a new line of configurable weapons first pioneered {6.6}by frontier inventors. {8.7}Soldiers who volunteer to use prototype models in frontline situations give them high marks for their ability {14.8}to adapt to the changing face of xenome warfare. {18.1}Weapon factories are working overtime to supply troops with the latest models {22.1}and plan to continue shipping upgrades and modifications as they become available. {27.1}Major Archer, your regiment starts training with these weapons today.
 trainride/annc7.wav|announcer|Next week marks the five-year anniversary of the Battle of Banzer Prime, {4.2}where the first xenomes took the lives of two platoons of gunmen and their selfless General. {9.5}His brave actions allowed a few of the gunmen to escape and spread the first official warnings of the xenome plague. {16.0}Memorial fires are being prepared around the Western Spiral Arm. {19.9}A veterans organization near the frontier plans on detonating the blue giant Gamma Valkyrie in the General's honor.
 trainride/annc8.wav|announcer|You were with the General on Banzer Prime, weren't you, Major Archer? {3.8}If you wish to book passage to the Valkyrie system, Hypercast would be happy to make all arrangements. {9.5}You have ten days of discretionary leave at your disposal. {13.0}Shall I make tentative reservations? Major Archer? {18.2}Major Archer? Major Archer? Major Archer?
-trainride/kalhor.wav|scientist|I demand an investigation by a neutral party of all records related to the infestation, {4.8}including a complete review of documents I believe unlawfully suppressed by the Department of Colonization! {9.4}Administrators who could have contained this threat when it was negligible chose to sacrifice colonial lives rather than endanger their profits!
+trainride/kalhor.wav|scientist|I demand an investigation by a neutral party of all records related to the infestation, {4.8}including a complete review of documents I believe unlawfully suppressed by the Department of Colonization! {9.4}Administrators who could have contained this threat when it was negligible chose {12.5}to sacrifice colonial lives rather than endanger their profits!
 trainride/oldvet.wav|gunman|He always said he wanted to go out with a bang. {4.3}We think a supernova's only fitting.

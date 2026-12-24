@@ -1,5 +1,5 @@
 // Subtitles: Source's own display (hud_closecaption.cpp) shows what src/game/server/gunman/gm_caption.cpp sends. The launcher
-// switches them on. HL2's HUD, where that display belongs, is hidden here, so it gets another parent and is placed by hand.
+// switches them on, as subtitles or as closed captions. HL2's HUD, where that display belongs, is hidden here, so it gets another parent and is placed by hand.
 #include "cbase.h"
 #include "gm_hud.h"
 #include "gm_launch.h"
@@ -17,12 +17,13 @@ public:
 	CGmSubtitles() : CAutoGameSystemPerFrame( "GunmanSubtitles" ), m_on( false ) {}
 	virtual void PostInit()
 	{
-		m_on = GM_LaunchChoice( "subtitles", 0 ) != 0;
+		const bool captions = GM_LaunchChoice( "captions", 0 ) != 0;
+		m_on = captions || GM_LaunchChoice( "subtitles", 0 );
 		ConVarRef closecaption( "closecaption" ), subtitles( "cc_subtitles" ), language( "cc_lang" );
 		closecaption.SetValue( m_on );
 		if ( !m_on )
 			return;
-		subtitles.SetValue( 1 );							// no "[Door opens]"
+		subtitles.SetValue( !captions );					// leaves out what is no speech, "*laughter*"
 		language.SetValue( "english" );						// the only one there is, whatever language Steam has
 	}
 	virtual void Update( float )

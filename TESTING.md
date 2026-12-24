@@ -137,6 +137,7 @@ rate, so use its `fps_max` default of 72.
 | 2026-12-24 | Game closed in four ways, started by `Gunman.exe` in full screen: title bar during a film and in the menu, `quit` in `west1`, title bar in a window | Exit code 0 each time. The owner's crash (bug 40) could not be repeated before the fix either |
 | 2026-12-24 | Mod folder copied to `C:\Dev` with spaces and Polish letters, then renamed, then with Russian and Japanese letters: start by `Gunman.exe`, gamma and size of the window from `cfg/screen.txt`, `west1`, save, quit | All worked. `Gunman.exe` alone in an empty folder names the folder and the missing file. **Not** tried on another computer |
 | 2026-12-24 | Subtitles in `cinematic1` with the times written to the console | Each part 0.01 to 0.02 s after the calculated time; HL2's box then waits 0.25 s, as in HL2. All voices logged in the first 53 s had their text. Colors, italics and a radio sentence seen in `west1` with `gunman_caption` |
+| 2026-12-24 | `gscientist/mask4_gs.wav` (laughter, words, laughter) in `west1`, once with subtitles, once with closed captions | Only "Go and fetch!" in the first, all three parts in the second |
 
 ### Map logic without the game
 
