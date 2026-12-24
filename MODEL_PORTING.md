@@ -147,21 +147,12 @@ tangents (**verified**: `studiorender.dll` 10053530). So the converter writes:
 
 The parameter is called `$flatshade` because `$flat` is a flag of Source's own, which never reaches a shader's parameter.
 
-**Glow shell in the game code.** The converter writes `materials/models/gunman_glowshell.vmt`. For an entity with
-`renderfx` 19, draw the model normally with full blend, then once more:
+**Glow shell in the game.** The original scales the shell's texture coordinates by the size of the texture the model part wears, not
+by the shell's own (`hw.dll` 100737BB). So every model has a third set of skins: for each of its textures a material `gunman_shell_<width>x<height>`
+with the shell's picture and that size. Skins come in the order normal, additive, shell. For `renderfx` 19 the client draws the model a
+second time with the shell's skin; `renderamt` goes in as the blend and is the shell's distance.
 
-```cpp
-// float color[3] = rendercolor / 255; m_glowShell = materials->FindMaterial( "models/gunman_glowshell", TEXTURE_GROUP_MODEL );
-modelrender->ForcedMaterialOverride( m_glowShell );
-render->SetColorModulation( color );
-render->SetBlend( MAX( renderamt, 1 ) / 255.0f );	// the shell's distance, not its transparency
-BaseClass::DrawModel( flags );
-modelrender->ForcedMaterialOverride( NULL );
-```
-
-Afterwards restore blend and colour. `studiorender.dll` hands both to the material (**verified**, 10003CA9 to 10003CE1).
-Two points are **assumed**, to check in the game: that the base class does not overwrite them, and that the model is drawn
-at all with a blend close to 0 (hence the 1). The material must be precached.
+**"Explode" (`renderfx` 18)** changes the bones' matrices, as `hw.dll` does; see `BuildTransformations` in the client's `gm_model.cpp`.
 
 **Our adaptation: light for flat shading.** Source has no single ambient and directed light. We take the darkest side of
 its ambient cube as "ambient", the brightest side plus the local lights as "ambient plus directed", and mix them 0.2 to
@@ -175,8 +166,6 @@ its ambient cube as "ambient", the brightest side plus the local lights as "ambi
 | Flat shading | Even, as in the original. When the light comes at a slant it is up to about a quarter too dark: the shader only sees the light on six sides, and none of them shows it in full | Give the shader the original's two numbers |
 | Light on slanted surfaces | The formula is the original's for surfaces facing along an axis; Source blends between those six for all others | The same custom shader |
 | Lights that belong to entities (`hw.dll` 10072AE0) | The three strongest, as in the original, but added by Source's own lighting | None needed |
-| Glow shell | The material is ready, the game code does not use it yet | See above; M8 |
-| "Explode" effect | Not shown yet | M9 |
 | Sprite pixels with alpha up to 0.25 | The original does not draw them, Source does, faintly. Matters for index-alpha sprites (36) | `$alphatest` does not mix with blending; custom shader |
 | Index-alpha sprites in render modes 3 and 5 (3 placed) | The original ignores the alpha, Source uses it | A second, opaque material |
 | Three death sequences of `soldier.mdl`, four sequences of the bandits | The original holds one bone at position zero. The stored steps allow 0.001 units | None needed |
@@ -225,6 +214,7 @@ Results of 2026-12-23, all retail files:
 | Fifteen deliberate errors in converted files | All found |
 | Chrome in the viewer, 6 pictures | Mean difference 1.5 to 2.6 of 255 |
 | Glow shell, 4 pictures, up to 54 bones, `renderamt` 255 | Mean difference 0.4 to 1.6 of 255 per layer |
+| The same with the size of the worn texture (2026-12-24) | Mean difference 0.8 to 0.9; `endboss_`, whose many layers add up, 2.00 and 2.04 in two runs, at the limit of 2 |
 | Flat shading, 1 picture | Mean difference 1.2 of 255 from our adaptation |
 | Ten deliberate errors in the calculated pictures | All found |
 | Loading in Valve's model viewer (`hlmv`) | 299 of 299 with something to draw. The empty `null.mdl` is refused, and so is an empty model made with Valve's own compiler. Nine looked at on screen, correct by eye |

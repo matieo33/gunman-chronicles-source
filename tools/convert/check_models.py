@@ -267,12 +267,18 @@ def check_mesh(c, g, s, bind, m, mesh, first, count, vtx, first_normal):
 
 def check_textures(c, g, s, rel, out):
     n, folder = len(g.textures), rel.removesuffix(".mdl")
-    c.same("texture count", len(s.textures), 2 * n)
+    sizes = list(dict.fromkeys((t.width, t.height) for t in g.textures))
+    c.same("texture count", len(s.textures), 2 * n + len(sizes))
     c.same("texture folders", s.cdtextures, [folder + "/"])
-    c.same("skins", (s.h.numskinref, s.h.numskinfamilies), (g.numskinref, 2 * g.numfamilies if g.skins else 0))
-    c.same("skin table", s.skins, g.skins + tuple(v + n for v in g.skins))
+    c.same("skins", (s.h.numskinref, s.h.numskinfamilies), (g.numskinref, 3 * g.numfamilies if g.skins else 0))
+    c.same("skin table", s.skins, g.skins + tuple(v + n for v in g.skins)
+           + tuple(2 * n + sizes.index((g.textures[v].width, g.textures[v].height)) for v in g.skins))
     c.count["skin families"] += g.numfamilies
-    c.same("texture names are different", len(set(s.textures)), 2 * n)
+    c.same("texture names are different", len(set(s.textures)), 2 * n + len(sizes))
+    for (w, h), name in zip(sizes, s.textures[2 * n:]):
+        c.count["shell materials"] += 1
+        c.same("shell material", read_vmt(out / "materials" / folder / (name + ".vmt")),
+               ("gunmanmodel", {"$basetexture": "models/gunman_glowshell", "$model": "1", "$glowshell": "1", "$shellwidth": str(w), "$shellheight": str(h)}))
     for i, t in enumerate(g.textures):
         c.count["textures"] += 1
         for suffix, k in (("", i), ("_add", n + i)):
@@ -404,12 +410,11 @@ def check_glow_shell(retail, out):
     """The shell's texture must be the sprite's picture, without the sprite's clamping at the edges."""
     base = Path(out) / "materials/models/gunman_glowshell"
     if not SHADER:
-        return not base.with_suffix(".vmt").exists()
+        return not base.with_suffix(".vtf").exists()
     f = (g := gs.Sprite(Path(retail) / "sprites/shellchrome.spr")).frames[0]
     w, h, flags, frames, _ = ss.read_vtf(base.with_suffix(".vtf"))
     pixels = b"".join(g.palette[3 * v:3 * v + 3] for v in f.pixels)
-    return (w, h, flags & 0xC, frames) == (f.width, f.height, 0, [pixels]) and read_vmt(base.with_suffix(".vmt")) == (
-        "gunmanmodel", {"$basetexture": "models/gunman_glowshell", "$model": "1", "$glowshell": "1"})
+    return (w, h, flags & 0xC, frames) == (f.width, f.height, 0, [pixels])
 
 
 def report(title, results, limit=20):
@@ -442,7 +447,7 @@ def main():
     groups = check_groups(split)
     print(f"\nSequence group file (soldier.mdl split for this test): {'same result' if groups else 'FAILED'}")
     shell = check_glow_shell(args[0], args[1])
-    print(f"Glow shell material: {'correct' if shell else 'FAILED'}")
+    print(f"Glow shell texture: {'correct' if shell else 'FAILED'}")
     ok &= groups & shell
     if len(args) == 3:
         ok &= check_poses(models, args[2], "-v" in sys.argv)

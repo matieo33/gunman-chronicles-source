@@ -113,7 +113,6 @@ For the later milestones this means: weapons, monsters and the tank already run.
 
 | Original | Now | When |
 |---|---|---|
-| CD music | Dropped before the client | M3 |
 | At most 900 entities and 512 models | 2,048 each | Stays; only matters where the original would stop with an error |
 | Fatal errors end the game | Printed | Stays |
 
@@ -142,6 +141,25 @@ What it costs:
 - Effects are drawn in one go after Source's see-through things. So one behind glass or water can show in front of it.
 - The original skips pixels with alpha up to 0.25, after mixing. Ours skips them in the texture and whole sprites that are fainter.
 - Left out: spectator and multiplayer parts.
+
+### Decision: draw the main menu ourselves
+
+The menu lives in `gunman.exe`, for which there is no source. `gm_menu.cpp` draws its 640 x 480 picture with the original's art, texts
+(`hl_res.dll`, `strings.lst`) and Windows' own fonts, following the program's machine code. `gm_menu_panel.cpp` shows it in place of Source's menu.
+
+| Alternative | Why not |
+|---|---|
+| Source's menu with the original's pictures | Other layout, fonts and behaviour |
+| Running `gunman.exe` as the menu | It starts its own engine and cannot control Source |
+
+Differences from the original:
+
+- Controls, Audio and Video open Source's own options: they set up another engine.
+- Shown but switched off: Multiplayer (open decision), Previews and Update (they need services outside the game) and Content control.
+- The opening movie does not play by itself at the start.
+- Esc on a page during a game closes the menu: Source takes the key first. It opens on the main page again.
+- Tab, arrow keys and Alt letters do nothing. The readme's letters stand slightly differently.
+- Music and movie come from `gamedata/`, the readme from an installed game: `original-retail/` has none of them.
 
 ### Decision: the original movement code, unmodified
 
@@ -175,7 +193,7 @@ The other changes to Valve's files are values and hooks, listed with their reaso
 | Animation | Bone controllers, two-way blends, events by frame | Pose parameters, events by cycle; a shortcut for mixing rotations | Data solved: same numbers kept, original mixing restored ([MODEL_PORTING.md](MODEL_PORTING.md)) |
 | Sound | Engine attenuation, `env_sound` room types, sentences | Soundscapes, DSP presets, sentences still exist | Medium |
 | Client events | `.sc` events handled in `client.dll` | Temp entities and effect dispatch | Medium |
-| Menus and launcher | Custom `gunman.exe` and VGUI1 | GameUI and VGUI2 | **High:** no source for the launcher. In-game panels are solved: the original client code and `vgui.dll` run |
+| Menus and launcher | Custom `gunman.exe` and VGUI1 | GameUI and VGUI2 | Solved: launcher menu redrawn, in-game panels run the original client code and `vgui.dll`. Options stay Source's |
 | Save/restore | `TYPEDESCRIPTION`, including wrong field types | Data descriptions | Solved: the original writes its own block |
 
 **Verified** engine defaults, read from cvar tables in retail `hw.dll`: `sv_gravity` 800, `sv_maxspeed` 320,

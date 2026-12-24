@@ -206,6 +206,13 @@ class Converter:
                 path.with_name(name + suffix + ".vmt").write_text(
                     f'{note}"{shader}"\n{{\n\t"$basetexture" "{folder}/{name}"\n\t"$model" "1"\n{extra}}}\n', newline="\n")
 
+        self.shells = {}                        # size: name. hw.dll 100737BB
+        for size in dict.fromkeys((t.width, t.height) for t in self.src.textures):
+            self.shells[size] = name = "gunman_shell_%dx%d" % size
+            (self.out / "materials" / folder / (name + ".vmt")).write_text(
+                f'// GoldSrc: glow shell, render effect 19\n"GunmanModel"\n{{\n\t"$basetexture" "models/gunman_glowshell"\n\t"$model" "1"\n'
+                f'\t"$glowshell" "1"\n\t"$shellwidth" "{size[0]}"\n\t"$shellheight" "{size[1]}"\n}}\n', newline="\n")
+
     # --- geometry ------------------------------------------------------------------------------------------------
     def meshes(self):
         """Build the vertex list, and for each mesh its vertices and triangles.
@@ -416,17 +423,22 @@ class Converter:
         for name, start, end, loop in self.params:
             at = b.add("<ii3f", 0, 0, start, end, loop)
             b.string(at, at, name)
-        # Every texture appears twice: lit, and additive for render mode 5. The additive skins follow the original ones.
+        # Every texture appears twice: lit, and additive for render mode 5. The additive skins follow the original ones. After
+        # them the same number of skins for the glow shell, which depends on the size of the texture it covers.
         n = len(src.textures)
-        h["textures"] = 2 * n, len(b)
+        h["textures"] = 2 * n + len(self.shells), len(b)
         for suffix in ("", "_add"):
             for name in self.texnames:
                 at = b.add("<i60x", 0)
                 b.string(at, at, name + suffix)
+        for name in self.shells.values():
+            at = b.add("<i60x", 0)
+            b.string(at, at, name)
+        shell = [2 * n + list(self.shells).index((t.width, t.height)) for t in src.textures]
         h["cd"] = 1, b.add("<i", 0)
         b.string(h["cd"][1], 0, self.cd)
-        h["skins"] = src.numskinref, 2 * src.numfamilies if src.skins else 0, len(b)
-        b.data += struct.pack(f"<{2 * len(src.skins)}h", *src.skins, *(v + n for v in src.skins))
+        h["skins"] = src.numskinref, 3 * src.numfamilies if src.skins else 0, len(b)
+        b.data += struct.pack(f"<{3 * len(src.skins)}h", *src.skins, *(v + n for v in src.skins), *(shell[v] for v in src.skins))
         b.align()
         self.header(b, h)
         b.finish()
@@ -586,14 +598,12 @@ def models_in(game):
 
 
 def glow_shell(retail, out):
-    """The material of render effect 19. Not the sprite's own: the original repeats this texture, sprites are clamped."""
+    """The texture of render effect 19. Not the sprite's own: the original repeats this texture, sprites are clamped."""
     s = gs.Sprite(Path(retail) / "sprites" / "shellchrome.spr")
     f = s.frames[0]
-    path = Path(out) / "materials" / "models" / "gunman_glowshell.vmt"
+    path = Path(out) / "materials" / "models" / "gunman_glowshell.vtf"
     path.parent.mkdir(parents=True, exist_ok=True)
-    vtf.write(path.with_suffix(".vtf"), f.width, f.height, [b"".join(s.palette[3 * v:3 * v + 3] for v in f.pixels)])
-    path.write_text('// GoldSrc: glow shell, render effect 19\n"GunmanModel"\n{\n\t"$basetexture" "models/gunman_glowshell"\n'
-                    '\t"$model" "1"\n\t"$glowshell" "1"\n}\n', newline="\n")
+    vtf.write(path, f.width, f.height, [b"".join(s.palette[3 * v:3 * v + 3] for v in f.pixels)])
 
 
 def convert(job):

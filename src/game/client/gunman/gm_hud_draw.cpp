@@ -24,6 +24,7 @@ public:
 	virtual void RegenerateTextureBits( ITexture *texture, IVTFTexture *vtf, Rect_t *rect );
 	virtual void Release() {}
 	IMaterial *Look( int look );
+	void Change( const unsigned char *rgba );
 
 private:
 	CUtlVector<unsigned char> m_rgba;
@@ -94,6 +95,14 @@ void CGmTexture::RegenerateTextureBits( ITexture *texture, IVTFTexture *vtf, Rec
 	}
 }
 
+void CGmTexture::Change( const unsigned char *rgba )
+{
+	V_memcpy( m_rgba.Base(), rgba, m_rgba.Count() );
+	for ( int i = 0; i < KINDS; i++ )
+		if ( m_textures[i] )
+			m_textures[i]->Download();
+}
+
 IMaterial *CGmTexture::Look( int look )
 {
 	if ( m_looks[look] )
@@ -130,6 +139,8 @@ int GM_HudMakeTexture( const unsigned char *rgba, int wide, int tall, bool smoot
 {
 	return s_textures.AddToTail( new CGmTexture( rgba, wide, tall, smooth ) );
 }
+
+void GM_HudChangeTexture( int texture, const unsigned char *rgba ) { s_textures[texture]->Change( rgba ); }
 
 void GM_HudFreeTexture( int texture )
 {
@@ -216,6 +227,39 @@ void GM_DrawWorld( int texture, GmBlend blend, bool behind, const GmVertex *vert
 //-----------------------------------------------------------------------------
 // Its place on the screen: above the world, below the menus and the console
 //-----------------------------------------------------------------------------
+class CGmScreen										// as long as it exists, things are drawn in pixels and without tone mapping
+{
+public:
+	CGmScreen( int wide, int tall )
+	{
+		CMatRenderContextPtr context( g_pMaterialSystem );
+		for ( int i = 0; i < 3; i++ )
+		{
+			context->MatrixMode( Matrix( i ) );
+			context->PushMatrix();
+			context->LoadIdentity();
+			if ( !i )
+				context->Ortho( 0, tall, wide, 0, -1, 1 );
+		}
+		m_scale = context->GetToneMappingScaleLinear();
+		context->SetToneMappingScaleLinear( Vector( 1, 1, 1 ) );
+	}
+	~CGmScreen()
+	{
+		CMatRenderContextPtr context( g_pMaterialSystem );
+		context->SetToneMappingScaleLinear( m_scale );
+		for ( int i = 2; i >= 0; i-- )
+		{
+			context->MatrixMode( Matrix( i ) );
+			context->PopMatrix();
+		}
+	}
+
+private:
+	static MaterialMatrixMode_t Matrix( int i ) { return i == 0 ? MATERIAL_PROJECTION : i == 1 ? MATERIAL_VIEW : MATERIAL_MODEL; }
+	Vector m_scale;
+};
+
 class CGmHudPanel : public vgui::Panel
 {
 	DECLARE_CLASS_SIMPLE( CGmHudPanel, vgui::Panel );
@@ -248,25 +292,14 @@ void CGmHudPanel::Paint()
 		return;
 	int wide, tall;
 	engine->GetScreenSize( wide, tall );
-	CMatRenderContextPtr context( g_pMaterialSystem );
-	static const MaterialMatrixMode_t matrices[] = { MATERIAL_PROJECTION, MATERIAL_VIEW, MATERIAL_MODEL };
-	for ( int i = 0; i < 3; i++ )
-	{
-		context->MatrixMode( matrices[i] );
-		context->PushMatrix();
-		context->LoadIdentity();
-		if ( !i )
-			context->Ortho( 0, tall, wide, 0, -1, 1 );
-	}
-	const Vector scale = context->GetToneMappingScaleLinear();
-	context->SetToneMappingScaleLinear( Vector( 1, 1, 1 ) );
+	const CGmScreen screen( wide, tall );
 	client->Paint();
-	context->SetToneMappingScaleLinear( scale );
-	for ( int i = 2; i >= 0; i-- )
-	{
-		context->MatrixMode( matrices[i] );
-		context->PopMatrix();
-	}
+}
+
+void GM_HudDrawScreen( int texture, const GmQuad &quad, int wide, int tall )
+{
+	const CGmScreen screen( wide, tall );
+	GM_HudDraw( texture, GM_DRAW_SOLID, &quad, 1 );
 }
 
 static CGmHudPanel *s_panel;

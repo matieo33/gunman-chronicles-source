@@ -41,10 +41,12 @@ private:
 	bool Glides() { return m_glide && !GetFollowedEntity(); }
 	float Frame( CStudioHdr *hdr, float time );
 	void RunEvents();
+	void DrawShell( int flags );
 	void PoseParameters( CStudioHdr *hdr, float time, float *pose );
 
 	float m_flGmFrame, m_flGmFrameRate, m_flGmAnimTime;
-	int m_controllers, m_blending, m_transform, m_glide;
+	int m_controllers, m_blending, m_transform, m_glide;		// m_transform: the render effect, if it is one that is done here
+	int m_shell;						// colour and size of the glow shell: red, green, blue, amount from the lowest byte up
 	bool m_lightFromAbove;
 	bool m_inHand;						// Source asks for the group again every frame; in the wrong one the hand goes through walls
 
@@ -64,6 +66,7 @@ IMPLEMENT_CLIENTCLASS_DT( C_GmModel, DT_GmModel, CGmModel )
 	RecvPropInt( RECVINFO( m_controllers ) ),
 	RecvPropInt( RECVINFO( m_blending ) ),
 	RecvPropInt( RECVINFO( m_transform ) ),
+	RecvPropInt( RECVINFO( m_shell ) ),
 	RecvPropBool( RECVINFO( m_lightFromAbove ) ),
 	RecvPropInt( RECVINFO( m_glide ) ),
 END_RECV_TABLE()
@@ -71,7 +74,7 @@ END_RECV_TABLE()
 C_GmModel::C_GmModel()
 {
 	m_flGmFrame = m_flGmFrameRate = m_flGmAnimTime = 0;
-	m_controllers = m_blending = m_transform = m_glide = 0;
+	m_controllers = m_blending = m_transform = m_glide = m_shell = 0;
 	m_lightFromAbove = m_inHand = false;
 	V_memset( &m_now, 0, sizeof( m_now ) );
 	m_carriedUntil = -1;
@@ -233,13 +236,40 @@ void C_GmModel::StandardBlendingRules( CStudioHdr *hdr, Vector pos[], Quaternion
 	setup.CalcAutoplaySequences( pos, q, time, NULL );		// controllers and mouth
 }
 
-// R_StudioFxTransform (1001A830): now and then a hologram is stretched or shifted for one frame.
+// R_StudioFxTransform (1001A830): now and then a hologram is stretched or shifted for one frame. What explodes becomes up to
+// twice as wide in a tenth of a second, counted from the time of its animation. The original changes the bones without a parent
+// before it hangs the others on them (1006FA0C); here all of them are ready, so each gets the change of its root.
 void C_GmModel::BuildTransformations( CStudioHdr *hdr, Vector *pos, Quaternion q[], const matrix3x4_t &camera, int boneMask,
 	CBoneBitList &computed )
 {
 	BaseClass::BuildTransformations( hdr, pos, q, camera, boneMask, computed );
-	if ( !m_transform || IsEffectActive( EF_BONEMERGE ) )
+	if ( !m_transform || m_transform == 19 || IsEffectActive( EF_BONEMERGE ) )
 		return;
+	if ( m_transform == 18 )
+	{
+		const float wider = MIN( 1 + ( gpGlobals->curtime - m_now.animtime ) * 10.0f, 2.0f );
+		matrix3x4_t change[MAXSTUDIOBONES];						// of each bone's root
+		for ( int i = 0; i < hdr->numbones(); i++ )
+		{
+			if ( !( hdr->boneFlags( i ) & boneMask ) )
+				continue;
+			matrix3x4_t &bone = GetBoneForWrite( i );
+			const int parent = hdr->boneParent( i );
+			if ( parent < 0 )
+			{
+				matrix3x4_t back, wide = bone;
+				MatrixInvert( bone, back );
+				for ( int k = 0; k < 3; k++ )
+					wide[k][1] *= wider;
+				ConcatTransforms( wide, back, change[i] );
+			}
+			else
+				change[i] = change[parent];
+			const matrix3x4_t was = bone;
+			ConcatTransforms( change[i], was, bone );
+		}
+		return;
+	}
 	const int stretch = random->RandomInt( 0, 49 ) == 0 ? random->RandomInt( 0, 1 ) * 2 : -1;
 	const int shift = stretch < 0 && random->RandomInt( 0, 49 ) == 0 ? random->RandomInt( 0, 2 ) : -1;
 	if ( stretch < 0 && shift < 0 )
@@ -443,6 +473,27 @@ void C_GmModel::RunEvents()
 	}
 }
 
+// R_StudioRenderFinal (10072F60) draws the model a second time, with the shell's texture and larger: the amount says by how much
+// (1006EBA0). The shader takes it from the blend; that is not a transparency here, the shell is always added in full.
+void C_GmModel::DrawShell( int flags )
+{
+	const CStudioHdr *hdr = GetModelPtr();
+	const int skins = hdr ? hdr->numskinfamilies() / 3 : 0, skin = m_nSkin;		// server/gunman/gm_model.cpp
+	if ( !skins )
+		return;
+	const float color[3] = { ( m_shell & 255 ) / 255.0f, ( m_shell >> 8 & 255 ) / 255.0f, ( m_shell >> 16 & 255 ) / 255.0f };
+	float oldColor[3];
+	const float oldBlend = render->GetBlend();
+	render->GetColorModulation( oldColor );
+	m_nSkin = skins * 2 + skin % skins;
+	render->SetColorModulation( color );
+	render->SetBlend( MAX( m_shell >> 24 & 255, 1 ) / 255.0f );
+	BaseClass::DrawModel( flags );
+	m_nSkin = skin;
+	render->SetColorModulation( oldColor );
+	render->SetBlend( oldBlend );
+}
+
 int C_GmModel::DrawModel( int flags )
 {
 	if ( flags & STUDIO_RENDER )
@@ -450,6 +501,8 @@ int C_GmModel::DrawModel( int flags )
 	const C_BaseEntity *follow = GetFollowedEntity();
 	const bool lit = s_modelLight.Begin( follow ? follow->GetAbsOrigin() : Glides() ? m_now.origin : GetAbsOrigin(), m_lightFromAbove );
 	const int drawn = BaseClass::DrawModel( flags );
+	if ( m_transform == 19 && flags & STUDIO_RENDER )
+		DrawShell( flags );
 	if ( lit )
 		modelrender->SuppressEngineLighting( false );
 	return drawn;
@@ -471,6 +524,8 @@ void C_GmModel::ShowInHand( const GmClientView &view )
 	m_sequenceTime = 0;
 	SetSequence( view.sequence );
 	m_nBody = view.body;
+	m_transform = view.renderfx == 19 ? 19 : 0;					// too hot to fire: ev_hldm.cpp
+	m_shell = view.rendercolor[0] | view.rendercolor[1] << 8 | view.rendercolor[2] << 16 | clamp( view.renderamt, 0, 255 ) << 24;
 	SetAbsOrigin( m_now.origin );
 	SetAbsAngles( m_now.angles );
 	InvalidateBoneCache();

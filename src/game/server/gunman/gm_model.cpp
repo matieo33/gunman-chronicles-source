@@ -16,6 +16,7 @@ IMPLEMENT_SERVERCLASS_ST( CGmModel, DT_GmModel )
 	SendPropInt( SENDINFO( m_controllers ), 32, SPROP_UNSIGNED ),
 	SendPropInt( SENDINFO( m_blending ), 16, SPROP_UNSIGNED ),
 	SendPropInt( SENDINFO( m_transform ), 5, SPROP_UNSIGNED ),
+	SendPropInt( SENDINFO( m_shell ), 32, SPROP_UNSIGNED ),
 	SendPropBool( SENDINFO( m_lightFromAbove ) ),
 	SendPropInt( SENDINFO( m_glide ), 2, SPROP_UNSIGNED ),
 END_SEND_TABLE()
@@ -28,6 +29,7 @@ CGmModel::CGmModel()
 	m_controllers = 0;
 	m_blending = 0;
 	m_transform = 0;
+	m_shell = 0;
 	m_lightFromAbove = false;
 	m_glide = 0;
 	m_animtime = -1;
@@ -104,16 +106,18 @@ void CGmModel::Update( const GmEntityInfo &info, bool isView )
 		SetSequence( sequence );
 	Set( m_controllers, info.controller[0] | info.controller[1] << 8 | info.controller[2] << 16 | info.controller[3] << 24 );
 	Set( m_blending, info.blending[0] | info.blending[1] << 8 );
-	Set( m_transform, info.renderfx == 15 || info.renderfx == 16 ? info.renderfx : 0 );
+	const bool shell = info.renderfx == 19;
+	Set( m_transform, info.renderfx == 15 || info.renderfx == 16 || info.renderfx == 18 || shell ? info.renderfx : 0 );
+	Set( m_shell, shell ? info.color[0] & 255 | ( info.color[1] & 255 ) << 8 | ( info.color[2] & 255 ) << 16 | clamp( info.renderamt, 0, 255 ) << 24 : 0 );
 	Set( m_lightFromAbove, info.lightFromAbove );
 	Set( m_glide, info.carried ? 2 : info.step ? 1 : 0 );
 	Set( m_nBody, info.body );
 
-	// A skin that the model does not have is skin 0 (1007342F); the bandits ask for one. Skins of the second half are not the
-	// original's: they have the same pictures, added to what is behind instead of covering it.
-	const int families = hdr ? hdr->numskinfamilies() : 0, skins = families > 1 ? families / 2 : 1;
+	// A skin that the model does not have is skin 0 (1007342F); the bandits ask for one. Only the first third of the skins are
+	// the original's. The second has the same pictures, added to what is behind instead of covering it; the last is the glow shell.
+	const int families = hdr ? hdr->numskinfamilies() : 0, skins = families > 2 ? families / 3 : 1;
 	int skin = info.skin >= 0 && info.skin < skins ? info.skin : 0;
-	if ( info.rendermode == 5 && families > 1 )
+	if ( info.rendermode == 5 && families > 2 )
 		skin += skins;
 	Set( m_nSkin, skin );
 

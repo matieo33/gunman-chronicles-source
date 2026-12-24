@@ -9,6 +9,7 @@ the camera in the registry under HKCU\\Software\\Valve\\hlmv; the keys of the wo
 """
 import ctypes
 import math
+import re
 import shutil
 import subprocess
 import sys
@@ -35,7 +36,7 @@ AMBIENT, LIGHT = 0.1, 0.5                       # the viewer's light, linear
 FLAT = 0.2 * AMBIENT ** (1 / 2.2) + 0.8 * (AMBIENT + LIGHT) ** (1 / 2.2)    # what $flat makes of it, as shown on the screen
 
 
-def write_mod(converted, shader, base, work):
+def write_mod(retail, converted, shader, base, work):
     """A mod with the tested models, the shader, and every material replaced by the coordinate texture."""
     info = Path(base, "hl2", "gameinfo.txt").read_text(errors="replace")
     for number, (name, kind, _) in enumerate(TESTS):
@@ -52,11 +53,14 @@ def write_mod(converted, shader, base, work):
         vtf.write(mod / "materials/test/uv.vtf", 64, 64, [bytes(c for y in range(64) for x in range(64) for c in (4 * x + 2, 4 * y + 2, 0))], mips=False)
         for f in Path(converted, "models").glob(name + ".*"):
             shutil.copy(f, mod / "models")
+        original = gs.Studio(Path(retail, "models", name + ".mdl"))
+        sizes = {re.sub(r"[^a-z0-9_\-+.]", "_", re.sub(r"\.bmp$", "", t.name.lower())): (t.width, t.height) for t in original.textures}
         for f in Path(converted, "materials", "models", name).glob("*.vmt"):
             target = mod / "materials/models" / name / f.name
             target.parent.mkdir(parents=True, exist_ok=True)
             chrome = "$chrome" in f.read_text()
-            extra = f'"$glowshell" "1" "$color2" "{{{SHELL_COLOR[0]} {SHELL_COLOR[1]} 0}}"' if kind == "shell" else '"$chrome" "1" "$flatshade" "1"' if kind == "flat" else '"$chrome" "1" "$additive" "1"' if chrome else '"$no_draw" "1"'
+            width, height = sizes.get(f.stem.removesuffix("_add"), (64, 64))
+            extra = f'"$glowshell" "1" "$shellwidth" "{width}" "$shellheight" "{height}" "$color2" "{{{SHELL_COLOR[0]} {SHELL_COLOR[1]} 0}}"' if kind == "shell" else '"$chrome" "1" "$flatshade" "1"' if kind == "flat" else '"$chrome" "1" "$additive" "1"' if chrome else '"$no_draw" "1"'
             target.write_text(f'"GunmanModel"\n{{\n"$basetexture" "test/uv"\n"$model" "1"\n{extra}\n}}\n')
 
 
@@ -165,8 +169,9 @@ def triangles(s, kind, turn, eye, right, when):
                     normal = bones[b][:, :3] @ np.array(m.norms[n])
                     p = bones[b][:, :3] @ np.array(m.verts[v]) + bones[b][:, 3]
                     at.append(p + normal * (SHELL_AMOUNT * 0.05 if kind == "shell" else 0.0))
-                    size = 0.25 if kind == "shell" else 1.0             # 64 texels of the test texture against 256
-                    uv.append([(normal @ axis + 1.0) * 32.0 * size for axis in axes[b]])
+                    tex = s.textures[s.skins[mesh.skinref]]             # 100737BB: the size of the texture below the shell
+                    size = (64 / tex.width, 64 / tex.height) if kind == "shell" else (1.0, 1.0)     # the test texture has 64 texels
+                    uv.append([(normal @ axis + 1.0) * 32.0 * k for axis, k in zip(axes[b], size)])
                 out.append((np.array(at), np.array(uv)))
     return out
 
@@ -270,7 +275,7 @@ def main():
         sys.exit(__doc__)
     retail, converted, shader, base, work = sys.argv[1:]
     work = Path(work).resolve()
-    write_mod(converted, shader, base, work)
+    write_mod(retail, converted, shader, base, work)
     bad = 0
     pool = ProcessPoolExecutor(3)               # more viewers at once start too slowly
     for r in pool.map(run, [(retail, base, work / str(i), *test) for i, test in enumerate(TESTS)]):

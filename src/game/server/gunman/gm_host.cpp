@@ -390,7 +390,7 @@ static void HostServerCommand( const char *line )
 }
 static void HostClientCommand( const char *line )
 {
-	if ( Player() && Q_strnicmp( line, "cd ", 3 ) )			// there is no CD
+	if ( Player() )											// "cd play 3": client/gunman/gm_music.cpp
 		engine->ClientCommand( Player()->edict(), "%s", line );
 }
 static void HostCvarChanged( const char *, const char * ) {}

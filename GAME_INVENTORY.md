@@ -74,9 +74,9 @@ them **silent**, as retail presumably is. **Open:** confirm in the running origi
 
 ## Music
 
-**Open.** The installer has no music and maps contain 9 `target_cdaudio` entities, so retail presumably played CD
-tracks. `gamedata/media` holds "Track 2" to "Track 12" as MP3 plus a set of Half-Life-named MP3s from another package.
-Whether the tracks match the disc's audio is unverified; the available disc image is a data track only.
+The installer has no music; the original played CD tracks, chosen by 9 `target_cdaudio` entities in the maps. `gamedata/rewolf/media` holds
+"Track 2" to "Track 12" as MP3 plus a set of Half-Life-named MP3s from another package, and the opening movie `rewolf.bik`. The port plays the
+numbered tracks. **Open:** whether they match the disc's audio; the available disc image is a data track only.
 
 ## Generated data
 

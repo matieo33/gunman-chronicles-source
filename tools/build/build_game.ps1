@@ -92,7 +92,8 @@ $lists = @{
 }
 $lists.server += "$t$t$t`$File$t`"gunman\goldsrc\gm_hudstate.cpp`"$plain"
 $lists.server += "$t$t$t`$File$t`"gunman\gm_message.cpp`""
-$lists.client += 'effects', 'hud', 'hud_draw' | ForEach-Object { "$t$t$t`$File$t`"gunman\gm_$_.cpp`"" }
+$lists.client += "$t$t$t`$File$t`"gunman\goldsrc\gm_menu.cpp`"$plain"
+$lists.client += 'effects', 'hud', 'hud_draw', 'music', 'menu_panel' | ForEach-Object { "$t$t$t`$File$t`"gunman\gm_$_.cpp`"" }
 $regenerate = $false
 foreach ($side in 'server', 'client') {
     $f = "$src\game\$side\${side}_hl2.vpc"

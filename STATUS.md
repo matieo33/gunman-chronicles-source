@@ -23,7 +23,7 @@ the same day (`city1a`, `city2a`, `rebar2a`, tank and weapons): movement seems f
 |---|---|---|---|
 | Running, jumping, crouching, ladders, swimming | Checked | 200 of 200 runs equal to the retail DLL, at 66.7 ticks a second. Eye height (64 units) and field of view (90) measured in the game; view bob and leaning are Built | any map; ladders `rust7b`, water `rust5a` |
 | Damage, health, armour, death | Built | The original code decides. Starting again after death not tried | `rust1` |
-| Difficulty | Built | Taken from Source's `skill` at the start of a level. No menu for it that fits the game | |
+| Difficulty | Built | Chosen on the menu's "New game" page; taken from Source's `skill` at the start of a level | New game |
 | Saving and loading | Partial | Checked offline on 72 maps, tried once in the game. The runner still finds differences on some maps | `city1a` on the train, `rust1` in a fight |
 | Level changes, maps remembering their state | Checked | Offline, all 72 maps. `rebar2k` to `rebar2e` is 1 unit off. In the game only `city1a` to `city1b` | `rust7a` and `rust7e`; the `rebar2` maps |
 | Flashlight | Built | Key `F`. Place, reach and strength from `hw.dll`; it lights walls and models. On walls Source's own light fades differently towards the edge | dark places in `rust1` |
@@ -79,8 +79,8 @@ All eight weapons and the AI core run their original server code: damage, ammuni
 | Light on models | Built | The original's formula; approximate on slanted surfaces | `city2a`, `rust1`, `west1` |
 | Sprites and glows | Built | | `city2a`, `rust1` |
 | Chrome and flat shading | Built | Own shader; compared pixel by pixel in Valve's viewer, not run in the game. Flat parts too dark in slanted light | `city2a` |
-| Glow shell | Partial | Material and shader are ready ([how to use them](MODEL_PORTING.md#chrome-flat-shading-and-the-glow-shell)); the game code does not draw it yet | |
-| "Explode" effect | Missing | | |
+| Glow shell | Built | Looks the same as in the original side by side on a test map, by eye | |
+| "Explode" effect | Built | Same check. Only `monster_gargantua` uses it, and no map has one, so it never shows in play | |
 | Beams, lasers | Built | Beams, rings and trails give the same drawing list with the retail `client.dll`. In the game only the beam gun was looked at, not the beams of maps | |
 | Explosions, sparks, smoke, blood, other temporary effects | Built | Written after `hw.dll`. Drawn after all see-through things of the world and not sorted among them. How they look was not compared with the running original | explosive crates in `city3a` |
 | Moving lights (flashes, explosions) | Built | On walls Source's own light, which fades differently towards the edge; on models the original's formula | explosions in the dark, `west6d` |
@@ -92,14 +92,17 @@ All eight weapons and the AI core run their original server code: damage, ammuni
 | Effects and ambient sounds | Built | Volume and distance not compared with the original | any map |
 | Loops with cue points (321 files) | Built | Not checked | |
 | Room echo (`env_sound`) | Built | Not compared | `rust` maps |
-| Music | Missing | Which track belongs where is unknown: [GAME_INVENTORY.md](GAME_INVENTORY.md#music) | |
+| Music | Built | The original code picks the track; goes on over level changes, pauses in the menu. Files come from `gamedata/`, whether they match the disc is unknown: [GAME_INVENTORY.md](GAME_INVENTORY.md#music). Not heard by an agent | `city1a` (track 5), then `city2a` |
 
 ## HUD, menus, installation
 
 | Feature | State | Note |
 |---|---|---|
 | HUD: health, armour, ammunition, heat gauge, pickups, lock-on, tank | Built | The original client code draws it. Checked offline against the retail `client.dll`: same pictures for all but lock-on and tank, which were never shown. With `map` typed in the console, ammunition of the weapon held before stays on screen: the original's code does that |
-| Main menu, options, loading pictures, intro | Missing | No source for the launcher |
+| Main menu | Built | The original's pages and pictures, compared with photographs of the original. New game, load, save, delete, readme, resume and quit tried in the game. Limits: [SOURCE_COMPATIBILITY.md](SOURCE_COMPATIBILITY.md#decision-draw-the-main-menu-ourselves) |
+| Options | Partial | Controls, Audio and Video open Source's own window, which looks different and has HL2's difficulty as its first tab. The original's standard keys are set |
+| Opening movie | Partial | "Replay Intro" plays it, Esc ends it. It does not play by itself at the start as in the original. Playing to its end not tried |
+| Loading pictures | Missing | |
 | Setting up a mod folder | Missing | No script; `C:\Dev\gunman_test` was made by hand |
 | Converting everything with one command | Missing | One script each for maps, models, sprites, data |
 | Running without Source SDK Base 2013 | Missing | Not investigated |
@@ -118,6 +121,7 @@ Give each a number that is never used again. Move it to "Closed" with date and c
 | 12 | One launch of `city2b` ended with exit code 1 around a change of the screen size, without a crash report. The mouse was moved in that window, so it may have been closed by hand. Four repeats were fine | Tool |
 | 19 | Gauss pistol: shots appear slightly off. The original starts them 5 units to the right of the eyes (`gausspistol.cpp`), so some offset is right. Not compared with the original on screen | Owner |
 | 21 | A gunman early on should tumble in zero gravity. In `city1a` the only one stands and salutes, also with the retail DLL. The tumbling one is in `city1b` (`gunman30`) and does tumble in the port. Which one was meant is open | Owner |
+| 23 | Closing the game while the opening movie plays ends in a crash. Source's own player (`binkw32.dll`) uses the sound device after it was closed; the same happens with Source's own menu (`-sourcemenu`). Nothing is lost by it | Tool |
 
 **Closed**
 

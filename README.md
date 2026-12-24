@@ -4,7 +4,7 @@ A preservation project: the original *Gunman Chronicles* (Rewolf Software / Sier
 Source engine. It is not a remaster or a reimagining. The original game is the specification, its executable is the
 behavioural reference, and its quirks are kept.
 
-**Status: early. The maps run with their original logic, but there is no main menu yet and much is untested.** Every feature
+**Status: early. The maps run with their original logic, and the original's main menu is there, but much is untested.** Every feature
 with its state is in [STATUS.md](STATUS.md).
 
 ## You need your own copy of the game
@@ -114,11 +114,16 @@ pwsh -File tools/build/build_game.ps1 -Out C:\Dev\gunman_test\bin
 python -I tools/convert/decals_to_source.py original-retail/rewolf C:\Dev\gunman_test
 ```
 
-The command above converts signs, bullet holes and blood stains. The next one copies the original's sounds, texts, HUD files and `vgui.dll` into the mod.
+The command above converts signs, bullet holes and blood stains. The next one copies the original's sounds, texts, HUD and menu files and
+`vgui.dll` into the mod, and writes the original's standard keys. The last folder holds the music and the opening movie, which the
+retail installer lacks; without it both stay away.
 
 ```powershell
-python -I tools/convert/copy_data.py original-retail/rewolf C:\Dev\gunman_test
+python -I tools/convert/copy_data.py original-retail/rewolf C:\Dev\gunman_test gamedata/rewolf/media
 ```
+
+The menu's readme page needs `readme.txt` from an installed game, in the mod's `original` folder. A mod that has been played keeps its old keys
+until "Use defaults" is chosen in the options.
 
 To play, double-click `play.bat` and choose a map, or give it one: `play.bat city2b`. Steam has to be running. The mod folder
 (`C:\Dev\gunman_test`) stands at the top of the file.
@@ -147,6 +152,16 @@ the script commands are described at the top of `tools/client/harness/hudtest.cp
 
 ```powershell
 pwsh -File tools/client/harness/build.ps1
+```
+
+### Checking the main menu without the game
+
+Draws the menu into pictures and compares them with photographs of the original. The commands are described at the top of
+`tools/client/menutest/menutest.cpp`. In the game, `gunman_menu <x> <y>` clicks at a place of the 640 x 480 picture, and the start
+option `-sourcemenu` brings back Source's own menu.
+
+```powershell
+pwsh -File tools/client/menutest/build.ps1
 ```
 
 ### Comparing movement with the retail game

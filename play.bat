@@ -18,7 +18,7 @@ echo.
 echo   Enter     from the beginning (city1a)
 echo   a name    that map, for example city2a, city2b, rust1, west1, mayan1
 echo   list      all maps
-echo   menu      only the main menu, for loading a saved game
+echo   menu      only the main menu: new game, saved games
 :ask
 echo.
 set "MAP="

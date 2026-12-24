@@ -17,7 +17,7 @@ there is not enough data yet for dates. The state of each single feature is in [
 | M9 | Monsters: shown since 2026-12-23; bone positions since 2026-12-23; hitboxes since 2026-12-24; the AI itself runs since M6 | M3, M6 | L | Animation events, attachments |
 | M10 | Tank: view and models; the driving code runs since M6 | M3, M6 | M | Camera, client effects |
 | M11 | Chapters in order: Mayan, Rust, West, Rebar, End | M7 to M10 | XL | Rebar's branching state |
-| M12 | Menus, intro, music, options | M7 | M | No source for the launcher |
+| M12 | Menus, intro, music, options: main menu, music and replaying the intro built since 2026-12-24. Open: the original's option pages, the intro at the start, loading pictures | M7 | M | No source for the launcher |
 | M13 | Full playthroughs on three difficulties, discrepancy list closed | All | L | |
 
 M2, M3 and M5 can run in parallel after M1. The City chapter comes first because it is the opening, has little combat, and
@@ -28,7 +28,7 @@ exercises movement, scripts, speech, transitions and the firing range.
 1. M2: without measurements, "faithful" cannot be shown. The original runs and can be photographed at fixed spots
    ([tools/compare](tools/compare)).
 2. Playing the City maps in Source and fixing what turns up in the map logic (M6).
-3. M8 and M9: what models and sprites still lack in the game: glow shell, "explode" effect.
+3. The owner's test of effects, hitboxes, music and main menu (M8, M9, M12).
 
 ## Risks
 
@@ -52,6 +52,5 @@ exercises movement, scripts, speech, transitions and the firing range.
 ## Unresolved questions
 
 - Does save/restore work on the `master` branch in practice?
-- What did the original CD audio contain, and which track played where?
+- Do the MP3 files in `gamedata/` match the original CD audio?
 - Are the 42 sounds missing from retail really silent in the original game?
-- Which parts of the menus live in `gunman.exe` only?

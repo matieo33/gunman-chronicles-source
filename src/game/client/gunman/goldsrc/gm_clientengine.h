@@ -10,7 +10,7 @@
 #ifndef GM_CLIENTENGINE_H
 #define GM_CLIENTENGINE_H
 
-#define GM_CLIENTENGINE_VERSION 2
+#define GM_CLIENTENGINE_VERSION 3
 
 struct GmLink;						// shared/gunman/gm_link.h
 
@@ -129,6 +129,8 @@ struct GmClientView
 	int sequence, body;
 	float animtime;							// when the sequence began
 	int sequencecount;						// goes up when a sequence is started, also the same one again
+	int renderfx, renderamt;				// 19: a glow shell
+	unsigned char rendercolor[3];
 };
 
 struct GmClientEngine

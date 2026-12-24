@@ -88,6 +88,14 @@ rate, so use its `fps_max` default of 72.
 | 2026-12-24 | One pistol shot at each hit group of one monster of each kind per map (runner, `shoot`), our DLL and the retail one, easy: 633 shots, 32 kinds | Same damage, but for one shot in `RUST5A`, where falling meteors have already set the two runs apart. Head 28.5, arm 14.25, leg 11.88, body 9.5; before the change always 9.5 in the two maps tried |
 | 2026-12-24 | Runner `touch`, `change`, `save`, `300`; effects scripts on `west1` against the retail `client.dll` | Table below; `REBAR2K` is new in the list for `touch`: random numbers after an explosion. Effects as on 2026-12-23 |
 | 2026-12-24 | Short launch of `rebar2a`: the sniper setting at a bandit's head, then at another's leg | The first loses the head and falls; the second bleeds and runs away |
+| 2026-12-24 | All 300 models converted with the third set of skins, then `check_models.py` with poses | 300 of 300 models and 262 of 262 sprites without a difference, 723 shell materials right; poses as before |
+| 2026-12-24 | Shader pictures again (`check_shader.py`) | First run 10 of 11: `endboss_` with the shell 2.04, limit 2. Second run 11 of 11, `endboss_` 2.00: right at the limit |
+| 2026-12-24 | Glow shell and "explode" on a small test map, original and port side by side | Same by eye |
+| 2026-12-24 | Main menu against photographs of the original (`menutest`), 640x480 | New game, configuration texts and quit question: 0 pixels differ. Main page 233 (version text), without the film and the buttons, which the photograph lacks. Load page 372, nearly all rounding. Readme 1,614 (letter spacing) |
+| 2026-12-24 | Main menu in the game, by test command: every page, new game "Difficult", save, load, delete, resume, options window, quit | All work; `skill` 3 arrives; the other saved games unchanged. Not tried with a real mouse |
+| 2026-12-24 | Music in the game: `city1a` to `city2a`, menu, another window in front | Track 5 goes on over the level change and pauses for the other two. Read from the console, not heard |
+| 2026-12-24 | Opening movie from the menu: Esc, and quitting while it plays | Esc returns to the menu. Quitting crashes in `binkw32.dll`, also with Source's own menu (debugger): bug 23 |
+| 2026-12-24 | Runner `touch`, `change`, `save`, `300`, and HUD and effects scripts on `west1`, after these changes | Same numbers as in the table below. Effects as before: three scripts identical, in the fourth a last digit and two pictures differ |
 
 ### Map logic without the game
 

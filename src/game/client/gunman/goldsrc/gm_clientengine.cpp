@@ -1108,6 +1108,11 @@ static void CalcView( GmClientView &out )								// 10096D90, 10096A10
 	out.body = s_viewmodel.curstate.body;
 	out.animtime = s_viewmodel.curstate.animtime;
 	out.sequencecount = s_weaponcount;
+	out.renderfx = s_viewmodel.curstate.renderfx;
+	out.renderamt = s_viewmodel.curstate.renderamt;
+	out.rendercolor[0] = s_viewmodel.curstate.rendercolor.r;
+	out.rendercolor[1] = s_viewmodel.curstate.rendercolor.g;
+	out.rendercolor[2] = s_viewmodel.curstate.rendercolor.b;
 }
 
 void E_HudRedraw()														// 10002780

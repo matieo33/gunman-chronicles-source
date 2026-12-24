@@ -24,7 +24,8 @@ private:
 	CNetworkVar( float, m_flGmAnimTime );		// in Source's time
 	CNetworkVar( int, m_controllers );			// four bytes
 	CNetworkVar( int, m_blending );				// two bytes
-	CNetworkVar( int, m_transform );			// render effect that bends the model: 15, 16 or 0
+	CNetworkVar( int, m_transform );			// render effect that is done at the client: 15, 16, 18, 19 or 0
+	CNetworkVar( int, m_shell );				// glow shell (19): red, green, blue, amount from the lowest byte up
 	CNetworkVar( bool, m_lightFromAbove );
 	CNetworkVar( int, m_glide );				// 0, 1: step, 2: step unless it is carried
 	float m_animtime;							// in the original's time

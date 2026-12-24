@@ -1,12 +1,12 @@
 # Progress
 
-Updated 2026-12-23.
+Updated 2026-12-24.
 
 The diary of the project and the state of the development machine. The state of each feature is in [STATUS.md](STATUS.md), the
 milestones in [ROADMAP.md](ROADMAP.md).
 
 **Current milestone:** M6 to M9 overlap. The complete original server code runs inside Source; monsters, items and sprites
-are visible. HUD and the weapon in the hand run the original client code. The effects do too, and shots hit the bones' boxes. Next is testing by playing.
+are visible. HUD and the weapon in the hand run the original client code. The effects do too, shots hit the bones' boxes, and the original's main menu and music are there. Next is testing by playing.
 
 ## Development machine
 
@@ -59,3 +59,6 @@ are visible. HUD and the weapon in the hand run the original client code. The ef
 - **2026-12-24:** Hitboxes. A shot now meets the boxes on a model's bones, so head shots and damage by body part work. For the first time
   the engine layer was compared with the retail engine itself: `hw.dll` is loaded without being started and its trace function called.
   Results in [TESTING.md](TESTING.md).
+- **2026-12-24:** Glow shell, "explode" effect, music and the original's main menu. The menu is redrawn after the machine code of `gunman.exe` and
+  compared with photographs of it. Reasons and limits in [SOURCE_COMPATIBILITY.md](SOURCE_COMPATIBILITY.md#decision-draw-the-main-menu-ourselves),
+  results in [TESTING.md](TESTING.md).

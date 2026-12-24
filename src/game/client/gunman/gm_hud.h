@@ -9,8 +9,10 @@ bool GM_ClientView( C_BasePlayer *player, Vector &eye );		// where his eyes are,
 
 // gm_hud_draw.cpp
 int GM_HudMakeTexture( const unsigned char *rgba, int wide, int tall, bool smooth );
+void GM_HudChangeTexture( int texture, const unsigned char *rgba );	// of the same size
 void GM_HudFreeTexture( int texture );
 void GM_HudDraw( int texture, GmBlend blend, const GmQuad *quads, int count );
+void GM_HudDrawScreen( int texture, const GmQuad &quad, int wide, int tall );	// from another panel than the HUD's
 void GM_HudDrawInit();
 void GM_HudDrawLevel();
 void GM_HudDrawShutdown();

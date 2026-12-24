@@ -4,6 +4,7 @@
 //	$flatshade 1	evenly lit, whatever the normal (texture flag 1)
 //	$additive 1		not lit, added to the picture (render mode 5)
 //	$glowshell 1	the shell of render effect 19. Colour: colour modulation. Distance: alpha modulation * 255 * 0.05 units
+//	$shellwidth, $shellheight	size of the texture that this part of the model wears without the shell
 //
 // Addresses: retail hw.dll.
 #include "shaderlib/cshader.h"
@@ -20,6 +21,8 @@ BEGIN_SHADER( GunmanModel, "GoldSrc's chrome, flat shading and glow shell for st
 		SHADER_PARAM( CHROME, SHADER_PARAM_TYPE_BOOL, "0", "texture coordinates follow the view" )
 		SHADER_PARAM( FLATSHADE, SHADER_PARAM_TYPE_BOOL, "0", "even light, whatever the normal" )
 		SHADER_PARAM( GLOWSHELL, SHADER_PARAM_TYPE_BOOL, "0", "render effect 19" )
+		SHADER_PARAM( SHELLWIDTH, SHADER_PARAM_TYPE_FLOAT, "64", "width of the texture below the shell" )
+		SHADER_PARAM( SHELLHEIGHT, SHADER_PARAM_TYPE_FLOAT, "64", "height of the texture below the shell" )
 	END_SHADER_PARAMS
 
 	SHADER_INIT_PARAMS()
@@ -27,6 +30,8 @@ BEGIN_SHADER( GunmanModel, "GoldSrc's chrome, flat shading and glow shell for st
 		if ( !params[CHROME]->IsDefined() ) params[CHROME]->SetIntValue( 0 );
 		if ( !params[FLATSHADE]->IsDefined() ) params[FLATSHADE]->SetIntValue( 0 );
 		if ( !params[GLOWSHELL]->IsDefined() ) params[GLOWSHELL]->SetIntValue( 0 );
+		if ( !params[SHELLWIDTH]->IsDefined() ) params[SHELLWIDTH]->SetFloatValue( 64 );
+		if ( !params[SHELLHEIGHT]->IsDefined() ) params[SHELLHEIGHT]->SetFloatValue( 64 );
 		if ( params[GLOWSHELL]->GetIntValue() )
 			SET_FLAGS( MATERIAL_VAR_ADDITIVE );
 		SET_FLAGS2( MATERIAL_VAR2_SUPPORTS_HW_SKINNING );
@@ -116,7 +121,8 @@ BEGIN_SHADER( GunmanModel, "GoldSrc's chrome, flat shading and glow shell for st
 				c[0][1] = sin( t ) * 4000.0;
 				c[0][2] = cos( t * 0.33 ) * 4000.0;
 				c[0][3] = GetAlpha() * 255.0f * 0.05f;			// 1006EBCB
-				c[2][0] = c[2][1] = 1.0f / 256.0f;				// 1007375D
+				c[2][0] = 1.0f / params[SHELLWIDTH]->GetFloatValue();	// 100737BB: not the size of the shell's own texture
+				c[2][1] = 1.0f / params[SHELLHEIGHT]->GetFloatValue();
 				color[3] = 1.0f;								// 1006ED26
 			}
 			else
