@@ -11,6 +11,7 @@
 #include "engine/IEngineSound.h"
 #include "tier1/snappy.h"
 #include "gm_host.h"
+#include "gm_caption.h"
 #include "gm_message.h"
 #include "gm_proxy.h"
 #include "gm_model.h"
@@ -241,6 +242,18 @@ static void Play( const GmSound &s )
 	const float volume = clamp( s.volume, 0.0f, 1.0f );
 	const soundlevel_t level = ATTN_TO_SNDLVL( s.attenuation );
 	const Vector origin = ToVector( s.origin );
+
+	// The original's sounds get weaker evenly until they are gone 1000 units away, divided by the attenuation
+	float loudness = volume;
+	if ( CBasePlayer *player = s.entity == 1 ? NULL : Player() )
+	{
+		const CBaseEntity *camera = player->GetViewEntity();	// in a film scene one hears from there
+		loudness *= 1 - ( origin - ( camera && camera != player ? camera->GetAbsOrigin() : player->EyePosition() ) ).Length() * s.attenuation / 1000;
+	}
+	const int sentence = s.sample[0] == '!' ? Q_atoi( s.sample + 1 ) : -1;
+	const char *spoken = s_sentences.IsValidIndex( sentence ) ? UTIL_VarArgs( "!%s", s_sentences[sentence].Get() ) : s.sample;
+	if ( !( s.flags & ( ORIGINAL_VOLUME | ORIGINAL_PITCH ) ) )
+		GM_CaptionSound( spoken, s.entity, s.channel, ( s.flags & ORIGINAL_STOP ) != 0, loudness, clamp( s.pitch, 1, 255 ) / 100.0f );
 
 	// Sounds of one entity and channel replace each other, so every entity that makes a sound needs its own number.
 	int entity = 0;
@@ -749,6 +762,7 @@ void CGunmanHost::SyncCvars()						// what the player can set in Source's menus 
 
 void CGunmanHost::LevelInitPostEntity()
 {
+	GM_CaptionLoad();
 	char map[64], path[MAX_PATH];
 	int size = 0, mapSize = 0;
 	Q_strncpy( map, STRING( gpGlobals->mapname ), sizeof( map ) );
@@ -811,6 +825,7 @@ void CGunmanHost::FrameUpdatePostEntityThink()
 	if ( !player || !GM_PlayerJoined() || s_changing || engine->IsPaused() )
 		return;
 	PlayLoops();
+	GM_CaptionFrame();
 	SyncCvars();
 	GM_Frame( TICK_INTERVAL );
 

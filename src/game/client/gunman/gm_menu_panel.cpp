@@ -21,6 +21,7 @@
 
 #define WIN32_LEAN_AND_MEAN
 #undef PlaySound
+#undef RegCloseKey
 #include <windows.h>
 #undef PlaySound
 #undef GetClassName
@@ -87,6 +88,53 @@ static const char *Setting( const char *name )
 		return VarArgs( "!%s", var->GetString() );
 	return var->GetString();
 }
+// Source keeps the settings of the screen in the registry, under the folder of the game. A copy goes into that folder itself, and
+// the launcher puts it back (tools/launcher): so the folder can be moved or copied with everything in it.
+static void CopyScreenSettings()
+{
+	const char *game = CommandLine()->ParmValue( "-game", "" );
+	HKEY key;
+	if ( !*game || RegOpenKeyExA( HKEY_CURRENT_USER, VarArgs( "Software\\Valve\\Source\\%s\\Settings", game ), 0, KEY_READ, &key ) )
+		return;
+	CUtlBuffer text( 0, 0, CUtlBuffer::TEXT_BUFFER );
+	text.Printf( "// The settings of the screen. The launcher gives them to Source.\n" );
+	for ( DWORD i = 0; ; i++ )
+	{
+		char name[256];
+		BYTE data[256];
+		DWORD size = sizeof( name ), bytes = sizeof( data ) - 1, type;
+		const LONG error = RegEnumValueA( key, i, name, &size, NULL, &type, data, &bytes );
+		if ( error == ERROR_NO_MORE_ITEMS )
+			break;
+		if ( error || strchr( name, ' ' ) || !Q_stricmp( name, "key" ) )		// neither of the two is a setting
+			continue;
+		data[bytes] = 0;
+		if ( type == REG_DWORD )
+			text.Printf( "%s %d\n", name, *(int *)data );
+		else if ( type == REG_SZ )
+			text.Printf( "%s \"%s\"\n", name, (const char *)data );
+	}
+	RegCloseKey( key );
+	filesystem->WriteFile( "cfg/screen.txt", "MOD", text );
+}
+// Written a moment after the last change, not only when the game is closed
+static double s_changed, s_written;
+static void SaveSettings()
+{
+	const double now = Plat_FloatTime();
+	if ( s_changed && now > s_changed + 0.5 )
+	{
+		s_changed = 0;
+		s_written = now;
+		engine->ClientCmd_Unrestricted( "mat_savechanges\nhost_writeconfig\n" );
+	}
+	else if ( s_written && now > s_written + 0.5 )
+	{
+		s_written = 0;
+		CopyScreenSettings();
+	}
+}
+
 static void Set( const char *name, const char *value )
 {
 	const char *source = SourceSetting( name );
@@ -97,6 +145,7 @@ static void Set( const char *name, const char *value )
 		var->SetValue( clamp( kGamma / MAX( (float)Q_atof( value ), 0.1f ), 1.6f, 2.6f ) );
 	else
 		var->SetValue( value );
+	s_changed = Plat_FloatTime();
 }
 
 // Three names are different (tools/convert/copy_data.py)
@@ -126,6 +175,7 @@ static void Bind( const char *key, const char *command )
 		engine->ClientCmd_Unrestricted( VarArgs( "bind \"%s\" \"%s\"\n", Name( key, true ), Name( command, true ) ) );
 	else
 		engine->ClientCmd_Unrestricted( VarArgs( "unbind \"%s\"\n", Name( key, true ) ) );
+	s_changed = Plat_FloatTime();
 }
 static bool Mode( int number, int &wide, int &tall )		// each size once
 {
@@ -153,7 +203,7 @@ static void GetMode( int &wide, int &tall, bool &window )
 static void SetMode( int wide, int tall, bool window )
 {
 	engine->ClientCmd_Unrestricted( VarArgs( "mat_setvideomode %d %d %d\n", wide, tall, window ) );
-	engine->ClientCmd_Unrestricted( "mat_savechanges\n" );
+	s_changed = Plat_FloatTime();
 }
 
 // Only a window of its own gets keys from VGUI, and one that fills the screen would cover the console. So this one has no size to
@@ -183,7 +233,7 @@ class CGmMenuPanel : public vgui::Panel
 {
 	DECLARE_CLASS_SIMPLE( CGmMenuPanel, vgui::Panel );
 public:
-	CGmMenuPanel() : BaseClass( NULL, "GunmanMenu" ), m_texture( -1 ), m_started( false ), m_ingame( false ), m_closed( true ), m_taken( false ), m_scale( 1 ), m_across( 1 ), m_wide( GM_MENU_WIDE ), m_x( 0 ), m_y( 0 )
+	CGmMenuPanel() : BaseClass( NULL, "GunmanMenu" ), m_texture( -1 ), m_started( false ), m_ingame( false ), m_closed( true ), m_taken( false ), m_console( false ), m_scale( 1 ), m_across( 1 ), m_wide( GM_MENU_WIDE ), m_x( 0 ), m_y( 0 )
 	{
 		SetPaintBackgroundEnabled( false );
 		SetMouseInputEnabled( true );
@@ -191,12 +241,49 @@ public:
 		SetVisible( true );
 		m_keys = new CGmMenuKeys( this );					// goes with this panel
 	}
-	void TakeKeyboard()
+	void TakeKeyboard( bool clicked = false )
 	{
+		if ( !clicked && Console( true ) )							// it is in front
+			return;
 		m_keys->MoveToFront();
 		m_keys->RequestFocus();
 	}
 	void Closed() { m_closed = true; }
+	// The console, or the line in it to write in
+	static vgui::VPANEL Find( vgui::VPANEL panel, const char *name )
+	{
+		if ( !Q_strcmp( vgui::ipanel()->GetName( panel ), name ) )
+			return panel;
+		for ( int i = 0; i < vgui::ipanel()->GetChildCount( panel ); i++ )
+			if ( const vgui::VPANEL found = Find( vgui::ipanel()->GetChild( panel, i ), name ) )
+				return found;
+		return 0;
+	}
+	static vgui::VPANEL Console( bool visible )
+	{
+		for ( int i = 0; i < vgui::surface()->GetPopupCount(); i++ )
+		{
+			const vgui::VPANEL popup = vgui::surface()->GetPopup( i );
+			if ( !Q_strcmp( vgui::ipanel()->GetName( popup ), "GameConsole" ) && ( !visible || vgui::ipanel()->IsVisible( popup ) ) )
+				return popup;
+		}
+		return 0;
+	}
+	void WatchConsole()									// when it opens one can write at once; when it closes the menu has the keys again
+	{
+		const vgui::VPANEL console = Console( true );
+		if ( ( console != 0 ) == m_console )
+			return;
+		m_console = console != 0;
+		if ( !m_console )
+		{
+			TakeKeyboard();
+			return;
+		}
+		vgui::ipanel()->MoveToFront( console );
+		if ( const vgui::VPANEL entry = Find( console, "ConsoleEntry" ) )
+			vgui::ipanel()->RequestFocus( entry );
+	}
 	virtual void OnThink();
 	virtual void Paint();
 	virtual void OnCursorMoved( int x, int y ) { GM_MenuMouse( (int)floor( ( x - m_x ) / m_across ), (int)floor( ( y - m_y ) / m_scale ) ); }
@@ -209,7 +296,7 @@ public:
 		}
 		if ( code != MOUSE_LEFT )
 			return;
-		TakeKeyboard();
+		TakeKeyboard( true );
 		vgui::input()->SetMouseCapture( GetVPanel() );
 		GM_MenuButton( true );
 	}
@@ -283,7 +370,7 @@ public:
 private:
 	CGmMenuKeys *m_keys;
 	int m_texture;
-	bool m_started, m_ingame, m_closed, m_taken;
+	bool m_started, m_ingame, m_closed, m_taken, m_console;
 	float m_scale, m_across;							// of the picture, down and across
 	int m_wide, m_x, m_y;
 };
@@ -330,6 +417,8 @@ void CGmMenuPanel::OnThink()							// only while the menu is there
 			TakeKeyboard();
 		}
 	}
+	SaveSettings();
+	WatchConsole();
 	const bool ingame = InGame();
 	if ( ingame != m_ingame || m_closed )				// opened again: the first page
 	{
@@ -377,7 +466,7 @@ static CGmMenuPanel *s_menupanel;
 CON_COMMAND_F( gunman_menu, "Gunman: clicks in the main menu: <x> <y>", FCVAR_CLIENTDLL | FCVAR_DONTRECORD )
 {
 	if ( s_menupanel )
-		s_menupanel->TakeKeyboard();						// as a real click does
+		s_menupanel->TakeKeyboard( true );					// as a real click does
 	GM_MenuMouse( atoi( args[1] ) + GM_MenuLeft(), atoi( args[2] ) );
 	GM_MenuFrame( Plat_FloatTime() );
 	GM_MenuButton( true );
@@ -397,22 +486,18 @@ static void Quit( const CCommand &args )
 	if ( s_oldquits[which] )
 		s_oldquits[which]->Dispatch( args );
 }
-static HWND s_window;
-static WNDPROC s_oldproc;
-static LRESULT CALLBACK WindowProc( HWND window, UINT message, WPARAM w, LPARAM l )
+// The window belongs to the engine, which also changes it: so nothing of it is replaced, Windows only shows us its messages first
+static HHOOK s_hook;
+static LRESULT CALLBACK WindowHook( int code, WPARAM w, LPARAM l )
 {
-	if ( message == WM_CLOSE )
-		GM_CloseFilms();
-	return CallWindowProc( s_oldproc, window, message, w, l );
-}
-static BOOL CALLBACK FindGame( HWND window, LPARAM )
-{
-	char name[32] = "";
-	GetClassNameA( window, name, sizeof( name ) );
-	if ( Q_strcmp( name, "Valve001" ) )
-		return TRUE;
-	s_window = window;
-	return FALSE;
+	if ( code == HC_ACTION && ( (const CWPSTRUCT *)l )->message == WM_CLOSE )
+	{
+		char name[32] = "";
+		GetClassNameA( ( (const CWPSTRUCT *)l )->hwnd, name, sizeof( name ) );
+		if ( !Q_strcmp( name, "Valve001" ) )
+			GM_CloseFilms();
+	}
+	return CallNextHookEx( s_hook, code, w, l );
 }
 static void WatchQuit()
 {
@@ -425,9 +510,7 @@ static void WatchQuit()
 		cvar->UnregisterConCommand( s_oldquits[i] );
 		s_quits[i] = new ConCommand( names[i], Quit, s_oldquits[i]->GetHelpText() );
 	}
-	EnumThreadWindows( GetCurrentThreadId(), FindGame, 0 );
-	if ( s_window )
-		s_oldproc = (WNDPROC)SetWindowLongPtr( s_window, GWLP_WNDPROC, (LONG_PTR)WindowProc );
+	s_hook = SetWindowsHookEx( WH_CALLWNDPROC, WindowHook, NULL, GetCurrentThreadId() );
 }
 static void UnwatchQuit()
 {
@@ -439,9 +522,9 @@ static void UnwatchQuit()
 		cvar->RegisterConCommand( s_oldquits[i] );
 		s_quits[i] = NULL;
 	}
-	if ( s_window && IsWindow( s_window ) && GetWindowLongPtr( s_window, GWLP_WNDPROC ) == (LONG_PTR)WindowProc )
-		SetWindowLongPtr( s_window, GWLP_WNDPROC, (LONG_PTR)s_oldproc );
-	s_window = NULL;
+	if ( s_hook )
+		UnhookWindowsHookEx( s_hook );
+	s_hook = NULL;
 }
 
 class CGmMenu : public CAutoGameSystemPerFrame
@@ -472,11 +555,13 @@ public:
 	}
 	virtual void Update( float )						// only in a game
 	{
+		SaveSettings();
 		if ( m_panel && !enginevgui->IsGameUIVisible() )
 			m_panel->Closed();
 	}
 	virtual void Shutdown()
 	{
+		CopyScreenSettings();
 		UnwatchQuit();
 		if ( m_panel )
 			s_gameui->SetMainMenuOverride( NULL );

@@ -131,6 +131,12 @@ rate, so use its `fps_max` default of 72.
 | 2026-12-24 | Ragdolls: bandit, gunman, raptor, small scorpion, xenome in `west1`, a bandit on a floor that is an entity in `rebar2d` | All fall and lie on the ground, joints at most 1.6 units apart. Angles: most within the limits, between 2 of 63 and 23 of 93 more than 5 degrees over, at most 40 |
 | 2026-12-24 | Quitting during a film, by command and by the title bar; from the menu | Exit code 0 each time. Before: 0xC0000005 (bug 23) |
 | 2026-12-24 | Runner `touch`, `change`, `save`; HUD script on `west1`, our `client.dll` against the retail one, after these changes | 51, 63 and 62 of 72 maps with the same log, as before; four HUD pictures identical |
+| 2026-12-24 | Owner: black behind the small LOADING, one has to click into the console before writing, settings seem not to be saved | Bugs 41 to 43. The black square was photographed at 1920x1080 full screen, and is gone after the fix |
+| 2026-12-24 | 13 settings changed by clicks in the menu, game stopped by force 2.5 s later, started again | All 13 kept, gamma too. The size of the screen was not changed in the menu this time |
+| 2026-12-24 | Console opened with its key or by command, then written into without a click: in the menu twice, in a game, in the menu during a game. Key messages were sent to the game's window, not typed by hand | The text arrived in all four |
+| 2026-12-24 | Game closed in four ways, started by `Gunman.exe` in full screen: title bar during a film and in the menu, `quit` in `west1`, title bar in a window | Exit code 0 each time. The owner's crash (bug 40) could not be repeated before the fix either |
+| 2026-12-24 | Mod folder copied to `C:\Dev` with spaces and Polish letters, then renamed, then with Russian and Japanese letters: start by `Gunman.exe`, gamma and size of the window from `cfg/screen.txt`, `west1`, save, quit | All worked. `Gunman.exe` alone in an empty folder names the folder and the missing file. **Not** tried on another computer |
+| 2026-12-24 | Subtitles in `cinematic1` with the times written to the console | Each part 0.01 to 0.02 s after the calculated time; HL2's box then waits 0.25 s, as in HL2. All voices logged in the first 53 s had their text. Colors, italics and a radio sentence seen in `west1` with `gunman_caption` |
 
 ### Map logic without the game
 

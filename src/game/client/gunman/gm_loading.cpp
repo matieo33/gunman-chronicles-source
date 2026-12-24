@@ -197,7 +197,7 @@ void CGmLoadingPanel::Draw( int wide, int tall )
 	}
 	const float x = (float)( wide / 2 - m_word.wide / 2 ), y = (float)( tall / 2 - m_word.tall / 2 );
 	const GmQuad word = { x, y, x + m_word.wide, y + m_word.tall, 0, 0, 1, 1, { white[0], white[1], white[2], white[3] } };
-	GM_HudDrawScreen( m_word.texture, word, wide, tall );
+	GM_HudDrawScreen( m_word.texture, word, wide, tall, true );
 	Shoot( wide, tall );
 }
 

@@ -126,11 +126,18 @@ python -I tools/convert/copy_data.py original-retail/rewolf C:\Dev\gunman_test g
 The menu's readme page needs `readme.txt` from an installed game, in the mod's `original` folder. A mod that has been played keeps its old keys
 until "Use defaults" is chosen in the options.
 
+The subtitles need a list of texts, which is not in Git because it comes from the original's voices:
+
+```powershell
+python -I tools/convert/captions.py build/captions/english.txt original-retail/rewolf C:\Dev\gunman_test
+```
+
 To play, double-click `Gunman.exe` in the mod folder: it asks for the few things that can differ from the original, keeps the answers in `launch.ini` and starts
 the game. `build_game.ps1` builds it; alone: `tools/launcher/build.ps1`.
 
-For testing there is `play.bat`, with console and cheats: films, then the main menu. `play.bat city2b` starts at a map, `play.bat list` shows them all. Steam has to be running. The mod folder
-(`C:\Dev\gunman_test`) stands at the top of the file.
+For testing there is `play.bat`, with console and cheats: films, then the main menu. `play.bat city2b` starts at a map, `play.bat list` shows them all. Steam has to be running. The building
+script copies it into the mod folder; from another place it uses `C:\Dev\gunman_test`. The mod folder can be copied or moved as a whole.
+`gunman_caption <folder/file.wav>` shows the subtitles of a sound, `!name` those of a sentence.
 
 In the game, with `sv_cheats 1`: `gunman_ents [text]` lists the entities of the original code, and `gunman <command>` gives it
 a console command, for example `gunman give weapon_shotgun`; `gunman_setpos x y z` moves the player (`setpos` does not); `gunman_fire <name>` sets off everything with that

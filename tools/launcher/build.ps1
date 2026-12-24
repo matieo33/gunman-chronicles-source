@@ -1,4 +1,4 @@
-# Builds build\Gunman.exe, see launcher.cpp. With -Out it is copied into that folder, which has to be the one of the mod.
+# Builds build\launcher\Gunman.exe, see launcher.cpp. With -Out it is copied into that folder, which has to be the one of the mod.
 param([string]$Out)
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path "$PSScriptRoot\..\..").Path
@@ -8,7 +8,7 @@ $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
 if (-not $vs) { throw 'No Visual Studio C++ tools found' }
 Push-Location $work
 try {
-    cmd /c "`"$vs\VC\Auxiliary\Build\vcvarsall.bat`" x64_x86 >nul && cl /nologo /O2 /EHsc /MT /W3 /wd4244 /Fe..\Gunman.exe `"$PSScriptRoot\launcher.cpp`" `"$root\src\game\client\gunman\goldsrc\gm_menu.cpp`" user32.lib gdi32.lib advapi32.lib winmm.lib"
+    cmd /c "`"$vs\VC\Auxiliary\Build\vcvarsall.bat`" x64_x86 >nul && cl /nologo /O2 /EHsc /MT /W3 /wd4244 /FeGunman.exe `"$PSScriptRoot\launcher.cpp`" `"$root\src\game\client\gunman\goldsrc\gm_menu.cpp`" user32.lib gdi32.lib advapi32.lib winmm.lib"
     if ($LASTEXITCODE) { throw 'the launcher did not compile' }
 } finally { Pop-Location }
-if ($Out) { Copy-Item "$root\build\Gunman.exe" $Out -Force }
+if ($Out) { Copy-Item "$work\Gunman.exe" $Out -Force }

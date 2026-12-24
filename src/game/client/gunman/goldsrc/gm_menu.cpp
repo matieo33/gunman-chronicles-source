@@ -683,11 +683,12 @@ static void Build( GmMenuPage page )
 			{ "menu", "Original menu", "The original's menu with all its pages.  Unchecked: the menu of the Source SDK." },
 			{ "loading", "Original loading screen", "The last picture of the game stays, with LOADING in its middle.  Unchecked: Source's loading window." },
 			{ "ragdolls", "Source ragdolls", "Bodies fall freely, moved by the physics of the Source engine.  Unchecked: the original's death animations." },
+			{ "subtitles", "Subtitles", "What is said appears at the bottom of the screen, in the manner of Half-Life 2.  Not in the original." },
 			{ "testing", "Console and cheats", "For testing: opens the console, writes console.log and allows cheats such as impulse 101." } };
 		AddLine( A_LAUNCH, 50, 50, y, 32, true, "Play Gunman Chronicles with the choices below." );
 		AddLine( A_QUIT, 33, 50, y, 32, true, "Leave.  The choices are kept." );
 		y += 26;
-		for ( int i = 0; i < 4; i++, y += 38 )
+		for ( int i = 0; i < 5; i++, y += 38 )
 		{
 			AddCheck( lines[i].setting, 50, y, lines[i].label );
 			AddText( lines[i].help, 216, y + 6, 400 );

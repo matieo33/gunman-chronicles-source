@@ -296,10 +296,10 @@ void CGmHudPanel::Paint()
 	client->Paint();
 }
 
-void GM_HudDrawScreen( int texture, const GmQuad &quad, int wide, int tall )
+void GM_HudDrawScreen( int texture, const GmQuad &quad, int wide, int tall, bool holes )
 {
 	const CGmScreen screen( wide, tall );
-	GM_HudDraw( texture, GM_DRAW_SOLID, &quad, 1 );
+	GM_HudDraw( texture, holes ? GM_DRAW_HOLES : GM_DRAW_SOLID, &quad, 1 );
 }
 
 static CGmHudPanel *s_panel;

@@ -18,7 +18,7 @@ the same day (`city1a`, `city2a`, `rebar2a`, tank and weapons): movement seems f
 A third round on 2026-12-24 (menu, level changes, weapons, `west3b`): bugs 24 to 28, more on 19 and 22. The owner also asked for a menu as wide as the screen
 and a start with the films instead of a question for the map.
 A fourth round the same day: bugs 29 to 36. Asked about and found right: how much ammunition each item gives.
-After it the owner reported the water (bug 37) and called the game practically fully playable.
+After it the owner reported the water (bug 37) and called the game practically fully playable. Then, on the launcher and the new menus: bugs 41 to 43.
 "Checked" is as far as agents can take a feature.
 
 ## Player and game rules
@@ -107,11 +107,13 @@ All eight weapons and the AI core run their original server code: damage, ammuni
 |---|---|---|
 | HUD: health, armour, ammunition, heat gauge, pickups, lock-on, tank | Built | The original client code draws it. Checked offline against the retail `client.dll`: same pictures for all but lock-on and tank, which were never shown. With `map` typed in the console, ammunition of the weapon held before stays on screen: the original's code does that |
 | Main menu | Built | The original's pages and pictures, compared with photographs of the original. As wide as the screen since 2026-12-24, by the owner's wish. New game, load, save, delete, readme, resume and quit tried in the game. Limits: [SOURCE_COMPATIBILITY.md](SOURCE_COMPATIBILITY.md#decision-draw-the-main-menu-ourselves) |
-| Options | Built | All the original's pages, in its look: controls, advanced controls, audio, video options, video modes, content control. Changing a key, the password, volume and sensitivity tried in the game by an agent. What Source has no counterpart for is shown grey; the choice between software, OpenGL and Direct3D is left out by the owner's wish. Limits: [SOURCE_COMPATIBILITY.md](SOURCE_COMPATIBILITY.md#decision-draw-the-main-menu-ourselves) |
+| Options | Built | All the original's pages, in its look: controls, advanced controls, audio, video options, video modes, content control. Each change is written down half a second later; all settings were still there after the game was stopped by force. What Source has no counterpart for is shown grey; the choice between software, OpenGL and Direct3D is left out by the owner's wish. Limits: [SOURCE_COMPATIBILITY.md](SOURCE_COMPATIBILITY.md#decision-draw-the-main-menu-ourselves) |
 | Films at the start | Built | Valve's film from Source (the owner's wish), the original's Sierra film, then the opening movie, which begins with Rewolf's logo. Esc, Space, Enter or a click ends one of them. "Replay Intro" shows the opening movie. Playing it to its very end not tried |
 | Loading pictures | Built | A new or loaded game from the menu shows the original's dark clouds with a large LOADING; a level change keeps the last picture of the game with a small LOADING in the middle. Source's picture of City 17 at the start is replaced by the menu's background. Not photographed: loading a saved game during a game |
-| Launcher (`Gunman.exe` in the mod folder) | Built | Not of the original, by the owner's wish. Original or Source's menu, original or Source's loading screen, ragdolls or the original's death animations, console and cheats. Without a choice everything is as in the original. How: [SOURCE_COMPATIBILITY.md](SOURCE_COMPATIBILITY.md#decision-a-launcher-for-what-is-not-original) |
+| Launcher (`Gunman.exe` in the mod folder) | Built | Not of the original, by the owner's wish. Original or Source's menu, original or Source's loading screen, ragdolls or the original's death animations, subtitles, console and cheats. If something is missing it says what, and in which folder it looked. Without a choice everything is as in the original. How: [SOURCE_COMPATIBILITY.md](SOURCE_COMPATIBILITY.md#decision-a-launcher-for-what-is-not-original) |
 | Ragdolls (off unless chosen) | Built | Bandit, gunman, raptor, small scorpion and xenome fell and stayed together in the game. Joints can bend up to 40 degrees further than in the animations. Not tried: bodies on lifts and trains, all other monsters. The body only looks different: what one hits stays where the original has it |
+| Game folder works anywhere | Built | Copied, renamed and moved to folders with spaces, Polish, Russian and Japanese letters: starts, saves, keeps its settings. Everything the game writes is in the folder; the settings of the screen, which Source keeps in the registry, have a copy there. The Source SDK Base stays in Steam. Not tried on another computer. How: [SOURCE_COMPATIBILITY.md](SOURCE_COMPATIBILITY.md#decision-everything-in-one-folder) |
+| Subtitles (off unless chosen) | Built | Not of the original, by the owner's wish. In the form of HL2's, shown by HL2's own code. Seen in the opening scene (`cinematic1`), where every line logged came in time. The list of texts is being made: bandits and the General are done, the rest follows. How: [SOURCE_COMPATIBILITY.md](SOURCE_COMPATIBILITY.md#decision-subtitles-by-sources-own-system) |
 | Setting up a mod folder | Missing | No script; `C:\Dev\gunman_test` was made by hand |
 | Converting everything with one command | Missing | One script each for maps, models, sprites, data |
 | Running without Source SDK Base 2013 | Missing | Not investigated |
@@ -164,6 +166,10 @@ Give each a number that is never used again. Move it to "Closed" with date and c
 | 38 | Flashlight and explosions did not light doors, boxes and other walls that can move: Source has no position ready for what never moved | 2026-12-24 |
 | 23 | Closing the game while a film plays ended in a crash. The engine closes the sound first and Source's film player still used it; films now end as soon as the game is told to quit | 2026-12-24 |
 | 39 | The menu got no keys at all from the keyboard but Esc: Source's own menu, hidden behind it, took them. Found while testing the new option pages | 2026-12-24 |
+| 40 | Crash while closing, in both of the owner's last sessions (Windows' log: `client.dll_unloaded`, `engine.dll_unloaded`). The fix of bug 23 had put itself in the place of the window's own procedure, and that was still called when the DLL was gone. It now only listens. The crash could not be repeated, so the cause is a conclusion; closing in four ways ends cleanly | 2026-12-24 |
+| 41 | Black square behind the small LOADING: the holes of the picture were drawn | 2026-12-24 |
+| 42 | One had to click into the console before writing. The menu took the keyboard back (came with bug 39) | 2026-12-24 |
+| 43 | Settings not kept. They were only written at the very end, where bug 40 struck; gamma and screen size are written last of all | 2026-12-24 |
 
 **Not bugs: the original does it too**
 
@@ -172,6 +178,6 @@ Give each a number that is never used again. Move it to "Closed" with date and c
 | 18 | `rebar2a`: an enemy near the lift always bursts. The map's trigger `chag` closes doors and a hurting field on him | Same tick, same place with the retail DLL |
 | 22 | `city2a`: the HUD goes away after a second when the map is started directly. The map switches it over; coming from `city1a`, where it was switched off, it goes on. For the same reason it goes away for good when the game is started at `city2b` and `city2a` is entered from there. Start with "New game", or load the map again with `map` | Same messages with the retail server and client DLLs; `city1a` to `city2b` and back to `city2a` keeps it on in both |
 
-7 to 11, 13 to 17, 20 and 24 to 30 were found by the owner and are waiting for the owner's second look.
+7 to 11, 13 to 17, 20, 24 to 30, 41, 42 and 43 were found by the owner and are waiting for the owner's second look.
 
 Questions about the original that nobody has answered yet are in [ROADMAP.md](ROADMAP.md#unresolved-questions).

@@ -101,14 +101,14 @@ $shared = "$t$t$t`$File$t`"`$SRCDIR\game\shared\gunman"
 $lists = @{
     server = @("$shared\gm_hull.cpp`"$plain", "$shared\gm_pmhost.cpp`"$plain", "$shared\original\pm_math.c`"$($plain.Replace('/arch:IA32', '/arch:IA32 /TC'))") +
         ('client', 'engine', 'linkserver', 'physics', 'save', 'services', 'studio', 'world' | ForEach-Object { "$t$t$t`$File$t`"gunman\goldsrc\gm_$_.cpp`"$plain" }) +
-        ('host', 'proxy', 'model', 'sprite' | ForEach-Object { "$t$t$t`$File$t`"gunman\gm_$_.cpp`"" })
+        ('host', 'proxy', 'model', 'sprite', 'caption' | ForEach-Object { "$t$t$t`$File$t`"gunman\gm_$_.cpp`"" })
     client = @("$shared\gm_hull.cpp`"$plain", "$t$t$t`$File$t`"gunman\gm_light.cpp`"$plain") +
         ('view', 'materials', 'model', 'sprite' | ForEach-Object { "$t$t$t`$File$t`"gunman\gm_$_.cpp`"" })
 }
 $lists.server += "$t$t$t`$File$t`"gunman\goldsrc\gm_hudstate.cpp`"$plain"
 $lists.server += "$t$t$t`$File$t`"gunman\gm_message.cpp`""
 $lists.client += "$t$t$t`$File$t`"gunman\goldsrc\gm_menu.cpp`"$plain"
-$lists.client += 'effects', 'mouth', 'hud', 'hud_draw', 'music', 'menu_panel', 'ragdoll', 'loading' | ForEach-Object { "$t$t$t`$File$t`"gunman\gm_$_.cpp`"" }
+$lists.client += 'effects', 'mouth', 'hud', 'hud_draw', 'music', 'menu_panel', 'ragdoll', 'loading', 'subtitles' | ForEach-Object { "$t$t$t`$File$t`"gunman\gm_$_.cpp`"" }
 $regenerate = $false
 foreach ($side in 'server', 'client') {
     $f = "$src\game\$side\${side}_hl2.vpc"
@@ -164,4 +164,4 @@ if ($Out) { Copy-Item "$repo\build\gunman_logic.dll" $Out -Force; "copied to $Ou
 if (-not (Test-Path "$repo\build\gunman_clientengine.dll")) { python -I "$repo\tools\client\build_client.py" }
 if ($Out) { Copy-Item "$repo\build\gunman_client.dll", "$repo\build\gunman_clientengine.dll" $Out -Force }
 # The window before the game lies next to gameinfo.txt
-if ($Out) { & "$repo\tools\launcher\build.ps1" -Out (Split-Path $Out) }
+if ($Out) { & "$repo\tools\launcher\build.ps1" -Out (Split-Path $Out); Copy-Item "$repo\play.bat" (Split-Path $Out) -Force }

@@ -74,3 +74,5 @@ are visible. HUD and the weapon in the hand run the original client code. The ef
 - **2026-12-24:** The fog under water, with the original's colours and distances.
 - **2026-12-24:** The original's option pages and loading screens, and a launcher with the choice between them and Source's, and between the original's death animations and
   ragdolls. The crash when closing the game during a film is fixed. Multiplayer is put aside. Reasons in [SOURCE_COMPATIBILITY.md](SOURCE_COMPATIBILITY.md#decision-a-launcher-for-what-is-not-original).
+- **2026-12-24:** The owner's findings on the launcher and the menus (bugs 40 to 43), the game folder can lie anywhere with all its settings, and subtitles in the manner
+  of HL2. Reasons in [SOURCE_COMPATIBILITY.md](SOURCE_COMPATIBILITY.md#decision-subtitles-by-sources-own-system).

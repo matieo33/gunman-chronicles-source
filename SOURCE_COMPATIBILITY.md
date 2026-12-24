@@ -172,14 +172,15 @@ Differences from the original:
 
 ### Decision: a launcher for what is not original
 
-The owner asked for a window before the game with three choices. `tools/launcher` builds it as `Gunman.exe`, drawn by the same code as the menu. It writes
-`launch.ini` in the mod folder, which the game reads when it starts. Without that file, or without the launcher, the game is the original in all three.
+The owner asked for a window before the game with choices. `tools/launcher` builds it as `Gunman.exe`, drawn by the same code as the menu. It writes
+`launch.ini` in the mod folder, which the game reads when it starts. Without that file, or without the launcher, the game is the original in all of them.
 
 | Choice | If changed |
 |---|---|
 | Original menu | Source's own menu and options |
 | Original loading screen | Source's loading window |
 | Source ragdolls (off) | Bodies fall by Source's physics instead of the original's death animation |
+| Subtitles (off) | What is said is written at the bottom of the screen |
 
 - **Ragdolls** are made from the original's hit boxes and bones; how far a joint bends is measured in the model's own animations. The alternative, ragdolls made by
   hand for each model, would be new content. They exist only on the screen: the original code still plays its animation, and shots and gibs meet the body there.
@@ -187,6 +188,29 @@ The owner asked for a window before the game with three choices. `tools/launcher
 - **Loading screen:** the pictures are the original's (`cached.wad`, `gfx.wad`).
 - **Films and quitting:** Source's film player needs the sound device, which the engine closes first. The client now ends all films when `quit`, `exit` or
   the window's close button is used.
+
+### Decision: subtitles by Source's own system
+
+`hud_closecaption.cpp` of HL2 shows them, unchanged: a color for each kind of speaker and no names, voices from loudspeakers in italics, 0.25 s after the
+voice begins and until 1 s after its end, long lines in parts. Our part is `gm_caption.cpp` (server), which knows from the original's sound commands what is
+said, and `gm_subtitles.cpp` (client), which shows HL2's box although the rest of HL2's HUD is hidden.
+
+- HL2 splits a long line with `<delay>` inside one text, by the clock. Here each part is sent on its own when its time has come: so it waits when the game is
+  paused, and it stays away when the speaker is interrupted.
+- A voice too far away to be heard gets no text. The radio sentences of `sentences.txt` get the texts of the files they are made of, with their speed.
+- `tools/convert/captions.py` makes the files from a list of texts. The list was made with a speech recogniser running on the development machine
+  (faster-whisper, large-v3), then corrected by hand. The texts of the Remake were only used to compare. Nobody has listened to all of it yet.
+
+### Decision: everything in one folder
+
+The mod folder can lie anywhere. `Gunman.exe` and `play.bat` use the folder they are in and find the Source SDK Base through Steam. Source writes saves, keys
+and most settings into the folder by itself, but size of the screen, gamma and the like into the registry, under the name of the folder. The game copies those
+into `cfg/screen.txt` and the launcher gives them to Source before it starts. The registry stays in use: the engine has no other way.
+Whoever starts `hl2.exe` without the launcher gets the settings of the registry. If the name of the folder has letters that Source cannot read, the launcher
+uses its short Windows name.
+
+The SDK Base itself is not in the folder. Valve lets a mod that is released on Steam bring the engine along
+([rules](https://partner.steamgames.com/doc/sdk/uploading/distributing_source_engine)); that would be a separate decision of the owner.
 
 ### Decision: the original movement code, unmodified
 

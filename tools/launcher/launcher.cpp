@@ -68,18 +68,44 @@ static std::string FindBase()
 	return "";
 }
 
-static void Launch()
+// The settings of the screen, which the game wrote into its folder (gm_menu_panel.cpp), go to where Source looks for them
+static void GiveScreenSettings()
+{
+	FILE *f = fopen( ( s_mod + "/cfg/screen.txt" ).c_str(), "r" );
+	if ( !f )
+		return;
+	HKEY key;
+	if ( !RegCreateKeyExA( HKEY_CURRENT_USER, ( "Software\\Valve\\Source\\" + s_mod + "\\Settings" ).c_str(), 0, NULL, 0, KEY_WRITE, NULL, &key, NULL ) )
+	{
+		char line[512], name[256], text[256];
+		while ( fgets( line, sizeof( line ), f ) )
+		{
+			DWORD number;
+			if ( line[0] == '/' )
+				continue;
+			if ( sscanf( line, "%255s \"%255[^\"]\"", name, text ) == 2 )
+				RegSetValueExA( key, name, 0, REG_SZ, (const BYTE *)text, (DWORD)strlen( text ) + 1 );
+			else if ( sscanf( line, "%255s %d", name, (int *)&number ) == 2 )
+				RegSetValueExA( key, name, 0, REG_DWORD, (const BYTE *)&number, sizeof( number ) );
+		}
+		RegCloseKey( key );
+	}
+	fclose( f );
+}
+
+static std::string s_arguments;								// play.bat: starts at once, with these for the game
+static bool Launch()
 {
 	std::string base = FindBase();
 	if ( base.empty() )
 	{
 		MessageBoxA( s_window, "Source SDK Base 2013 Singleplayer was not found. Install it in Steam: Library, Tools.", "Gunman Chronicles", MB_ICONWARNING );
-		return;
+		return false;
 	}
 	if ( FindWindowA( "Valve001", NULL ) )
 	{
 		MessageBoxA( s_window, "A Source game is already running. Close it first.", "Gunman Chronicles", MB_ICONWARNING );
-		return;
+		return false;
 	}
 	for ( size_t i = 0; i < base.size(); i++ )
 		if ( base[i] == '/' )
@@ -87,6 +113,8 @@ static void Launch()
 	std::string line = "\"" + base + "\\hl2.exe\" -game \"" + s_mod + "\"";
 	if ( !strcmp( Setting( "testing" ), "1" ) )
 		line += " -console -condebug +sv_cheats 1";
+	line += s_arguments;
+	GiveScreenSettings();
 	std::vector<char> text( line.begin(), line.end() );
 	text.push_back( 0 );
 	STARTUPINFOA start = { sizeof( start ) };
@@ -94,11 +122,13 @@ static void Launch()
 	if ( !CreateProcessA( NULL, &text[0], NULL, NULL, FALSE, 0, NULL, base.c_str(), &start, &process ) )
 	{
 		MessageBoxA( s_window, "The game did not start. Is Steam running?", "Gunman Chronicles", MB_ICONWARNING );
-		return;
+		return false;
 	}
 	CloseHandle( process.hThread );
 	CloseHandle( process.hProcess );
-	DestroyWindow( s_window );
+	if ( s_window )
+		DestroyWindow( s_window );
+	return true;
 }
 
 static void Command( const char *line )
@@ -168,23 +198,59 @@ static LRESULT CALLBACK Window( HWND window, UINT message, WPARAM w, LPARAM l )
 	return DefWindowProcA( window, message, w, l );
 }
 
-int WINAPI WinMain( HINSTANCE instance, HINSTANCE, LPSTR, int show )
+// The folder this program lies in is the game. Source only knows the letters of the system's code page; for others Windows may
+// have a short name.
+static bool FindFolder()
 {
-	char path[MAX_PATH];
-	GetModuleFileNameA( NULL, path, sizeof( path ) );
-	s_mod = path;
-	s_mod.resize( s_mod.find_last_of( '\\' ) );
+	wchar_t wide[1024], brief[1024];
+	const DWORD length = GetModuleFileNameW( NULL, wide, 1024 );
+	if ( !length || length >= 1024 )
+		return false;
+	*wcsrchr( wide, '\\' ) = 0;
+	for ( int i = 0; i < 2; i++ )
+	{
+		char path[1024];
+		BOOL lost = FALSE;
+		const wchar_t *from = i ? brief : wide;
+		if ( i && !GetShortPathNameW( wide, brief, 1024 ) )
+			break;
+		if ( WideCharToMultiByte( CP_ACP, WC_NO_BEST_FIT_CHARS, from, -1, path, sizeof( path ), NULL, &lost ) && !lost && strlen( path ) < 200 )
+		{
+			s_mod = path;
+			return true;
+		}
+	}
+	return false;
+}
+
+static int Complain( const std::string &text )
+{
+	MessageBoxA( NULL, text.c_str(), "Gunman Chronicles", MB_ICONWARNING );
+	return 1;
+}
+
+int WINAPI WinMain( HINSTANCE instance, HINSTANCE, LPSTR arguments, int show )
+{
+	if ( !FindFolder() )
+		return Complain( "The name of this folder is too long, or has letters that Source does not know. Please put the game into another one." );
 	s_original = s_mod + "/original";
 	s_saves = s_mod + "/save";
 	s_readme = s_original + "/readme.txt";
 	s_ini = s_mod + "\\launch.ini";
 	const GmMenuHost host = { s_original.c_str(), s_saves.c_str(), s_readme.c_str(), false, false, InGame, Sound, Command, Resume, Minimize, KeyFor,
 		Film, Volume, Setting, Set };
-	if ( !Exists( s_mod + "/gameinfo.txt" ) || !GM_MenuStart( host ) )
+	static const char *const needed[] = { "gameinfo.txt", "bin\\client.dll", "bin\\server.dll", "bin\\gunman_logic.dll", "maps", "models", "original\\gfx\\shell\\splash.bmp" };
+	for ( int i = 0; i < sizeof( needed ) / sizeof( needed[0] ); i++ )
+		if ( !Exists( s_mod + "\\" + needed[i] ) )
+			return Complain( "This is not the folder of the game, or a part of it is missing.\n\nFolder:  " + s_mod + "\nMissing:  " + needed[i]
+				+ "\n\nGunman.exe only works in the game's own folder. For the desktop, make a shortcut to it." );
+	if ( arguments && *arguments )
 	{
-		MessageBoxA( NULL, "Gunman.exe has to lie in the folder of the converted game, next to gameinfo.txt.", "Gunman Chronicles", MB_ICONWARNING );
-		return 1;
+		s_arguments = std::string( " " ) + arguments;
+		return Launch() ? 0 : 1;
 	}
+	if ( !GM_MenuStart( host ) )
+		return Complain( "The pictures of the menu cannot be read.\n\nFolder:  " + s_original + "\\gfx\\shell" );
 	WNDCLASSA c = { CS_DBLCLKS, Window, 0, 0, instance };
 	c.hIcon = (HICON)LoadImageA( NULL, ( s_original + "/rewolf.ico" ).c_str(), IMAGE_ICON, 0, 0, LR_LOADFROMFILE | LR_DEFAULTSIZE );
 	c.hCursor = LoadCursor( NULL, IDC_ARROW );
