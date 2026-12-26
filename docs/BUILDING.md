@@ -188,6 +188,21 @@ nothing. `noclip`, `god`, `notarget` and `kill` work as usual. The port adds:
 
 The start option `-sourcemenu` brings back Source's own menu.
 
+## Recording and replaying
+
+Source's own recording works, with a free camera for pictures. `record <name>` and `stop` in the console make `<name>.dem` in
+the game folder, `playdemo <name>` plays it.
+
+| Command | What it does |
+|---|---|
+| `cl_demoviewoverride 0.5` | Free camera: movement keys and mouse. The number is the speed, 0 goes back to the player's view |
+| `demo_togglepause`, `demo_timescale 0.2` | Pause, slow motion |
+| `cl_drawhud 0; r_drawviewmodel 0` | Hides the HUD and the weapon |
+| `startmovie <name> jpg`, `endmovie` | Saves every frame as a picture. `jpeg` and `screenshot` write nothing during a replay |
+
+A recording only plays in a folder with the same name as the one it was made in. In a freshly started game the HUD of a replay
+stays empty until its values change.
+
 ## Testing without the game
 
 **Game code.** The runner plays every map through the engine layer twice, with the port's build of the code and with the
