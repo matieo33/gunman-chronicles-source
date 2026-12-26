@@ -105,7 +105,8 @@ beside other work. Done with it on 2026-12-26. The console showed no errors but 
 - **Black views:** loading in a map with `startdark`, or coming back to one, turned the screen black for 5 seconds. The original counts them
   from the start of the level (`hw.dll` 10097530, 1000CF90, 10011E16). Fixed; measured on four maps for a new start, an early
   and a late save, and on `rust1` for coming back.
-- **Cutscenes:** `cinematic1` to `cinematic4`, the arrivals in `rust1` and `west1`, and `end2` with its credits, two pictures a second.
+- **Cutscenes:** `cinematic1` to `cinematic4`, the arrivals in `rust1` and `west1`, and `end2` with its credits, from start to end,
+  two pictures a second. `end2` stays on Rewolf's logo after the last credit: the map has nothing that ends it.
 
 Not shown by this: sound (it was off), how it feels, and whether the timing is that of the running original.
 
