@@ -457,6 +457,8 @@ public:
 };
 static CGmModelLight s_modelLight;
 
+const CGmLight *GM_MapLight() { return s_modelLight.m_light.IsLoaded() ? &s_modelLight.m_light : NULL; }
+
 void GM_LightWalls( int model, const Vector &origin, const Vector &eye, GmLitWall wall, void *data )
 {
 	int count, styles[64];

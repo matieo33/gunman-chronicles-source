@@ -213,6 +213,11 @@ pwsh -File tools/logic/runner/build.ps1
 python -I tools/logic/runner/run_all.py touch change save
 ```
 
+### Running the game without a window
+
+`tools/ingame/hidden.py` lets a script play: it starts the game on a Windows desktop nobody sees, gives it console commands and reads what the
+console prints. How to use it stands at its top.
+
 ### Checking the HUD without the game
 
 Runs server and client code together and writes pictures of the HUD and the effects. Give it our `gunman_client.dll` or the retail `client.dll`;

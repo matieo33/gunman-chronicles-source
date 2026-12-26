@@ -77,7 +77,7 @@ attack (`tools/convert/check_assets.py` lists them all).
 
 The installer has no music; the original played CD tracks, chosen by 9 `target_cdaudio` entities in the maps. `gamedata/rewolf/media` holds
 "Track 2" to "Track 12" as MP3 plus a set of Half-Life-named MP3s from another package, the opening movie `rewolf.bik` and `sierra.avi`. The port plays the
-numbered tracks. **Open:** whether they match the disc's audio; the available disc image is a data track only.
+numbered tracks. They match the CD's audio according to the user (2026-12-26); the available disc image is a data track only, so no tool has compared them.
 
 ## Generated data
 

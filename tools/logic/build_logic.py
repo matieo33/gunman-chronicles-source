@@ -24,6 +24,10 @@ FLAGS = ("/nologo /c /O2 /MT /W0 /MP12 /arch:IA32 /permissive /Zc:forScope- /Zc:
 EDITS = [
     # file, old, new, how often. A missing return type means int in Visual C++ 6.
     ("dlls/weapons.h", "\tHasWeapon( CBasePlayerItem", "\tint HasWeapon( CBasePlayerItem", 1),
+    # Which random number is drawn first is up to the compiler; today's takes the other one in one of the three places.
+    # gunman.dll draws the one to the right first (file offsets 88eb0, 8a6eb).
+    ("dlls/dmlgrenade.cpp", "pCluster->pev->velocity = vecForward * RANDOM_LONG( 50, 250 ) + gpGlobals->v_right * RANDOM_LONG( -200, 200 );",
+     "{ int right = RANDOM_LONG( -200, 200 ); pCluster->pev->velocity = vecForward * RANDOM_LONG( 50, 250 ) + gpGlobals->v_right * right; }", 3),
 ]
 
 

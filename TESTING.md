@@ -38,7 +38,7 @@ Many are done by the runner or in photographs, see the results below. Open: proj
 
 ## What has been checked
 
-The state as of 2026-12-24; the dated log of single runs is in the Git history. Enter a test here when it says something new,
+The state as of 2026-12-26; the dated log of single runs is in the Git history. Enter a test here when it says something new,
 and replace what it makes outdated.
 
 | What | Result |
@@ -51,7 +51,7 @@ and replace what it makes outdated.
 | Models and sprites | 300 and 262 without a difference in stored values and pixels; details in [MODEL_PORTING.md](MODEL_PORTING.md#checks) |
 | Sounds and textures of all maps and models | Nothing missing that the original's disc has |
 | Hitboxes and damage by body part | Against the retail `hw.dll` and DLL: 2,964,000 shots, 30 edge cases differ; 633 pistol shots, one differs |
-| Weapons, pickups, pushable boxes | Damage, ammunition and boxes as with the retail DLLs; fists and DML grenades not tried |
+| Weapons, pickups, pushable boxes | Damage, ammunition and boxes as with the retail DLLs. Fists, knife and DML grenades (3 triggers, 3 payloads): on `west2` all 4,621 lines of the log are the same, flight included; on `rebar2a` 4 of 4,586 differ |
 | HUD and effects against the retail `client.dll` | HUD pictures identical; effect logs identical but for rounding in one script |
 | Main menu and options against photographs | Main page, new game and quit question nearly or fully identical; other pages differ in text rendering and greyed entries |
 | Memory errors and random input (AddressSanitizer) | None found: 72 maps in the runner, random effect messages, random menu input and damaged saves |
@@ -71,12 +71,14 @@ sound, message and console variable.
 | `300`: also uses what a player cannot | 71 of 72 | 32 |
 | `change`: every level change and back | 72 of 72 | 63 |
 | `save`: save, load, go on | 72 of 72 | 62 |
+| `melee`: fists, knife, DML grenades | 72 of 72 | 49 |
 
 - `rust6a` crashes in mode `300`, in both DLLs at the same place: something is used there that no player can use.
 - For the other logs the first difference was read. Most are the last digit of a number, the sign of a zero, or random numbers drawn in
   another order, after which the two runs drift apart. That is what another compiler causes.
 - **Open:** in `rust7d` the player starts with another animation sequence (0 in our build, 2 in the retail DLL), and some weapons have
   meaningless angles, in one DLL or the other. Neither is explained.
+- Mode `melee` tries fists, knife and all kinds of DML grenades on a bandit.
 - Mode `fire <names> <actor>` uses the entities with these names and writes down where an actor goes, then tries the knife.
 - Mode `hits <hw.dll>` compares our trace against models with the retail engine's own function; mode `shoot` fires at every hit group.
 - The converted maps give byte-identical logs to the original ones in mode `touch`.
@@ -87,6 +89,25 @@ What this does not show:
   the trace against models (mode `hits`) nothing in it has been compared with the original engine at work.
 - What Source shows and plays: brush positions, sounds, texts, fades.
 - Later differences in a log, once it has drifted apart.
+
+### In the game, without a window
+
+`tools/ingame/hidden.py` starts the port on a Windows desktop of its own, sends it console commands and reads its console, so that tests run
+beside other work. Done with it on 2026-12-26. The console showed no errors but two missing pictures of Source's server list, and the game always ended with exit code 0:
+
+- **Level changes:** each of the 138 `trigger_changelevel` in the campaign maps, by putting the player into it. 135 arrive. `mayan0a` to
+  `city3b` and `rust7c` to `rust7b` can only be used by name and have none, so they never go off. `rust4c` is a scene that goes on to
+  `rust5a` by itself, so its way back to `rust4b` is out of reach, and would end in the rock there.
+  Some triggers overlap the one that leads back. That does not matter in play: lifts and relays set them off while the player stands
+  elsewhere. Tried the way the map does it for `rebar2b`, `rebar2i` and `rust2b`: he arrives and stays.
+- **Save and load:** in fights, on the train, on a lift and beside a tank the same entities are there before and after; only what was moving had
+  moved on. After the level changes only the place of the player was compared. In a tank he sits in it again, and it drives and shoots.
+- **Black views:** loading in a map with `startdark`, or coming back to one, turned the screen black for 5 seconds. The original counts them
+  from the start of the level (`hw.dll` 10097530, 1000CF90, 10011E16). Fixed; measured on four maps for a new start, an early
+  and a late save, and on `rust1` for coming back.
+- **Cutscenes:** `cinematic1` to `cinematic4`, the arrivals in `rust1` and `west1`, and `end2` with its credits, two pictures a second.
+
+Not shown by this: sound (it was off), how it feels, and whether the timing is that of the running original.
 
 ### Movement test
 

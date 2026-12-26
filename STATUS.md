@@ -22,8 +22,8 @@ Nothing is confirmed yet. "Checked" is as far as agents can take a feature.
 | Running, jumping, crouching, ladders, swimming | Checked | 200 of 200 runs equal to the retail DLL, at 66.7 ticks a second. Eye height (64 units) and field of view (90) measured in the game; view bob and leaning are Built | any map; ladders `rust7b`, water `rust5a` |
 | Damage, health, armour, death | Built | The original code decides. Dying and starting again from the last save tried in the game on 2026-12-24; no saving while dead | `rust1` |
 | Difficulty | Built | Chosen on the menu's "New game" page; taken from Source's `skill` at the start of a level | New game |
-| Saving and loading | Partial | Checked offline on 72 maps, tried once in the game. The runner still finds differences on some maps | `city1a` on the train, `rust1` in a fight |
-| Level changes, maps remembering their state | Checked | Offline, all 72 maps. `rebar2k` to `rebar2e` is 1 unit off. In the game only `city1a` to `city1b` | `rust7a` and `rust7e`; the `rebar2` maps |
+| Saving and loading | Checked | Offline on 72 maps; the runner still finds differences on some. In the game on 2026-12-26: in fights (`rust1`, `west2`), on the train (`city1a`) and on a lift no entity was lost or misplaced; driving a tank (`west5b`, `end1`, `city3a`) goes on after loading | in the middle of scripted scenes |
+| Level changes, maps remembering their state | Checked | Offline, all 72 maps; `rebar2k` to `rebar2e` is 1 unit off. In the game on 2026-12-26: 135 of 138 level changes arrive; the other three cannot be reached in play: [TESTING.md](TESTING.md#in-the-game-without-a-window) | `rust7a` and `rust7e`; the `rebar2` maps |
 | Flashlight | Checked | Key `F`. Drawn with the formula of `hw.dll` on walls and models; on a wall in `city2b` it brightens as much and as far as the original's in photographs | dark places in `rust1` |
 
 ## Weapons
@@ -33,7 +33,7 @@ All eight weapons and the AI core run their original server code: damage, ammuni
 
 | Feature | State | Note | Test on |
 |---|---|---|---|
-| Fists and knife, gauss pistol, shotgun, minigun, beam gun, DML, DML grenades, chemical gun | Partial | Offline, gauss pistol, shotgun, minigun, beam gun, DML and chemical gun hurt a bandit, tick for tick as with the retail DLL; fists (out of reach) and DML grenades (not thrown) are not tested. | any map, with `gunman give` |
+| Fists and knife, gauss pistol, shotgun, minigun, beam gun, DML, DML grenades, chemical gun | Checked | Offline all of them hurt a bandit as with the retail DLL, tick for tick; the fists, the knife and all kinds of grenades, tripmines included, since 2026-12-26 | any map, with `gunman give` |
 | Weapon in the hand, its animations | Built | Placed and swayed by the original client code, drawn by Source. Seen with knife, gauss pistol, minigun and shotgun | knife in `city2b`; any map after `impulse 101` |
 | Choosing a weapon: number keys, wheel, attack to choose, `hud_fastswitch` | Built | Original client code. A weapon that is picked up is drawn at once when the hand is empty or `hud_autoswitch` is 1, the original's default. That is done by the original's client, not its server | knife in `city2b` |
 | Muzzle flashes, shells, beams, tracers, bullet holes, shot sounds from client events | Built | The original `ev_hldm.cpp` runs. Seen in the game: shells, sparks and impacts, scorch marks, the pistol's shot, rockets. The beam gun: hold the trigger, it charges for 0.73 s first; its beam is as thin as the original's since 2026-12-24. The fire at the muzzle since 2026-12-24 (bug 44), seen for pistol, shotgun and minigun; the pistol's is like the original's in pictures. Not yet looked at: fists | any map after `impulse 101` |
@@ -41,8 +41,8 @@ All eight weapons and the AI core run their original server code: damage, ammuni
 | Animation when the mode of a weapon changes | Built | Original code. Seen for shotgun, minigun, rocket launcher and chemical gun; the beam gun's only turns the hand a little. The pistol changes only to and from the sniper rifle | all weapons |
 | Boxes to push and pull | Built | 70 of the 88 in the maps move offline, as with the retail DLL; the others are stuck there too. One pushed in the game (`city2b`) | `rust1`, `rust7e`, `city2b` |
 | Customization menu | Built | Original client code, on the second mouse button. Seen for gauss pistol and shotgun | any map after `impulse 101` |
-| Sniper zoom | Built | Messages and field of view arrive. Never tried | gauss pistol, setting SNIPER |
-| Rockets, grenades, chemical blobs in flight | Built | Rockets with flare, trail, explosion and light seen, chemical blobs too; grenades not yet | any map, with `gunman give` |
+| Sniper zoom | Built | Seen on 2026-12-26: the rifle, the zoom while attack is held, the shot, back again, 20 rounds. How fast it zooms was not compared with the original | gauss pistol, setting SNIPER |
+| Rockets, grenades, chemical blobs in flight | Built | Rockets with flare, trail, explosion and light seen, chemical blobs, a thrown grenade and its explosion too | any map, with `gunman give` |
 
 ## Monsters and characters
 
@@ -56,7 +56,7 @@ All eight weapons and the AI core run their original server code: damage, ammuni
 | Speech and sentences | Built | The mouth is counted from the wave as in `hw.dll`: about 11 changes a second. Seen and measured on one speaker in `city2a` | `city1a`, `city2a` |
 | Animation events on the client: flashes, sparks, sounds | Built | Run once per picture for every visible model (`hw.dll` 10072DF0) | gunmen in `rust1` |
 | Blood, gibs | Built | Blood spray, stains on walls and splinters seen | `rust1` |
-| Tank | Partial | Driving code runs. Largely fine when played on 2026-12-23, before its shots had effects. Now cannon (flash, smoke, explosion, mark), rocket and machine gun show. In `city3a` the map switches cannon and rockets off, only the machine gun (duck key) works there: the original's rule. Stand right next to it to get in | `west5b`, `end1`; `city3a` |
+| Tank | Partial | Driving code runs. Largely fine when played on 2026-12-23, before its shots had effects. Now cannon (flash, smoke, explosion, mark), rocket and machine gun show. In `city3a` the map switches cannon and rockets off, only the machine gun (duck key) works there: the original's rule. Touch it and press use to get in, jump to get out. In `west5b` it has no fuel: get in once, then fetch the can and get in again. Tried there on 2026-12-26, before and after loading | `west5b`, `end1`; `city3a` |
 
 ## Maps
 
@@ -67,8 +67,8 @@ All eight weapons and the AI core run their original server code: damage, ammuni
 | Doors, buttons, lifts, trains, breakables, triggers, scripts | Checked | Original code, compared offline. Seen in the game only on the first maps | City maps |
 | Animated, scrolling and see-through textures | Built | | `rebar2a` to `rebar2l` |
 | Water and lava | Checked | The original's waves, ripples and strength (`hw.dll` 1003754C), and its fog under water in the colour of the liquid (1002EF81) | `rust5a`, `mayan3a`, `rebar3d`, `west2` |
-| Sky | Partial | The original hides everything behind its sky box; here distant rock shows. The sky pictures themselves are converted | `city1a`, `west1` |
-| Cameras, fades, screen texts, shaking | Built | The crash landing compared with the running original on 2026-12-24 (bugs 47, 48). Texts are drawn by the original client code since 2026-12-23, not looked at since | `cinematic1` to `cinematic4`, `end2` |
+| Sky | Checked | Since 2026-12-26 drawn as the original draws it (`hw.dll` 100387F6 to 10038A66): a box that hides what is farther away. In `city1a` the same things are hidden as in a photograph of the original. Also ends the black sky that Source showed in places of `west6a`: [MAP_PORTING.md](MAP_PORTING.md#sky) | `city1a`, `west1`, `west6a` |
+| Cameras, fades, screen texts, shaking | Built | The crash landing compared with the running original on 2026-12-24 (bugs 47, 48). On 2026-12-26 `cinematic1` to `cinematic4` and `end2` were filmed from start to end: cameras, fades, the white flash and the credits come and go. Maps with a black start (`startdark`) are black only in their first 10 seconds, no longer after each loading or return | `cinematic1` to `cinematic4`, `end2` |
 | Flickering and switchable lights | Built | | |
 | Decals placed in maps (1,057) | Built | Also after saving and loading. Seen in `city2a`. Bullet holes and blood stains are gone after loading or a level change. Limits in [MAP_PORTING.md](MAP_PORTING.md#decals) | signs in `city1a`, `city2a`, `rebar2a` |
 | The five multiplayer maps | Partial | Converted. Multiplayer itself is left out for now (decided 2026-12-24): [ROADMAP.md](ROADMAP.md#open-decisions) | |
@@ -93,7 +93,7 @@ All eight weapons and the AI core run their original server code: damage, ammuni
 | Effects and ambient sounds | Built | Pause in the menu and come back after a change of the audio settings. Volume and distance not compared with the original | any map |
 | Loops with cue points (321 files) | Built | Not checked | |
 | Room echo (`env_sound`) | Built | Not compared | `rust` maps |
-| Music | Built | The original code picks the track; goes on over level changes, pauses in the menu, and goes on after a change of the speakers. Files come from `gamedata/`, whether they match the disc is unknown: [GAME_INVENTORY.md](GAME_INVENTORY.md#music). Not heard by an agent | `city1a` (track 5), then `city2a` |
+| Music | Built | The original code picks the track; goes on over level changes, pauses in the menu, and goes on after a change of the speakers. Files come from `gamedata/`; according to the user they match the CD's: [GAME_INVENTORY.md](GAME_INVENTORY.md#music). Not heard by an agent | `city1a` (track 5), then `city2a` |
 
 ## HUD, menus, installation
 
@@ -125,7 +125,6 @@ Give each a number that is never used again. Move it to "Closed" with date and c
 | 5 | `rust6a` crashes in the runner when things are used that no player can use. The retail DLL does the same: not ours to fix | Runner |
 | 12 | One launch of `city2b` ended with exit code 1 around a change of the screen size, without a crash report. The mouse was moved in that window, so it may have been closed by hand. Four repeats were fine | Tool |
 | 19 | Gauss pistol: shots start higher than the gun. The original does the same: the single shot's beam starts at the gun, rapid and charged shots at eye height, 5 units to the right (`gausspistol.cpp`). Compared on 2026-12-24 with pictures of the running original, single and rapid shot, the rapid one also while walking sideways: same place, same trail. Two things did differ and are fixed: Source held the shots before the eyes for 0.1 s, and the fire at the muzzle was missing (44). Waits for a look in the game | Playing |
-| 21 | A gunman early on should tumble in zero gravity. In `city1a` the only one stands and salutes, also with the retail DLL. The tumbling one is in `city1b` (`gunman30`) and does tumble in the port. Which one was meant is open | Playing |
 
 **Not bugs: the original does it too**
 

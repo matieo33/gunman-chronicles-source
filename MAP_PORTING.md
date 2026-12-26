@@ -51,12 +51,12 @@ invisible clip brushes, which route B loses or re-creates. The converter is our 
 
 | Original behaviour | State |
 |---|---|
-| The sky is drawn as a box of `MaxRange * 0.577` units (2,596 in `city1a`) and hides everything farther away | Open: Source shows the distant geometry. Needs client code |
+| The sky is drawn as a box of `MaxRange * 0.577` units (2,596 in `city1a`) and hides everything farther away | Done, see [Sky](#sky) |
 | Trams face backwards along their track | Done: the original code moves them |
 | `rendercolor` on brushes is ignored except in render mode 1 | Done in the converter |
 | Brushes in other render modes with no `renderamt` | Invisible, as in `hw.dll` |
 | Liquid surfaces wave | Done, see [Water](#water-and-see-through-walls) |
-| Black view at the start of `rust1`, `west1` and `end2` | The game moves the player elsewhere; `rust1` now starts inside the right place, the others have not been looked at again |
+| Black view at the start of `rust1`, `west1` and `end2` | The game moves the player elsewhere; all three start in the right place. `rust1` and `west1` are meant to be black for 5 seconds and clear up within 5 (`startdark`) |
 | Decals | Done with other rules for size and direction, see [Decals](#decals) |
 
 **All 72 retail maps** convert. In each, the collision trees are identical to the original and 1,000 of 1,000 sampled
@@ -106,6 +106,16 @@ that times the texture is the picture. So the port draws the texture times the a
 - *Source's projected flashlight* is a cone from the eye, with shading by angle. The original has neither.
 
 Differences: a decal under such a light gets the light of the wall behind it, so it looks a little too bright. Walls with `scroll` textures are left out.
+
+## Sky
+
+The original draws the sky as a box around the eye, tested against and written into the depth of the picture. So it hides what lies farther away. Each side
+covers only the rectangle around the sky polygons in sight (`hw.dll` 100387F6 to 10038A66). `CGmLight::Sky` finds those polygons in the original map, `DrawSky`
+in `gm_effects.cpp` draws the sides after everything opaque. The view ends at the map's `MaxRange`, as in the original (1002F287).
+
+- *Source's own sky* stays behind it. It has no depth, and it is missing in some places, for example around the start of `west6a`.
+- *Alternative:* giving Source's sky a depth. It always draws whole sides, so it would also hide distant walls where the original shows them.
+- To see the difference: `gunman_skybox 0`, with `sv_cheats 1`.
 
 ## Water and see-through walls
 

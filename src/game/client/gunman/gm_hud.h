@@ -42,6 +42,7 @@ void GM_ShowViewModel( const GmClientView &view );
 void GM_ViewModelEvents();								// after the effects of the frame: fire at the muzzle
 void GM_LightWalls( int model, const Vector &origin, const Vector &eye, GmLitWall wall, void *data );	// CGmLight::Walls with the lights of now
 void GM_Water( int model, const Vector &eye, float height, float up, float wave, GmLitWall wall, void *data );	// CGmLight::Water at this time
+const CGmLight *GM_MapLight();				// NULL on a map that is not the original's
 int GM_WaterLevel();											// 3: the eyes are under water
 void GM_DrawWater( class C_GmProxy *entity );					// the liquid of an entity, or of the world (NULL)
 void GM_SetLamp( const Vector &origin, float radius, int color );	// the flashlight; color 0: off

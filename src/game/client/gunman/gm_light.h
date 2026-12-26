@@ -26,6 +26,13 @@ struct GmLitVertex
 	float pos[3], u, v;			// u and v in textures
 	unsigned char color[4];		// what the moving lights add to the light of the wall
 };
+// The sky as the original draws it: a box around the eye, of which each side covers only the part where sky is in sight.
+struct GmSky
+{
+	char name[32];				// of the pictures, in lower case
+	float size;					// from the eye to the middle of a side
+	float low[6][2], high[6][2];	// on each side, from -1 to 1. Nothing to draw where low is not below high
+};
 typedef void ( *GmLitWall )( const char *texture, const GmLitVertex *triangles, int count, void *data );
 
 class CGmLight
@@ -48,7 +55,13 @@ public:
 	// entity is above its place in the map. wave: its "scale".
 	void Water( int model, const float eye[3], float height, float up, float wave, double time, GmLitWall wall, void *data ) const;
 
+	// frustum: normals of the four sides of the view, pointing inwards. False when no sky is in sight.
+	bool Sky( const float eye[3], const float frustum[4][3], GmSky &out ) const;
+	// How far one can see, "MaxRange" of the map
+	float Range() const { return m_range; }
+
 private:
+	void SkyNode( int node, struct SkyWalk &walk ) const;
 	bool Point( int node, const float start[3], const float end[3], const int *styles, int rgb[3] ) const;
 	int Surface( int node, const float start[3], const float end[3] ) const;
 	bool On( int face, const float point[3], int &s, int &t ) const;
@@ -64,6 +77,12 @@ private:
 	const unsigned short *m_edges;
 	const int *m_surfedges, *m_models;
 	const char *m_textures;
+	const struct BspLeaf *m_leaves;
+	const unsigned short *m_marks;
+	const unsigned char *m_vis;
+	int m_leafCount, m_markCount, m_visSize;
+	float m_range;
+	char m_skyName[32];
 	int m_modelCount, m_nodeCount, m_faceCount, m_lightSize;
 	short m_extents[MAX_FACES][4];					// texture mins, then extents
 	unsigned char m_kind[MAX_FACES];

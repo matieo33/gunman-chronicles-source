@@ -240,6 +240,88 @@ void GM_DrawWater( C_GmProxy *entity )
 	GM_EndDrawWorld();
 }
 
+// The far end of the view is that of the map (1002F287). False: Source's own
+bool GM_ZFar( float &distance )
+{
+	const CGmLight *map = GM_MapLight();
+	if ( map )
+		distance = map->Range();
+	return map != NULL;
+}
+
+// R_DrawSkyBox (10038A66). The original draws the sky as a box as large as the view is deep, and the box hides what is behind it.
+// Source's own sky, which is already there, lies behind everything. Where both are drawn they are the same picture.
+static ConVar gunman_skybox( "gunman_skybox", "1", FCVAR_CHEAT | FCVAR_HIDDEN );
+static void DrawSky( const Vector &eye )
+{
+	const CGmLight *map = GM_MapLight();
+	const CViewSetup *setup = view->GetPlayerViewSetup();
+	if ( !map || !setup || !gunman_skybox.GetBool() )
+		return;
+	const float tanx = tanf( DEG2RAD( setup->fov ) * 0.5f );
+	const float tany = tanx / ( setup->m_flAspectRatio ? setup->m_flAspectRatio : (float)setup->width / setup->height );
+	const Vector forward = CurrentViewForward(), right = CurrentViewRight(), up = CurrentViewUp();
+	const Vector sides[4] = { forward * tanx + right, forward * tanx - right, forward * tany + up, forward * tany - up };
+	float frustum[4][3];
+	for ( int i = 0; i < 4; i++ )
+		sides[i].CopyToArray( frustum[i] );
+	GmSky sky;
+	if ( !map->Sky( eye.Base(), frustum, sky ) )
+		return;
+
+	static IMaterial *materials[6];
+	static char made[sizeof( sky.name )];
+	if ( !materials[0] || Q_strcmp( made, sky.name ) )
+	{
+		static const char *names[6] = { "rt", "lf", "bk", "ft", "up", "dn" };		// 100DC820
+		for ( int i = 0; i < 6; i++ )
+		{
+			char path[MAX_PATH];
+			if ( materials[i] )
+				materials[i]->DecrementReferenceCount();
+			KeyValues *values = new KeyValues( "UnlitGeneric" );
+			Q_snprintf( path, sizeof( path ), "skybox/%s%s", sky.name, names[i] );
+			values->SetString( "$basetexture", path );
+			values->SetInt( "$nofog", 1 );
+			values->SetInt( "$nocull", 1 );
+			Q_snprintf( path, sizeof( path ), "__gunman_sky_%s%s", sky.name, names[i] );
+			materials[i] = g_pMaterialSystem->CreateMaterial( path, values );
+			materials[i]->IncrementReferenceCount();
+		}
+		Q_strncpy( made, sky.name, sizeof( made ) );
+	}
+
+	static const int toVector[6][3] = { { 3, -1, 2 }, { -3, 1, 2 }, { 1, 3, 2 }, { -1, -3, 2 }, { -2, -1, 3 }, { 2, -1, -3 } };	// 100DC790
+	CMatRenderContextPtr context( g_pMaterialSystem );
+	for ( int side = 0; side < 6; side++ )
+	{
+		if ( sky.low[side][0] >= sky.high[side][0] || sky.low[side][1] >= sky.high[side][1] )
+			continue;
+		context->Bind( materials[side] );
+		IMesh *mesh = context->GetDynamicMesh();
+		CMeshBuilder builder;
+		builder.Begin( mesh, MATERIAL_QUADS, 1 );
+		for ( int i = 0; i < 4; i++ )
+		{
+			// EmitSkyVertex (100388C6)
+			const float s = clamp( i < 2 ? sky.low[side][0] : sky.high[side][0], -1.0f, 1.0f );
+			const float t = clamp( i == 0 || i == 3 ? sky.low[side][1] : sky.high[side][1], -1.0f, 1.0f );
+			const float at[3] = { s * sky.size, t * sky.size, sky.size };
+			Vector place;
+			for ( int k = 0; k < 3; k++ )
+			{
+				const int from = toVector[side][k];
+				place[k] = eye[k] + ( from < 0 ? -at[-from - 1] : at[from - 1] );
+			}
+			builder.Position3fv( place.Base() );
+			builder.TexCoord2f( 0, clamp( ( s + 1 ) * 0.5f, 1.0f / 512, 511.0f / 512 ), 1 - clamp( ( t + 1 ) * 0.5f, 1.0f / 512, 511.0f / 512 ) );
+			builder.AdvanceVertex();
+		}
+		builder.End();
+		mesh->Draw();
+	}
+}
+
 // After everything opaque, before what one can look through
 void GM_DrawWallLights()
 {
@@ -247,6 +329,7 @@ void GM_DrawWallLights()
 		return;
 	const Vector eye = CurrentViewOrigin();
 	GM_BeginDrawWorld();
+	DrawSky( eye );
 	GM_DrawWater( NULL );
 	GM_LightWalls( 0, vec3_origin, eye, DrawWall, NULL );
 	CMatRenderContextPtr context( g_pMaterialSystem );

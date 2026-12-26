@@ -5,6 +5,7 @@
 #include <string.h>
 
 struct BspNode { int plane; short children[2], bounds[6]; unsigned short firstface, faces; };
+struct BspLeaf { int contents, visofs; short bounds[6]; unsigned short firstmark, marks; unsigned char ambient[4]; };
 struct BspFace { short plane, side; int firstedge; short edges, texinfo; unsigned char styles[4]; int light; };
 struct BspTexinfo { float vecs[2][4]; int miptex, flags; };
 
@@ -13,7 +14,35 @@ enum { KIND_NORMAL, KIND_SKIPPED, KIND_SKY, KIND_BAD };
 void CGmLight::Clear()
 {
 	m_map.Clear();
-	m_nodeCount = m_faceCount = m_lightSize = m_modelCount = 0;
+	m_nodeCount = m_faceCount = m_lightSize = m_modelCount = m_leafCount = m_markCount = m_visSize = 0;
+	m_range = 4096;
+	m_skyName[0] = 0;
+}
+
+// The value of a key of the first entity, the world. Empty when it has none
+static void WorldKey( const char *text, int size, const char *key, char *value, int valueSize )
+{
+	const char *end = text + size, *part[2] = { 0, 0 };
+	int length[2] = { 0, 0 }, n = 0;
+	value[0] = 0;
+	while ( text < end && *text && *text != '}' )
+	{
+		if ( *text++ != '"' )
+			continue;
+		part[n] = text;
+		while ( text < end && *text && *text != '"' )
+			text++;
+		length[n] = (int)( text - part[n] );
+		if ( text < end )
+			text++;
+		if ( n && length[0] == (int)strlen( key ) && !strncmp( part[0], key, length[0] ) )
+		{
+			const int most = length[1] < valueSize ? length[1] : valueSize - 1;
+			memcpy( value, part[1], most );
+			value[most] = 0;
+		}
+		n ^= 1;
+	}
 }
 
 static bool StartsWith( const char *name, const char *start )
@@ -113,6 +142,19 @@ bool CGmLight::Load( const void *bsp, int size )
 	m_textures = textures;
 	m_models = (const int *)m_map.Lump( 14, m_modelCount );
 	m_modelCount /= 64;
+	m_leaves = (const BspLeaf *)m_map.Lump( 10, m_leafCount );
+	m_leafCount /= sizeof( BspLeaf );
+	m_marks = (const unsigned short *)m_map.Lump( 11, m_markCount );
+	m_markCount /= 2;
+	m_vis = (const unsigned char *)m_map.Lump( 4, m_visSize );
+	int textSize;
+	const char *text = (const char *)m_map.Lump( 0, textSize );
+	char range[32];
+	WorldKey( text, textSize, "MaxRange", range, sizeof( range ) );
+	m_range = (float)atof( range ) > 0 ? (float)atof( range ) : 4096;		// CWorld::Precache, world.cpp:680
+	WorldKey( text, textSize, "skyname", m_skyName, sizeof( m_skyName ) );
+	for ( char *c = m_skyName; *c; c++ )
+		*c = *c >= 'A' && *c <= 'Z' ? *c + 32 : *c;
 	m_lightSize = lightSize;
 	return lightSize > 0;
 }
@@ -627,4 +669,190 @@ void CGmLight::Water( int model, const float eye[3], float height, float up, flo
 		Subdivide( pool, corners, face.edges, 0 );
 	}
 	pool.Flush();
+}
+
+//-----------------------------------------------------------------------------
+// The sky
+//-----------------------------------------------------------------------------
+struct SkyWalk
+{
+	enum { MAX_CORNERS = 64 };
+	float eye[3];
+	const float ( *frustum )[3];
+	const unsigned char *row;					// what the leaf of the eye sees, unpacked. NULL: everything
+	GmSky *out;
+	bool any;
+	int frame;
+};
+static int s_marked[65536];
+
+// 1003801C: which side of the box a piece belongs to, and how much of that side it needs
+static void SkyBounds( GmSky &out, const float ( *v )[3], int count )
+{
+	static const int toSide[6][3] = { { -2, 3, 1 }, { 2, 3, -1 }, { 1, 3, 2 }, { -1, 3, -2 }, { -2, -1, 3 }, { -2, 1, -3 } };	// 100DC7D8
+	float sum[3] = { 0, 0, 0 }, size[3];
+	int i, k;
+	for ( i = 0; i < count; i++ )
+	{
+		for ( k = 0; k < 3; k++ )
+			sum[k] += v[i][k];
+	}
+	for ( k = 0; k < 3; k++ )
+		size[k] = (float)fabs( sum[k] );
+	const int side = size[0] > size[1] && size[0] > size[2] ? ( sum[0] < 0 ? 1 : 0 )
+		: size[1] > size[2] && size[1] > size[0] ? ( sum[1] < 0 ? 3 : 2 ) : ( sum[2] < 0 ? 5 : 4 );
+	for ( i = 0; i < count; i++ )
+	{
+		float at[3];
+		for ( k = 0; k < 3; k++ )
+		{
+			const int from = toSide[side][k];
+			at[k] = from > 0 ? v[i][from - 1] : -v[i][-from - 1];
+		}
+		for ( k = 0; k < 2; k++ )
+		{
+			const float value = at[k] / at[2];
+			if ( value < out.low[side][k] )
+				out.low[side][k] = value;
+			if ( value > out.high[side][k] )
+				out.high[side][k] = value;
+		}
+	}
+}
+
+// ClipSkyPolygon (1003828C): cut along the six planes through the edges of the box
+static void SkyPolygon( GmSky &out, const float ( *v )[3], int count, int stage )
+{
+	static const float clip[6][3] = { { 1, 1, 0 }, { 1, -1, 0 }, { 0, -1, 1 }, { 0, 1, 1 }, { 1, 0, 1 }, { -1, 0, 1 } };			// 100DC748
+	enum { MAX = SkyWalk::MAX_CORNERS };
+	if ( count < 3 || count > MAX - 2 )
+		return;
+	if ( stage == 6 )
+	{
+		SkyBounds( out, v, count );
+		return;
+	}
+	float away[MAX];
+	int side[MAX], i, k;
+	bool front = false, back = false;
+	for ( i = 0; i < count; i++ )
+	{
+		away[i] = v[i][0] * clip[stage][0] + v[i][1] * clip[stage][1] + v[i][2] * clip[stage][2];
+		side[i] = away[i] > 0.1f ? 1 : away[i] < -0.1f ? -1 : 0;
+		front = front || side[i] > 0;
+		back = back || side[i] < 0;
+	}
+	if ( !front || !back )
+	{
+		SkyPolygon( out, v, count, stage + 1 );
+		return;
+	}
+	float part[2][MAX][3];
+	int n[2] = { 0, 0 };
+	for ( i = 0; i < count; i++ )
+	{
+		const int j = i + 1 < count ? i + 1 : 0;
+		if ( side[i] >= 0 )
+			memcpy( part[0][n[0]++], v[i], 12 );
+		if ( side[i] <= 0 )
+			memcpy( part[1][n[1]++], v[i], 12 );
+		if ( side[i] == 0 || side[j] == 0 || side[i] == side[j] )
+			continue;
+		const float at = away[i] / ( away[i] - away[j] );
+		for ( k = 0; k < 3; k++ )
+			part[0][n[0]][k] = part[1][n[1]][k] = v[i][k] + at * ( v[j][k] - v[i][k] );
+		n[0]++;
+		n[1]++;
+	}
+	SkyPolygon( out, part[0], n[0], stage + 1 );
+	SkyPolygon( out, part[1], n[1], stage + 1 );
+}
+
+// R_RecursiveWorldNode, for the sky only: what is in sight of the leaf of the eye, inside the view, and faces the eye
+void CGmLight::SkyNode( int number, SkyWalk &walk ) const
+{
+	const bool leaf = number < 0;
+	if ( leaf ? -1 - number >= m_leafCount : number >= m_nodeCount )
+		return;
+	const short *bounds = leaf ? m_leaves[-1 - number].bounds : m_nodes[number].bounds;
+	if ( leaf && ( number == -1 || m_leaves[-1 - number].contents == GM_SOLID
+		|| ( walk.row && !( walk.row[( -2 - number ) >> 3] & 1 << ( ( -2 - number ) & 7 ) ) ) ) )
+		return;
+	for ( int i = 0; i < 4; i++ )								// R_CullBox
+	{
+		float most = 0;
+		for ( int k = 0; k < 3; k++ )
+			most += walk.frustum[i][k] * ( bounds[walk.frustum[i][k] > 0 ? 3 + k : k] - walk.eye[k] );
+		if ( most < 0 )
+			return;
+	}
+	if ( leaf )
+	{
+		const BspLeaf &here = m_leaves[-1 - number];
+		for ( int i = here.firstmark; i < here.firstmark + here.marks && i < m_markCount; i++ )
+			s_marked[m_marks[i]] = walk.frame;
+		return;
+	}
+	const BspNode &node = m_nodes[number];
+	const int side = Side( m_planes[node.plane], walk.eye ) < 0;
+	SkyNode( node.children[side], walk );
+	for ( int f = node.firstface; f < node.firstface + node.faces && f < m_faceCount; f++ )
+	{
+		const BspFace &face = m_faces[f];
+		if ( m_kind[f] != KIND_SKY || s_marked[f] != walk.frame || side != ( face.side != 0 ) || face.edges > SkyWalk::MAX_CORNERS - 2 )
+			continue;
+		float v[SkyWalk::MAX_CORNERS][3];
+		for ( int i = 0; i < face.edges; i++ )
+		{
+			const int e = m_surfedges[face.firstedge + i];
+			const float *from = m_vertices + 3 * m_edges[( e < 0 ? -e : e ) * 2 + ( e < 0 )];
+			for ( int k = 0; k < 3; k++ )
+				v[i][k] = from[k] - walk.eye[k];
+		}
+		SkyPolygon( *walk.out, v, face.edges, 0 );
+		walk.any = true;
+	}
+	SkyNode( node.children[!side], walk );
+}
+
+bool CGmLight::Sky( const float eye[3], const float frustum[4][3], GmSky &out ) const
+{
+	if ( !IsLoaded() || !m_skyName[0] || !m_nodeCount || !m_modelCount )
+		return false;
+	strcpy( out.name, m_skyName );
+	out.size = m_range * 0.57735f;								// 100388C6
+	for ( int i = 0; i < 6; i++ )
+	{
+		out.low[i][0] = out.low[i][1] = 9999;					// 10038896
+		out.high[i][0] = out.high[i][1] = -9999;
+	}
+
+	int at = 0;
+	while ( at >= 0 && at < m_nodeCount )
+		at = m_nodes[at].children[Side( m_planes[m_nodes[at].plane], eye ) < 0];
+	const int leaf = -1 - at, bytes = ( m_models[13] + 7 ) >> 3;
+	static unsigned char row[8192];
+	SkyWalk walk;
+	walk.row = 0;
+	if ( leaf > 0 && leaf < m_leafCount && m_leaves[leaf].visofs >= 0 && bytes <= (int)sizeof( row ) )
+	{
+		memset( row, 0, sizeof( row ) );
+		int from = m_leaves[leaf].visofs;
+		for ( int to = 0; to < bytes && from < m_visSize; from++ )
+		{
+			if ( m_vis[from] )
+				row[to++] = m_vis[from];
+			else if ( ++from < m_visSize )
+				to += m_vis[from] ? m_vis[from] : 1;
+		}
+		walk.row = row;
+	}
+	static int frame;
+	memcpy( walk.eye, eye, 12 );
+	walk.frustum = frustum;
+	walk.out = &out;
+	walk.any = false;
+	walk.frame = ++frame;
+	SkyNode( 0, walk );
+	return walk.any;
 }

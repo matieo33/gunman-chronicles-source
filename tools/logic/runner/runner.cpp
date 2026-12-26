@@ -11,6 +11,7 @@
 //   shoot                fire the pistol at every part (hit group) of one monster of each kind, and write down what it loses
 //   push                 walk against every func_pushable from four sides, and write down where it goes; then pull it back with "use"
 //   ammo                 take one of each ammo item and weapon, and write down what the player has then
+//   melee                fists, knife and all kinds of DML grenades against a bandit: what he loses, and where the grenades fly
 //   follow <seconds>     let the map run by itself through its own level changes, write down when the player is frozen, then walk
 //   play                 play a movement test (tools/movement/make_test.py) and write the result to <log>.txt, in the
 //                        format of tools/movement/reference
@@ -790,6 +791,119 @@ static void Shoot()
 	}
 }
 
+// The player stands at this distance before the monster, on whichever side there is room, and aims at its middle
+static void Against( edict_t *e, const char *weapon, const char *setting, float distance, int ticks, int hold, bool select = true, bool wall = false )
+{
+	const float mins[3] = { -16, -16, -36 }, maxs[3] = { 16, 16, 36 };
+	edict_t *player = GM_Entity( 1 );
+	Log( "WITH %s %s", weapon, setting );
+	if ( select )
+		GM_PlayerConsole( weapon );
+	if ( *setting )
+		GM_PlayerConsole( setting );
+	for ( int t = 0; t < 270; t++ )					// a new grenade takes 3.35 s
+	{
+		Protect();
+		Tick( select && t == 40 ? IN_ATTACK : 0 );	// closes the weapon list
+	}
+	if ( e->free || e->v.health <= 0 )
+	{
+		Log( "NO TARGET" );
+		return;
+	}
+	e->v.health = 5000;
+	float at[3];
+	int side = 0;
+	for ( ; side < 16; side++ )
+	{
+		at[0] = e->v.origin[0] + cosf( side * 0.3926991f ) * distance;
+		at[1] = e->v.origin[1] + sinf( side * 0.3926991f ) * distance;
+		at[2] = e->v.absmin[2] + 38;
+		float middle[3];
+		Center( e, middle );
+		if ( !Move( at, mins, maxs, at, 0, player, false ).startsolid && Move( at, g_origin, g_origin, middle, 0, player, false ).ent == e )
+			break;
+	}
+	float turn = 0;
+	for ( bool found = false; wall && !found && turn < 360; turn += found ? 0 : 22.5f )	// a tripmine wants a wall at most 128 units away
+	{
+		const float angle = turn / 57.29578f, to[3] = { at[0] + cosf( angle ) * 90, at[1] + sinf( angle ) * 90, at[2] + 28 };
+		const float eye[3] = { at[0], at[1], at[2] + 28 };
+		const GmMoveTrace trace = Move( eye, g_origin, g_origin, to, 0, player, false );
+		found = trace.fraction < 1 && trace.ent == GM_Entity( 0 );
+	}
+	Log( "HOLDS %s side %d", GM_String( player->v.weaponmodel ), side );
+	for ( int t = 0; t < ticks; t++ )
+	{
+		if ( !e->free && t < hold + 60 )
+		{
+			float eye[3], middle[3], dir[3];
+			Place( at );
+			Add( player->v.origin, player->v.view_ofs, eye );
+			Center( e, middle );
+			Sub( middle, eye, dir );
+			s_view[0] = -atan2f( dir[2], sqrtf( dir[0] * dir[0] + dir[1] * dir[1] ) ) * 57.29578f;
+			s_view[1] = atan2f( dir[1], dir[0] ) * 57.29578f;
+			if ( wall )
+			{
+				s_view[0] = 0;
+				s_view[1] = turn;
+			}
+		}
+		Protect();
+		const float before = e->free ? 0 : e->v.health;
+		Tick( t >= 5 && t < 5 + hold ? IN_ATTACK : 0 );
+		if ( !e->free && e->v.health != before )
+			Log( "HURT %.2f by %s", before - e->v.health, e->v.dmg_inflictor ? GM_String( e->v.dmg_inflictor->v.classname ) : "?" );
+		for ( int i = 2; i < GM_EntityCount(); i++ )
+		{
+			const edict_t *g = GM_Entity( i );
+			if ( !g->free && ( g->v.owner == player || strstr( GM_String( g->v.classname ), "gren" ) ) && !( g->v.effects & EF_NODRAW ) && g->v.modelindex )
+				Log( "FLIES %d %s %.2f %.2f %.2f", i, GM_String( g->v.classname ), g->v.origin[0], g->v.origin[1], g->v.origin[2] );
+		}
+	}
+}
+
+static void Melee()
+{
+	GmCommand cmd;
+	memset( &cmd, 0, sizeof( cmd ) );
+	cmd.msec = 15;
+	for ( int t = 0; t < 60; t++ )
+		Tick();
+	edict_t *e = NULL;
+	for ( int i = 2; i < GM_EntityCount() && !e; i++ )
+	{
+		if ( !GM_Entity( i )->free && !strcmp( GM_String( GM_Entity( i )->v.classname ), "monster_human_bandit" ) && GM_Entity( i )->v.health > 0 )
+			e = GM_Entity( i );
+	}
+	if ( !e )
+	{
+		Log( "NO BANDIT" );
+		return;
+	}
+	GM_PlayerConsole( "give weapon_fists" );
+	Against( e, "weapon_fists", "", 48, 200, 180 );
+	cmd.impulse = 101;
+	GM_PlayerCommand( cmd );
+	Against( e, "weapon_fists", "cust_12", 48, 200, 180 );
+	GM_PlayerConsole( "give weapon_dmlGrenade" );
+	Against( e, "weapon_dmlGrenade", "", 160, 420, 20 );
+	for ( int detonate = 1; detonate <= 3; detonate++ )			// 3: a tripmine
+	{
+		for ( int payload = 1; payload <= 3; payload++ )
+		{
+			char setting[16];
+			GM_PlayerCommand( cmd );							// ammunition
+			sprintf( setting, "cust_1%d", detonate );
+			GM_PlayerConsole( setting );
+			sprintf( setting, "cust_2%d", payload );
+			Log( "DETONATE %d", detonate );
+			Against( e, "weapon_dmlGrenade", setting, 160, detonate == 3 ? 600 : 420, 20, false, detonate == 3 );
+		}
+	}
+}
+
 static void Push()
 {
 	for ( int t = 0; t < 100; t++ )
@@ -880,7 +994,7 @@ int main( int argc, char **argv )
 	if ( !GM_EngineInit( &host, dll ) )
 		return puts( "the DLL did not start" ), 2;
 	const char *mode = argc > 5 ? argv[5] : "300";
-	if ( !strcmp( mode, "shoot" ) || !strcmp( mode, "ammo" ) )
+	if ( !strcmp( mode, "shoot" ) || !strcmp( mode, "ammo" ) || !strcmp( mode, "melee" ) )
 		GM_SetEngineCvar( "sv_cheats", "1" );				// for impulse 101; read when the map starts
 	if ( !Start( argv[3], GM_START_NEW ) )
 		return 1;
@@ -903,6 +1017,8 @@ int main( int argc, char **argv )
 	}
 	else if ( !strcmp( mode, "shoot" ) )
 		Shoot();
+	else if ( !strcmp( mode, "melee" ) )
+		Melee();
 	else if ( !strcmp( mode, "push" ) )
 		Push();
 	else if ( !strcmp( mode, "ammo" ) )

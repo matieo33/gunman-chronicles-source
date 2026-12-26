@@ -510,18 +510,22 @@ void CGunmanPlayer::Join( CBasePlayer *player )
 	float angles[3];
 	s_listening = true;
 	GM_ForgetPlayerState();
-	if ( GM_TakeDarkStart() )						// hw.dll 10097530: black for 5 seconds, then clear within 5
+	// hw.dll 10097530: black for 5 seconds, then clear within 5. That is set while the client's clock still stands at 0 (cleared
+	// in 1000CF90); then it takes over the level's (10011E16). So a level that has run for 10 seconds, loaded or entered
+	// again, starts bright.
+	const float left = 10 - (float)GM_LevelTime();
+	if ( GM_TakeDarkStart() && left > 0 )
 	{
 		CSingleUserRecipientFilter filter( player );
 		filter.MakeReliable();
 		UserMessageBegin( filter, "Fade" );
-			WRITE_SHORT( 5 << SCREENFADE_FRACBITS );
-			WRITE_SHORT( 5 << SCREENFADE_FRACBITS );
+			WRITE_SHORT( (int)( MIN( left, 5.0f ) * ( 1 << SCREENFADE_FRACBITS ) ) );
+			WRITE_SHORT( (int)( MAX( left - 5, 0.0f ) * ( 1 << SCREENFADE_FRACBITS ) ) );
 			WRITE_SHORT( FFADE_IN | FFADE_PURGE );
 			WRITE_BYTE( 0 );
 			WRITE_BYTE( 0 );
 			WRITE_BYTE( 0 );
-			WRITE_BYTE( 255 );
+			WRITE_BYTE( (int)( MIN( left, 5.0f ) * 51 ) );
 		MessageEnd();
 	}
 	PlayWaiting();

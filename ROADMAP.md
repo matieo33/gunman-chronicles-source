@@ -6,7 +6,7 @@ installer. The state of each single feature is in [STATUS.md](STATUS.md).
 ## What is left
 
 1. Playing the campaign from start to end, on all three difficulties; what turns up is fixed.
-2. Comparing more with the running original, photographed at fixed spots ([tools/compare](tools/compare)): sound volumes, timings, sky.
+2. Comparing more with the running original, photographed at fixed spots ([tools/compare](tools/compare)): sound volumes, timings.
 3. Trying the installer on a clean PC and from the CD.
 
 ## Risks
@@ -30,5 +30,4 @@ installer. The state of each single feature is in [STATUS.md](STATUS.md).
 
 ## Unresolved questions
 
-- Do the MP3 files in `gamedata/` match the original CD audio?
 - The 42 sounds that maps name but the disc lacks: nobody has listened in the running original whether something plays instead.

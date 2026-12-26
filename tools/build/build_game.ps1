@@ -74,6 +74,8 @@ $changes = @(
     , @('game\client\clientmode_shared.cpp', "${t}if ( m_pViewport->IsVisible() != cl_drawhud.GetBool() )`n${t}{`n${t}${t}m_pViewport->SetVisible( cl_drawhud.GetBool() );", "${t}extern bool GM_HasHud();`n${t}const bool drawhud = cl_drawhud.GetBool() && !GM_HasHud();`n${t}if ( m_pViewport->IsVisible() != drawhud )`n${t}{`n${t}${t}m_pViewport->SetVisible( drawhud );")
     # the original's near plane (hw.dll 1002F297); with Source's 7 one sees through a wall that is close and at an angle
     , @('game\client\view.cpp', "${t}return VIEW_NEARZ;", "${t}return 4;")
+    # its far end, the sky's too: "MaxRange" of the map (hw.dll 1002F287)
+    , @('game\client\view.cpp', "float CViewRender::GetZFar()`n{", "extern bool GM_ZFar( float & );`nfloat CViewRender::GetZFar()`n{`n${t}float gmfar;`n${t}if ( r_farz.GetFloat() < 1 && GM_ZFar( gmfar ) )`n$t${t}return gmfar;")
     # studio_render.cpp: rotations between two frames and between two poses; Source's shortcut is up to 1.7 units off (MODEL_PORTING.md)
     , @('public\bone_setup.cpp', 'QuaternionBlend( q1, q2, s, q );', 'QuaternionSlerp( q1, q2, s, q );')
     , @('public\bone_setup.cpp', 'QuaternionBlend( q2[i], q1[i], s1, q3 );', 'QuaternionSlerp( q2[i], q1[i], s1, q3 );')
