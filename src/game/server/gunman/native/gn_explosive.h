@@ -1,4 +1,4 @@
-// What explodes: CGrenade of the original (ggrenade.cpp), which the hand grenade, the mine and the rocket share
+// What explodes: CGrenade of the original (ggrenade.cpp), which the hand grenade, the mine and the rockets share
 #ifndef GN_EXPLOSIVE_H
 #define GN_EXPLOSIVE_H
 
@@ -14,6 +14,9 @@ public:
 	void Smoke();
 	virtual float GetDamage() { return m_damage; }
 	virtual void SetDamage( float damage ) { m_damage = damage; }
+	void SetTime( float time ) { m_time = time; }
+	void Bounce( CBaseEntity *other );
+	virtual void ResolveFlyCollisionCustom( trace_t &trace, Vector &velocity );
 	virtual void Stop() {}										// what belongs to it goes away
 
 protected:
@@ -22,6 +25,8 @@ protected:
 	float m_damage;
 	float m_time;												// when it goes off
 	bool m_warned;
+	float m_nextHit;											// when bumping into something hurts it again
+	float m_slip;												// pev->friction, for MOVECOLLIDE_FLY_CUSTOM
 };
 
 void GN_PrecacheExplosion();

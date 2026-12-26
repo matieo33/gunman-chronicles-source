@@ -5,6 +5,7 @@
 #include "Sprite.h"
 #include "te_effect_dispatch.h"
 #include "gamerules.h"
+#include "movevars_shared.h"
 #include "gunman/native/gn_native.h"
 #include "gn_level.h"
 #include "gn_gauss.h"
@@ -92,7 +93,10 @@ BEGIN_DATADESC( CGnExplosive )
 	DEFINE_FIELD( m_damage, FIELD_FLOAT ),
 	DEFINE_FIELD( m_time, FIELD_TIME ),
 	DEFINE_FIELD( m_warned, FIELD_BOOLEAN ),
+	DEFINE_FIELD( m_nextHit, FIELD_TIME ),
+	DEFINE_FIELD( m_slip, FIELD_FLOAT ),
 	DEFINE_FUNCTION( Detonate ),
+	DEFINE_ENTITYFUNC( Bounce ),
 	DEFINE_FUNCTION( Smoke ),
 END_DATADESC()
 
@@ -163,6 +167,55 @@ void CGnExplosive::Explode( const trace_t &tr )
 	}
 }
 
+void CGnExplosive::Bounce( CBaseEntity *other )
+{												// CGrenade::BounceTouch
+	if ( other == GetOwnerEntity() )
+		return;
+	const Vector velocity = GetAbsVelocity();
+	if ( m_nextHit < gpGlobals->curtime && velocity.Length() > 100 )
+	{
+		if ( GetOwnerEntity() && other->m_takedamage != DAMAGE_NO )
+			other->TakeDamage( CTakeDamageInfo( this, GetOwnerEntity(), 1, DMG_CLUB ) );
+		m_nextHit = gpGlobals->curtime + 1;
+	}
+	if ( !m_warned && Vector( velocity.x, velocity.y, velocity.z * 0.45f ).Length() <= 60 )
+	{
+		CSoundEnt::InsertSound( SOUND_DANGER, GetAbsOrigin(), GetDamage() / 0.4f, 0.3f, this );
+		m_warned = true;
+	}
+	if ( GetFlags() & FL_ONGROUND )
+		SetAbsVelocity( velocity * 0.8f );
+	else if ( velocity.Length() > 24 )
+		GN_Sound( this, CHAN_VOICE, UTIL_VarArgs( "weapons/grenade_hit%d.wav", random->RandomInt( 1, 3 ) ), 0.25f );
+	const float rate = MIN( velocity.Length() / 200, 1.0f );
+	SetPlaybackRate( rate < 0.5f ? 0 : rate );
+}
+// SV_Physics_Toss (hw.dll) for MOVETYPE_BOUNCE: only the speed into the wall is turned round, what slides along it stays
+void CGnExplosive::ResolveFlyCollisionCustom( trace_t &trace, Vector & )
+{
+	const Vector &normal = trace.plane.normal;
+	Vector velocity = GetAbsVelocity();
+	velocity -= normal * ( DotProduct( velocity, normal ) * ( 2 - m_slip ) );
+	for ( int i = 0; i < 3; i++ )
+		if ( fabs( velocity[i] ) < 0.1f )
+			velocity[i] = 0;
+	const float speed = velocity.LengthSqr();
+	if ( normal.z > 0.7f && velocity.z < sv_gravity.GetFloat() * gpGlobals->frametime )
+		velocity.z = 0;
+	SetAbsVelocity( velocity );
+	if ( normal.z <= 0.7f )
+		return;
+	if ( speed < 900 )
+	{
+		SetGroundEntity( trace.m_pEnt );
+		SetAbsVelocity( vec3_origin );
+		SetLocalAngularVelocity( vec3_angle );
+		return;
+	}
+	trace_t push;
+	PhysicsPushEntity( velocity * ( ( 1 - trace.fraction ) * gpGlobals->frametime * 0.9f ), &push );
+}
+
 void CGnExplosive::Smoke()
 {
 	const Vector at = GetAbsOrigin();
@@ -202,32 +255,9 @@ public:
 		SetDamage( 100 );
 		m_takedamage = DAMAGE_NO;
 		ResetSequence( 0 );										// it asks for 3 to 6, but the model has only this one
-		SetTouch( &CGnGrenade::Bounce );
+		SetTouch( &CGnExplosive::Bounce );
 		SetThink( &CGnGrenade::Tumble );
 		SetNextThink( gpGlobals->curtime + 0.1f );
-	}
-	void Bounce( CBaseEntity *other )
-	{
-		if ( other == GetOwnerEntity() )
-			return;
-		const Vector velocity = GetAbsVelocity();
-		if ( m_nextHit < gpGlobals->curtime && velocity.Length() > 100 )
-		{
-			if ( GetOwnerEntity() && other->m_takedamage != DAMAGE_NO )
-				other->TakeDamage( CTakeDamageInfo( this, GetOwnerEntity(), 1, DMG_CLUB ) );
-			m_nextHit = gpGlobals->curtime + 1;
-		}
-		if ( !m_warned && Vector( velocity.x, velocity.y, velocity.z * 0.45f ).Length() <= 60 )
-		{
-			CSoundEnt::InsertSound( SOUND_DANGER, GetAbsOrigin(), GetDamage() / 0.4f, 0.3f, this );
-			m_warned = true;
-		}
-		if ( GetFlags() & FL_ONGROUND )
-			SetAbsVelocity( velocity * 0.8f );
-		else if ( velocity.Length() > 24 )
-			GN_Sound( this, CHAN_VOICE, UTIL_VarArgs( "weapons/grenade_hit%d.wav", random->RandomInt( 1, 3 ) ), 0.25f );
-		const float rate = MIN( velocity.Length() / 200, 1.0f );
-		SetPlaybackRate( rate < 0.5f ? 0 : rate );
 	}
 	void Tumble()
 	{
@@ -244,13 +274,9 @@ public:
 			SetThink( &CGnExplosive::Detonate );
 	}
 	void Fuse( float time ) { m_time = gpGlobals->curtime + time; }
-private:
-	float m_nextHit;
 };
 LINK_ENTITY_TO_CLASS( gn_grenade, CGnGrenade );
 BEGIN_DATADESC( CGnGrenade )
-	DEFINE_FIELD( m_nextHit, FIELD_TIME ),
-	DEFINE_ENTITYFUNC( Bounce ),
 	DEFINE_FUNCTION( Tumble ),
 END_DATADESC()
 
@@ -375,7 +401,6 @@ public:
 	virtual void Precache()
 	{
 		PrecacheModel( "models/dmlrocket.mdl" );
-		PrecacheModel( "native/firebeam.vmt" );
 		PrecacheModel( "native/white2.vmt" );
 		PrecacheModel( "sprites/flame.vmt" );
 		PrecacheSound( "weapons/rocket1.wav" );
@@ -422,9 +447,8 @@ public:
 		flare->TurnOn();
 		m_flare = flare;
 		GN_Sound( this, CHAN_VOICE, "weapons/rocket1.wav", 0.5f, 0.5f );
-		CBroadcastRecipientFilter all;							// widths are to either side in the original
-		te->BeamFollow( all, 0, entindex(), PrecacheModel( "native/firebeam.vmt" ), 0, 0.8f, 10, 10, 0.8f, 224, 224, 255, 255 );
-		te->BeamFollow( all, 0, entindex(), PrecacheModel( "native/white2.vmt" ), 0, 0.9f, 2, 2, 0.9f, 255, 255, 255, 150 );
+		GN_ShowTrail( this, GN_TRAIL_FIRE_SHORT );
+		GN_ShowTrail( this, GN_TRAIL_WHITE );
 		SetThink( &CGnRocket::Accelerate );
 		SetNextThink( gpGlobals->curtime + 0.1f );
 	}

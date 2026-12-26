@@ -9,6 +9,8 @@ float GN_Skill( const char *name );
 void GN_Sound( CBaseEntity *entity, int channel, const char *file, float volume = 1, float attenuation = 0.8f, int pitch = 100 );
 void GN_StopSound( CBaseEntity *entity, int channel );
 
+bool GN_IsMetal( const char *material );						// by sound/materials.txt
+
 struct GnLadder { Vector mins, maxs; };
 extern CUtlVector<GnLadder> g_gnLadders;
 

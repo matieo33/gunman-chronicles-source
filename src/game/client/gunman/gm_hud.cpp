@@ -1,6 +1,7 @@
 // Runs the original client DLL in Source: messages, commands, settings, input, view. Drawing is in gm_hud_draw.cpp.
 #include "cbase.h"
 #include "gm_hud.h"
+#include "gunman/native/gn_native.h"
 #include "igamesystem.h"
 #include "filesystem.h"
 #include "usermessages.h"
@@ -35,6 +36,8 @@ static char *LoadFile_( const char *path, int *length )
 	char full[MAX_PATH];
 	Q_snprintf( full, sizeof( full ), "original/%s", path );
 	FileHandle_t file = filesystem->Open( full, "rb", "MOD" );
+	if ( !file )										// the native trial has them in the folder of the port
+		file = filesystem->Open( full, "rb", "GAME" );
 	if ( !file )
 		return NULL;
 	*length = filesystem->Size( file );
@@ -318,6 +321,12 @@ bool CGmHud::Init()
 	usermessages->HookMessage( "Gunman", MessageForClient );
 	Q_strncpy( s_gamedir, engine->GetGameDirectory(), sizeof( s_gamedir ) );
 	Q_snprintf( s_dir, sizeof( s_dir ), "%s/original", s_gamedir );
+	char found_[MAX_PATH];
+	if ( !filesystem->IsDirectory( s_dir ) && filesystem->RelativePathToFullPath( "original/gfx.wad", "GAME", found_, sizeof( found_ ) ) )
+	{
+		Q_strncpy( s_dir, found_, sizeof( s_dir ) );		// likewise
+		Q_StripFilename( s_dir );
+	}
 	Q_FixSlashes( s_dir, '/' );
 
 	char path[MAX_PATH];
@@ -438,7 +447,7 @@ bool GM_ClientView( C_BasePlayer *player, Vector &eye, QAngle *angles )
 	static int frame = -1;
 	static float time;
 	static GmClientView view;
-	if ( !s_engine || !player->IsLocalPlayer() )
+	if ( !s_engine || !player->IsLocalPlayer() || GN_Native() )		// there the view and the weapon are Source's
 		return false;
 	if ( frame != gpGlobals->framecount || time != gpGlobals->curtime )		// asked more than once in a frame, bobs once
 	{

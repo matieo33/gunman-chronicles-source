@@ -7,7 +7,8 @@ void GN_PrecacheGauss();
 void GN_ShowSingleShot( CBaseEntity *shooter, int gun, const trace_t &tr );
 void GN_FastShot( CBaseEntity *owner, const Vector &from, const QAngle &angles, float damage );
 void GN_BoltShot( CBaseEntity *owner, const Vector &from, const QAngle &angles );
-void GN_ShowScorch( const trace_t &tr );					// the mark of an explosion
+void GN_ShowTrail( CBaseEntity *entity, int trail );			// GnTrail
+void GN_ShowScorch( const trace_t &tr, bool crater = false );	// the mark of an explosion
 Vector GN_Spread( const Vector &dir, const Vector &right, const Vector &up, float cone );
 
 #endif

@@ -1,4 +1,4 @@
-// What the Gauss pistol and explosions show: ev_hldm.cpp, tri.cpp and view.cpp of the original with Source's beams, sprites and marks.
+// What the player's weapons and explosions show: ev_hldm.cpp, tri.cpp and view.cpp of the original with Source's beams, sprites and marks.
 #include "cbase.h"
 #include "basehlcombatweapon_shared.h"
 #include "c_basehlcombatweapon.h"
@@ -13,8 +13,16 @@
 #include "itempents.h"
 #include "iviewrender_beams.h"
 #include "tempent.h"
+#include "view.h"
+#include "view_scene.h"
+#include "Sprite.h"
+#include "c_sprite.h"
+#include "enginesprite.h"
+#include "model_types.h"
+#include "engine/ivmodelinfo.h"
 #include "KeyValues.h"
 #include "materialsystem/imaterial.h"
+#include "materialsystem/imaterialvar.h"
 #include "materialsystem/imaterialsystem.h"
 #include "materialsystem/imesh.h"
 #include "gunman/native/gn_native.h"
@@ -50,22 +58,26 @@ IMaterial *GN_Material( const char *texture, bool additive, bool hud )
 //-----------------------------------------------------------------------------
 struct GnFlat
 {
-	bool ring;
+	int kind;
 	Vector origin, normal;
-	float start, end, speed, fade;							// the size at the end; speed and fading 30 times a second
+	float start, end, speed, fade, light;					// the size at the end; speed and fading 30 times a second
 };
 static CUtlVector<GnFlat> s_flats;
 
-static void AddFlat( bool ring, const Vector &origin, const Vector &normal, float end, float speed, float fade )
+enum { FLAME, RING, SPHERE, CYLINDER, FIRE };
+
+static GnFlat &AddFlat( int kind, const Vector &origin, const Vector &normal, float end, float speed, float fade, float light = 255 )
 {
 	GnFlat &flat = s_flats[s_flats.AddToTail()];
-	flat.ring = ring;
+	flat.kind = kind;
+	flat.light = light;
 	flat.origin = origin;
 	flat.normal = normal;
 	flat.start = gpGlobals->curtime;
 	flat.end = end;
 	flat.speed = speed;
 	flat.fade = fade;
+	return flat;
 }
 
 static void DrawRing( const GnFlat &flat, float scale, unsigned char light )
@@ -129,20 +141,249 @@ static void DrawFlame( const GnFlat &flat, float scale, unsigned char light )
 	mesh->Draw();
 }
 
+// EFFECT_SPHERE: DrawSphere and InitSphere
+static void DrawSphere( const GnFlat &flat, float scale, unsigned char light )
+{
+	enum { SLICES = 20, STACKS = 10 };
+	static IMaterial *material;
+	if ( !material )
+	{
+		material = GN_Material( "fthrower", true, false );
+		bool found;
+		IMaterialVar *frame = material->FindVar( "$frame", &found, false );
+		if ( found )
+			frame->SetIntValue( 4 );
+	}
+	CMatRenderContextPtr context( materials );
+	context->Bind( material );
+	IMesh *mesh = context->GetDynamicMesh();
+	CMeshBuilder builder;
+	builder.Begin( mesh, MATERIAL_QUADS, SLICES * ( STACKS + 1 ) );
+	for ( int i = 0; i <= STACKS; i++ )						// the caps are quads with two corners in one place
+		for ( int j = 0; j < SLICES; j++ )
+			for ( int k = 0; k < 4; k++ )
+			{
+				const float down = ( i + ( k == 2 || k == 3 ) ) * M_PI / ( STACKS + 1 ), round = ( j + ( k == 1 || k == 2 ) ) * M_PI * 2 / SLICES;
+				const Vector point( sinf( round ) * sinf( down ), cosf( down ), cosf( round ) * sinf( down ) );
+				builder.Position3fv( ( flat.origin + point * scale ).Base() );
+				builder.TexCoord2f( 0, 1 - ( point.x + 1 ) * 0.5f, 1 - ( point.z + 1 ) * 0.5f );
+				builder.Color4ub( light, light, light, 255 );
+				builder.AdvanceVertex();
+			}
+	builder.End();
+	mesh->Draw();
+}
+
+// TE_BEAMCYLINDER: DrawDisk (hw.dll 1006B5B0), see gm_clientdraw.cpp. 200 units a second, light at its lower edge only.
+static void DrawCylinder( const GnFlat &flat )
+{
+	enum { SEGMENTS = 18 };									// 200 * 0.075 + 3
+	static const float WIDTH = 16, GROWTH = 200, STEP = 2.0f / ( SEGMENTS - 1 );
+	static IMaterial *const material = GN_Material( "clustershock", true, false );
+	const float passed = gpGlobals->curtime - flat.start;
+	CMatRenderContextPtr context( materials );
+	context->Bind( material );
+	IMesh *mesh = context->GetDynamicMesh();
+	CMeshBuilder builder;
+	builder.Begin( mesh, MATERIAL_TRIANGLE_STRIP, SEGMENTS * 2 - 2 );
+	for ( int i = 0; i < SEGMENTS; i++ )
+	{
+		const float angle = i * 2 * M_PI / ( SEGMENTS - 1 );
+		const Vector way( sinf( angle ), cosf( angle ), 0 );
+		for ( int low = 0; low < 2; low++ )
+		{
+			const Vector point = flat.origin + way * ( passed * ( GROWTH + low * WIDTH ) ) + Vector( 0, 0, low ? -WIDTH : WIDTH );
+			builder.Position3fv( point.Base() );
+			builder.TexCoord2f( 0, low ? 0 : 1, fmodf( i * STEP, 1 ) );
+			const unsigned char light = low ? 255 : 0;
+			builder.Color4ub( light, light, light, 255 );
+			builder.AdvanceVertex();
+		}
+	}
+	builder.End();
+	mesh->Draw();
+}
+
+//-----------------------------------------------------------------------------
+// TE_BEAMFOLLOW: BeamFollow (hw.dll 1006A6F0) and DrawTrail (1006B7A0), see gm_clientdraw.cpp. Source's own is drawn in another way.
+//-----------------------------------------------------------------------------
+struct GnTrailLook
+{
+	const char *sprite;
+	float life, width, red, green, blue, light;
+};
+static const GnTrailLook s_looks[] =						// GnTrail: dmlrocket.cpp, demoman's rocket, clusters
+{
+	{ "firebeam", 2, 5, 224, 224, 100, 1 },
+	{ "firebeam", 0.8f, 5, 224, 224, 255, 1 },
+	{ "white2", 0.9f, 1, 255, 255, 255, 150 / 255.0f },
+	{ "smoke", 2, 5, 224, 224, 255, 1 },
+};
+struct GnTrailPoint
+{
+	Vector at;
+	float die;
+};
+struct GnTrailLine
+{
+	const GnTrailLook *look;
+	EHANDLE entity;
+	int index;												// it may come a moment after its trail
+	float born;
+	CUtlVector<GnTrailPoint> points;						// the newest is the last
+};
+static CUtlVector<GnTrailLine *> s_trails;
+
+static void AddTrail( int index, int kind )
+{
+	if ( kind < 0 || kind >= ARRAYSIZE( s_looks ) )
+		return;
+	GnTrailLine *trail = new GnTrailLine;
+	trail->look = &s_looks[kind];
+	trail->index = index;
+	trail->born = gpGlobals->curtime;
+	s_trails.AddToTail( trail );
+}
+
+static Vector Across( const Vector &to, const Vector &from )	// the way from one point to the other as it is on the screen, turned by 90 degrees
+{
+	Vector a, b;
+	ScreenTransform( to, a );
+	ScreenTransform( from, b );
+	Vector2D way( a.x - b.x, a.y - b.y );
+	way.NormalizeInPlace();
+	return CurrentViewUp() * way.x - CurrentViewRight() * way.y;
+}
+
+static bool DrawTrail( GnTrailLine &trail )					// false: it has faded
+{
+	const float now = gpGlobals->curtime;
+	const GnTrailLook &look = *trail.look;
+	CUtlVector<GnTrailPoint> &points = trail.points;
+	while ( points.Count() && ( points[0].die < now || points[0].die > now + look.life ) )	// or of another game
+		points.Remove( 0 );
+	if ( trail.index && !trail.entity )
+		trail.entity = ClientEntityList().GetEnt( trail.index );
+	C_BaseEntity *entity = trail.entity;
+	const bool there = entity && !entity->IsDormant() && !entity->IsEffectActive( EF_NODRAW );
+	if ( there )
+		trail.index = 0;
+	else if ( !trail.index || now - trail.born > 0.5f )
+	{
+		trail.index = 0;
+		trail.entity = NULL;
+		if ( !points.Count() )
+			return false;
+	}
+	bool fresh = false;
+	const Vector source = there ? entity->GetRenderOrigin() : vec3_origin;
+	const float moved = there && points.Count() ? ( points.Tail().at - source ).Length() : 0;
+	if ( there && ( !points.Count() || moved >= 32 ) )
+	{
+		fresh = true;
+		GnTrailPoint &point = points[points.AddToTail()];
+		point.at = source;
+		point.die = now + look.life;
+	}
+	int next = points.Count() - 1;
+	Vector from;
+	if ( !fresh && moved != 0 )
+		from = source;
+	else if ( next < 1 )
+		return true;
+	else
+		from = points[next--].at;
+
+	CMatRenderContextPtr context( materials );
+	static IMaterial *material[ARRAYSIZE( s_looks )];
+	const int kind = &look - s_looks;
+	if ( !material[kind] )
+		material[kind] = GN_Material( look.sprite, true, false );
+	context->Bind( material[kind] );
+	IMesh *mesh = context->GetDynamicMesh();
+	CMeshBuilder builder;
+	builder.Begin( mesh, MATERIAL_QUADS, next + 1 );
+	Vector side = Across( points[next].at, from ) * look.width;
+	float light = ( points.Tail().die - now ) / look.life;
+	for ( ; next >= 0; next-- )
+	{
+		const Vector to = points[next].at, toSide = Across( to, from ) * look.width;
+		const float toLight = next ? ( points[next].die - now ) / look.life : 0;
+		const Vector corners[4] = { from - side, from + side, to + toSide, to - toSide };
+		static const float where[4][2] = { { 0, 0 }, { 1, 0 }, { 1, 1 }, { 0, 1 } };
+		for ( int i = 0; i < 4; i++ )
+		{
+			const float shine = clamp( i < 2 ? light : toLight, 0.0f, 1.0f ) * look.light;
+			builder.Position3fv( corners[i].Base() );
+			builder.TexCoord2f( 0, where[i][0], where[i][1] );
+			builder.Color4ub( look.red * shine, look.green * shine, look.blue * shine, 255 );
+			builder.AdvanceVertex();
+		}
+		from = to;
+		side = toSide;
+		light = toLight;
+	}
+	builder.End();
+	mesh->Draw();
+	return true;
+}
+
+extern void DrawSpriteModel( IClientEntity *entity, CEngineSprite *sprite, const Vector &origin, float scale, float frame, int mode, int r, int g, int b, int a,
+	const Vector &forward, const Vector &right, const Vector &up, float hdr );		// c_sprite.cpp
+
+// The rocket's fireball: what CTempEnts::DefaultSprite and Sprite_Explode make, but drawn after its smoke, which is behind it. Source
+// would draw the smoke over it.
+static bool DrawFire( const GnFlat &flat )
+{
+	const model_t *model = modelinfo->GetModel( modelinfo->GetModelIndex( "sprites/part1.vmt" ) );
+	if ( !model || modelinfo->GetModelType( model ) != mod_sprite )
+		return false;
+	CEngineSprite *sprite = (CEngineSprite *)modelinfo->GetModelExtraData( model );
+	const float passed = gpGlobals->curtime - flat.start;
+	const int frame = passed * flat.speed;
+	if ( !sprite || passed < 0 || frame >= sprite->GetNumFrames() )
+		return false;
+	const Vector at = flat.origin + Vector( 0, 0, 10 + 8 * passed );
+	Vector forward( 0, 0, 0 ), right( 0, 0, 0 ), up( 0, 0, 0 );
+	C_SpriteRenderer::GetSpriteAxes( (C_SpriteRenderer::SPRITETYPE)sprite->GetOrientation(), at, vec3_angle, forward, right, up );
+	render->SetBlend( 1 );
+	DrawSpriteModel( NULL, sprite, at, flat.end, frame, kRenderTransAdd, 255, 255, 255, 180, forward, right, up, 1 );
+	return true;
+}
+
 // From GM_DrawEffects, after everything else in the world
 void GN_DrawEffects()
 {
+	static ConVarRef blend( "r_lightinterp" );				// Source lets the light on a model follow slowly, from black when it appears;
+	if ( GN_Native() && blend.GetFloat() )					// the original takes it anew in each frame (R_StudioDynamicLight)
+		blend.SetValue( 0 );
+	for ( int i = s_trails.Count() - 1; i >= 0; i-- )
+		if ( !DrawTrail( *s_trails[i] ) )
+		{
+			delete s_trails[i];
+			s_trails.Remove( i );
+		}
 	for ( int i = s_flats.Count() - 1; i >= 0; i-- )
 	{
 		const GnFlat &flat = s_flats[i];
+		if ( flat.kind == FIRE )
+		{
+			if ( !DrawFire( flat ) )
+				s_flats.Remove( i );
+			continue;
+		}
 		const float steps = ( gpGlobals->curtime - flat.start ) * 30, scale = 1 + flat.speed * steps;
 		if ( scale > flat.end || steps < 0 )
 		{
 			s_flats.Remove( i );
 			continue;
 		}
-		const unsigned char light = clamp( 255 - flat.fade * steps, 1.0f, 255.0f );
-		if ( flat.ring )
+		const unsigned char light = clamp( flat.light - flat.fade * steps, 1.0f, 255.0f );
+		if ( flat.kind == CYLINDER )
+			DrawCylinder( flat );
+		else if ( flat.kind == SPHERE )
+			DrawSphere( flat, scale, light );
+		else if ( flat.kind == RING )
 			DrawRing( flat, scale, light );
 		else
 			DrawFlame( flat, scale, light );
@@ -251,16 +492,20 @@ static void SparkBurst( const Vector &at )
 }
 
 // hw.dll 1001AD10: see Explosion and SpriteSmoke in gm_clienteffects.cpp
+static void Fireball( const Vector &at, const char *sprite, float scale, float framerate, bool particles )
+{
+	if ( sprite )
+		tempents->Sprite_Explode( tempents->DefaultSprite( at, modelinfo->GetModelIndex( sprite ), framerate ), scale, 0 );
+	if ( particles )
+		Sparks( at );
+	Light( at, 200, 250, 250, 150, 0.01f, 800 );
+	Light( at, 150, 255, 190, 40, 1, 200 );
+}
+
 static void Explosion( const Vector &at, float scale, float framerate )
 {
 	if ( scale )
-	{
-		C_LocalTempEntity *fire = tempents->DefaultSprite( at, modelinfo->GetModelIndex( VarArgs( "sprites/explosion%d.vmt", random->RandomInt( 1, 4 ) ) ), framerate );
-		tempents->Sprite_Explode( fire, scale, 0 );
-		Sparks( at );
-		Light( at, 200, 250, 250, 150, 0.01f, 800 );
-		Light( at, 150, 255, 190, 40, 1, 200 );
-	}
+		Fireball( at, VarArgs( "sprites/explosion%d.vmt", random->RandomInt( 1, 4 ) ), scale, framerate, true );
 	CLocalPlayerFilter filter;
 	EmitSound_t sound;
 	sound.m_nChannel = CHAN_AUTO;
@@ -285,6 +530,21 @@ static void GaussEffect( const CEffectData &data )
 	{
 	case GN_SCORCH:
 		Mark( data, "scorch1" );
+		break;
+	case GN_CRATER:
+		Mark( data, "crater3" );
+		break;
+	case GN_TRAIL:
+		AddTrail( data.entindex(), data.m_nHitBox );
+		break;
+	case GN_ROCKETEXPLOSION:
+		Fireball( end, NULL, 0, 0, true );
+		AddFlat( FIRE, end, normal, data.m_flScale, data.m_flMagnitude, 0 );
+		break;
+	case GN_CLUSTEREXPLOSION:
+		Fireball( end, "sprites/kaboom.vmt", 3, 15, false );
+		AddFlat( SPHERE, end, normal, 90, 3, 10, 240 );
+		AddFlat( CYLINDER, end + Vector( 0, 0, 8 ), normal, 19, 1, 0 );	// 0.6 seconds
 		break;
 	case GN_EXPLOSION:
 		Explosion( end, data.m_flScale, data.m_flMagnitude );
@@ -325,23 +585,23 @@ static void GaussEffect( const CEffectData &data )
 			if ( brush )
 			{
 				tempents->Sprite_Trail( end, end + normal, spark, 2, 0, random->RandomInt( 0, 20 ) / 100.0f, 100, 255, 200 );
-				AddFlat( false, end + normal * 5, normal, 8, 0.5f, 20 );
+				AddFlat( FLAME, end + normal * 5, normal, 8, 0.5f, 20 );
 			}
-			AddFlat( true, end, normal, 30, 3, 32 );
+			AddFlat( RING, end, normal, 30, 3, 32 );
 			Mark( data, "pulse2" );
 		}
 		break;
 	case GN_RAPIDIMPACT:
 		if ( brush )
 			Puff( end + normal * 5, 0.25f, 15 );
-		AddFlat( true, end, normal, 30, 4, 32 );
+		AddFlat( RING, end, normal, 30, 4, 32 );
 		Mark( data, "shot5" );
 		break;
 	case GN_BOLTIMPACT:
 		{
 			Puff( end + normal * 16, 1, 10 );
 			Light( end, 130, 0, 150, 255, 0.5f, 80 );
-			AddFlat( true, end, normal, 150, 4, 8 );
+			AddFlat( RING, end, normal, 150, 4, 8 );
 			Mark( data, "charge" );
 		}
 		break;
@@ -355,11 +615,9 @@ DECLARE_CLIENT_EFFECT( "GnGauss", GaussEffect );
 //-----------------------------------------------------------------------------
 // The weapon in the hand
 //-----------------------------------------------------------------------------
-class C_WeaponGaussPistol : public C_BaseHLCombatWeapon
+class C_GnWeapon : public C_BaseHLCombatWeapon
 {
-	DECLARE_CLASS( C_WeaponGaussPistol, C_BaseHLCombatWeapon );
-	DECLARE_CLIENTCLASS();
-	DECLARE_PREDICTABLE();
+	DECLARE_CLASS( C_GnWeapon, C_BaseHLCombatWeapon );
 public:
 	virtual void AddViewmodelBob( CBaseViewModel *model, Vector &origin, QAngle &angles )	// V_CalcNormalRefdef
 	{
@@ -394,8 +652,19 @@ public:
 		return true;
 	}
 };
-LINK_ENTITY_TO_CLASS( weapon_gausspistol, C_WeaponGaussPistol );
-BEGIN_PREDICTION_DATA( C_WeaponGaussPistol )
-END_PREDICTION_DATA()
-IMPLEMENT_CLIENTCLASS_DT( C_WeaponGaussPistol, DT_WeaponGaussPistol, CWeaponGaussPistol )
-END_RECV_TABLE()
+
+#define GN_CLIENT_WEAPON( name, client, server, table ) \
+	class client : public C_GnWeapon \
+	{ \
+		DECLARE_CLASS( client, C_GnWeapon ); \
+		DECLARE_CLIENTCLASS(); \
+		DECLARE_PREDICTABLE(); \
+	}; \
+	LINK_ENTITY_TO_CLASS( name, client ); \
+	BEGIN_PREDICTION_DATA( client ) \
+	END_PREDICTION_DATA() \
+	IMPLEMENT_CLIENTCLASS_DT( client, table, server ) \
+	END_RECV_TABLE()
+
+GN_CLIENT_WEAPON( weapon_gausspistol, C_WeaponGaussPistol, CWeaponGaussPistol, DT_WeaponGaussPistol )
+GN_CLIENT_WEAPON( weapon_dml, C_WeaponDml, CWeaponDml, DT_WeaponDml )

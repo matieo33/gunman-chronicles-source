@@ -1,5 +1,5 @@
 // monster_human_demoman: CDemoman, demoman.cpp of the original. A bandit with a shotgun and a rocket launcher, who throws grenades and
-// drops mines. Not here: the rocket that he sometimes leaves behind, because the player has no launcher for it yet.
+// drops mines.
 #include "cbase.h"
 #include "ai_hull.h"
 #include "ai_motor.h"
@@ -38,6 +38,20 @@ public:
 	}
 	virtual void Event_Killed( const CTakeDamageInfo &info )
 	{
+		if ( m_hasAmmo && random->RandomInt( 0, 99 ) < 30 )		// CDemoman::Killed: sometimes a rocket is left
+		{
+			Vector at;
+			QAngle angles;
+			GetAttachment( 1, at, angles );
+			CBaseEntity *ammo = CreateNoSpawn( "ammo_dmlsingle", at, angles, NULL );
+			if ( ammo )
+			{
+				DispatchSpawn( ammo );
+				ammo->SetAbsVelocity( Vector( random->RandomFloat( -100, 100 ), random->RandomFloat( -100, 100 ), random->RandomFloat( 200, 300 ) ) );
+				ammo->SetLocalAngularVelocity( QAngle( 0, random->RandomFloat( 200, 400 ), 0 ) );
+			}
+		}
+		m_hasAmmo = false;
 		ThrowsHead( info, FACE, 3 );
 		CGnMonster::Event_Killed( info );
 	}
@@ -63,6 +77,7 @@ private:
 
 	bool m_throw, m_rocket;
 	float m_nextGrenade, m_nextRocket;
+	bool m_hasAmmo;
 	Vector m_toss;
 };
 LINK_ENTITY_TO_CLASS( monster_human_demoman, CGnDemoman );
@@ -71,6 +86,7 @@ BEGIN_DATADESC( CGnDemoman )
 	DEFINE_FIELD( m_rocket, FIELD_BOOLEAN ),
 	DEFINE_FIELD( m_nextGrenade, FIELD_TIME ),
 	DEFINE_FIELD( m_nextRocket, FIELD_TIME ),
+	DEFINE_FIELD( m_hasAmmo, FIELD_BOOLEAN ),
 	DEFINE_FIELD( m_toss, FIELD_VECTOR ),
 END_DATADESC()
 
@@ -97,6 +113,7 @@ void CGnDemoman::Precache()
 	UTIL_PrecacheOther( "demoman_rocket" );
 	UTIL_PrecacheOther( "demoman_mine" );
 	UTIL_PrecacheOther( "gn_grenade" );
+	UTIL_PrecacheOther( "ammo_dmlsingle" );
 	BaseClass::Precache();
 }
 
@@ -112,6 +129,7 @@ void CGnDemoman::Spawn()
 	m_armed = false;											// has no pistols to drop
 	m_drawn = 0;
 	m_throw = m_rocket = false;
+	m_hasAmmo = true;
 	m_nextRocket = gpGlobals->curtime;
 	m_nextGrenade = gpGlobals->curtime + 1;
 	m_nSkin = random->RandomInt( 0, 99 ) < 70 ? 0 : 1;

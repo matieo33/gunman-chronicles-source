@@ -1,6 +1,5 @@
 // The Gauss pistol: gausspistol.cpp of the original. The sniper case is not in the trial map and not here.
 #include "cbase.h"
-#include "basehlcombatweapon.h"
 #include "in_buttons.h"
 #include "ipredictionsystem.h"
 #include "items.h"
@@ -11,6 +10,7 @@
 #include "gunman/native/gn_native.h"
 #include "gn_level.h"
 #include "gn_gauss.h"
+#include "gn_weapon.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -68,10 +68,22 @@ static void Show( GnEffect effect, const trace_t &tr, CBaseEntity *entity = NULL
 
 void GN_ShowSingleShot( CBaseEntity *shooter, int gun, const trace_t &tr ) { Show( GN_SINGLESHOT, tr, shooter, gun ); }
 
-void GN_ShowScorch( const trace_t &tr )
+void GN_ShowTrail( CBaseEntity *entity, int trail )
+{
+	CEffectData data;
+	data.m_nColor = GN_TRAIL;
+	data.m_nHitBox = trail;
+	data.m_nEntIndex = entity->entindex();
+	data.m_vOrigin = entity->GetAbsOrigin();
+	CBroadcastRecipientFilter all;
+	CDisablePredictionFiltering send;						// or the player who fires does not get it
+	te->DispatchEffect( all, 0, data.m_vOrigin, "GnGauss", data );
+}
+
+void GN_ShowScorch( const trace_t &tr, bool crater )
 {
 	if ( HitFlags( tr ) & GN_HIT_DECAL )
-		Show( GN_SCORCH, tr );
+		Show( crater ? GN_CRATER : GN_SCORCH, tr );
 }
 
 // EV_RapidImpact and EV_ChargedImpact look for the wall from ten units before the shot
@@ -210,16 +222,21 @@ void GN_BoltShot( CBaseEntity *owner, const Vector &from, const QAngle &angles )
 //-----------------------------------------------------------------------------
 // The weapon
 //-----------------------------------------------------------------------------
-class CWeaponGaussPistol : public CBaseHLCombatWeapon
+class CWeaponGaussPistol : public CGnWeapon
 {
-	DECLARE_CLASS( CWeaponGaussPistol, CBaseHLCombatWeapon );
+	DECLARE_CLASS( CWeaponGaussPistol, CGnWeapon );
 	DECLARE_SERVERCLASS();
 	DECLARE_DATADESC();
 public:
 	enum { IDLE, IDLERESTLESS, SINGLESHOT, RAPIDFIRE, CHARGEFIRE, DRAW };
 	enum { SINGLE = 1, BOLT, RAPID };						// the fire types of the original's menu
 
-	CWeaponGaussPistol() { m_iSubType = SINGLE; m_emptySound = true; }
+	virtual int Id() const { return 30; }					// WEAPON_GAUSSPISTOL
+	virtual void Customize( int option, int value )
+	{
+		if ( option == 1 && value >= SINGLE && value <= RAPID )		// the fourth is the sniper case
+			m_setting[0] = value;
+	}
 	virtual void Precache()
 	{
 		BaseClass::Precache();
@@ -227,31 +244,8 @@ public:
 		PrecacheSound( "items/9mmclip1.wav" );
 		PrecacheModel( "models/guassammo.mdl" );
 	}
-	virtual bool WeaponShouldBeLowered() { return false; }
-	virtual bool Deploy()
-	{
-		if ( !GetOwner() )
-			return false;									// GiveAmmo comes before the owner in Weapon_Equip
-		if ( !DefaultDeploy( (char *)GetViewModel(), (char *)GetWorldModel(), ACT_INVALID, (char *)GetAnimPrefix() ) )
-			return false;
-		SendViewModelAnim( DRAW );
-		ToBasePlayer( GetOwner() )->SetNextAttack( gpGlobals->curtime + 0.5f );		// CBasePlayerWeapon::DefaultDeploy
-		m_flNextPrimaryAttack = m_flNextSecondaryAttack = gpGlobals->curtime;
-		m_flTimeWeaponIdle = gpGlobals->curtime + 1;
-		return true;
-	}
-	virtual void ItemPostFrame()							// CBasePlayerWeapon::ItemPostFrame
-	{
-		CBasePlayer *player = ToBasePlayer( GetOwner() );
-		if ( !player )
-			return;
-		if ( player->m_nButtons & IN_ATTACK2 && m_flNextSecondaryAttack <= gpGlobals->curtime )
-			player->m_nButtons &= ~IN_ATTACK2;				// only the sniper shot has one
-		else if ( player->m_nButtons & IN_ATTACK && m_flNextPrimaryAttack <= gpGlobals->curtime )
-			PrimaryAttack();
-		else if ( !( player->m_nButtons & ( IN_ATTACK | IN_ATTACK2 ) ) )
-			WeaponIdle();
-	}
+	virtual bool Deploy() { return Raise( DRAW ); }
+	virtual void SecondaryAttack() {}						// only the sniper shot has one
 	virtual void PrimaryAttack()
 	{
 		CBasePlayer *player = ToBasePlayer( GetOwner() );
@@ -260,25 +254,26 @@ public:
 		const QAngle aim = player->EyeAngles() + player->m_Local.m_vecPunchAngle;
 		const Vector from = player->Weapon_ShootPosition();
 
-		if ( m_iSubType == RAPID )							// FireRapid
+		if ( Setting( 1 ) == RAPID )							// FireRapid
 		{
 			// sic: the original asks for less than nothing, so its ammunition goes to -1. Source cannot count that.
 			if ( ammo <= 0 )
-				return Empty( player );
+				return Empty();
 			player->RemoveAmmo( 1, m_iPrimaryAmmoType );
 			m_flNextPrimaryAttack = gpGlobals->curtime + 0.1f;
 			m_flTimeWeaponIdle = gpGlobals->curtime + 1;
+			GN_Autoaim( player, 0.0871557427f );
 			GN_FastShot( player, from, aim, GN_Skill( "sk_gaussfast_d" ) );
 			player->SetAnimation( PLAYER_ATTACK1 );
-			SendViewModelAnim( RAPIDFIRE );
+			Anim( RAPIDFIRE );
 			GN_Sound( player, CHAN_WEAPON, "weapons/gauss_fire1.wav" );
 			return;
 		}
-		if ( m_iSubType == BOLT )							// FireBolt
+		if ( Setting( 1 ) == BOLT )							// FireBolt
 		{
 			if ( ammo < 10 )
-				return Empty( player );
-			SendViewModelAnim( CHARGEFIRE );
+				return Empty();
+			Anim( CHARGEFIRE );
 			m_flNextPrimaryAttack = gpGlobals->curtime + 1.5f;
 			m_flTimeWeaponIdle = gpGlobals->curtime + 2;
 			GN_BoltShot( player, from, player->EyeAngles() + player->m_Local.m_vecPunchAngle );
@@ -290,14 +285,14 @@ public:
 			return;
 		}
 		if ( ammo < 1 )
-			return Empty( player );
+			return Empty();
 		player->RemoveAmmo( 1, m_iPrimaryAmmoType );
 
 		Vector forward;										// FireSingle, GaussShot
 		AngleVectors( aim, &forward );
 		trace_t tr;
 		UTIL_TraceLine( from, from + forward * 8192, MASK_SHOT, player, COLLISION_GROUP_NONE, &tr );
-		SendViewModelAnim( SINGLESHOT );
+		Anim( SINGLESHOT );
 		GN_Sound( player, CHAN_WEAPON, "weapons/gauss_fire4.wav", 1, 0.8f, 85 + random->RandomInt( 0, 31 ) );
 		if ( !tr.allsolid && tr.m_pEnt )
 		{
@@ -324,29 +319,22 @@ public:
 	}
 	virtual void WeaponIdle()
 	{
+		GN_Autoaim( Player(), 0.0871557427f );				// AUTOAIM_5DEGREES. It moves the sight, not the shots
 		m_emptySound = true;
 		m_shots = 0;
 		if ( m_flTimeWeaponIdle > gpGlobals->curtime )
 			return;
 		const bool usual = random->RandomInt( 0, 99 ) < 96;
-		SendViewModelAnim( usual && random->RandomInt( 0, 99 ) >= 75 ? IDLERESTLESS : IDLE );
+		Anim( usual && random->RandomInt( 0, 99 ) >= 75 ? IDLERESTLESS : IDLE );
 		m_flTimeWeaponIdle = gpGlobals->curtime + ( usual ? random->RandomFloat( 3, 10 ) : 3 );
 	}
 
 private:
-	void Empty( CBasePlayer *player )						// PlayEmptySound
-	{
-		if ( m_emptySound )
-			GN_Sound( player, CHAN_WEAPON, "weapons/357_cock1.wav", 0.8f );
-		m_emptySound = false;
-	}
 	int m_shots;
-	bool m_emptySound;
 };
 LINK_ENTITY_TO_CLASS( weapon_gausspistol, CWeaponGaussPistol );
 IMPLEMENT_SERVERCLASS_ST( CWeaponGaussPistol, DT_WeaponGaussPistol )
 END_SEND_TABLE()
 BEGIN_DATADESC( CWeaponGaussPistol )
 	DEFINE_FIELD( m_shots, FIELD_INTEGER ),
-	DEFINE_FIELD( m_emptySound, FIELD_BOOLEAN ),
 END_DATADESC()

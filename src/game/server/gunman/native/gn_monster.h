@@ -41,6 +41,8 @@ private:
 	int m_trigger;
 	COutputEvent m_onTrigger;
 	bool m_prisoner, m_hitclip;
+public:
+	bool IsPrisoner() const { return m_prisoner; }
 };
 
 #endif

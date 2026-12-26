@@ -8,6 +8,7 @@
 #include "utldict.h"
 #include "gunman/native/gn_native.h"
 #include "gn_level.h"
+#include "gn_weapon.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -95,6 +96,8 @@ public:
 	virtual void LevelInitPreEntity()
 	{
 		g_gnLadders.Purge();
+		GN_ForgetHud();
+		GN_ForgetAutoaim();
 		const char *entities = engine->GetMapEntitiesString();
 		const char *end = entities ? strchr( entities, '}' ) : NULL;
 		const char *key = entities ? strstr( entities, "\"gunman_native\"" ) : NULL;

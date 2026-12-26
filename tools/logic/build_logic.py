@@ -8,6 +8,7 @@ Visual C++ 6, so the copy gets changes of spelling, never of meaning:
   - the short list EDITS below.
 vc6.h restores what that compiler did silently.
 """
+import os
 import re
 import shutil
 import subprocess
@@ -15,7 +16,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-SDK, WORK = ROOT / "sdk-decomps-gunman-chronicles", ROOT / "build" / "logic"
+SDK, WORK = Path(os.environ.get("GUNMAN_ORIGINAL") or ROOT / "sdk-decomps-gunman-chronicles"), ROOT / "build" / "logic"
 FOLDERS = ("dlls", "engine", "common", "pm_shared", "utils/common")
 FLAGS = ("/nologo /c /O2 /MT /W0 /MP12 /arch:IA32 /permissive /Zc:forScope- /Zc:wchar_t- /Zc:strictStrings- /Zc:threadSafeInit- "
          "/Zc:sizedDealloc- /D_CRT_SECURE_NO_WARNINGS /D_CRT_NONSTDC_NO_DEPRECATE /DNDEBUG /DWIN32 /D_WINDOWS /DQUIVER /DVOXEL "

@@ -40,12 +40,12 @@ USE = {"ambient_generic": "ToggleSound", "env_shooter": "Shoot", "env_sprite": "
 SAME = {"func_wall", "func_wall_toggle", "trigger_autosave", "info_player_start", "info_target", "info_node", "decore_cactus",
         "env_sound", "gunman_cycler", "func_pendulum", "env_render", "random_speaker", "player_speaker", "entity_spritegod",
         "func_tankcontrols", "info_landmark", "trigger_transition", "env_glow", "func_monsterclip", "decore_prickle", "demoman_mine",
-        "item_armor"}
+        "item_armor", "ammo_dmlclip", "ammo_dmlsingle", "weapon_dml"}
 BAKED = {"light", "light_spot", "light_environment"}
-LEFT_OUT = {"trigger_changelevel": "to maps that are not native", "weapon_dml": "the DML is not native yet"}
+LEFT_OUT = {"trigger_changelevel": "to maps that are not native"}
 MONSTERS = {"monster_human_bandit", "monster_human_demoman", "monster_scorpion", "monster_human_unarmed"}
 # What a broken box leaves behind: CBreakable::pSpawnObjects of the original, as far as we have it
-INSIDE = {2: "item_gunman_healthkit", 9: "weapon_gausspistol", 15: "ammo_gaussclip", 16: "weapon_gausspistol", 20: "item_armor"}
+INSIDE = {2: "item_gunman_healthkit", 8: "weapon_dml", 14: "ammo_dmlclip", 9: "weapon_gausspistol", 15: "ammo_gaussclip", 16: "weapon_gausspistol", 20: "item_armor"}
 DOOR_USE_ONLY, DOOR_TOUCH, DOOR_SILENT, DOOR_IGNORE_USE = 256, 1024, 4096, 32768
 # Attenuation 2, 1.25 and 0.8 as the radius that gives the same sound level in Source (50 + 20 / attenuation)
 RADIUS = {2: 360, 4: 718, 8: 2024}
@@ -340,22 +340,22 @@ def materials(out):
     """Beams and trails need the plain shader; the pictures are those of the converted sprites."""
     folder = Path(out) / "materials" / "native"
     folder.mkdir(parents=True, exist_ok=True)
-    for name in ("flambeam", "gaussbeam1", "gaussbeam2", "muzzleflash3", "firebeam", "white2"):
+    for name in ("flambeam", "gaussbeam1", "gaussbeam2", "muzzleflash3", "white2", "dustyred"):
         (folder / f"{name}.vmt").write_text(
             f'"UnlitGeneric"\n{{\n\t"$basetexture" "sprites/{name}"\n\t"$additive" "1"\n\t"$vertexcolor" "1"\n\t"$vertexalpha" "1"\n\t"$nocull" "1"\n}}\n')
 
 
 WEAPON = """WeaponData
 {
-	"printname"	"Gauss Pistol"
-	"viewmodel"	"models/v_guasspistol.mdl"
-	"playermodel"	"models/w_gauss.mdl"
-	"anim_prefix"	"gauss"
-	"bucket"	"1"
+	"printname"	"%s"
+	"viewmodel"	"models/%s.mdl"
+	"playermodel"	"models/%s.mdl"
+	"anim_prefix"	"%s"
+	"bucket"	"%d"
 	"bucket_position"	"0"
-	"clip_size"	"-1"
-	"default_clip"	"35"
-	"primary_ammo"	"uranium"
+	"clip_size"	"%d"
+	"default_clip"	"%d"
+	"primary_ammo"	"%s"
 	"secondary_ammo"	"None"
 	"weight"	"5"
 	"item_flags"	"0"
@@ -365,6 +365,8 @@ WEAPON = """WeaponData
 	TextureData { }
 }
 """
+WEAPONS = {"gausspistol": ("Gauss Pistol", "v_guasspistol", "w_gauss", "gauss", 1, -1, 35, "uranium"),
+           "dml": ("DML", "v_dml", "w_dml", "bow", 5, 2, 2, "missiles")}
 
 
 if __name__ == "__main__":
@@ -376,7 +378,8 @@ if __name__ == "__main__":
     materials(sys.argv[3])
     scripts = Path(sys.argv[3]) / "scripts"
     scripts.mkdir(exist_ok=True)
-    (scripts / "weapon_gausspistol.txt").write_text(WEAPON)
+    for weapon, values in WEAPONS.items():
+        (scripts / f"weapon_{weapon}.txt").write_text(WEAPON % values)
     for k, v in conv.stats.items():
         print(f"{k}: {v}")
     print(f"wrote {result} ({result.stat().st_size} bytes) in {time.time() - start:.1f} s")

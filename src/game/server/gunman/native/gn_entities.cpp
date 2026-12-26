@@ -9,6 +9,7 @@
 #include "engine/IEngineSound.h"
 #include "gunman/native/gn_native.h"
 #include "gn_level.h"
+#include "gn_weapon.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -503,7 +504,7 @@ class CGnItem : public CItem
 public:
 	virtual bool ItemCanBeTouchedByPlayer( CBasePlayer * ) { return true; }		// even through glass
 protected:
-	void Place( const char *model )
+	void Place( const char *model, bool falls = false )
 	{
 		SetModel( model );
 		SetMoveType( MOVETYPE_FLYGRAVITY );
@@ -511,7 +512,8 @@ protected:
 		AddSolidFlags( FSOLID_NOT_SOLID | FSOLID_TRIGGER );
 		UTIL_SetSize( this, Vector( -16, -16, 0 ), Vector( 16, 16, 16 ) );
 		SetTouch( &CItem::ItemTouch );
-		UTIL_DropToFloor( this, MASK_SOLID );
+		if ( !falls )
+			UTIL_DropToFloor( this, MASK_SOLID );
 	}
 	bool Taken( CBasePlayer *player, const char *sound )
 	{
@@ -537,7 +539,10 @@ public:
 	}
 	virtual bool MyTouch( CBasePlayer *player )
 	{
-		return player->TakeHealth( GN_Skill( "sk_healthkit" ), DMG_GENERIC ) && Taken( player, "items/smallmedkit1.wav" );
+		if ( !player->TakeHealth( GN_Skill( "sk_healthkit" ), DMG_GENERIC ) )
+			return false;
+		GN_ShowItemPickup( player, "item_healthkit" );
+		return Taken( player, "items/smallmedkit1.wav" );
 	}
 };
 LINK_ENTITY_TO_CLASS( item_gunman_healthkit, CGnHealthKit );
@@ -563,6 +568,7 @@ public:
 		player->IncrementArmorValue( GN_Skill( "sk_armorsuit" ), 100 );
 		const int fifth = player->ArmorValue() / 5;
 		player->SetSuitUpdate( UTIL_VarArgs( "!HEV_%1dP", MAX( fifth - 1, 0 ) ), false, SUIT_NEXT_IN_30SEC );
+		GN_ShowItemPickup( player, "item_armor" );
 		return Taken( player, "items/gunpickup2.wav" );
 	}
 };
@@ -588,3 +594,26 @@ public:
 	}
 };
 LINK_ENTITY_TO_CLASS( ammo_gaussclip, CGnGaussClip );
+
+class CGnMissiles : public CGnItem								// CDmlSingleAmmo and CDmlAmmo, dml.cpp
+{
+	DECLARE_CLASS( CGnMissiles, CGnItem );
+public:
+	bool Single() { return FClassnameIs( this, "ammo_dmlsingle" ); }
+	virtual void Precache()
+	{
+		PrecacheModel( Single() ? "models/singlerocket.mdl" : "models/dmlammo.mdl" );
+		PrecacheSound( "items/9mmclip1.wav" );
+	}
+	virtual void Spawn()
+	{
+		Precache();
+		Place( Single() ? "models/singlerocket.mdl" : "models/dmlammo.mdl", true );
+	}
+	virtual bool MyTouch( CBasePlayer *player )					// they bring the grenade launcher along, which is not native yet
+	{
+		return player->CBasePlayer::GiveAmmo( Single() ? 1 : 6, "missiles", true ) && Taken( player, "items/9mmclip1.wav" );
+	}
+};
+LINK_ENTITY_TO_CLASS( ammo_dmlsingle, CGnMissiles );
+LINK_ENTITY_TO_CLASS( ammo_dmlclip, CGnMissiles );

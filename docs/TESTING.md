@@ -109,6 +109,11 @@ console:
 - `west4a`: the four bandits climb out of their pits and fight; the demoman lays his mine, fires homing rockets, throws grenades, kicks and
   shoots; mines go off near the player and hurt; scorpions charge, sting, die by shots and underfoot; bodies stay; a box is pushed, pulled
   and shot open; armour is picked up; the piano sounds.
+- DML launcher in `west4b`: guided, homing and spiral flight, timed and tripped detonation and clusters, each fired from the same place in
+  the hosted game too. The rockets' places agree within a few units until they hit; clusters scatter at random. A tripmine is still there after
+  loading and goes off when one walks through its beam. The settings survive saving and the level change.
+- The original's HUD and its menus for pistol and launcher, the flash of a hit, weapon selection. A dead demoman left a rocket in 3 of 14 cases.
+- The hosted `west4a` with this branch's DLLs: launcher, menu, saving and loading as before.
 - Not tried: bodies blown to pieces, the prisoner whose death sets something off, `func_monsterclip`. Nobody has played `west4a` through.
 
 `west4a`, `west4b` and `city1a` for the normal port convert to the same bytes as before.

@@ -4,6 +4,7 @@
 #include "ai_basenpc.h"
 #include "gunman/native/gn_native.h"
 #include "gn_level.h"
+#include "gn_weapon.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -16,6 +17,7 @@ public:
 	{
 		BaseClass::Precache();
 		UTIL_PrecacheOther( "weapon_gausspistol" );
+		UTIL_PrecacheOther( "weapon_dml" );
 		PrecacheSound( "items/gunpickup2.wav" );
 	}
 	virtual void Spawn()
@@ -36,9 +38,63 @@ public:
 	{
 		if ( !BaseClass::BumpWeapon( weapon ) )
 			return false;
-		StopSound( "HL2Player.PickupWeapon" );
 		GN_Sound( this, CHAN_ITEM, "items/gunpickup2.wav" );	// weapons.cpp: CBasePlayerItem::DefaultTouch
 		return true;
+	}
+	virtual int GiveAmmo( int count, int type, bool quiet )
+	{
+		const int given = BaseClass::GiveAmmo( count, type, quiet );
+		if ( given > 0 )
+			GN_ShowAmmoPickup( this, type, given );
+		return given;
+	}
+	virtual void ItemPostFrame()
+	{
+		for ( int i = 0; i < WeaponCount(); i++ )
+		{
+			CGnWeapon *weapon = dynamic_cast<CGnWeapon *>( GetWeapon( i ) );
+			if ( weapon )
+				weapon->InventoryFrame();
+		}
+		BaseClass::ItemPostFrame();
+	}
+	virtual void UpdateClientData()
+	{
+		GN_UpdateHud( this );
+		if ( m_DmgTake || m_DmgSave || m_bitsHUDDamage != m_bitsDamageType )	// before HL2's, which forgets them
+			GN_ShowDamage( this, clamp( (int)m_DmgSave, 0, 255 ), clamp( (int)m_DmgTake, 0, 255 ),
+				m_bitsDamageType & g_pGameRules->Damage_GetShowOnHud(), m_damageFrom );
+		BaseClass::UpdateClientData();
+	}
+	virtual bool ClientCommand( const CCommand &args )			// client.cpp: what the original client DLL sends
+	{
+		CGnWeapon *weapon = dynamic_cast<CGnWeapon *>( GetActiveWeapon() );
+		const char *name = !Q_stricmp( args[0], "use" ) ? args[1] : args[0];
+		if ( !Q_strncmp( name, "custupdate", 10 ) )
+		{
+			if ( weapon )
+				GN_TellSettings( this, weapon );
+		}
+		else if ( !Q_strncmp( name, "cust_", 5 ) )				// CustomizeActiveItem
+		{
+			if ( weapon && name[5] )
+				weapon->Customize( name[5] - '0', atoi( name + 6 ) );
+		}
+		else if ( !Q_strncmp( name, "weapon_", 7 ) )			// SelectItem
+		{
+			CBaseCombatWeapon *next = Weapon_OwnsThisType( name );
+			if ( next && next != GetActiveWeapon() && ( !weapon || weapon->CanHolster() ) )
+				Weapon_Switch( next );
+		}
+		else
+			return BaseClass::ClientCommand( args );
+		return true;
+	}
+	virtual int OnTakeDamage( const CTakeDamageInfo &info )
+	{
+		if ( info.GetInflictor() )
+			m_damageFrom = info.GetInflictor()->WorldSpaceCenter();		// VecBModelOrigin
+		return BaseClass::OnTakeDamage( info );
 	}
 	virtual int OnTakeDamage_Alive( const CTakeDamageInfo &info )
 	{
@@ -46,6 +102,8 @@ public:
 		whole.SetDamage( (int)info.GetDamage() );			// CBaseMonster::TakeDamage takes whole points, after the armour
 		return BaseClass::OnTakeDamage_Alive( whole );
 	}
+private:
+	Vector m_damageFrom;
 };
 
 // "player" is one class on native maps and another on all others
@@ -67,15 +125,6 @@ public:
 	virtual size_t GetEntitySize() { return MAX( sizeof( CGnPlayer ), sizeof( CHL2_Player ) ); }
 };
 static CGnPlayerFactory s_player;
-
-// The menu that changes the way a weapon fires is the original client's. The trial has a command in its place.
-CON_COMMAND( gunman_firetype, "How the Gauss pistol fires on a native map: 1 single, 2 bolt, 3 rapid" )
-{
-	CBasePlayer *player = UTIL_GetCommandClient();
-	CBaseCombatWeapon *weapon = player ? player->Weapon_OwnsThisType( "weapon_gausspistol" ) : NULL;
-	if ( weapon && args.ArgC() == 2 )
-		weapon->SetSubType( clamp( atoi( args[1] ), 1, 3 ) );
-}
 
 // For measuring: where the player is and how fast
 CON_COMMAND( gunman_native_where, "Position, speed and health of the player" )

@@ -569,6 +569,8 @@ void CGnMovement::LadderVelocity( const GnLadder &ladder )
 		mv->m_vecVelocity += normal * CLIMB;
 }
 
+bool GN_IsMetal( const char *material ) { return StepOf( material ) == STEP_METAL; }
+
 //-----------------------------------------------------------------------------
 int CGnMovement::StepUnder()
 {

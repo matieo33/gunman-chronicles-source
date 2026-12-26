@@ -3,7 +3,8 @@ Builds the Gunman game DLLs: the SDK of build_sdk.ps1 (run that first) plus src/
 
   pwsh -File build_game.ps1 [-Sdk C:\Dev\source-sdk-2013-sp] [-Out C:\Dev\gunman_test\bin] [-Jobs 12] [-Original <folder>] [-SkipLogic]
 
--Original: the reconstructed game code, if it is not in this checkout. -SkipLogic: only the Source DLLs, for the native trial.
+-Original: the reconstructed game code, if it is not in this checkout. -SkipLogic: without
+gunman_logic.dll and the launcher, for the native trial.
 
 The game itself is gunman_logic.dll, built from sdk-decomps-gunman-chronicles by tools/logic/build_logic.py. The Source
 DLLs only need a few of its headers; this repository holds no copy of them.
@@ -88,7 +89,9 @@ $changes = @(
     , @('game\shared\hl2\hl_gamemovement.cpp', "${t}EXPOSE_SINGLE_INTERFACE_GLOBALVAR(CGameMovement, IGameMovement,INTERFACENAME_GAMEMOVEMENT, g_GameMovement );", "${t}EXPOSE_SINGLE_INTERFACE_GLOBALVAR(CGameMovement, IGameMovement,INTERFACENAME_GAMEMOVEMENT, g_GameMovement );`n#endif")
     , @('game\server\ai_basenpc.h', "${t}void$t$t$t${t}ResolveActivityToSequence(Activity NewActivity, int &iSequence, Activity &translatedActivity, Activity &weaponActivity);`n", "protected:`n${t}virtual void$t${t}ResolveActivityToSequence(Activity NewActivity, int &iSequence, Activity &translatedActivity, Activity &weaponActivity);`nprivate:`n")
     , @('game\server\hl2\hl2_player.cpp', "LINK_ENTITY_TO_CLASS( player, CHL2_Player );", "")
-    , @('game\shared\hl2\hl2_gamerules.cpp', "$t${t}def.AddAmmoType(`"AR2`",", "$t${t}def.AddAmmoType(`"uranium`", DMG_ENERGYBEAM, TRACER_NONE, 0, 0, 150, 0, 0 );`n$t${t}def.AddAmmoType(`"AR2`",")
+    , @('game\server\hl2\hl2_player.cpp', "$t${t}EmitSound( `"HL2Player.PickupWeapon`" );`n", "")
+    , @('game\client\c_basecombatweapon.cpp', "$t$t$t${t}pPlayer->EmitSound( `"Player.PickupWeapon`" );`n", "$t$t$t${t}; // HL2's sound and caption`n")
+    , @('game\shared\hl2\hl2_gamerules.cpp', "$t${t}def.AddAmmoType(`"AR2`",", "$t${t}def.AddAmmoType(`"uranium`", DMG_ENERGYBEAM, TRACER_NONE, 0, 0, 150, 0, 0 );`n$t${t}def.AddAmmoType(`"missiles`", DMG_BLAST, TRACER_NONE, 0, 0, 6, 0, 0 );`n$t${t}def.AddAmmoType(`"AR2`",")
     # its scripts: being used once makes the monster take its place, being used again starts the sequence (CCineMonster::Use and PossessEntity, scripted.cpp)
     , @('game\server\scripted.h', "${t}void InputMoveToPosition( inputdata_t &inputdata );", "${t}void InputMoveToPosition( inputdata_t &inputdata );`n${t}void InputGunmanUse( inputdata_t &inputdata );")
     , @('game\server\scripted.cpp', "${t}DEFINE_INPUTFUNC( FIELD_VOID, `"BeginSequence`", InputBeginSequence ),", "${t}DEFINE_INPUTFUNC( FIELD_VOID, `"BeginSequence`", InputBeginSequence ),`n${t}DEFINE_INPUTFUNC( FIELD_VOID, `"GunmanUse`", InputGunmanUse ),")
@@ -135,8 +138,8 @@ $lists.server += "$t$t$t`$File$t`"gunman\gm_message.cpp`""
 $lists.client += "$t$t$t`$File$t`"gunman\goldsrc\gm_menu.cpp`"$plain"
 $lists.client += 'effects', 'mouth', 'hud', 'hud_draw', 'music', 'menu_panel', 'ragdoll', 'loading', 'subtitles' | ForEach-Object { "$t$t$t`$File$t`"gunman\gm_$_.cpp`"" }
 foreach ($side in 'server', 'client') { $lists.$side += "$shared\native\gn_native.cpp`"" }
-$lists.server += 'level', 'movement', 'player', 'entities', 'gauss', 'monster', 'bandit', 'demoman', 'scorpion', 'unarmed', 'pushable', 'explosive' | ForEach-Object { "$t$t$t`$File$t`"gunman\native\gn_$_.cpp`"" }
-$lists.client += 'effects', 'hud' | ForEach-Object { "$t$t$t`$File$t`"gunman\native\gn_$_.cpp`"" }
+$lists.server += 'level', 'movement', 'player', 'entities', 'gauss', 'monster', 'bandit', 'demoman', 'scorpion', 'unarmed', 'pushable', 'explosive', 'weapon', 'hud', 'dml' | ForEach-Object { "$t$t$t`$File$t`"gunman\native\gn_$_.cpp`"" }
+$lists.client += 'effects' | ForEach-Object { "$t$t$t`$File$t`"gunman\native\gn_$_.cpp`"" }
 $regenerate = $false
 foreach ($side in 'server', 'client') {
     $f = "$src\game\$side\${side}_hl2.vpc"
@@ -186,14 +189,16 @@ foreach ($build in $builds) {
     if ($Out) { Copy-Item "$Sdk\game\mod_hl2\bin\$side.dll" $Out -Force }
 }
 if ($failed) { throw "see the logs in $logs" }
-if ($SkipLogic) { return }
+$env:GUNMAN_ORIGINAL = $original
 # Always: both only compile what is new, and an old file must not be installed
-python -I "$repo\tools\logic\build_logic.py"
-if ($LASTEXITCODE) { throw 'gunman_logic.dll was not built' }
-if ($Out) { Copy-Item "$repo\build\gunman_logic.dll" $Out -Force; "copied to $Out" }
+if (-not $SkipLogic) {
+    python -I "$repo\tools\logic\build_logic.py"
+    if ($LASTEXITCODE) { throw 'gunman_logic.dll was not built' }
+    if ($Out) { Copy-Item "$repo\build\gunman_logic.dll" $Out -Force; "copied to $Out" }
+}
 # The original client and its engine side; vgui.dll comes with tools/convert/copy_data.py
 python -I "$repo\tools\client\build_client.py"
 if ($LASTEXITCODE) { throw 'the client was not built' }
 if ($Out) { Copy-Item "$repo\build\gunman_client.dll", "$repo\build\gunman_clientengine.dll" $Out -Force }
 # The window before the game lies next to gameinfo.txt
-if ($Out) { & "$repo\tools\launcher\build.ps1" -Out (Split-Path $Out); Copy-Item "$repo\play.bat" (Split-Path $Out) -Force }
+if ($Out -and -not $SkipLogic) { & "$repo\tools\launcher\build.ps1" -Out (Split-Path $Out); Copy-Item "$repo\play.bat" (Split-Path $Out) -Force }
