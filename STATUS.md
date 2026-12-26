@@ -121,7 +121,7 @@ Give each a number that is never used again. Move it to "Closed" with date and c
 | 1 | One grazing trace in 10,000 misses in Source on `city1a`. Only affects Source's own traces | Tool |
 | 2 | `rebar2k` to `rebar2e`: the player arrives 1 unit off | Runner |
 | 3 | `rust7d`: the player starts with another animation sequence than in the retail DLL (0 instead of 2) | Runner |
-| 4 | Some weapons have meaningless angles, in our DLL or in the retail one. For the guns of bandits the reason is known: the original never sets them. Harmless on screen now | Runner |
+| 4 | Some dropped weapons, `ammo_dmlsingle` and `demoman_mine` have meaningless angles, in our DLL or in the retail one: the original never sets them. Harmless on screen now | Runner |
 | 5 | `rust6a` crashes in the runner when things are used that no player can use. The retail DLL does the same: not ours to fix | Runner |
 | 12 | One launch of `city2b` ended with exit code 1 around a change of the screen size, without a crash report. The mouse was moved in that window, so it may have been closed by hand. Four repeats were fine | Tool |
 | 19 | Gauss pistol: shots start higher than the gun. The original does the same: the single shot's beam starts at the gun, rapid and charged shots at eye height, 5 units to the right (`gausspistol.cpp`). Compared on 2026-12-24 with pictures of the running original, single and rapid shot, the rapid one also while walking sideways: same place, same trail. Two things did differ and are fixed: Source held the shots before the eyes for 0.1 s, and the fire at the muzzle was missing (44). Waits for a look in the game | Playing |

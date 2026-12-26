@@ -77,8 +77,8 @@ sound, message and console variable.
 - For the other logs the first difference was read. Most are the last digit of a number, the sign of a zero, or random numbers drawn in
   another order, after which the two runs drift apart. That is what another compiler causes.
 - **Open:** in `rust7d` the player starts with another animation sequence (0 in our build, 2 in the retail DLL), and some weapons have
-  meaningless angles, in one DLL or the other. The first is not explained; the second comes from the original's code at least for the guns of
-  bandits, whose angles are never set (`CBanditGrunt::Killed`).
+  meaningless angles, in one DLL or the other. The first is not explained; the second comes from the original's code, which never sets them
+  (see [Garbage values and bad pointers](#garbage-values-and-bad-pointers)).
 - Mode `melee` tries fists, knife and all kinds of DML grenades on a bandit.
 - Mode `grab <weapon> <ticks>` lets a weapon fall and puts the player on it that many ticks after it has landed. Four weapons, 1 to 10 ticks each:
   he keeps all 40. Without our change to `FallThink` 24 of the 40 vanish from his hands; the retail DLL crashes at `gunman.dll` 10042A57
@@ -93,6 +93,32 @@ What this does not show:
   the trace against models (mode `hits`) nothing in it has been compared with the original engine at work.
 - What Source shows and plays: brush positions, sounds, texts, fades.
 - Later differences in a log, once it has drifted apart.
+
+### Garbage values and bad pointers
+
+Done on 2026-12-26 with special builds that are not in the repository: the memory checker of Visual C++ (`/fsanitize=address`), and a build of the
+server code that fills the memory for local variables with a chosen number at the start of every function. It found nothing that had to be changed.
+
+| Check | Runs | Result |
+|---|---|---|
+| Memory checker, server code and engine layer: modes `touch`, `300`, `change`, `save`, `melee`, `shoot`, `ammo`, `push` | 72 maps each | Two kinds of report, both below |
+| Memory checker, client code and its engine layer: HUD test program, five weapon slots, both fire buttons | 72 maps | Four places in the setup of the HUD, below |
+| Variables that were never set, filled with huge numbers and with "not a number"; same modes | 72 maps each, twice | Only the angles of dropped or spawned things |
+| The same runs: every value that goes to Source (place, angles, size, colour, frame, scale, speed; the player's; places and volumes of sounds; places of decals) | as above | Nothing else out of range. The odd numbers of beams are how the original stores them |
+
+- The checker finds the crash in the first Mayan map when our change to `FallThink` is taken out, and nothing with it. So it does see such mistakes.
+- **Angles never set:** `weapon_gausspistol`, `weapon_SPchemicalgun`, `weapon_minigun`, `ammo_dmlsingle`, `demoman_mine`. `GM_GetEntityInfo` cleans them as `hw.dll` does.
+- **A script used after it was deleted** (`cinematic1`, `mayan4`, `rust6a`, `west4a`, only in mode `300`; this is the crash in `rust6a`): a
+  script that is not repeatable is started a second time while the script before it still runs, and is deleted under the monster. The mistake is
+  in the original's code. By the entities of the maps, no other trigger starts such a script while the one before it runs. In `rust2a` the map itself deletes
+  a script; its scientist was killed and hurt at several moments during it, without a report.
+- **A fourth friend past the end of a list of three** (`CScientist::FriendNumber`): `gunman.dll` finds a 0 there (10120844), our build
+  something else that is no class name. Neither finds a friend.
+- **The HUD's setup** reads pictures that `hud.txt` does not have (`bucket1`, `suit_empty`, `suit_full`, `flash_*`) and a fifth team colour. The
+  values are for parts that Gunman never draws.
+
+What this does not show: Source's half of the port (`gm_host.cpp`, `gm_proxy.cpp`, the client's drawing) did not run under the checker, and no
+map was played through.
 
 ### In the game, without a window
 
