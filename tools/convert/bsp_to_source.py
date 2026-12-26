@@ -352,6 +352,7 @@ class Converter:
                 children[parent][side] = -len(self.leafs)
                 solid_count += 1
                 self.solids.setdefault(m, []).append(solid)
+        self.more_brushes(children, leaf_brushes)
         for i, n in enumerate(src.nodes):
             plane, kids = self.plane(src.planes[n[0]][:3], src.planes[n[0]][3]), children[i]
             if plane & 1:                          # the engine skips a node's faces unless it uses the pair's first plane
@@ -378,6 +379,9 @@ class Converter:
         for m, _, first, count in self.others:
             self.models.append(struct.pack("<9f3i", *src.models[m][:9], src.models[m][9], first, count))
         self.stats.update({"solid brushes": solid_count, "leaf brush entries": len(self.leafbrushes)})
+
+    def more_brushes(self, children, leaf_brushes):
+        """For native_map.py, which adds what the original engine finds in its clipping hulls."""
 
     # --- visibility and ambient light ---------------------------------------------------------------
     def pvs_row(self, leaf):
@@ -519,6 +523,9 @@ class Converter:
         self.stats["entities of the game"] = len(self.src.entities)
         return "".join("{\n" + "".join(f'"{k}" "{v}"\n' for k, v in e.items()) + "}\n" for e in keep).encode("latin-1") + b"\0"
 
+    def game_lump(self):
+        return bytes(20) + goldsrc.without_pixels(self.src)
+
     # --- output -------------------------------------------------------------------------------------
     def convert(self):
         src = self.src
@@ -550,7 +557,7 @@ class Converter:
             15: (DUMMY_LIGHT, 0),
             16: (join(struct.pack("<H", m) for m in src.marksurfaces), 0),
             17: (join(struct.pack("<H", b) for b in self.leafbrushes), 0), 18: (join(self.brushes), 0), 19: (join(self.sides), 0),
-            20: (struct.pack("<4i", 0, 0, 0, 1), 0), 21: (bytes(12), 0), 35: (bytes(20) + goldsrc.without_pixels(self.src), 0), 29: (self.physics(), 0), 30: (join(normals), 0), 31: (join(indices), 0),
+            20: (struct.pack("<4i", 0, 0, 0, 1), 0), 21: (bytes(12), 0), 35: (self.game_lump(), 0), 29: (self.physics(), 0), 30: (join(normals), 0), 31: (join(indices), 0),
             43: (names, 0), 44: (join(table), 0), 46: (b"\xff\xff" * len(self.leafs), 0),
             52: (amb_index, 0), 56: (amb, 1), 59: (bytes(4), 0),
         }
@@ -559,7 +566,7 @@ class Converter:
             data, version = lumps.get(i, (b"", 0))
             body += bytes(-len(body) % 4)
             head += struct.pack("<iii4x", base + len(body) if data else 0, len(data), version)
-            if i == 35:                            # one entry: id, flags, version, place in the file, size
+            if i == 35 and data:                   # one entry: id, flags, version, place in the file, size
                 data = struct.pack("<i4sHHii", 1, b"LHMG", 0, 1, base + len(body) + 20, len(data) - 20) + data[20:]
             body += data
         head += struct.pack("<i", 1)

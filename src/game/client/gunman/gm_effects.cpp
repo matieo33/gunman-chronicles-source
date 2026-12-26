@@ -412,6 +412,8 @@ void GM_FillEffectHost( GmClientHost &host )
 //-----------------------------------------------------------------------------
 void GM_DrawEffects()
 {
+	extern void GN_DrawEffects();
+	GN_DrawEffects();										// the native trial
 	const GmClientEngine *client = GM_Client();
 	const CViewSetup *setup = view->GetPlayerViewSetup();
 	if ( !client || !engine->IsInGame() || !setup )

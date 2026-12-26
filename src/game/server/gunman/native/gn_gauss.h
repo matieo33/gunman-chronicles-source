@@ -1,0 +1,12 @@
+// The Gauss pistol's shots, which the bandits use as well (gaussshots.h of the original)
+#ifndef GN_GAUSS_H
+#define GN_GAUSS_H
+
+void GN_PrecacheGauss();
+// EV_FireGauss: the beam from a gun to where the trace ended. gun: attachment of the shooter's model, from 1; 0 for the player's
+void GN_ShowSingleShot( CBaseEntity *shooter, int gun, const trace_t &tr );
+void GN_FastShot( CBaseEntity *owner, const Vector &from, const QAngle &angles, float damage );
+void GN_BoltShot( CBaseEntity *owner, const Vector &from, const QAngle &angles );
+Vector GN_Spread( const Vector &dir, const Vector &right, const Vector &up, float cone );
+
+#endif

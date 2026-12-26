@@ -2,6 +2,7 @@
 #include "cbase.h"
 #include "gm_view.h"
 #include "gm_hud.h"
+#include "gunman/native/gn_native.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -9,6 +10,9 @@
 // The client only shows where the original game has moved the player. HL2's movement code must not guess ahead of it.
 extern bool g_bForceCLPredictOff;
 static struct CGmNoPrediction { CGmNoPrediction() { g_bForceCLPredictOff = true; } } s_noPrediction;
+
+static float s_bob;
+float GN_Bob() { return s_bob; }								// for the weapon of the native trial
 
 static float CalcBob( C_BasePlayer *player )
 {
@@ -43,7 +47,7 @@ void GM_CalcView( C_BasePlayer *player, Vector &eye )
 		return;
 	static float oldz, lasttime;
 
-	eye.z += CalcBob( player );
+	eye.z += s_bob = CalcBob( player );
 
 	// Steps up are smoothed at 150 units a second, steps down not at all. The original works with the centre of the
 	// player, which also moves when crouching.
@@ -65,5 +69,10 @@ void GM_CalcView( C_BasePlayer *player, Vector &eye )
 bool GM_CalcViewAngles( C_BasePlayer *player, QAngle &angles )
 {
 	Vector eye;
-	return GM_ClientView( player, eye, &angles );
+	if ( GM_ClientView( player, eye, &angles ) )
+		return true;
+	extern float GN_Kick();
+	if ( GN_Native() )
+		angles.x += GN_Kick();
+	return false;
 }

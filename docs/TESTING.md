@@ -100,6 +100,10 @@ Done with it:
 
 This does not show sound, how the game feels, or whether the timing is that of the running original.
 
+The native trial ([NATIVE_TRIAL.md](NATIVE_TRIAL.md)) was started several times in a hidden window and checked by screenshots and
+console: running, jumping, a ladder, all three kinds of shot, a fight with both bandits, a head shot, the gun at the window, saving and
+loading. `west4b` and `city1a` for the normal port convert to the same bytes as before. Nobody has played it through.
+
 ## Movement test
 
 `tools/movement/reference.cpp` plays scripted and random input through the retail `client.dll`: running, stopping, jumping,

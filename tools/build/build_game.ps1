@@ -1,12 +1,15 @@
 <#
 Builds the Gunman game DLLs: the SDK of build_sdk.ps1 (run that first) plus src/ and the changes listed below.
 
-  pwsh -File build_game.ps1 [-Sdk C:\Dev\source-sdk-2013-sp] [-Out C:\Dev\gunman_test\bin] [-Jobs 12]
+  pwsh -File build_game.ps1 [-Sdk C:\Dev\source-sdk-2013-sp] [-Out C:\Dev\gunman_test\bin] [-Jobs 12] [-Original <folder>] [-SkipLogic]
+
+-Original: the reconstructed game code, if it is not in this checkout. -SkipLogic: only the Source DLLs, for the native trial.
 
 The game itself is gunman_logic.dll, built from sdk-decomps-gunman-chronicles by tools/logic/build_logic.py. The Source
 DLLs only need a few of its headers; this repository holds no copy of them.
 #>
-param([string]$Sdk = 'C:\Dev\source-sdk-2013-sp', [string]$Out, [int]$Jobs = 12)
+param([string]$Sdk = 'C:\Dev\source-sdk-2013-sp', [string]$Out, [int]$Jobs = 12,
+    [string]$Original, [switch]$SkipLogic)
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path "$PSScriptRoot\..\..").Path
 $src = "$Sdk\src"
@@ -19,7 +22,7 @@ function Copy-Changed($From, $To) {
     (Get-Item $To).LastWriteTime = Get-Date
 }
 Get-ChildItem "$repo\src" -Recurse -File | ForEach-Object { Copy-Changed $_.FullName "$src$($_.FullName.Substring("$repo\src".Length))" }
-$original = "$repo\sdk-decomps-gunman-chronicles"
+$original = if ($Original) { $Original } else { "$repo\sdk-decomps-gunman-chronicles" }
 foreach ($f in 'pm_shared\pm_math.c', 'pm_shared\pm_shared.h', 'pm_shared\pm_defs.h', 'pm_shared\pm_info.h', 'pm_shared\pm_movevars.h',
     'common\mathlib.h', 'common\const.h', 'common\usercmd.h', 'common\pmtrace.h') {
     Copy-Changed "$original\$f" "$src\game\shared\gunman\original\$(Split-Path $f -Leaf)"
@@ -34,7 +37,7 @@ foreach ($f in 'crc.h', 'const.h') { Copy-Changed "$original\common\$f" "$goldsr
 $t = "`t"
 $changes = @(
     # the original game runs the player; see src/game/server/gunman/gm_host.h
-    , @('game\server\player.h', "friend class CHL2GameMovement;", "friend class CHL2GameMovement; friend class CGunmanPlayer;")
+    , @('game\server\player.h', "friend class CHL2GameMovement;", "friend class CHL2GameMovement; friend class CGunmanPlayer; friend class CGnMovement;")
     , @('game\server\player.cpp', "${t}m_touchedPhysObject = false;", "${t}extern bool GM_RunPlayerCommand( CBasePlayer *, CUserCmd * );`n${t}if ( GM_RunPlayerCommand( this, ucmd ) )`n$t${t}return;`n${t}m_touchedPhysObject = false;")
     , @('game\server\player.cpp', "void CBasePlayer::CommitSuicide( bool bExplode /*= false*/, bool bForce /*= false*/ )`n{", "extern bool GM_KillPlayer();`nvoid CBasePlayer::CommitSuicide( bool bExplode /*= false*/, bool bForce /*= false*/ )`n{`n${t}if ( GM_KillPlayer() )`n$t${t}return;")
     , @('game\server\client.cpp', "${t}const char *pCmd = args[0];`n`n$t// Is the client spawned yet?`n${t}if ( !pPlayer )`n$t${t}return;", "${t}extern bool GM_ClientCommand( const CCommand & );`n${t}const char *pCmd = args[0];`n`n$t// Is the client spawned yet?`n${t}if ( !pPlayer || GM_ClientCommand( args ) )`n$t${t}return;")
@@ -80,6 +83,12 @@ $changes = @(
     , @('game\client\view.cpp', "${t}return VIEW_NEARZ;", "${t}return 4;")
     # its far end, the sky's too: "MaxRange" of the map (hw.dll 1002F287)
     , @('game\client\view.cpp', "float CViewRender::GetZFar()`n{", "extern bool GM_ZFar( float & );`nfloat CViewRender::GetZFar()`n{`n${t}float gmfar;`n${t}if ( r_farz.GetFloat() < 1 && GM_ZFar( gmfar ) )`n$t${t}return gmfar;")
+    # the native trial (docs/NATIVE_TRIAL.md): its movement, player and ammunition; a map without "gunman_native" gets Valve's
+    , @('game\shared\hl2\hl_gamemovement.cpp', "${t}static CHL2GameMovement g_GameMovement;`n${t}IGameMovement *g_pGameMovement = ( IGameMovement * )&g_GameMovement;`n", "#ifdef CLIENT_DLL`n${t}static CHL2GameMovement g_GameMovement;`n${t}IGameMovement *g_pGameMovement = ( IGameMovement * )&g_GameMovement;`n")
+    , @('game\shared\hl2\hl_gamemovement.cpp', "${t}EXPOSE_SINGLE_INTERFACE_GLOBALVAR(CGameMovement, IGameMovement,INTERFACENAME_GAMEMOVEMENT, g_GameMovement );", "${t}EXPOSE_SINGLE_INTERFACE_GLOBALVAR(CGameMovement, IGameMovement,INTERFACENAME_GAMEMOVEMENT, g_GameMovement );`n#endif")
+    , @('game\server\ai_basenpc.h', "${t}void$t$t$t${t}ResolveActivityToSequence(Activity NewActivity, int &iSequence, Activity &translatedActivity, Activity &weaponActivity);`n", "protected:`n${t}virtual void$t${t}ResolveActivityToSequence(Activity NewActivity, int &iSequence, Activity &translatedActivity, Activity &weaponActivity);`nprivate:`n")
+    , @('game\server\hl2\hl2_player.cpp', "LINK_ENTITY_TO_CLASS( player, CHL2_Player );", "")
+    , @('game\shared\hl2\hl2_gamerules.cpp', "$t${t}def.AddAmmoType(`"AR2`",", "$t${t}def.AddAmmoType(`"uranium`", DMG_ENERGYBEAM, TRACER_NONE, 0, 0, 150, 0, 0 );`n$t${t}def.AddAmmoType(`"AR2`",")
     # studio_render.cpp: rotations between two frames and between two poses; Source's shortcut is up to 1.7 units off (MODEL_PORTING.md)
     , @('public\bone_setup.cpp', 'QuaternionBlend( q1, q2, s, q );', 'QuaternionSlerp( q1, q2, s, q );')
     , @('public\bone_setup.cpp', 'QuaternionBlend( q2[i], q1[i], s1, q3 );', 'QuaternionSlerp( q2[i], q1[i], s1, q3 );')
@@ -117,6 +126,9 @@ $lists.server += "$t$t$t`$File$t`"gunman\goldsrc\gm_hudstate.cpp`"$plain"
 $lists.server += "$t$t$t`$File$t`"gunman\gm_message.cpp`""
 $lists.client += "$t$t$t`$File$t`"gunman\goldsrc\gm_menu.cpp`"$plain"
 $lists.client += 'effects', 'mouth', 'hud', 'hud_draw', 'music', 'menu_panel', 'ragdoll', 'loading', 'subtitles' | ForEach-Object { "$t$t$t`$File$t`"gunman\gm_$_.cpp`"" }
+foreach ($side in 'server', 'client') { $lists.$side += "$shared\native\gn_native.cpp`"" }
+$lists.server += 'level', 'movement', 'player', 'entities', 'gauss', 'bandit' | ForEach-Object { "$t$t$t`$File$t`"gunman\native\gn_$_.cpp`"" }
+$lists.client += 'effects', 'hud' | ForEach-Object { "$t$t$t`$File$t`"gunman\native\gn_$_.cpp`"" }
 $regenerate = $false
 foreach ($side in 'server', 'client') {
     $f = "$src\game\$side\${side}_hl2.vpc"
@@ -166,6 +178,7 @@ foreach ($build in $builds) {
     if ($Out) { Copy-Item "$Sdk\game\mod_hl2\bin\$side.dll" $Out -Force }
 }
 if ($failed) { throw "see the logs in $logs" }
+if ($SkipLogic) { return }
 # Always: both only compile what is new, and an old file must not be installed
 python -I "$repo\tools\logic\build_logic.py"
 if ($LASTEXITCODE) { throw 'gunman_logic.dll was not built' }

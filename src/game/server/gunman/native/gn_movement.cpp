@@ -1,0 +1,628 @@
+// The player's movement on native maps: pm_shared.c of the original, written as a kind of Source's CGameMovement.
+// The server alone moves the player (gm_view.cpp switches the client's prediction off), so there is no client half.
+// Water is Source's own: the trial map has none.
+#include "cbase.h"
+#include "hl_gamemovement.h"
+#include "in_buttons.h"
+#include "movevars_shared.h"
+#include "coordsize.h"
+#include "collisionutils.h"
+#include "filesystem.h"
+#include "utlbuffer.h"
+#include "gunman/native/gn_native.h"
+#include "gn_level.h"
+
+// memdbgon must be the last include file in a .cpp file!!!
+#include "tier0/memdbgon.h"
+
+extern bool g_bMovementOptimizations;
+
+// Source's origin is at the feet, the original's in the middle of the body: 36 above them, 18 when ducked
+static const float VIEW_STAND = 64, VIEW_DUCK = 30;		// VEC_VIEW 28 and VEC_DUCK_VIEW 12 above the middle
+static const float DUCK_TIME = 1000, TIME_TO_DUCK_ = 0.4f;
+static const float FALL_PUNCH = 350, SAFE_FALL = 580, FATAL_FALL = 1024, MIN_BOUNCE = 200;
+static const float CLIMB = 200, LADDER_JUMP = 270;
+
+//-----------------------------------------------------------------------------
+// Steps: PM_CatagorizeTextureType, PM_PlayStepSound
+//-----------------------------------------------------------------------------
+enum { STEP_CONCRETE, STEP_METAL, STEP_DIRT, STEP_VENT, STEP_GRATE, STEP_TILE, STEP_SLOSH, STEP_WADE, STEP_LADDER, STEP_COUNT };
+static const char *const s_steps[STEP_COUNT] = { "step", "metal", "dirt", "duct", "grate", "tile", "slosh", "wade", "ladder" };
+
+struct GnTexture { char name[16], type; };
+static CUtlVector<GnTexture> s_textures;
+
+static void LoadTextures()								// PM_InitTextureTypes: sound/materials.txt
+{
+	CUtlBuffer text( 0, 0, CUtlBuffer::TEXT_BUFFER );
+	if ( s_textures.Count() || !filesystem->ReadFile( "original/sound/materials.txt", "GAME", text ) )
+		return;
+	char line[256];
+	while ( text.IsValid() && s_textures.Count() < 512 )
+	{
+		text.GetLine( line, sizeof( line ) );
+		GnTexture t;
+		if ( sscanf( line, " %c %12s", &t.type, t.name ) == 2 && V_isalpha( t.type ) )
+		{
+			t.type = toupper( t.type );
+			s_textures.AddToTail( t );
+		}
+	}
+}
+
+static int StepOf( const char *material )				// "gunman/anim_0wall": the names of tools/convert/bsp_to_source.py
+{
+	LoadTextures();
+	const char *name = V_UnqualifiedFileName( material );
+	static const char *const words[] = { "mask_", "glow_", "liquid_", "anim_" };
+	for ( int i = 0; i < ARRAYSIZE( words ); i++ )
+		if ( !Q_strnicmp( name, words[i], Q_strlen( words[i] ) ) )
+		{
+			name += Q_strlen( words[i] ) + ( i == 3 );
+			break;
+		}
+	for ( int i = 0; i < s_textures.Count(); i++ )
+		if ( !Q_strnicmp( name, s_textures[i].name, 12 ) )
+			switch ( s_textures[i].type )
+			{
+			case 'M': return STEP_METAL;
+			case 'D': return STEP_DIRT;
+			case 'V': return STEP_VENT;
+			case 'G': return STEP_GRATE;
+			case 'T': return STEP_TILE;
+			case 'S': return STEP_SLOSH;
+			default: return STEP_CONCRETE;
+			}
+	return STEP_CONCRETE;
+}
+
+static class CGnSteps : public CAutoGameSystem
+{
+	virtual void LevelInitPreEntity()
+	{
+		if ( !engine->GetMapEntitiesString() || !strstr( engine->GetMapEntitiesString(), "\"gunman_native\"" ) )
+			return;
+		char file[64];
+		for ( int s = 0; s < STEP_COUNT; s++ )
+			for ( int i = 1; i <= ( s == STEP_TILE ? 5 : 4 ); i++ )
+			{
+				Q_snprintf( file, sizeof( file ), "player/pl_%s%d.wav", s_steps[s], i );
+				CBaseEntity::PrecacheSound( file );
+			}
+		CBaseEntity::PrecacheSound( "player/pl_fallpain3.wav" );
+		CBaseEntity::PrecacheSound( "common/null.wav" );
+	}
+} s_precacheSteps;
+
+//-----------------------------------------------------------------------------
+class CGnMovement : public CHL2GameMovement
+{
+	typedef CHL2GameMovement BaseClass;
+public:
+	virtual void PlayerMove();
+
+protected:
+	virtual void CheckParameters();
+	virtual void DecayPunchAngle();
+	virtual void CategorizePosition();
+	virtual void FullWalkMove();
+	virtual void WalkMove();
+	virtual void Duck();
+	virtual bool CheckJumpButton();
+	virtual void CheckFalling();
+
+private:
+	float Half() const { return player->GetFlags() & FL_DUCKING ? 18 : 36; }
+	void Box( const Vector &start, const Vector &end, bool ducked, trace_t &tr );
+	const GnLadder *Ladder();
+	void LadderVelocity( const GnLadder &ladder );
+	void EdgeFriction();
+	void UpdateStep();
+	void PlayStep( int step, float volume );
+	int StepUnder();
+
+	bool m_onLadder;
+};
+
+static CGnMovement g_GameMovement;
+IGameMovement *g_pGameMovement = (IGameMovement *)&g_GameMovement;
+EXPOSE_SINGLE_INTERFACE_GLOBALVAR( CGameMovement, IGameMovement, INTERFACENAME_GAMEMOVEMENT, g_GameMovement );
+
+void CGnMovement::Box( const Vector &start, const Vector &end, bool ducked, trace_t &tr )
+{
+	UTIL_TraceHull( start, end, GetPlayerMins( ducked ), GetPlayerMaxs( ducked ), PlayerSolidMask(), player, COLLISION_GROUP_PLAYER_MOVEMENT, &tr );
+}
+
+void CGnMovement::PlayerMove()							// PM_PlayerMove
+{
+	if ( !GN_Native() )
+	{
+		BaseClass::PlayerMove();
+		return;
+	}
+	CheckParameters();
+	mv->m_outWishVel.Init();
+	mv->m_outJumpVel.Init();
+	MoveHelper()->ResetTouchList();
+	ReduceTimers();
+	AngleVectors( mv->m_vecAngles, &m_vecForward, &m_vecRight, &m_vecUp );		// with the kick of the shots, unlike Source
+
+	const int type = player->GetMoveType();
+	if ( type != MOVETYPE_NOCLIP && type != MOVETYPE_NONE && type != MOVETYPE_OBSERVER && CheckStuck() )
+		return;
+	CategorizePosition();
+	m_nOldWaterLevel = player->GetWaterLevel();
+	if ( !player->GetGroundEntity() )
+		player->m_Local.m_flFallVelocity = -mv->m_vecVelocity.z;
+
+	const bool dead = IsDead(), train = ( player->GetFlags() & FL_ONTRAIN ) != 0;
+	const GnLadder *ladder = !dead && !train && type != MOVETYPE_NOCLIP ? Ladder() : NULL;
+	m_onLadder = ladder != NULL;
+	UpdateStep();
+	Duck();
+	if ( !dead && !train )
+	{
+		if ( ladder )
+			LadderVelocity( *ladder );
+		else if ( player->GetMoveType() == MOVETYPE_LADDER )
+			player->SetMoveType( MOVETYPE_WALK );
+	}
+	// Slow down, I'm pulling it! (a box maybe) but only when I'm standing on ground
+	if ( player->GetGroundEntity() && mv->m_nButtons & IN_USE )
+		mv->m_vecVelocity *= 0.3f;
+
+	switch ( player->GetMoveType() )
+	{
+	case MOVETYPE_NONE:
+		break;
+	case MOVETYPE_NOCLIP:
+		FullNoClipMove( sv_noclipspeed.GetFloat(), sv_noclipaccelerate.GetFloat() );
+		break;
+	case MOVETYPE_FLY:
+	case MOVETYPE_FLYGRAVITY:
+		FullTossMove();
+		break;
+	case MOVETYPE_LADDER:
+		CheckWater();
+		if ( !( mv->m_nButtons & IN_JUMP ) )
+			mv->m_nOldButtons &= ~IN_JUMP;
+		mv->m_vecVelocity += player->GetBaseVelocity();
+		TryPlayerMove();
+		mv->m_vecVelocity -= player->GetBaseVelocity();
+		break;
+	case MOVETYPE_OBSERVER:
+		FullObserverMove();
+		break;
+	default:
+		FullWalkMove();
+		break;
+	}
+}
+
+void CGnMovement::CheckParameters()						// PM_CheckParamters
+{
+	if ( !GN_Native() )
+	{
+		BaseClass::CheckParameters();
+		return;
+	}
+	const int type = player->GetMoveType();
+	if ( type != MOVETYPE_NOCLIP && type != MOVETYPE_OBSERVER )
+	{
+		// The walking key, which the original's client applies to its cl_forwardspeed of 400 (cl_movespeedkey 0.3, input.cpp).
+		// Source's client sends 450 and leaves the key to the server.
+		if ( mv->m_nButtons & IN_SPEED )
+		{
+			const float walk = 0.3f * 400 / 450;
+			mv->m_flForwardMove *= walk;
+			mv->m_flSideMove *= walk;
+			mv->m_flUpMove *= walk;
+		}
+		if ( mv->m_flClientMaxSpeed != 0 )
+			mv->m_flMaxSpeed = MIN( mv->m_flClientMaxSpeed, mv->m_flMaxSpeed );
+		const float speed = Vector( mv->m_flForwardMove, mv->m_flSideMove, mv->m_flUpMove ).Length();
+		if ( speed > mv->m_flMaxSpeed )
+		{
+			const float ratio = mv->m_flMaxSpeed / speed;
+			mv->m_flForwardMove *= ratio;
+			mv->m_flSideMove *= ratio;
+			mv->m_flUpMove *= ratio;
+		}
+	}
+	if ( player->GetFlags() & ( FL_FROZEN | FL_ONTRAIN ) || IsDead() )
+		mv->m_flForwardMove = mv->m_flSideMove = mv->m_flUpMove = 0;
+
+	DecayPunchAngle();
+
+	if ( IsDead() )
+	{
+		mv->m_vecAngles = mv->m_vecOldAngles;
+		player->SetViewOffset( Vector( 0, 0, 36 - 8 ) );			// PM_DEAD_VIEWHEIGHT
+	}
+	else
+	{
+		const QAngle angles = mv->m_vecAngles + player->m_Local.m_vecPunchAngle;
+		mv->m_vecAngles[ROLL] = CalcRoll( angles, mv->m_vecVelocity, sv_rollangle.GetFloat(), sv_rollspeed.GetFloat() ) * 4;
+		mv->m_vecAngles[PITCH] = angles[PITCH];
+		mv->m_vecAngles[YAW] = angles[YAW];
+	}
+	if ( mv->m_vecAngles[YAW] > 180 )
+		mv->m_vecAngles[YAW] -= 360;
+}
+
+void CGnMovement::DecayPunchAngle()						// PM_DropPunchAngle
+{
+	if ( !GN_Native() )
+	{
+		BaseClass::DecayPunchAngle();
+		return;
+	}
+	QAngle punch = player->m_Local.m_vecPunchAngle;
+	const float length = punch.Length();
+	if ( length > 0 )
+		player->m_Local.m_vecPunchAngle = punch * ( MAX( length - ( 10 + length * 0.5f ) * gpGlobals->frametime, 0.0f ) / length );
+	player->m_Local.m_vecPunchAngleVel.Init( 0, 0, 0 );
+}
+
+void CGnMovement::CategorizePosition()					// PM_CatagorizePosition
+{
+	if ( !GN_Native() )
+	{
+		BaseClass::CategorizePosition();
+		return;
+	}
+	CheckWater();
+	if ( player->IsObserver() )
+		return;
+	if ( mv->m_vecVelocity.z > 180 )					// shooting up really fast
+		SetGroundEntity( NULL );
+	else
+	{
+		trace_t tr;
+		Box( mv->GetAbsOrigin(), mv->GetAbsOrigin() - Vector( 0, 0, 2 ), ( player->GetFlags() & FL_DUCKING ) != 0, tr );
+		if ( !tr.m_pEnt || tr.plane.normal.z < 0.7f )
+			SetGroundEntity( NULL );
+		else
+		{
+			player->m_flWaterJumpTime = 0;
+			SetGroundEntity( &tr );
+			if ( player->GetWaterLevel() < 2 && !tr.startsolid && !tr.allsolid )
+				mv->SetAbsOrigin( tr.endpos );
+		}
+	}
+	player->m_surfaceFriction = 1;						// no slippery materials in the original
+}
+
+void CGnMovement::FullWalkMove()						// PM_PlayerMove, MOVETYPE_WALK
+{
+	if ( !GN_Native() || player->GetWaterLevel() >= 2 || player->m_flWaterJumpTime )
+	{
+		BaseClass::FullWalkMove();
+		return;
+	}
+	if ( !CheckWater() )
+		StartGravity();
+	if ( mv->m_nButtons & IN_JUMP )
+	{
+		if ( !m_onLadder )
+			CheckJumpButton();
+	}
+	else
+		mv->m_nOldButtons &= ~IN_JUMP;
+
+	if ( player->GetGroundEntity() )
+	{
+		mv->m_vecVelocity.z = 0;
+		EdgeFriction();
+	}
+	CheckVelocity();
+	if ( player->GetGroundEntity() )
+		WalkMove();
+	else
+		AirMove();
+	CategorizePosition();
+	CheckVelocity();
+	if ( !CheckWater() )
+		FinishGravity();
+	if ( player->GetGroundEntity() )
+		mv->m_vecVelocity.z = 0;
+	CheckFalling();
+
+	if ( ( m_nOldWaterLevel == WL_NotInWater ) != ( player->GetWaterLevel() == WL_NotInWater ) )
+	{
+		PlaySwimSound();
+		player->Splash();
+	}
+}
+
+void CGnMovement::EdgeFriction()						// PM_Friction
+{
+	const float speed = mv->m_vecVelocity.Length();
+	if ( speed < 0.1f )
+		return;
+	Vector start = mv->GetAbsOrigin(), end;
+	start.x += mv->m_vecVelocity.x / speed * 16;
+	start.y += mv->m_vecVelocity.y / speed * 16;
+	start.z -= Half();									// the middle of the body goes where the feet are
+	end = start - Vector( 0, 0, 34 );
+	trace_t tr;
+	Box( start, end, ( player->GetFlags() & FL_DUCKING ) != 0, tr );
+	float friction = sv_friction.GetFloat();
+	if ( tr.fraction == 1 && !tr.startsolid )
+		friction *= 2;									// "edgefriction"
+	const float control = MAX( speed, sv_stopspeed.GetFloat() );
+	mv->m_vecVelocity *= MAX( speed - control * friction * gpGlobals->frametime, 0.0f ) / speed;
+}
+
+void CGnMovement::WalkMove()							// PM_WalkMove: like Source's, but nothing holds the player to the ground
+{
+	if ( !GN_Native() )
+	{
+		BaseClass::WalkMove();
+		return;
+	}
+	Vector forward = m_vecForward, right = m_vecRight;
+	forward.z = right.z = 0;
+	VectorNormalize( forward );
+	VectorNormalize( right );
+	Vector dir = forward * mv->m_flForwardMove + right * mv->m_flSideMove;
+	const float speed = MIN( VectorNormalize( dir ), mv->m_flMaxSpeed );
+
+	const CBaseEntity *ground = player->GetGroundEntity();
+	mv->m_vecVelocity.z = 0;
+	Accelerate( dir, speed, sv_accelerate.GetFloat() );
+	mv->m_vecVelocity.z = 0;
+	mv->m_vecVelocity += player->GetBaseVelocity();
+	if ( mv->m_vecVelocity.Length() < 1 )
+	{
+		mv->m_vecVelocity.Init();
+		mv->m_vecVelocity -= player->GetBaseVelocity();
+		return;
+	}
+	Vector end = mv->GetAbsOrigin() + mv->m_vecVelocity * gpGlobals->frametime;
+	end.z = mv->GetAbsOrigin().z;
+	trace_t tr;
+	TracePlayerBBox( mv->GetAbsOrigin(), end, PlayerSolidMask(), COLLISION_GROUP_PLAYER_MOVEMENT, tr );
+	if ( tr.fraction == 1 )
+		mv->SetAbsOrigin( tr.endpos );
+	else if ( ground || player->GetWaterLevel() )		// Don't walk up stairs if not on ground.
+		StepMove( end, tr );
+	mv->m_vecVelocity -= player->GetBaseVelocity();
+}
+
+void CGnMovement::Duck()								// PM_Duck
+{
+	if ( !GN_Native() )
+	{
+		BaseClass::Duck();
+		return;
+	}
+	const bool held = ( mv->m_nButtons & IN_DUCK ) != 0;
+	const bool pressed = held && !( mv->m_nOldButtons & IN_DUCK );
+	if ( held )
+		mv->m_nOldButtons |= IN_DUCK;
+	else
+		mv->m_nOldButtons &= ~IN_DUCK;
+	if ( IsDead() || !( held || player->m_Local.m_bDucking || player->GetFlags() & FL_DUCKING ) )
+		return;
+
+	mv->m_flForwardMove *= 0.333f;
+	mv->m_flSideMove *= 0.333f;
+	mv->m_flUpMove *= 0.333f;
+	const bool ground = player->GetGroundEntity() != NULL;
+	if ( held )
+	{
+		if ( pressed && !( player->GetFlags() & FL_DUCKING ) )
+		{
+			player->m_Local.m_flDucktime = DUCK_TIME;
+			player->m_Local.m_bDucking = true;
+		}
+		if ( !player->m_Local.m_bDucking )
+			return;
+		const float time = MAX( 0.0f, 1 - player->m_Local.m_flDucktime / 1000 );
+		if ( time < TIME_TO_DUCK_ && ground )
+		{
+			const float f = SimpleSpline( time / TIME_TO_DUCK_ );
+			player->SetViewOffset( Vector( 0, 0, VIEW_DUCK * f + VIEW_STAND * ( 1 - f ) ) );
+			return;
+		}
+		player->SetViewOffset( Vector( 0, 0, VIEW_DUCK ) );
+		player->AddFlag( FL_DUCKING );
+		player->m_Local.m_bDucked = true;
+		player->m_Local.m_bDucking = false;
+		if ( ground )									// the feet stay where they are; the middle comes down
+		{
+			FixPlayerCrouchStuck( true );
+			CategorizePosition();
+		}
+		else											// the middle stays where it is; the feet come up
+			mv->SetAbsOrigin( mv->GetAbsOrigin() + Vector( 0, 0, 18 ) );
+		return;
+	}
+	Vector origin = mv->GetAbsOrigin();
+	if ( !ground && player->GetFlags() & FL_DUCKING )
+		origin.z -= 18;
+	trace_t tr;
+	Box( origin, origin, false, tr );
+	if ( tr.startsolid )
+		return;
+	player->RemoveFlag( FL_DUCKING );
+	player->m_Local.m_bDucked = false;
+	player->m_Local.m_bDucking = false;
+	player->m_Local.m_flDucktime = 0;
+	player->SetViewOffset( Vector( 0, 0, VIEW_STAND ) );
+	mv->SetAbsOrigin( origin );
+	CategorizePosition();
+}
+
+bool CGnMovement::CheckJumpButton()						// PM_Jump
+{
+	if ( !GN_Native() || player->GetWaterLevel() >= 2 || player->m_flWaterJumpTime )
+		return BaseClass::CheckJumpButton();
+	if ( IsDead() || !player->GetGroundEntity() )
+	{
+		mv->m_nOldButtons |= IN_JUMP;					// don't jump again until released
+		return false;
+	}
+	if ( mv->m_nOldButtons & IN_JUMP )
+		return false;									// don't pogo stick
+	SetGroundEntity( NULL );
+	PlayStep( StepUnder(), 1 );
+	mv->m_vecVelocity.z = sqrt( 2 * 800 * 45.0f );
+	FinishGravity();
+	mv->m_nOldButtons |= IN_JUMP;
+	return true;
+}
+
+void CGnMovement::CheckFalling()						// PM_CheckFalling, and the damage from CBasePlayer::PostThink
+{
+	if ( !GN_Native() )
+	{
+		BaseClass::CheckFalling();
+		return;
+	}
+	if ( !player->GetGroundEntity() )
+		return;
+	const float fall = player->m_Local.m_flFallVelocity;
+	player->m_Local.m_flFallVelocity = 0;
+	if ( IsDead() || fall < FALL_PUNCH )
+		return;
+	float volume = 0.5f;
+	if ( player->GetWaterLevel() == 0 )
+	{
+		if ( fall > SAFE_FALL )
+		{
+			GN_Sound( player, CHAN_VOICE, "player/pl_fallpain3.wav" );
+			volume = 1;
+			CTakeDamageInfo info( GetContainingEntity( INDEXENT( 0 ) ), GetContainingEntity( INDEXENT( 0 ) ), ( fall - SAFE_FALL ) * 100 / ( FATAL_FALL - SAFE_FALL ), DMG_FALL );
+			player->TakeDamage( info );
+			player->m_Local.m_vecPunchAngle.SetX( 0 );
+		}
+		else if ( fall > SAFE_FALL / 2 )
+			volume = 0.85f;
+	}
+	player->m_flStepSoundTime = 0;
+	UpdateStep();
+	PlayStep( StepUnder(), volume );
+	player->m_Local.m_vecPunchAngle.SetZ( fall * 0.013f );		// punch z axis
+	if ( player->m_Local.m_vecPunchAngle->x > 8 )
+		player->m_Local.m_vecPunchAngle.SetX( 8 );
+}
+
+//-----------------------------------------------------------------------------
+// Ladders: PM_Ladder and PM_LadderMove. Being inside one is enough to be on it.
+//-----------------------------------------------------------------------------
+const GnLadder *CGnMovement::Ladder()
+{
+	const bool ducked = ( player->GetFlags() & FL_DUCKING ) != 0;
+	const Vector mins = mv->GetAbsOrigin() + GetPlayerMins( ducked ), maxs = mv->GetAbsOrigin() + GetPlayerMaxs( ducked );
+	for ( int i = 0; i < g_gnLadders.Count(); i++ )
+	{
+		if ( !IsBoxIntersectingBox( mins, maxs, g_gnLadders[i].mins, g_gnLadders[i].maxs ) )
+			continue;
+		trace_t tr;
+		UTIL_TraceHull( mv->GetAbsOrigin(), mv->GetAbsOrigin(), GetPlayerMins( ducked ), GetPlayerMaxs( ducked ), CONTENTS_LADDER, player, COLLISION_GROUP_NONE, &tr );
+		if ( tr.startsolid )
+			return &g_gnLadders[i];
+	}
+	return NULL;
+}
+
+void CGnMovement::LadderVelocity( const GnLadder &ladder )
+{
+	player->SetMoveType( MOVETYPE_LADDER );
+	const Vector body = mv->GetAbsOrigin() + Vector( 0, 0, Half() );
+	const bool floor = enginetrace->GetPointContents( mv->GetAbsOrigin() - Vector( 0, 0, 1 ) ) & CONTENTS_SOLID;
+	trace_t tr;
+	UTIL_TraceLine( body, ( ladder.mins + ladder.maxs ) * 0.5f, CONTENTS_LADDER, player, COLLISION_GROUP_NONE, &tr );
+	if ( tr.fraction == 1 )
+		return;
+	if ( mv->m_nButtons & IN_JUMP )
+	{
+		player->SetMoveType( MOVETYPE_WALK );
+		mv->m_vecVelocity = tr.plane.normal * LADDER_JUMP;
+		return;
+	}
+	float forward = 0, right = 0;
+	if ( mv->m_nButtons & IN_BACK )
+		forward -= CLIMB;
+	if ( mv->m_nButtons & IN_FORWARD )
+		forward += CLIMB;
+	if ( mv->m_nButtons & IN_MOVELEFT )
+		right -= CLIMB;
+	if ( mv->m_nButtons & IN_MOVERIGHT )
+		right += CLIMB;
+	if ( !forward && !right )
+	{
+		mv->m_vecVelocity.Init();
+		return;
+	}
+	const Vector way = m_vecForward * forward + m_vecRight * right, normal = tr.plane.normal;
+	Vector across = CrossProduct( Vector( 0, 0, 1 ), normal );
+	VectorNormalize( across );
+	const float into = DotProduct( way, normal );
+	// The speed into the face of the ladder becomes speed up it
+	mv->m_vecVelocity = way - normal * into - CrossProduct( normal, across ) * into;
+	if ( floor && into > 0 )							// on ground moving away from the ladder
+		mv->m_vecVelocity += normal * CLIMB;
+}
+
+//-----------------------------------------------------------------------------
+int CGnMovement::StepUnder()
+{
+	const Vector body = mv->GetAbsOrigin() + Vector( 0, 0, Half() );
+	trace_t tr;
+	UTIL_TraceLine( body, body - Vector( 0, 0, 64 ), MASK_SOLID_BRUSHONLY, player, COLLISION_GROUP_NONE, &tr );
+	return tr.fraction < 1 ? StepOf( tr.surface.name ) : STEP_CONCRETE;
+}
+
+void CGnMovement::PlayStep( int step, float volume )	// PM_PlayStepSound: 1 and 3 are the right foot, 2 and 4 the left
+{
+	player->m_Local.m_nStepside = !player->m_Local.m_nStepside;
+	int foot = random->RandomInt( 0, 1 ) * 2 + 1 + ( player->m_Local.m_nStepside ? 1 : 0 );
+	if ( step == STEP_TILE && !random->RandomInt( 0, 4 ) )
+		foot = 5;
+	if ( step == STEP_WADE )
+	{
+		static int s_skip;
+		if ( s_skip++ == 0 )
+			return;
+		if ( s_skip > 3 )
+			s_skip = 0;
+	}
+	char file[64];
+	Q_snprintf( file, sizeof( file ), "player/pl_%s%d.wav", s_steps[step], foot );
+	GN_Sound( player, CHAN_BODY, file, volume );
+}
+
+void CGnMovement::UpdateStep()							// PM_UpdateStepSound
+{
+	if ( player->m_flStepSoundTime > 0 )				// PM_ReduceTimers
+		player->m_flStepSoundTime = MAX( player->m_flStepSoundTime - 1000 * gpGlobals->frametime, 0.0f );
+	if ( player->m_flStepSoundTime > 0 || player->GetFlags() & FL_FROZEN )
+		return;
+	const float speed = mv->m_vecVelocity.Length();
+	const bool ladder = player->GetMoveType() == MOVETYPE_LADDER, ducked = ( player->GetFlags() & FL_DUCKING ) != 0;
+	if ( ( !ladder && !player->GetGroundEntity() ) || speed <= 0 )
+		return;
+	const bool walking = speed < ( ducked || ladder ? 80 : 210 );
+	int step;
+	float volume;
+	if ( ladder )
+	{
+		step = STEP_LADDER;
+		volume = 0.35f;
+		player->m_flStepSoundTime = 350;
+	}
+	else
+	{
+		step = StepUnder();
+		volume = step == STEP_DIRT ? ( walking ? 0.25f : 0.55f ) : step == STEP_VENT ? ( walking ? 0.4f : 0.7f ) : walking ? 0.2f : 0.5f;
+		player->m_flStepSoundTime = walking ? 400 : 300;
+	}
+	if ( ducked || ladder )
+		player->m_flStepSoundTime += 100;				// slower step time if ducking
+	if ( ducked )
+		volume *= 0.35f;
+	PlayStep( step, volume );
+}
