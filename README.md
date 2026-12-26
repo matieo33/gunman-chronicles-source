@@ -1,296 +1,120 @@
-# Gunman Chronicles: Source Engine port
-
-A preservation project: the original *Gunman Chronicles* (Rewolf Software / Sierra, 2000), running on Valve's
-Source engine. It is not a remaster or a reimagining. The original game is the specification, its executable is the
-behavioural reference, and its quirks are kept.
-
-**Status: the game is practically fully playable. A complete playthrough is still to come.** Every feature with its state is in
-[STATUS.md](STATUS.md). To play, double-click `Gunman.exe` in the mod folder, with Steam running.
-
-## Credits and legal notice
-
-*Gunman Chronicles* was developed by Rewolf Software and published by Sierra On-Line. Half-Life, the Source engine, the
-Source SDK and Steam belong to Valve Corporation. All names, trademarks, code and game content belong to their
-respective owners.
-
-This is an unofficial, non-commercial fan project, made for preservation, research and entertainment. It is not
-affiliated with, endorsed by or sponsored by Valve, Rewolf Software, Sierra or any current rights holder. No money is
-made with it and no ownership of the original work is claimed. No rights to third-party material are granted here. It is
-provided "as is", without warranty of any kind. Source SDK code stays under Valve's non-commercial Source 1 SDK License. A rights holder who wants something changed or removed is asked to open
-an issue.
-
-Thanks to [FWGS/sdk-decomps](https://github.com/FWGS/sdk-decomps) for the reconstructed game code, and to
-[sp00nznet/gunman](https://github.com/sp00nznet/gunman) for the facts about the retail installer's format.
-
-## Build it yourself
-
-Install [Git](https://git-scm.com), [Python](https://www.python.org) 3.12 or newer (with tcl/tk),
-[PowerShell 7](https://aka.ms/powershell) and Visual Studio 2026 Build Tools with "Desktop development with C++" (which
-brings the Windows SDK). Then, in a copy of this repository:
-
-```powershell
-python tools/release/build.py
-```
-
-It says what is missing, fetches the reconstructed game code and Valve's SDK, builds everything and puts the installer in
-`build/release/GunmanChroniclesSource-Setup.zip`. A copy of the game is needed to install and play, not to build. The
-chapter picture is game content and not in the repository, so your build shows a plain one.
-
-The rest of this page is for working on the port, one step at a time.
-
-## The installer
-
-`python -I tools/release/package.py` puts together the public download, `build/release/GunmanChroniclesSource-Setup.zip`:
-our built programs, the converters, a Python to run them and `Setup.bat`. Build the game, the shaders and `physbuild.exe`
-first. The player needs their own game, Steam and the SDK Base with the `upcoming` beta; the installer warns when these
-are missing (maps and subtitles need the SDK Base's tools; pressing Install again finishes them),
-reads the game (a folder or the CD's `INSTALL.EXE`) and converts it into a new folder.
-
-## Local layout
-
-| Path | In Git | Content |
-|---|---|---|
-| `src/` | yes | The port's code |
-| `tools/` | yes | Our tools |
-| `captions/` | yes | The texts of the subtitles |
-| `build/` | **no** | What the tools build and write; can be made again |
-| `docs/data/` | yes | Generated metadata: names, counts, hashes. No game content |
-| `original-retail/` | **no** | Clean unpack of the retail installer. **The reference for all conversion work** |
-| `gamedata/` | **no** | The supplied game folder. Not pristine: see [GAME_INVENTORY.md](GAME_INVENTORY.md) |
-| `sdk-decomps-gunman-chronicles/` | **no** | Game code reference: [FWGS/sdk-decomps](https://github.com/FWGS/sdk-decomps), branch `gunman-chronicles`, commit `44166ef` |
-
-## Setup
-
-Python 3.12 or newer, standard library only. From the repository root:
-
-```powershell
-git clone --branch gunman-chronicles https://github.com/FWGS/sdk-decomps.git sdk-decomps-gunman-chronicles
-```
-
-```powershell
-python -I tools/inventory/verify_retail.py "<disc>/rewolf/install.exe" docs/data/retail_manifest.csv --extract=original-retail
-```
-
-```powershell
-python -I tools/inventory/gunman_inventory.py original-retail/rewolf sdk-decomps-gunman-chronicles docs/data
-```
-
-The second command should report `3667 streams, 3639 files, 0 trailing bytes`.
-
-## Building and testing the Source SDK
-
-Needs the C++ tools of Visual Studio 2026, and Source SDK Base 2013 Singleplayer from Steam with the `upcoming` beta
-selected (Properties, Game Versions & Betas). The first command clones and builds Valve's SDK; the second opens the
-game and checks saves and level transitions.
-
-```powershell
-pwsh -File tools/sdk_spike/build_sdk.ps1 -Sdk C:\Dev\source-sdk-2013-sp
-```
-
-```powershell
-pwsh -File tools/sdk_spike/test_save_transition.ps1 -Sdk C:\Dev\source-sdk-2013-sp
-```
-
-## Converting a map
-
-The first command builds a small helper, once. The second writes the map and its textures into a Source mod folder.
-
-```powershell
-pwsh -File tools/convert/physics/build.ps1
-```
-
-```powershell
-python -I tools/convert/bsp_to_source.py original-retail/rewolf city1a C:\Dev\gunman_test "C:\Program Files (x86)\Steam\steamapps\common\Source SDK Base 2013 Singleplayer\bin"
-```
-
-```powershell
-python -I tools/convert/check_collision.py original-retail/rewolf/maps/CITY1A.bsp C:\Dev\gunman_test\maps\city1a.bsp 3000
-```
-
-Several maps can be converted at the same time.
-
-## Converting models and sprites
-
-Both commands convert everything, in a few seconds. How to check the result is in [MODEL_PORTING.md](MODEL_PORTING.md#checks).
-
-```powershell
-python -I tools/convert/model_to_source.py original-retail/rewolf C:\Dev\gunman_test
-```
-
-```powershell
-python -I tools/convert/sprite_to_source.py original-retail/rewolf C:\Dev\gunman_test
-```
-
-Some model materials use our own shader. Build it into the same folder, or convert the models with `--no-shader`:
-
-```powershell
-pwsh -File tools/build/build_shaders.ps1 -Out C:\Dev\gunman_test
-```
-
-The game loads them at the start of each level. What it does with them is in the same document.
-
-## Building the game
-
-Needs the built SDK from above and the reconstructed SDK in `sdk-decomps-gunman-chronicles`. The first command builds the
-original server code as `gunman_logic.dll`, the second the original client code as `gunman_client.dll` with its engine side
-`gunman_clientengine.dll`, the third Source's own `server.dll` and `client.dll`, and copies all five.
-
-```powershell
-python -I tools/logic/build_logic.py
-```
-
-```powershell
-python -I tools/client/build_client.py
-```
-
-```powershell
-pwsh -File tools/build/build_game.ps1 -Out C:\Dev\gunman_test\bin
-```
-
-```powershell
-python -I tools/convert/decals_to_source.py original-retail/rewolf C:\Dev\gunman_test
-```
-
-The command above converts signs, bullet holes and blood stains. The next one copies the original's sounds, texts, HUD and menu files and
-`vgui.dll` into the mod, writes the original's standard keys, and puts the menu's
-background in the place of Source's first picture. The last folder holds the music and the two films, which the
-retail installer lacks; without it they stay away.
-
-```powershell
-python -I tools/convert/copy_data.py original-retail/rewolf C:\Dev\gunman_test gamedata/rewolf/media
-```
-
-The menu's readme page needs `readme.txt` from an installed game, in the mod's `original` folder. A mod that has been played keeps its old keys
-until "Use defaults" is chosen in the options.
-
-The texts of the subtitles are in `captions/english.txt`, an agreed exception to "nothing of the game in Git". It is edited by hand; afterwards:
-
-```powershell
-python -I tools/convert/captions.py captions/english.txt original-retail/rewolf C:\Dev\gunman_test
-```
-
-The New Game page of Source's menu has one chapter, the beginning of the game. Its picture is a screenshot; how it was taken stands at the top of the script.
-
-```powershell
-python -I tools/convert/chapter.py build/ship/chapter1.tga C:\Dev\gunman_test
-```
-
-`Gunman.exe` in the mod folder asks for the few things that can differ from the original, keeps the answers in `launch.ini` and starts
-the game. `build_game.ps1` builds it; alone: `tools/launcher/build.ps1`.
-
-To have the game in Steam's library, run this and restart Steam. It links the folder into `steamapps\sourcemods` and draws pictures for the
-game's page into the folder's `steam` folder; Steam takes those by hand ("Set custom artwork" and its neighbours in the right-click menu).
-
-```powershell
-pwsh -File tools/build/steam.ps1
-```
-
-For testing there is `play.bat`, with console and cheats: films, then the main menu. `play.bat city2b` starts at a map, `play.bat list` shows them all. Steam has to be running. The building
-script copies it into the mod folder; from another place it uses `C:\Dev\gunman_test`. The mod folder can be copied or moved as a whole.
-`gunman_caption <folder/file.wav>` shows the subtitles of a sound, `!name` those of a sentence.
-
-This looks for files that the port lacks and the original has:
-
-```powershell
-python -I tools/convert/check_assets.py
-```
-
-In the game, with `sv_cheats 1`: `gunman_ents [text]` lists the entities of the original code and says which are shown elsewhere than they are, and `gunman <command>` gives it
-a console command, for example `gunman give weapon_shotgun`; `gunman_setpos x y z` moves the player (`setpos` does not); `gunman_fire <name>` sets off everything with that
-target name. For pictures of a loading screen, `gunman_loadingshot <n>` before the load writes `screenshots/loading<n>.tga`; `gunman_dolls` lists the joints of all ragdolls.
-The original reads `sv_cheats` when a map starts: set it before `map`, as `play.bat` does, or `impulse 101` and `give` do nothing. `noclip`, `god`, `notarget` and `kill` work as usual.
-
-### Checking the game code without the game
-
-The runner plays every map through our engine layer twice, with our build of the code and with the retail DLL, and compares
-the logs. Mode `walk` goes through given triggers and level changes, to follow a route. The modes are described at the top of `tools/logic/runner/runner.cpp`.
-
-```powershell
-pwsh -File tools/logic/runner/build.ps1
-```
-
-```powershell
-python -I tools/logic/runner/run_all.py touch change save
-```
-
-### Running the game without a window
-
-`tools/ingame/hidden.py` lets a script play: it starts the game on a Windows desktop nobody sees, gives it console commands and reads what the
-console prints. How to use it stands at its top.
-
-### Checking the HUD without the game
-
-Runs server and client code together and writes pictures of the HUD and the effects. Give it our `gunman_client.dll` or the retail `client.dll`;
-the script commands are described at the top of `tools/client/harness/hudtest.cpp`.
-
-```powershell
-pwsh -File tools/client/harness/build.ps1
-```
-
-### Checking the main menu without the game
-
-Draws the menu into pictures and compares them with photographs of the original. The commands are described at the top of
-`tools/client/menutest/menutest.cpp`. In the game, `gunman_menu <x> <y>` clicks at a place of the 640 x 480 picture, and the start
-option `-sourcemenu` brings back Source's own menu.
-
-```powershell
-pwsh -File tools/client/menutest/build.ps1
-```
-
-### Comparing movement with the retail game
-
-```powershell
-pwsh -File tools/movement/build.ps1
-```
-
-```powershell
-python -I tools/movement/make_test.py original-retail/rewolf/maps/CITY1A.bsp C:\Dev\gunman_test\city1a.mt
-```
-
-```powershell
-build\reference.exe C:\Dev\gunman_original original-retail/rewolf/maps/CITY1A.bsp C:\Dev\gunman_test\city1a.mt build\city1a.log
-```
-
-Then play the same input through our engine layer and compare:
-
-```powershell
-build\runner.exe build\gunman_logic.dll original-retail city1a build\city1a.play play C:\Dev\gunman_test\city1a.mt
-```
-
-```powershell
-python -I tools/movement/compare.py C:\Dev\gunman_test\city1a.mt build\city1a.log build\city1a.play.txt
-```
-
-## Documents
-
-- [STATUS.md](STATUS.md): **every feature: missing, built, checked or confirmed, where to test it, known bugs**
-- [CLAUDE.md](CLAUDE.md): rules for AI agents that work here
-- [SOURCE_COMPATIBILITY.md](SOURCE_COMPATIBILITY.md): branch decision, architecture, GoldSrc versus Source
-- [MAP_PORTING.md](MAP_PORTING.md), [MODEL_PORTING.md](MODEL_PORTING.md): maps, models and sprites
-- [WEAPONS.md](WEAPONS.md), [AI_REFERENCE.md](AI_REFERENCE.md), [docs/data/entities.csv](docs/data/entities.csv): weapons, monsters, entities
-- [GAME_INVENTORY.md](GAME_INVENTORY.md): files, formats, how the supplied copy differs from retail
-- [TESTING.md](TESTING.md), [ROADMAP.md](ROADMAP.md)
-
-## Development machine
-
-| Item | State |
-|---|---|
-| Windows 10 Pro 19045; Git, Git LFS, Python 3.14, Node, FFmpeg | Installed |
-| Visual Studio 2026 Build Tools | Only the v145 toolset; builds the SP branch through [tools/sdk_spike](tools/sdk_spike) |
-| Half-Life 2 with episodes | Installed, including Hammer, `vbsp`, `vvis`, `vrad`, `studiomdl`, `vtex` |
-| Source SDK Base 2013 Singleplayer | On C:, `upcoming` beta, build 397216 |
-| Valve's SDK source | `C:\Dev\source-sdk-2013-sp`, commit `77567eb` |
-| WinDbg | `cdbX86.exe` debugs the 32-bit game |
-| The port, playable | `C:\Dev\gunman_test` (not in Git), started by its `Gunman.exe` |
-| Original, playable copy | `C:\Dev\gunman_original` (not in Git) |
-| Speech recogniser for the subtitles | `C:\Dev\tools\speech` (faster-whisper). It runs on the processor: the graphics card gets too hot |
-
-### Evidence labels
-
-| Label | Meaning |
-|---|---|
-| **Verified** | Checked here, against files or tool output |
-| **Code** | Read in the reconstructed game code |
-| **Reported** | Stated by a third party, not checked here |
-| **Hypothesis** | Our expectation, untested |
-| **Open** | Unknown |
+# Gunman Chronicles: Source
+
+This is *Gunman Chronicles*, the Half-Life total conversion that Rewolf Software turned into a full game in 2000, running
+on the Source engine.
+
+It's a port, not a remake. The maps, models, sounds and lighting are the original ones, converted, and the game code
+running underneath is the original's too. Weapons, enemies and movement are meant to behave the way they did in 2000,
+odd bits included. If you're hoping for new graphics or new levels, this isn't that.
+
+It's an unofficial hobby project, and it's free.
+
+## What to expect
+
+- The whole single-player campaign, from the training levels to the end, on all three difficulties.
+- All the weapons with their customization menus, the tank, and the original HUD and main menu.
+- Saves, level changes, the intro movie and the music (if your copy of the game has it, see below).
+
+I haven't played it from start to finish in one go yet, so expect the odd bug. Keep a few saves.
+
+### What's different from the original
+
+- `Gunman.exe` opens a small launcher first, with a few options that weren't in the original: subtitles, closed captions,
+  Source ragdolls, and a console with cheats. They're all off unless you turn them on. You can also switch to Source's
+  own menu or loading screen there.
+- The main menu fills a widescreen monitor instead of having black bars.
+- There's no choice between software, OpenGL and Direct3D, and a few old options (A3D, EAX, brightness and so on) are
+  greyed out because Source has nothing to match them.
+- Valve's Source intro plays before the Sierra one. Esc, Space, Enter or a click skips each film.
+- One crash is fixed, where picking up a dropped weapon just as it landed could end the game.
+- No multiplayer.
+
+## What you need
+
+- Windows. I've only tested it on my own Windows 10 PC.
+- Your own copy of Gunman Chronicles, either installed or on CD. The installer converts the files from it.
+- Steam, with **Source SDK Base 2013 Singleplayer**. It's free, and it's in your library under Tools.
+- About 1 GB of free space.
+
+## Installing
+
+1. In Steam, install **Source SDK Base 2013 Singleplayer**.
+2. Right-click it, choose **Properties**, then **Game Versions & Betas**, and pick **upcoming**. Don't skip this: on the
+   normal version the game crashes when it starts.
+3. Download the setup archive from the [Releases page](https://github.com/matieo33/gunman-chronicles-source/releases)
+   and extract all of it somewhere.
+4. Run `Setup.bat`.
+5. Under "Your copy of the game", pick the folder Gunman Chronicles is installed in (the one with the `rewolf` folder
+   and `vgui.dll` in it), or your CD drive.
+6. Pick a new, empty folder to install to. Stick to plain English letters in the path. If you want the game in your
+   Steam library, tick the box for it.
+7. Press **Install** and wait for it to finish. Your original game is only read, never changed.
+
+To play, start Steam and run `Gunman.exe` in the new folder. If you added the game to your library, restart Steam once
+and it will show up there.
+
+### If something goes wrong
+
+- **"Not finished: the maps and subtitles need SDK Base 2013".** Install the SDK Base, then press Install again with the
+  same folder.
+- **It crashes right at the start.** Check that the SDK Base is on the `upcoming` beta.
+- **There's no music.** The original played it straight off the CD as audio tracks. The installer looks for MP3s called
+  `Track 2.mp3` to `Track 12.mp3` in the `rewolf\media` folder of your copy. Without them you play without music.
+- **The intro movie is missing.** It's `rewolf.bik`, and the installer looks for it in that same `media` folder.
+- **"Maps differ from the retail disc".** Your copy has been modified. It may still work, but I've only tested with the
+  maps from the disc.
+- **Anything else.** Look at `install.log` in the folder you installed to, and
+  [open an issue](https://github.com/matieo33/gunman-chronicles-source/issues) with what it says.
+
+### Uninstalling
+
+Everything, saves included, is in the folder you picked, so delete that. If you added the game to Steam, also delete
+the `gunman_chronicles_source` link in `steamapps\sourcemods`.
+
+## Known issues
+
+- Bullet holes and blood stains disappear after loading a save or changing level.
+- Some signs and stains on walls can be turned or sized a little differently from the original.
+- Smoke, sparks and similar effects can show in front of glass or water when they should be behind it.
+- Some shiny or flat-shaded parts of models are a bit too dark in slanted light.
+- Subtitles were first written down by speech recognition and then corrected by hand, so there may be wrong words. A few
+  station announcements have gaps where nobody could make out what's said. The films have no subtitles.
+- Installing from the CD hasn't been tested much. An installed copy is the safer choice.
+
+The full list, feature by feature, is in [docs/STATUS.md](docs/STATUS.md).
+
+## Building it yourself
+
+You don't need this to play. If you want to build it or poke around in the code, start with
+[docs/BUILDING.md](docs/BUILDING.md). The rest of `docs/` is about how it works:
+
+- [SOURCE_COMPATIBILITY.md](docs/SOURCE_COMPATIBILITY.md): how the original code runs inside Source, and why it's done that way
+- [MAP_PORTING.md](docs/MAP_PORTING.md) and [MODEL_PORTING.md](docs/MODEL_PORTING.md): converting maps, models and sprites
+- [WEAPONS.md](docs/WEAPONS.md) and [MONSTERS.md](docs/MONSTERS.md): numbers from the original's code
+- [GAME_INVENTORY.md](docs/GAME_INVENTORY.md): what's in the original game's files
+- [TESTING.md](docs/TESTING.md): how the port is compared with the original
+
+## Credits
+
+- **Rewolf Software** made *Gunman Chronicles*, and **Sierra On-Line** published it. The maps, models, sounds, music, art
+  and story are all theirs.
+- **Valve** made Half-Life, the Source engine and the SDKs this is built on.
+- [FWGS/sdk-decomps](https://github.com/FWGS/sdk-decomps) reconstructed the game's code. This port wouldn't exist
+  without it.
+- [sp00nznet/gunman](https://github.com/sp00nznet/gunman) worked out the format of the retail installer.
+- The port itself is by [matieo33](https://github.com/matieo33). I used an AI assistant (Claude) for much of the code,
+  the tools and the documentation. The art, sounds and levels are the original's.
+
+## Legal
+
+This is an unofficial, non-commercial fan project. It isn't affiliated with or endorsed by Valve, Rewolf Software,
+Sierra or whoever holds the rights today. *Gunman Chronicles*, *Half-Life*, *Source* and *Steam* belong to their owners,
+and I don't claim any of it as mine.
+
+Source SDK code is covered by Valve's
+[Source 1 SDK License](https://github.com/ValveSoftware/source-sdk-2013/blob/singleplayer/LICENSE), which only allows
+free distribution. The reconstructed game code comes without a licence of its own; it isn't in this repository, and the
+build script downloads it from its authors. The installer includes Python, which has its own licence in the download.
+
+It comes as is, with no warranty. If you hold rights to something here and want it changed or removed, please open an
+issue.

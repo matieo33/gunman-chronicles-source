@@ -1,11 +1,11 @@
 # Map and asset conversion
 
-Per-map numbers are in [docs/data/maps.csv](docs/data/maps.csv), level links in
-[docs/data/transitions.csv](docs/data/transitions.csv). Always convert from `original-retail/`.
+Per-map numbers are in [data/maps.csv](data/maps.csv), level links in
+[data/transitions.csv](data/transitions.csv). Always convert from the files of the disc.
 
 ## Campaign order
 
-**Verified** from retail level-change triggers. Most links work in both directions.
+From the retail level-change triggers. Most links work in both directions.
 
 1. **City (training):** city1a, city1b, city2a, city2b, city3a, city3b
 2. **Mayan (jungle):** mayan0a, mayan0b, mayan1, mayan3a, mayan4, mayan6, mayan8, then cinematic1 and cinematic2
@@ -28,8 +28,8 @@ across transitions is required, not optional.
 | Collision | Must be generated | From brushes |
 | Editable in Hammer | No | Yes |
 
-**Decision: route A**, confirmed by the `city1a` prototype on 2026-12-23. It keeps the original lighting, visibility and
-invisible clip brushes, which route B loses or re-creates. The converter is our own ([tools/convert](tools/convert)).
+**Decision: route A**. It keeps the original lighting, visibility and
+invisible clip brushes, which route B loses or re-creates. The converter is our own ([tools/convert](../tools/convert)).
 
 ### How the converter works
 

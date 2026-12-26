@@ -1,0 +1,243 @@
+# Building the port
+
+You only need this to work on the port. To play, follow the [README](../README.md).
+
+## The short way
+
+Install [Git](https://git-scm.com), [Python](https://www.python.org) 3.12 or newer (with tcl/tk),
+[PowerShell 7](https://aka.ms/powershell) and Visual Studio 2026 Build Tools with "Desktop development with C++" (which
+brings the Windows SDK). Then, in a copy of this repository:
+
+```powershell
+python tools/release/build.py
+```
+
+It says what is missing, fetches the reconstructed game code and Valve's SDK, builds everything and puts the installer in
+`build/release/GunmanChroniclesSource-Setup.zip`. The first run needs about 1.5 GB of disk. You need a copy of the game to
+install and play, not to build. The chapter picture is a screenshot of the game and not in the repository, so your build
+shows a plain one.
+
+The rest of this page does the same one step at a time. Run all commands from the root of the repository.
+
+## Folders
+
+| Path | In Git | Content |
+|---|---|---|
+| `src/` | yes | The port's code |
+| `tools/` | yes | Converters, build scripts, installer, tests |
+| `captions/` | yes | The texts of the subtitles |
+| `docs/data/` | yes | Lists made from the original game: names, counts, hashes. The installer uses `retail_manifest.csv` |
+| `build/` | no | What the tools build and write |
+| `original-retail/` | no | The game, unpacked from the CD's installer |
+| `sdk-decomps-gunman-chronicles/` | no | [FWGS/sdk-decomps](https://github.com/FWGS/sdk-decomps), branch `gunman-chronicles`, commit `44166ef` |
+
+Game files, original or converted, don't belong in Git. `.gitignore` keeps them out.
+
+The commands below use `C:\Dev\source-sdk-2013-sp` for Valve's SDK and `C:\Dev\gunman_test` for the mod folder, which are
+also the defaults of the scripts. Other folders work if you pass them.
+
+## Setup
+
+```powershell
+git clone --branch gunman-chronicles https://github.com/FWGS/sdk-decomps.git sdk-decomps-gunman-chronicles
+```
+
+```powershell
+python -I tools/inventory/verify_retail.py "<disc>/rewolf/install.exe" docs/data/retail_manifest.csv --extract=original-retail
+```
+
+This should report `3667 streams, 3639 files, 0 trailing bytes`. The lists in `docs/data` can be made again with:
+
+```powershell
+python -I tools/inventory/gunman_inventory.py original-retail/rewolf sdk-decomps-gunman-chronicles docs/data
+```
+
+## The Source SDK
+
+Needs the C++ tools of Visual Studio 2026, and Source SDK Base 2013 Singleplayer from Steam with the `upcoming` beta
+selected (Properties, Game Versions & Betas). The first command clones and builds Valve's SDK; the second opens the
+game and checks saves and level changes.
+
+```powershell
+pwsh -File tools/sdk_spike/build_sdk.ps1 -Sdk C:\Dev\source-sdk-2013-sp
+```
+
+```powershell
+pwsh -File tools/sdk_spike/test_save_transition.ps1 -Sdk C:\Dev\source-sdk-2013-sp
+```
+
+## The game
+
+The first command builds the original server code as `gunman_logic.dll`, the second the original client code as
+`gunman_client.dll` with its engine side `gunman_clientengine.dll`. The third builds Source's own `server.dll` and
+`client.dll` and copies all five. It also applies the port's changes to Valve's files, so don't edit the SDK copy by hand;
+new source files go into the lists in that script.
+
+```powershell
+python -I tools/logic/build_logic.py
+```
+
+```powershell
+python -I tools/client/build_client.py
+```
+
+```powershell
+pwsh -File tools/build/build_game.ps1 -Out C:\Dev\gunman_test\bin
+```
+
+Some model materials use a shader of the port. Build it into the same folder, or convert the models with `--no-shader`:
+
+```powershell
+pwsh -File tools/build/build_shaders.ps1 -Out C:\Dev\gunman_test
+```
+
+`build_game.ps1` also builds the launcher, `Gunman.exe`; alone: `tools/launcher/build.ps1`. It keeps its choices in
+`launch.ini`.
+
+## Converting the game's files
+
+**Maps.** The first command builds a small helper, once. The second writes a map and its textures into the mod folder, the
+third checks its collision. Several maps can be converted at the same time.
+
+```powershell
+pwsh -File tools/convert/physics/build.ps1
+```
+
+```powershell
+python -I tools/convert/bsp_to_source.py original-retail/rewolf city1a C:\Dev\gunman_test "C:\Program Files (x86)\Steam\steamapps\common\Source SDK Base 2013 Singleplayer\bin"
+```
+
+```powershell
+python -I tools/convert/check_collision.py original-retail/rewolf/maps/CITY1A.bsp C:\Dev\gunman_test\maps\city1a.bsp 3000
+```
+
+**Models, sprites and decals.** Each command converts all of them. How to check the result is in
+[MODEL_PORTING.md](MODEL_PORTING.md#checks).
+
+```powershell
+python -I tools/convert/model_to_source.py original-retail/rewolf C:\Dev\gunman_test
+```
+
+```powershell
+python -I tools/convert/sprite_to_source.py original-retail/rewolf C:\Dev\gunman_test
+```
+
+```powershell
+python -I tools/convert/decals_to_source.py original-retail/rewolf C:\Dev\gunman_test
+```
+
+**Sounds, texts, HUD and menu files.** This also copies `vgui.dll` and writes the original's standard keys. The last folder
+holds the music and the two films, which the CD's installer lacks; leave it out and the game runs without them. The menu's
+readme page needs `readme.txt` from an installed game, in the mod's `original` folder.
+
+```powershell
+python -I tools/convert/copy_data.py original-retail/rewolf C:\Dev\gunman_test <folder with music and films>
+```
+
+**Subtitles.** The texts are in `captions/english.txt` and are edited by hand. After a change:
+
+```powershell
+python -I tools/convert/captions.py captions/english.txt original-retail/rewolf C:\Dev\gunman_test
+```
+
+**Chapter picture** for the New Game page of Source's menu, from any 16:9 screenshot:
+
+```powershell
+python -I tools/convert/chapter.py build/ship/chapter1.tga C:\Dev\gunman_test
+```
+
+This lists files that the port lacks and the original has:
+
+```powershell
+python -I tools/convert/check_assets.py
+```
+
+## Steam library and installer
+
+This links the mod folder into `steamapps\sourcemods` and draws pictures for the game's page into the folder's `steam`
+folder. Restart Steam afterwards. The pictures have to be set by hand ("Set custom artwork" in the right-click menu).
+
+```powershell
+pwsh -File tools/build/steam.ps1
+```
+
+With the game, the shaders and `physbuild.exe` built, this puts the installer together:
+
+```powershell
+python -I tools/release/package.py
+```
+
+## Testing in the game
+
+`play.bat` starts the game with console and cheats. `play.bat city2b` starts at a map, `play.bat list` shows them all. The
+build script copies it into the mod folder.
+
+The original reads `sv_cheats` when a map starts, so set it before `map`, as `play.bat` does, or `impulse 101` and `give` do
+nothing. `noclip`, `god`, `notarget` and `kill` work as usual. The port adds:
+
+| Command | What it does |
+|---|---|
+| `gunman <command>` | Gives the original code a console command, for example `gunman give weapon_shotgun` |
+| `gunman_ents [text]` | Lists the original's entities, and says which are shown elsewhere than they are |
+| `gunman_setpos x y z` | Moves the player (`setpos` does not) |
+| `gunman_fire <name>` | Sets off everything with that target name |
+| `gunman_caption <folder/file.wav>` | Shows the subtitles of a sound; `!name` those of a sentence |
+| `gunman_menu <x> <y>` | Clicks at a place of the 640 x 480 menu |
+| `gunman_loadingshot <n>` | Before a load: writes `screenshots/loading<n>.tga` |
+| `gunman_dolls` | Lists the joints of all ragdolls |
+
+The start option `-sourcemenu` brings back Source's own menu.
+
+## Testing without the game
+
+**Game code.** The runner plays every map through the engine layer twice, with the port's build of the code and with the
+retail DLL, and compares the logs. Run it after every change to the engine layer. The modes are described at the top of
+`tools/logic/runner/runner.cpp`.
+
+```powershell
+pwsh -File tools/logic/runner/build.ps1
+```
+
+```powershell
+python -I tools/logic/runner/run_all.py touch change save
+```
+
+**HUD and effects.** Runs server and client code together and writes pictures. Give it `gunman_client.dll` or the retail
+`client.dll`; the script commands are at the top of `tools/client/harness/hudtest.cpp`.
+
+```powershell
+pwsh -File tools/client/harness/build.ps1
+```
+
+**Main menu.** Draws the menu into pictures and compares them with photographs of the original. The commands are at the
+top of `tools/client/menutest/menutest.cpp`.
+
+```powershell
+pwsh -File tools/client/menutest/build.ps1
+```
+
+**Movement.** Records input played through the retail client, plays the same through the engine layer, and compares.
+`C:\Dev\gunman_original` is an installed copy of the original.
+
+```powershell
+pwsh -File tools/movement/build.ps1
+```
+
+```powershell
+python -I tools/movement/make_test.py original-retail/rewolf/maps/CITY1A.bsp C:\Dev\gunman_test\city1a.mt
+```
+
+```powershell
+build\reference.exe C:\Dev\gunman_original original-retail/rewolf/maps/CITY1A.bsp C:\Dev\gunman_test\city1a.mt build\city1a.log
+```
+
+```powershell
+build\runner.exe build\gunman_logic.dll original-retail city1a build\city1a.play play C:\Dev\gunman_test\city1a.mt
+```
+
+```powershell
+python -I tools/movement/compare.py C:\Dev\gunman_test\city1a.mt build\city1a.log build\city1a.play.txt
+```
+
+**The game without a window.** `tools/ingame/hidden.py` lets a script play: it starts the game on a Windows desktop nobody
+sees, gives it console commands and reads the console. How to use it is described at its top.

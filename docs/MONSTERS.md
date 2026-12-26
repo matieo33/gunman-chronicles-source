@@ -1,12 +1,12 @@
-# Enemies, characters and AI
+# Monsters and characters
 
-From the server code (**Code**) and retail maps (**Verified**). Health is easy / medium / hard from the retail
+From the server code and the retail maps. Health is easy / medium / hard from the retail
 `Skill.cfg`. The original code runs unchanged, so nothing here has to be ported: this is a
 reference for testing.
 
-Every entity class, with its source line, number of uses and keys, is in [docs/data/entities.csv](docs/data/entities.csv).
+Every entity class, with its source line, number of uses and keys, is in [data/entities.csv](data/entities.csv).
 
-## AI model
+## How they think
 
 Half-Life's `CBaseMonster`: conditions and memory select a schedule, a schedule runs tasks, and movement follows the node
 graph (`nodes.cpp`) or direct local paths. Thinking runs about ten times a second. Humans share a Gunman base class
@@ -48,8 +48,8 @@ Gib models, blood and per-species data are in the table `gMonsterTypes` in `gunm
 | `monster_trainingbot`, `monster_tube_embryo` | 8, 2 | `decore.cpp` | |
 
 A blank health cell means the value was not extracted, not that it is missing. `UTIL_RandomizeHealth`
-(`util.cpp:1699`) can add a random 0 to 6, 12 or 18 percent by difficulty (`sk_percent_random_h`); check for each monster
-whether it is called.
+(`util.cpp:1699`) can add a random 0 to 6, 12 or 18 percent by difficulty (`sk_percent_random_h`). Which monsters
+call it was not checked.
 
 **Quirk:** beak health is read from `sk_tube_h` (`gamerules.cpp:169`). The `sk_beak_h*` values (30 / 40 / 50) are dead.
 

@@ -2,34 +2,34 @@
 
 ## 1. Engine branch
 
-**Decision: Source SDK 2013, `singleplayer` branch, running on Source SDK Base 2013 Singleplayer.** The M1
-spike on 2026-12-23 confirmed that it builds, runs, saves and changes level (below).
+**Decision: Source SDK 2013, `singleplayer` branch, running on Source SDK Base 2013 Singleplayer.** A test
+build confirmed that it builds, runs, saves and changes level (below).
 
 | | SDK 2013 `singleplayer` | SDK 2013 `master` (TF2 based) | Source 2006/2007, Alien Swarm, CS:GO |
 |---|---|---|---|
 | Single-player game projects | **Verified:** ships `mod_hl2` and `mod_episodic` | **Verified:** ships only `mod_tf` and `mod_hl2mp`; HL2 code is present | Not examined in detail |
-| Saves, level transitions | What HL2 and the episodes are built on | **Open:** Mapbase's maintainer describes the TF2 SDK as lacking direct single-player support | |
+| Saves, level transitions | What HL2 and the episodes are built on | Not tested: Mapbase's maintainer describes the TF2 SDK as lacking direct single-player support | |
 | Stability | Frozen; game code last synced in 2015 | Changes with TF2, last on 2026-12-15 | Obsolete, or no full single-player base |
 | Architecture | 32-bit | 64-bit | |
-| Compiler | VS2013 by default; **verified** with VS2026 (v145) | VS2022 (v143), Windows SDK, Python 3.13 | |
+| Compiler | VS2013 by default; verified with VS2026 (v145) | VS2022 (v143), Windows SDK, Python 3.13 | |
 | Map limits (`bspfile.h`) | 8,192 brushes, 12,288 texinfos | 32,768 of each | |
 
 A 67-map campaign with persistent level transitions makes save/restore the deciding requirement. A frozen engine is
 also an advantage for a preservation project.
 
-**Costs, stated plainly**
+**Costs**
 
 - 32-bit, and old compiler defaults. [Mapbase](https://github.com/mapbase-source/source-sdk-2013) is built on this
-  branch and its build scripts handle VS2015 to VS2022. We can study those scripts, but should not adopt Mapbase itself:
-  it changes gameplay behaviour and adds features.
+  branch and its build scripts handle VS2015 to VS2022. Mapbase itself
+  is not used: it changes gameplay behaviour and adds features.
 - Players must select the SDK Base's `upcoming` Steam beta. **Verified:** on the default branch (build 267858) the game
   crashes in `CSteamAPIContext::Init`, because that `steam_api.dll` lacks interfaces the SDK code asks for. Build 397216
   (`upcoming`) works.
 - Smaller brush and texinfo limits, which direct map conversion may hit (section 4).
 
-**M1 spike result (2026-12-23)**
+**Result of the test build**
 
-Commit `77567eb`, built with VS2026 v145 and run on SDK Base build 397216. Scripts: [tools/sdk_spike](tools/sdk_spike).
+Commit `77567eb`, built with VS2026 v145 and run on SDK Base build 397216. Scripts: [tools/sdk_spike](../tools/sdk_spike).
 
 | Check | Result |
 |---|---|
@@ -107,12 +107,12 @@ What it costs:
 - The reconstructed code stays outside Git, so building needs it.
 - 32-bit only, as the rest.
 
-**Simplified in the engine layer so far**
+**Simplified in the engine layer**
 
-| Original | Now | When |
-|---|---|---|
-| At most 900 entities and 512 models | 2,048 each | Stays; only matters where the original would stop with an error |
-| Fatal errors end the game | Printed | Stays |
+| Original | Port |
+|---|---|
+| At most 900 entities and 512 models | 2,048 each. Only matters where the original would stop with an error |
+| Fatal errors end the game | Printed |
 
 ### One change to the original code
 
@@ -168,17 +168,17 @@ Differences from the original:
 
 - **Options:** each setting changes what plays its part in Source. Shown grey, because nothing does: brightness, screen size, high quality sound, A3D, EAX and
   joystick look. Mouse look cannot be changed during a game.
-- **No choice of renderer** (software, OpenGL, Direct3D) and nothing that belongs to it, by request: Source only draws with Direct3D 9.
+- **No choice of renderer** (software, OpenGL, Direct3D) and nothing that belongs to it: Source only draws with Direct3D 9.
 - Content control keeps a short checksum of the password, not the password. It hinders a child, not someone who opens `config.cfg`.
-- Shown but switched off: Multiplayer (left out for now), Previews and Update (they need services outside the game).
+- Shown but switched off: Multiplayer (not in the port), Previews and Update (they need services outside the game).
 - **Width:** on a wide screen the background and the galaxy are stretched across it, and the rest stays in the middle in its own shape; the two
-  buttons and Rewolf's sign stand at the right edge. The original has black bars there (4:3). This was asked for. Alternatives: keeping the bars (the original's
+  buttons and Rewolf's sign stand at the right edge. The original has black bars there (4:3). Alternatives: keeping the bars (the original's
   look), or stretching everything, which makes letters and buttons a third too wide. A 4:3 screen shows the original's picture unchanged.
-- **Films at the start:** the original shows `sierra.avi`, then `rewolf.bik` (`gunman.exe` 004278A0). Here Valve's film from Source comes first, because it
-  is to be kept. Unlike in the original, the Sierra film can be skipped, and `-console` does not leave the films out. `-novid`, `-nosierra`, `+map` and `+load` do.
+- **Films at the start:** the original shows `sierra.avi`, then `rewolf.bik` (`gunman.exe` 004278A0). Here Valve's film from Source comes first.
+  Unlike in the original, the Sierra film can be skipped, and `-console` does not leave the films out. `-novid`, `-nosierra`, `+map` and `+load` do.
 - Esc on a page during a game closes the menu: Source takes the key first. It opens on the main page again.
 - Tab and Alt letters do nothing; the arrow keys only work in lists. The readme's letters stand slightly differently.
-- Music and films come from `gamedata/`, the readme from an installed game: `original-retail/` has none of them.
+- Music, films and the readme come from an installed game: the disc's installer has none of them.
 
 ### Decision: a launcher for what is not original
 
@@ -216,8 +216,8 @@ said, and `gm_subtitles.cpp` (client), which shows HL2's box although the rest o
 - A voice too far away to be heard gets no text. The radio sentences of `sentences.txt` get the texts of the files they are made of, with their speed.
 - Voices without words are marked as HL2 marks its sound effects, so "subtitles" leaves them out. Cries of the dying have no text; HL2 has none either.
   Doors, shots and creatures have none so far.
-- `tools/convert/captions.py` makes the files from `captions/english.txt`, an agreed exception in Git. The list was made with a speech recogniser running on
-  the development machine (`tools/speech/transcribe.py`: faster-whisper, large-v3), then corrected by hand. The texts of the Remake were only used to compare. Nobody has listened to all of it yet; four doubtful lines were settled by ear.
+- `tools/convert/captions.py` makes the files from `captions/english.txt`. The list was made with a speech recogniser
+  (`tools/speech/transcribe.py`: faster-whisper, large-v3), then corrected by hand. Not all of it has been checked by ear.
 
 ### Decision: everything in one folder
 
@@ -247,7 +247,7 @@ and `gm_hull.cpp` traces them with GoldSrc's algorithm.
   Source's own systems do not see clip brushes.
 
 The other changes to Valve's files are values and hooks, listed with their reasons in
-[build_game.ps1](tools/build/build_game.ps1).
+[build_game.ps1](../tools/build/build_game.ps1).
 
 ## 3. Differences between the engines
 
@@ -265,12 +265,12 @@ The other changes to Valve's files are values and hooks, listed with their reaso
 | Menus and launcher | Custom `gunman.exe` and VGUI1 | GameUI and VGUI2 | Solved: launcher menu redrawn, in-game panels run the original client code and `vgui.dll`. The option pages are redrawn too |
 | Save/restore | `TYPEDESCRIPTION`, including wrong field types | Data descriptions | Solved: the original writes its own block |
 
-**Verified** engine defaults, read from cvar tables in retail `hw.dll`: `sv_gravity` 800, `sv_maxspeed` 320,
+Verified engine defaults, read from cvar tables in retail `hw.dll`: `sv_gravity` 800, `sv_maxspeed` 320,
 `sv_accelerate` 10, `sv_airaccelerate` 10, `sv_wateraccelerate` 10, `sv_waterfriction` 1, `edgefriction` 2,
 `sv_friction` 4, `sv_stopspeed` 100, `sv_stepsize` 18, `sv_maxvelocity` 2000, `sv_bounce` 1, `sv_rollangle` 2.0, `sv_rollspeed` 200,
 `fps_max` 72. Most were also read from the running game's console. Configuration or code can override any of these at run time.
 
-**Code**, `pm_shared.c`: jump velocity is `sqrt(2 * 800 * 45)`, a constant that ignores the current gravity; ducking
+From `pm_shared.c`: jump velocity is `sqrt(2 * 800 * 45)`, a constant that ignores the current gravity; ducking
 takes 0.4 s; the maximum safe fall speed is 580 and the fatal one 1024; the climb speed cap is 200.
 
 ## 4. Capacity check
@@ -296,4 +296,4 @@ The code marks 183 server and 36 client places of odd retail behaviour with `// 
 - `hatchetfish.cpp:170`: a missing `break` plays the second sight sound right after the first.
 - `darttrap.cpp:315`: a random pick of 0 to 2 is tested against cases 1 to 3.
 
-Running the original code keeps all of them. Record deviations in [TESTING.md](TESTING.md).
+Running the original code keeps all of them.

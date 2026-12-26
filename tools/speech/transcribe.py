@@ -1,7 +1,6 @@
 """Writes down what is said in the original's voice files, on the processor (faster-whisper, model large-v3; about 3 GB of memory).
     python -I tools/speech/transcribe.py <rewolf/sound> <out.json> <model folder> [--single] [folder or file ...]
-Nothing leaves the computer. Not on the graphics card: whisper.cpp with Vulkan is four times faster, but heated the hottest spot of the
-development machine's card to 109 degrees within seconds. Short files are joined to 28 s with pauses, as the model always works on 30 s; --single gives each file its
+Nothing leaves the computer. Short files are joined to 28 s with pauses, as the model always works on 30 s; --single gives each file its
 own 30 s (slower, for lines that came out badly). Files already in <out.json> are kept, those named are done again.
 <out.json>: file -> {"dur": seconds, "words": [[word, start, end, probability]]}. Results are guesses: read them against the file names."""
 import glob, json, os, re, struct, sys, time

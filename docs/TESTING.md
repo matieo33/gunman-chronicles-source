@@ -1,0 +1,117 @@
+# Testing
+
+A feature is faithful when it matches a measurement of the original, not when it works.
+
+## References, in order
+
+1. The retail game from the disc.
+2. The reconstructed code: exact game-logic values and order of operations.
+3. The recompilation ([sp00nznet/gunman](https://github.com/sp00nznet/gunman)): runs that can be instrumented. Not for visuals.
+
+The original's behaviour can depend on frame rate, so use its `fps_max` default of 72 and note version, map, difficulty and
+frame rate with every measurement.
+
+## What has been checked
+
+| What | Result |
+|---|---|
+| Retail unpack, game DLLs, parsing of all maps, models, sprites, WAVs, WADs | All 3,639 files and both DLLs match; no parse errors |
+| Collision: all 72 maps converted | Trees identical, 72,000 of 72,000 random points agree. In the engine on `city1a`: 10,000 player moves within half a unit; 9,999 of 10,000 point traces |
+| Colour and light | `city1a`: median difference 2 of 255 at 289 points. Water, waves, under-water fog, see-through walls and the flashlight close to photographs of the original |
+| Player movement against the retail server DLL | 200 runs on 5 maps match on every tick, within 0.0021 units |
+| Level changes | 282 arrivals outside the game: 281 exact |
+| Models and sprites | 300 and 262 without a difference in stored values and pixels; details in [MODEL_PORTING.md](MODEL_PORTING.md#checks) |
+| Sounds and textures of all maps and models | Nothing missing that the original's disc has |
+| Hitboxes and damage by body part | Against the retail `hw.dll` and DLL: 2,964,000 shots, 30 edge cases differ; 633 pistol shots, one differs |
+| Weapons, pickups, pushable boxes | Damage, ammunition and boxes as with the retail DLLs |
+| HUD and effects against the retail `client.dll` | HUD pictures identical; effect logs identical but for rounding in one script |
+| Main menu and options against photographs | Main page, new game and quit question nearly or fully identical; other pages differ in text rendering and greyed entries |
+| Memory errors and random input (AddressSanitizer) | See [Memory errors](#memory-errors) |
+| Installer into an empty folder | Same maps, byte for byte, as converting by hand. Not tried: the CD's `INSTALL.EXE`, a clean PC |
+| `tools/release/build.py` on a fresh clone, in a folder with a space | All built from nothing, game installed from its download and started. On a PC that already had the tools |
+
+## Map logic without the game
+
+[tools/logic/runner](../tools/logic/runner) plays each original map through the engine layer. It touches every trigger, uses
+every button, takes every level change, and saves and loads. It does this with the port's build and with the retail DLL, and
+logs every entity, sound, message and console variable.
+
+| Mode | Runs to the end | Same log |
+|---|---|---|
+| `touch`: triggers, and what a player can press | 72 of 72 | 51 |
+| `300`: also uses what a player cannot | 71 of 72 | 32 |
+| `change`: every level change and back | 72 of 72 | 63 |
+| `save`: save, load, go on | 72 of 72 | 62 |
+| `melee`: fists, knife, DML grenades | 72 of 72 | 49 |
+
+- `rust6a` crashes in mode `300`, in both DLLs at the same place: something is used there that no player can use.
+- For the other logs the first difference was read. Most are the last digit of a number, the sign of a zero, or random numbers
+  drawn in another order, after which the two runs drift apart. That is what another compiler causes.
+- Open: in `rust7d` the player starts with another animation sequence (0 in the port's build, 2 in the retail DLL).
+- Mode `grab <weapon> <ticks>` lets a weapon fall and puts the player on it that many ticks after it has landed. Four weapons,
+  1 to 10 ticks each: all 40 are kept. Without the change to `FallThink`, 24 of the 40 vanish from the player's hands; the
+  retail DLL crashes at `gunman.dll` 10042A57 (tried with the shotgun).
+- Mode `fire <names> <actor>` uses the entities with these names and writes down where an actor goes, then tries the knife.
+- Mode `hits <hw.dll>` compares the trace against models with the retail engine's own function; mode `shoot` fires at every hit group.
+- The converted maps give byte-identical logs to the original ones in mode `touch`.
+
+What this does not show:
+
+- The engine layer is the same on both sides, so a mistake in it stays hidden. It follows the disassembled `hw.dll`, but except
+  for the trace against models (mode `hits`) nothing in it has been compared with the original engine at work.
+- What Source shows and plays: brush positions, sounds, texts, fades.
+- Later differences in a log, once it has drifted apart.
+
+## Memory errors
+
+Done with special builds: the memory checker of Visual C++ (`/fsanitize=address`), and a build of the server code that fills
+the memory for local variables with a chosen number at the start of every function. All 72 maps, in all modes of the runner,
+and the client code in the HUD test program. Nothing was found that had to be changed.
+
+- The checker does find the crash behind the change to `FallThink` when that change is taken out.
+- Angles that the original never sets: `weapon_gausspistol`, `weapon_SPchemicalgun`, `weapon_minigun`, `ammo_dmlsingle`,
+  `demoman_mine`. `GM_GetEntityInfo` cleans them as `hw.dll` does.
+- A script used after it was deleted (`cinematic1`, `mayan4`, `rust6a`, `west4a`, only in mode `300`; this is the crash in
+  `rust6a`): a script that is not repeatable is started a second time while the script before it still runs. The mistake is in
+  the original's code. By the entities of the maps, nothing in play starts such a script that way.
+- `CScientist::FriendNumber` reads a fourth friend past the end of a list of three. It never finds one, in either DLL.
+- The HUD's setup reads pictures that `hud.txt` does not have, and a fifth team colour. They are for parts that Gunman never draws.
+
+Source's half of the port (`gm_host.cpp`, `gm_proxy.cpp`, the client's drawing) did not run under the checker.
+
+## In the game
+
+`tools/ingame/hidden.py` starts the port on a Windows desktop of its own, sends it console commands and reads its console.
+Done with it:
+
+- **Level changes:** each of the 138 `trigger_changelevel` in the campaign maps. 135 arrive. `mayan0a` to `city3b` and `rust7c`
+  to `rust7b` can only be used by name and have none, so they never go off. `rust4c` is a scene that goes on to `rust5a` by
+  itself, so its way back to `rust4b` is out of reach.
+- **Save and load:** in fights, on the train, on a lift and beside a tank the same entities are there before and after; only
+  what was moving had moved on. In a tank the player sits in it again, and it drives and shoots.
+- **Black views:** maps with `startdark` are black only in their first seconds, also after loading or coming back. The original
+  counts from the start of the level (`hw.dll` 10097530, 1000CF90, 10011E16).
+- **Cutscenes:** `cinematic1` to `cinematic4`, the arrivals in `rust1` and `west1`, and `end2` with its credits, from start to
+  end. `end2` stays on Rewolf's logo after the last credit: the map has nothing that ends it.
+- **View of the player:** crouching, standing up and the kick of the pistol's charged shot, written down for every picture.
+  The view is at most one server step (15 ms) behind.
+- **Brushes that change their way of drawing:** in all 12 maps with such brushes the second models have the right materials, and
+  one trigger each (two in `rust4a`) ran without an error.
+
+This does not show sound, how the game feels, or whether the timing is that of the running original.
+
+## Movement test
+
+`tools/movement/reference.cpp` plays scripted and random input through the retail `client.dll`: running, stopping, jumping,
+crouching, falls, ladders and water. The runner's mode `play` plays the same input through the server DLL. Every 15 ms tick is
+compared; a run fails at the first difference above 0.01 units.
+
+On maps with water the two references themselves differ: the original server slows a swimming player once more, which its
+client does not know. There the retail server DLL is the one to compare with.
+
+The original runs at up to 72 frames per second, Source at 66.7 ticks. Any effect of frame length is not measured.
+
+## Not measured yet
+
+Projectiles, AI, sounds and timings against the running original. The collision expectations of the `city1a` trace test come
+from a Python version of GoldSrc's trace, not from traces recorded in the running original.

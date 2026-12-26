@@ -2,7 +2,7 @@
 /gamedata/
 /original-retail/
 
-# Third-party code reference without a licence; fetch it from upstream (README)
+# Third-party code reference without a licence; fetch it from upstream (docs/BUILDING.md)
 /sdk-decomps-gunman-chronicles/
 
 # Converted game content and builds

@@ -1,6 +1,6 @@
 # Weapons
 
-From the server code (**Code**) and retail `Skill.cfg`. The server side runs unchanged; HUD, customization menu,
+From the server code and retail `Skill.cfg`. The server side runs unchanged; HUD, customization menu,
 the weapon in the hand and the effects of firing run the original client code. State of each part: [STATUS.md](STATUS.md).
 
 ## Overview
@@ -10,7 +10,7 @@ the weapon in the hand and the effects of firing run the original client code. S
 | 0 | Fists, knife upgrade | `weapon_fists` | none | | `fists.cpp` |
 | 1 | Gauss pistol, sniper upgrade | `weapon_gausspistol` (`weapon_pistol`) | uranium | 150 / 16 / 25 | `gausspistol.cpp` |
 | 2 | Shotgun | `weapon_shotgun` | buckshot | 90 / 16 / 16 | `shotgun.cpp` |
-| 3 | Minigun, cooling upgrade | `weapon_minigun` (`weapon_mechagun`) | 9mm | 200 or 225 (see below) / 20 / 20 | `minigun.cpp` |
+| 3 | Minigun, cooling upgrade | `weapon_minigun` (`weapon_mechagun`) | 9mm | 200 (see below) / 20 / 20 | `minigun.cpp` |
 | 4 | Beam gun | `weapon_beamgun` (`weapon_polarisblade`) | battery | 100 / 20 / 20 | `beamgun.cpp` |
 | 5 | Rocket launcher (DML, "MULE") | `weapon_dml` (`weapon_mule`) | missiles | 6 / 2 / 6, clip of 2 | `dml.cpp`, `dmlrocket.cpp` |
 | 6 | DML grenades | `weapon_dmlGrenade` | missiles, shared | 6 | `dmlgrenade.cpp` |
@@ -19,7 +19,7 @@ the weapon in the hand and the effects of firing run the original client code. S
 
 - The values come from `gamerules.cpp:197-215`. "Start" is the default-ammo field; which weapons actually read it must be
   checked for each one.
-- **Open:** the minigun's item info says 200 maximum (`minigun.cpp:149`), the skill data 225 (`gamerules.cpp:206`).
+- The minigun's item info says 200 maximum (`minigun.cpp:149`), the skill data 225 (`gamerules.cpp:206`). The 225 is not used.
 - DML grenades are given by picking up DML ammo (`dml.cpp:1206`, `1236`).
 
 ## Customization
@@ -38,7 +38,7 @@ name and a value as a command, and the weapon's `Customize( option, value )` app
 | DML grenades | `cust_1DMLGrenDetonate` (3 is tripmine), `cust_2DMLGrenPayload` |
 | Chemical gun | `cust_1SPChemicalGunPressure`, `cust_2ChemAcid`, `cust_3ChemBase`, `cust_4ChemNuet` |
 
-## Timing and damage read so far
+## Timing and damage
 
 | Weapon | Value |
 |---|---|

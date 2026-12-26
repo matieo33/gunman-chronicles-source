@@ -1,7 +1,7 @@
 # Models and sprites
 
 How the original's 300 models and 262 sprites become Source files, what the game code must do to show them correctly,
-and what cannot be kept. Labels as in [README.md](README.md#evidence-labels).
+and what cannot be kept. "Verified" means read in the machine code or measured, not assumed.
 
 ```powershell
 python -I tools/convert/model_to_source.py original-retail/rewolf converted/gunman
@@ -18,7 +18,7 @@ pwsh -File tools/build/build_shaders.ps1 -Out <mod folder>
 ```
 
 Without the shader, convert the models with `--no-shader`: chrome then stays still, and flat shading becomes normal
-lighting. The choice cannot be left to the game: **verified** in Valve's viewer, a material whose shader is missing is
+lighting. The choice cannot be left to the game: verified in Valve's viewer, a material whose shader is missing is
 not drawn at all.
 
 ## Decision: write the Source files directly
@@ -57,7 +57,7 @@ Paths and names stay the same, in lower case: `models/foo.mdl` with `.vvd` and `
 | Sprite frames, size, origin, orientation | Same. Index-alpha sprites get their transparency in the texture |
 
 Not in retail, so not converted: additive, masked and full-bright texture flags, sprite frame groups.
-**Verified** in the retail `hw.dll`: its model renderer ignores the first two flags anyway. No model uses the texture
+Verified in the retail `hw.dll`: its model renderer ignores the first two flags anyway. No model uses the texture
 name (`DM_Base`) that the original recolours while running.
 
 ## What the game code must do
@@ -74,14 +74,14 @@ The converter stores the data; these conversions belong in the code that shows a
 | `blending[0]` | `blend0` = value / 255. Always set it: an unset one stands in the middle in Source |
 | `controller[i]` | `controller<i>`: value / 255 of the range, or value / 256 if the parameter loops |
 | `mouth.mouthopen` | `mouth`: value / 64, at most 1. `gm_mouth.cpp` counts it from the wave that plays; Source's own value changes too often |
-| `angles` | Pitch negated: **verified** in `hw.dll` (1006EEE4) |
+| `angles` | Pitch negated: verified in `hw.dll` (1006EEE4) |
 
 Render mode 5 on models, used by 25 placed entities, ignores alpha and lighting in the original: texture times
-`renderamt`, added to the picture (**verified** in `hw.dll`). The additive skins do this.
+`renderamt`, added to the picture (verified in `hw.dll`). The additive skins do this.
 
 **Blending between frames.** Source mixes rotations with a shortcut (`QuaternionBlend`), GoldSrc with `QuaternionSlerp`.
 In 74 models a vertex is off by more than 0.01 units at some moment between two frames, at most by 1.7 units.
-[build_game.ps1](tools/build/build_game.ps1) puts the second function into the game's `bone_setup.cpp`, at the two places
+[build_game.ps1](../tools/build/build_game.ps1) puts the second function into the game's `bone_setup.cpp`, at the two places
 that mix frames and poses. That removes the difference: below 0.01 units everywhere.
 
 **Sprites**
@@ -112,9 +112,9 @@ are in the code.
 
 ## Chrome, flat shading and the glow shell
 
-The shader `GunmanModel` ([source](src/materialsystem/gunman)) draws what Source's own shaders cannot.
+The shader `GunmanModel` ([source](../src/materialsystem/gunman)) draws what Source's own shaders cannot.
 
-**What the original does.** All **verified** in the machine code of the retail `hw.dll`:
+**What the original does.** All verified in the machine code of the retail `hw.dll`:
 
 | Effect | Rule | Address |
 |---|---|---|
@@ -124,7 +124,7 @@ The shader `GunmanModel` ([source](src/materialsystem/gunman)) draws what Source
 | Its size | Each vertex moves `renderamt` x 0.05 units along the first normal it is drawn with | 1006EBA0, 1006EC0C |
 | Its texture | As chrome at a quarter of the scale, seen from a point that circles 4000 units away: `cos(2.2t)`, `sin(2.2t)`, `cos(0.33 x 2.2t)` | 1006ECC4, 1007375D |
 
-**Decision: how the game loads it.** **Verified** in SDK Base's `materialsystem.dll` (1006F8D8 to 1006FAB6) and by the
+**Decision: how the game loads it.** Verified in SDK Base's `materialsystem.dll` (1006F8D8 to 1006FAB6) and by the
 viewer's module list: Source loads `game_shader_dx6.dll` up to the current DirectX level, then `game_shader_generic*.dll`,
 from the mod's `bin`. It does not do so if the mod's folder is called `hl2`, `episodic`, `ep2`, `portal`, `hl1`, `hl2mp`,
 `cstrike`, `cstrike_beta`, `dod`, `tf`, `tf_beta` or `lostcoast`.
@@ -138,13 +138,13 @@ from the mod's `bin`. It does not do so if the mod's folder is called `hl2`, `ep
 | Source's `$envmap` | A different picture: a cube map instead of the original texture |
 
 **Decision: where the shader finds its data.** Source rounds normals of hardware-skinned models to about 1/63 and drops
-tangents (**verified**: `studiorender.dll` 10053530). So the converter writes:
+tangents (verified: `studiorender.dll` 10053530). So the converter writes:
 
 - vertices relative to their bone, so that a bone's matrix holds the bone's origin;
 - in chrome texture coordinates: the exact normal;
 - in the three weights, which all name the same bone: the shell's normal. Any weights that add up to 1 give the same position.
 
-**Decision: how it is compiled.** [compile_shaders.py](tools/build/compile_shaders.py) calls Microsoft's `fxc.exe`
+**Decision: how it is compiled.** [compile_shaders.py](../tools/build/compile_shaders.py) calls Microsoft's `fxc.exe`
 (Windows SDK) and writes the `.vcs` files. Valve's route through `shadercompile` also needs Perl scripts; it was not tried.
 
 The parameter is called `$flatshade` because `$flat` is a flag of Source's own, which never reaches a shader's parameter.
@@ -176,7 +176,7 @@ its ambient cube as "ambient", the brightest side plus the local lights as "ambi
 
 ## Checks
 
-The pose part compares Valve's bone code as written and as the game uses it, so build the game first (see [README.md](README.md)).
+The pose part compares Valve's bone code as written and as the game uses it, so build the game first ([BUILDING.md](BUILDING.md)).
 
 ```powershell
 pwsh -File tools/convert/build_pose_check.ps1
@@ -197,7 +197,7 @@ The checker reads the converted files back with its own reader and compares ever
 `pose_check.cpp` runs Valve's `bone_setup.cpp` on the converted file and our version of GoldSrc's published arithmetic
 on the original, and measures how far apart they put each vertex.
 
-Results of 2026-12-23, all retail files:
+Results, all retail files:
 
 | Check | Result |
 |---|---|
@@ -216,7 +216,7 @@ Results of 2026-12-23, all retail files:
 | Fifteen deliberate errors in converted files | All found |
 | Chrome in the viewer, 6 pictures | Mean difference 1.5 to 2.6 of 255 |
 | Glow shell, 4 pictures, up to 54 bones, `renderamt` 255 | Mean difference 0.4 to 1.6 of 255 per layer |
-| The same with the size of the worn texture (2026-12-24) | Mean difference 0.8 to 0.9; `endboss_`, whose many layers add up, 2.00 and 2.04 in two runs, at the limit of 2 |
+| The same with the size of the worn texture | Mean difference 0.8 to 0.9; `endboss_`, whose many layers add up, 2.00 and 2.04 in two runs, at the limit of 2 |
 | Flat shading, 1 picture | Mean difference 1.2 of 255 from our adaptation |
 | Ten deliberate errors in the calculated pictures | All found |
 | Loading in Valve's model viewer (`hlmv`) | 299 of 299 with something to draw. The empty `null.mdl` is refused, and so is an empty model made with Valve's own compiler. Nine looked at on screen, correct by eye |
