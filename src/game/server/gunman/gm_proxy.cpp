@@ -87,11 +87,40 @@ void GM_SetVisible( CBaseEntity *shown, bool visible )
 		shown->AddEffects( EF_NODRAW );
 }
 
+// The kind of blending is in the materials of a converted map, but an env_render can change it. The converter then adds the same
+// brush with other materials and lists it in the worldspawn: "36l57" means that *57 is *36 when it is lit.
+static int InThisWay( int submodel, int rendermode )
+{
+	static CUtlVector<int> list;							// submodel, letter, other
+	static char map[MAX_PATH];
+	if ( Q_strcmp( map, STRING( gpGlobals->mapname ) ) )
+	{
+		Q_strncpy( map, STRING( gpGlobals->mapname ), sizeof( map ) );
+		list.RemoveAll();
+		const char *text = engine->GetMapEntitiesString(), *key = "\"gunman_ways\" \"";
+		text = text ? Q_strstr( text, key ) : NULL;
+		int from, to, length;
+		char way;
+		for ( text = text ? text + Q_strlen( key ) : ""; sscanf( text, "%d%c%d%n", &from, &way, &to, &length ) == 3; text += length )
+		{
+			list.AddToTail( from );
+			list.AddToTail( way );
+			list.AddToTail( to );
+		}
+	}
+	const int way = rendermode == 0 || rendermode == 4 ? 'l' : rendermode == 1 ? 'c' : rendermode == 5 ? 'a' : 'b';
+	for ( int i = 0; i < list.Count(); i += 3 )
+		if ( list[i] == submodel && list[i + 1] == way )
+			return list[i + 2];
+	return submodel;
+}
+
 void CGmProxy::Update( const GmEntityInfo &info, bool isView )
 {
-	if ( info.submodel && info.submodel != m_submodel )
+	const int submodel = info.submodel ? InThisWay( info.submodel, info.rendermode ) : 0;
+	if ( submodel && submodel != m_submodel )
 	{
-		m_submodel = info.submodel;
+		m_submodel = submodel;
 		SetModel( UTIL_VarArgs( "*%d", m_submodel ) );
 		SetSolid( SOLID_BSP );			// for the size of its rotated bounds; nothing in Source touches it
 		AddSolidFlags( FSOLID_NOT_SOLID );
@@ -108,7 +137,7 @@ void CGmProxy::Update( const GmEntityInfo &info, bool isView )
 	GM_Place( this, info, false );
 
 	// As hw.dll draws brush entities (10031B30): modes 0 and 4 are opaque, 1 is a plain colour, 5 adds, the others blend.
-	// The materials of the converted map take care of the kind of blending.
+	// The materials of the converted map take care of the kind of blending, see InThisWay.
 	bool shown = info.submodel > 0 && !info.nodraw;
 	int amount = clamp( info.renderamt, 0, 255 );
 	RenderMode_t mode = kRenderTransTexture;

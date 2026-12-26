@@ -77,7 +77,8 @@ sound, message and console variable.
 - For the other logs the first difference was read. Most are the last digit of a number, the sign of a zero, or random numbers drawn in
   another order, after which the two runs drift apart. That is what another compiler causes.
 - **Open:** in `rust7d` the player starts with another animation sequence (0 in our build, 2 in the retail DLL), and some weapons have
-  meaningless angles, in one DLL or the other. Neither is explained.
+  meaningless angles, in one DLL or the other. The first is not explained; the second comes from the original's code at least for the guns of
+  bandits, whose angles are never set (`CBanditGrunt::Killed`).
 - Mode `melee` tries fists, knife and all kinds of DML grenades on a bandit.
 - Mode `grab <weapon> <ticks>` lets a weapon fall and puts the player on it that many ticks after it has landed. Four weapons, 1 to 10 ticks each:
   he keeps all 40. Without our change to `FallThink` 24 of the 40 vanish from his hands; the retail DLL crashes at `gunman.dll` 10042A57
@@ -116,6 +117,10 @@ beside other work. Done with it on 2026-12-26. The console showed no errors but 
   back to 0. The view is at most one server step (15 ms) behind.
 - **Mouse ship in `city1b`:** its flight ends on the last picture of the animation. Before, it was drawn at its start again for 3 or 4 pictures.
 - **Gun on a rising table (`city3a`):** from the moment the gun is lifted, the distance between the two does not change (measured to 0.01 units).
+- **Things shown elsewhere than they are:** `gunman_ents` says so. With a meaningless angle forced on every weapon, 3 of the 4 in `city3a` hung where they
+  had appeared; now none. The user's own log had four such angles in one session. Not yet seen: a bandit's gun after a real kill.
+- **Brushes that change their way of drawing:** the crate's door in `mayan8` photographed while it closes, before and after the change: see-through, then
+  solid. In all 12 maps with such brushes the second models have the right materials, and one trigger each (two in `rust4a`) ran without an error.
 - **"Saved...":** photographed after `save`; not there after `autosave`.
 
 Not shown by this: sound (it was off), how it feels, and whether the timing is that of the running original.

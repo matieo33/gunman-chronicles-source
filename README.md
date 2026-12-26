@@ -195,7 +195,7 @@ This looks for files that the port lacks and the original has:
 python -I tools/convert/check_assets.py
 ```
 
-In the game, with `sv_cheats 1`: `gunman_ents [text]` lists the entities of the original code, and `gunman <command>` gives it
+In the game, with `sv_cheats 1`: `gunman_ents [text]` lists the entities of the original code and says which are shown elsewhere than they are, and `gunman <command>` gives it
 a console command, for example `gunman give weapon_shotgun`; `gunman_setpos x y z` moves the player (`setpos` does not); `gunman_fire <name>` sets off everything with that
 target name. For pictures of a loading screen, `gunman_loadingshot <n>` before the load writes `screenshots/loading<n>.tga`; `gunman_dolls` lists the joints of all ragdolls.
 The original reads `sv_cheats` when a map starts: set it before `map`, as `play.bat` does, or `impulse 101` and `give` do nothing. `noclip`, `god`, `notarget` and `kill` work as usual.

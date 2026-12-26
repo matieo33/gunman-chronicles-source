@@ -74,6 +74,11 @@ bool GM_GetEntityInfo( int index, GmEntityInfo &out )
 	out.beam = ( v.flags & FL_CUSTOMENTITY ) != 0;
 	Copy( v.origin, out.origin );
 	Copy( v.angles, out.angles );
+	// A bandit's guns get angles that were never set (CBanditGrunt::Killed). hw.dll sends 16 bits of an angle (1001D2E0), and of a
+	// huge number they are 0. Source refuses such an angle, and with it the place: the picture of the gun stayed in the air.
+	for ( int i = 0; i < 3; i++ )
+		if ( !( fabs( out.angles[i] ) < 360000 ) )
+			out.angles[i] = ( (int)(__int64)( out.angles[i] * 65536.0 ) / 360 & 0xFFFF ) * ( 360.0f / 65536 );
 	out.rendermode = v.rendermode;
 	out.renderamt = (int)v.renderamt;
 	out.renderfx = v.renderfx;

@@ -36,6 +36,9 @@ GOLDSRC_LIGHT = [min(1023, i * 264 * 338 >> 14) / 1023 for i in range(256)]
 # gets one material per way it is used.
 LIT, BLEND, ADD, COLOR = "", "@blend", "@add", "@color"
 HIDDEN = "@hidden"                                 # liquids, which move: the client draws them (CGmLight::Water)
+# An env_render can change the mode in play (a crate's door that is invisible until it closes). Such a brush gets a second model
+# with the other materials, behind the original ones. The key "gunman_ways" of the worldspawn lists them for gm_proxy.cpp.
+WAY_LETTERS = {LIT: "l", BLEND: "b", ADD: "a", COLOR: "c"}
 MODES = {"0": LIT, "1": COLOR, "2": BLEND, "3": BLEND, "4": LIT, "5": ADD}
 
 
@@ -99,6 +102,11 @@ class Converter:
             self.tex_kind.append((None if name is None else "sky" if name == "sky" else
                                   "tool" if name in ("origin", "clip", "trigger", "aaatrigger", "null") else "world",
                                   *(t[1:3] if t else (64, 64))))
+        changes = {}
+        for ent in map(dict, src.entities):
+            if ent.get("classname") == "env_render" and not int(ent.get("spawnflags", "0") or 0) & 4:      # SF_RENDER_MASKMODE
+                changes.setdefault(ent.get("target"), set()).add(MODES[ent.get("rendermode", "0")])
+        self.others = []                           # (original model, way, first face, faces)
         self.face_way = [LIT] * len(src.faces)
         for m, model in enumerate(src.models):
             for f in range(model[14], model[14] + model[15]):
@@ -106,7 +114,18 @@ class Converter:
                 if self.tex_kind[texture][0] == "world":
                     way = mode.get(m, LIT)
                     self.face_way[f] = HIDDEN if src.textures[texture][0][0] == "!" else way
-        used = {(ti[8], LIT) for ti in src.texinfo} | {(src.texinfo[f[4]][8], w) for f, w in zip(src.faces, self.face_way)}
+        self.src_faces = list(src.faces)
+        for ent in map(dict, src.entities):
+            if not ent.get("model", "").startswith("*") or not ent.get("targetname"):
+                continue
+            m = int(ent["model"][1:])
+            first, count = src.models[m][14:16]
+            for way in sorted(changes.get(ent["targetname"], set()) - {mode.get(m, LIT)}):
+                self.others.append((m, way, len(self.src_faces), count))
+                self.src_faces += src.faces[first:first + count]
+                self.face_way += [way if w != HIDDEN and self.tex_kind[src.texinfo[f[4]][8]][0] == "world" else w
+                                  for f, w in zip(src.faces[first:first + count], self.face_way[first:first + count])]
+        used = {(ti[8], LIT) for ti in src.texinfo} | {(src.texinfo[f[4]][8], w) for f, w in zip(self.src_faces, self.face_way)}
         images = {}
         for i, way in sorted(used):
             if self.tex_kind[i][0] is not None:
@@ -193,7 +212,7 @@ class Converter:
     def surfaces(self):
         src = self.src
         self.texinfo, ids = [], {}
-        for t, way in sorted({(f[4], w) for f, w in zip(src.faces, self.face_way)}):
+        for t, way in sorted({(f[4], w) for f, w in zip(self.src_faces, self.face_way)}):
             ti = src.texinfo[t]
             kind, w, h = self.tex_kind[ti[8]]
             if kind is None:
@@ -213,7 +232,7 @@ class Converter:
 
         self.lighting, self.faces, self.face_geo = bytearray(), [], []
         used_light = 0
-        for f, way in zip(src.faces, self.face_way):
+        for f, way in zip(self.src_faces, self.face_way):
             pts = src.face_points(f)
             n = src.planes[f[0]]
             n, d = (n[:3], n[3]) if not f[1] else (tuple(-v for v in n[:3]), -n[3])
@@ -256,7 +275,7 @@ class Converter:
             self.face_geo.append((n, d, pts, ids[f[4], way]))
         self.stats["light bytes used"] = f"{used_light} of {len(src.lighting)}"
         self.faces_on = {}
-        for i, (n, d, _, _) in enumerate(self.face_geo):
+        for i, (n, d, _, _) in enumerate(self.face_geo[:len(src.faces)]):
             self.faces_on.setdefault(self.plane(n, d), []).append(i)
 
     def side_texinfo(self, plane_id, poly):
@@ -356,6 +375,8 @@ class Converter:
             self.leafbrushes += brushes
         for i, m in enumerate(src.models):
             self.models.append(struct.pack("<9f3i", *m[:9], m[9], m[14], m[15]))
+        for m, _, first, count in self.others:
+            self.models.append(struct.pack("<9f3i", *src.models[m][:9], src.models[m][9], first, count))
         self.stats.update({"solid brushes": solid_count, "leaf brush entries": len(self.leafbrushes)})
 
     # --- visibility and ambient light ---------------------------------------------------------------
@@ -480,7 +501,8 @@ class Converter:
                 continue
             text = ('staticsolid {\n"index" "0"\n"contents" "1"\n}\n' if m == 0 else
                     'solid {\n"index" "0"\n"mass" "1000"\n"surfaceprop" "default"\n}\n').encode() + b"\0"
-            out.append(struct.pack("<4i", m, size + 4, len(text), 1) + struct.pack("<i", size) + data + text)
+            for number in [m] + [len(self.src.models) + i for i, o in enumerate(self.others) if o[0] == m]:
+                out.append(struct.pack("<4i", number, size + 4, len(text), 1) + struct.pack("<i", size) + data + text)
         self.stats["physics solids too thin to use"] = rejected
         return b"".join(out) + struct.pack("<4i", -1, -1, 0, 0)
 
@@ -491,6 +513,9 @@ class Converter:
         start = next(e for e in map(dict, self.src.entities) if e.get("classname") == "info_player_start")
         keep = [{"classname": "worldspawn", **{k: world[k] for k in ("skyname", "message") if world.get(k)}},
                 {"classname": "info_player_start", "origin": start["origin"]}]
+        if self.others:
+            keep[0]["gunman_ways"] = " ".join(f"{m}{WAY_LETTERS[way]}{len(self.src.models) + i}" for i, (m, way, _, _) in enumerate(self.others))
+        self.stats["brushes in a second way"] = len(self.others)
         self.stats["entities of the game"] = len(self.src.entities)
         return "".join("{\n" + "".join(f'"{k}" "{v}"\n' for k, v in e.items()) + "}\n" for e in keep).encode("latin-1") + b"\0"
 
@@ -512,7 +537,7 @@ class Converter:
             table.append(struct.pack("<i", len(names)))
             names += n.encode() + b"\0"
         normals, indices = [], []
-        for f, geo in zip(src.faces, self.face_geo):
+        for f, geo in zip(self.src_faces, self.face_geo):
             indices.append(struct.pack("<H", len(normals)) * f[3])
             normals.append(struct.pack("<3f", *geo[0]))
         amb_index, amb = self.ambient()

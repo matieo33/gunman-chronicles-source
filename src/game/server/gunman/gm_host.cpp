@@ -965,6 +965,12 @@ CON_COMMAND_F( gunman_ents, "List the entities of the original game code: gunman
 			continue;
 		GM_DescribeEntity( i, line, sizeof( line ) );
 		if ( args.ArgC() < 2 || Q_stristr( line, args[1] ) )
-			Msg( "%4d %s at %.0f %.0f %.0f\n", i, line, info.origin[0], info.origin[1], info.origin[2] );
+			Msg( "%4d %s at %.0f %.0f %.0f", i, line, info.origin[0], info.origin[1], info.origin[2] );
+		else
+			continue;
+		const CBaseEntity *shown = i < MAX_PROXIES ? s_proxies[i].Get() : NULL;		// should be in the same place
+		if ( shown && shown->GetAbsOrigin().DistTo( Vector( info.origin[0], info.origin[1], info.origin[2] ) ) > 1 )
+			Msg( ", BUT SHOWN AT %.0f %.0f %.0f", XYZ( shown->GetAbsOrigin() ) );
+		Msg( "\n" );
 	}
 }
