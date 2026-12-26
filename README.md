@@ -5,17 +5,16 @@ on the Source engine.
 
 It's a port, not a remake. The maps, models, sounds and lighting are the original ones, converted, and the game code
 running underneath is the original's too. Weapons, enemies and movement are meant to behave the way they did in 2000,
-odd bits included. If you're hoping for new graphics or new levels, this isn't that.
+odd bits included.
 
-It's an unofficial hobby project, and it's free.
 
 ## What to expect
 
-- The whole single-player campaign, from the training levels to the end, on all three difficulties.
+- The whole single-player campaign, on all three difficulties.
 - All the weapons with their customization menus, the tank, and the original HUD and main menu.
 - Saves, level changes, the intro movie and the music (if your copy of the game has it, see below).
 
-I haven't played it from start to finish in one go yet, so expect the odd bug. Keep a few saves.
+I haven't played it from start to finish in one go yet, so expect odd bugs. Keep a few saves.
 
 ### What's different from the original
 
@@ -117,8 +116,7 @@ covers what's mine to give away. It doesn't cover:
 - **Source SDK code**, which is under Valve's
   [Source 1 SDK License](https://github.com/ValveSoftware/source-sdk-2013/blob/singleplayer/LICENSE). It only allows free
   distribution, so a built version of this port can't be sold.
-- **The reconstructed game code** from FWGS, which comes without a licence of its own. It isn't in this repository (the build
-  script downloads it from its authors), but `gunman_logic.dll` and `gunman_client.dll` are built from it.
+- **The reconstructed game code** from FWGS, which comes without a licence of its own.
 - **Anything from the game itself**, including the dialogue in `captions/english.txt`.
 - **Python**, which the installer includes. Its licence is in the download.
 
