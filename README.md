@@ -101,8 +101,7 @@ You don't need this to play. If you want to build it or poke around in the code,
 - [FWGS/sdk-decomps](https://github.com/FWGS/sdk-decomps) reconstructed the game's code. This port wouldn't exist
   without it.
 - [sp00nznet/gunman](https://github.com/sp00nznet/gunman) worked out the format of the retail installer.
-- The port itself is by [matieo33](https://github.com/matieo33). I used an AI assistant (Claude) for much of the code,
-  the tools and the documentation. The art, sounds and levels are the original's.
+- The port was made by me, but with heavy assistance of AI.
 
 ## Legal
 
