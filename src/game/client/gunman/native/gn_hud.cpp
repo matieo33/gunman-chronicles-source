@@ -52,6 +52,9 @@ public:
 			quickinfo.SetValue( 0 );
 		if ( crosshair.GetBool() )
 			crosshair.SetValue( 0 );
+		static ConVarRef blend( "r_lightinterp" );			// Source lets the light on a model follow slowly, from black when it appears;
+		if ( blend.GetFloat() )								// the original takes it anew in each frame (R_StudioDynamicLight)
+			blend.SetValue( 0 );
 		const int wide = ScreenWidth(), tall = ScreenHeight(), health = MAX( player->GetHealth(), 0 );
 		SetSize( wide, tall );
 

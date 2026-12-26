@@ -1,4 +1,4 @@
-// Entities of the trial map that Source has not got, or has in another way. Each follows the original's class of that name.
+// Entities of the trial maps that Source has not got, or has in another way. Each follows the original's class of that name.
 #include "cbase.h"
 #include "items.h"
 #include "triggers.h"
@@ -435,11 +435,95 @@ public:
 LINK_ENTITY_TO_CLASS( func_tankcontrols, CGnTankControls );
 
 //-----------------------------------------------------------------------------
-// item_healthkit: CHealthKit, healthkit.cpp, and CItem, items.cpp: it lies where it fell and does not roll about
+// decore_prickle: a small plant
 //-----------------------------------------------------------------------------
-class CGnHealthKit : public CItem
+class CGnPrickle : public CBaseAnimating
 {
-	DECLARE_CLASS( CGnHealthKit, CItem );
+	DECLARE_CLASS( CGnPrickle, CBaseAnimating );
+public:
+	virtual void Precache() { PrecacheModel( "models/prickle.mdl" ); }
+	virtual void Spawn()
+	{
+		Precache();
+		SetModel( "models/prickle.mdl" );
+		SetSolid( SOLID_BBOX );
+		SetMoveType( MOVETYPE_FLYGRAVITY );
+		UTIL_SetSize( this, Vector( -8, -8, 0 ), Vector( 8, 8, 8 ) );
+		m_nSkin = random->RandomInt( 0, 1 );
+		m_takedamage = DAMAGE_YES;
+		m_iHealth = 20;
+		UTIL_DropToFloor( this, MASK_SOLID );
+	}
+	virtual int BloodColor() { return BLOOD_COLOR_YELLOW; }
+};
+LINK_ENTITY_TO_CLASS( decore_prickle, CGnPrickle );
+
+//-----------------------------------------------------------------------------
+// func_monsterclip: holds the monsters that ask for it and nothing else, see CGnMonster::Activate
+//-----------------------------------------------------------------------------
+class CGnMonsterClip : public CBaseEntity
+{
+	DECLARE_CLASS( CGnMonsterClip, CBaseEntity );
+public:
+	virtual void Spawn()
+	{
+		SetModel( STRING( GetModelName() ) );
+		SetSolid( SOLID_BSP );
+		AddSolidFlags( FSOLID_CUSTOMRAYTEST );				// shots and sight go through, see TestCollision
+		SetMoveType( MOVETYPE_NONE );
+		AddEffects( EF_NODRAW );
+	}
+	virtual int UpdateTransmitState() { return SetTransmitState( FL_EDICT_DONTSEND ); }
+	virtual bool TestCollision( const Ray_t &, unsigned int, trace_t & ) { return false; }
+	virtual bool ShouldCollide( int group, int mask ) const { return group == COLLISION_GROUP_NPC || group == COLLISION_GROUP_NPC_ACTOR || group == COLLISION_GROUP_NPC_SCRIPTED; }
+};
+LINK_ENTITY_TO_CLASS( func_monsterclip, CGnMonsterClip );
+
+//-----------------------------------------------------------------------------
+// ButtonSound, buttons.cpp
+//-----------------------------------------------------------------------------
+const char *GN_ButtonSound( int sound )
+{
+	static const char *const others[] = { "buttons/latchlocked1.wav", "buttons/latchunlocked1.wav", "buttons/lightswitch2.wav" };
+	if ( sound == 0 )
+		return "common/null.wav";
+	if ( sound >= 12 && sound <= 14 )
+		return others[sound - 12];
+	if ( sound >= 21 && sound <= 25 )
+		return STRING( AllocPooledString( UTIL_VarArgs( "buttons/lever%d.wav", sound - 20 ) ) );
+	return STRING( AllocPooledString( UTIL_VarArgs( "buttons/button%d.wav", sound >= 1 && sound <= 11 ? sound : 9 ) ) );
+}
+
+//-----------------------------------------------------------------------------
+// Things to pick up: CItem, items.cpp, and CBasePlayerAmmo, weapons.cpp. They lie where they fell and do not roll about.
+//-----------------------------------------------------------------------------
+class CGnItem : public CItem
+{
+	DECLARE_CLASS( CGnItem, CItem );
+public:
+	virtual bool ItemCanBeTouchedByPlayer( CBasePlayer * ) { return true; }		// even through glass
+protected:
+	void Place( const char *model )
+	{
+		SetModel( model );
+		SetMoveType( MOVETYPE_FLYGRAVITY );
+		SetSolid( SOLID_BBOX );
+		AddSolidFlags( FSOLID_NOT_SOLID | FSOLID_TRIGGER );
+		UTIL_SetSize( this, Vector( -16, -16, 0 ), Vector( 16, 16, 16 ) );
+		SetTouch( &CItem::ItemTouch );
+		UTIL_DropToFloor( this, MASK_SOLID );
+	}
+	bool Taken( CBasePlayer *player, const char *sound )
+	{
+		GN_Sound( player, CHAN_ITEM, sound );
+		UTIL_Remove( this );
+		return true;
+	}
+};
+
+class CGnHealthKit : public CGnItem
+{
+	DECLARE_CLASS( CGnHealthKit, CGnItem );
 public:
 	virtual void Precache()
 	{
@@ -449,21 +533,58 @@ public:
 	virtual void Spawn()
 	{
 		Precache();
-		SetModel( "models/w_medkit.mdl" );
-		SetMoveType( MOVETYPE_FLYGRAVITY );
-		SetSolid( SOLID_BBOX );
-		AddSolidFlags( FSOLID_NOT_SOLID | FSOLID_TRIGGER );
-		UTIL_SetSize( this, Vector( -16, -16, 0 ), Vector( 16, 16, 16 ) );
-		SetTouch( &CItem::ItemTouch );
-		UTIL_DropToFloor( this, MASK_SOLID );
+		Place( "models/w_medkit.mdl" );
 	}
 	virtual bool MyTouch( CBasePlayer *player )
 	{
-		if ( !player->TakeHealth( GN_Skill( "sk_healthkit" ), DMG_GENERIC ) )
-			return false;
-		GN_Sound( player, CHAN_ITEM, "items/smallmedkit1.wav" );
-		UTIL_Remove( this );
-		return true;
+		return player->TakeHealth( GN_Skill( "sk_healthkit" ), DMG_GENERIC ) && Taken( player, "items/smallmedkit1.wav" );
 	}
 };
 LINK_ENTITY_TO_CLASS( item_gunman_healthkit, CGnHealthKit );
+
+class CGnArmor : public CGnItem
+{
+	DECLARE_CLASS( CGnArmor, CGnItem );
+public:
+	virtual void Precache()
+	{
+		PrecacheModel( "models/w_armor.mdl" );
+		PrecacheSound( "items/gunpickup2.wav" );
+	}
+	virtual void Spawn()
+	{
+		Precache();
+		Place( "models/w_armor.mdl" );
+	}
+	virtual bool MyTouch( CBasePlayer *player )
+	{
+		if ( player->ArmorValue() >= 100 )
+			return false;
+		player->IncrementArmorValue( GN_Skill( "sk_armorsuit" ), 100 );
+		const int fifth = player->ArmorValue() / 5;
+		player->SetSuitUpdate( UTIL_VarArgs( "!HEV_%1dP", MAX( fifth - 1, 0 ) ), false, SUIT_NEXT_IN_30SEC );
+		return Taken( player, "items/gunpickup2.wav" );
+	}
+};
+LINK_ENTITY_TO_CLASS( item_armor, CGnArmor );
+
+class CGnGaussClip : public CGnItem								// CGaussAmmo, gausspistol.cpp
+{
+	DECLARE_CLASS( CGnGaussClip, CGnItem );
+public:
+	virtual void Precache()
+	{
+		PrecacheModel( "models/guassammo.mdl" );
+		PrecacheSound( "items/9mmclip1.wav" );
+	}
+	virtual void Spawn()
+	{
+		Precache();
+		Place( "models/guassammo.mdl" );
+	}
+	virtual bool MyTouch( CBasePlayer *player )
+	{
+		return player->CBasePlayer::GiveAmmo( 25, "uranium", true ) && Taken( player, "items/9mmclip1.wav" );
+	}
+};
+LINK_ENTITY_TO_CLASS( ammo_gaussclip, CGnGaussClip );

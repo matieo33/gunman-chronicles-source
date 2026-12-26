@@ -288,6 +288,8 @@ void CGnMovement::CategorizePosition()					// PM_CatagorizePosition
 			SetGroundEntity( &tr );
 			if ( player->GetWaterLevel() < 2 && !tr.startsolid && !tr.allsolid )
 				mv->SetAbsOrigin( tr.endpos );
+			if ( !tr.m_pEnt->IsWorld() )				// so signal that we are touching something
+				MoveHelper()->AddToTouched( tr, mv->m_vecVelocity );
 		}
 	}
 	player->m_surfaceFriction = 1;						// no slippery materials in the original

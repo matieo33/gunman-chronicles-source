@@ -1,4 +1,4 @@
-// What the Gauss pistol shows: ev_hldm.cpp, tri.cpp and view.cpp of the original with Source's beams, sprites and marks.
+// What the Gauss pistol and explosions show: ev_hldm.cpp, tri.cpp and view.cpp of the original with Source's beams, sprites and marks.
 #include "cbase.h"
 #include "basehlcombatweapon_shared.h"
 #include "c_basehlcombatweapon.h"
@@ -6,6 +6,9 @@
 #include "c_te_effect_dispatch.h"
 #include "c_te_legacytempents.h"
 #include "dlight.h"
+#include "particles_simple.h"
+#include "fx_trail.h"
+#include "fx_sparks.h"
 #include "iefx.h"
 #include "itempents.h"
 #include "iviewrender_beams.h"
@@ -177,6 +180,102 @@ static void Puff( const Vector &position, float scale, float framerate )
 	tempents->Sprite_Explode( puff, scale, 0 );
 }
 
+static void Light( const Vector &at, float radius, int red, int green, int blue, float life, float decay )
+{
+	dlight_t *light = effects->CL_AllocDlight( 0 );
+	light->origin = at;
+	light->radius = radius;
+	light->color.r = red;
+	light->color.g = green;
+	light->color.b = blue;
+	light->die = gpGlobals->curtime + life;
+	light->decay = decay;
+}
+
+// R_FlickerParticles (hw.dll 100681F0): fifteen dots that run through the colours of fire
+class CGnSparks : public CSimpleEmitter
+{
+public:
+	CGnSparks() : CSimpleEmitter( "GnSparks" ) {}
+	virtual float UpdateAlpha( const SimpleParticle * ) { return 1; }
+	virtual float UpdateScale( const SimpleParticle *particle ) { return particle->m_uchStartSize * 0.3f; }
+	virtual void UpdateVelocity( SimpleParticle *particle, float time )
+	{
+		particle->m_vecVelocity.x *= 1 - 0.5f * time;
+		particle->m_vecVelocity.y *= 1 - 0.5f * time;
+		particle->m_vecVelocity.z -= 200 * time;
+	}
+	virtual Vector UpdateColor( const SimpleParticle *particle )
+	{
+		static const unsigned char colors[][3] = { { 255, 255, 255 }, { 255, 247, 199 }, { 255, 243, 147 }, { 255, 243, 27 }, { 239, 203, 31 },
+			{ 223, 171, 39 }, { 207, 143, 43 }, { 143, 67, 51 }, { 47, 27, 27 } };	// palette 254, 253, 252, 111, 110, 109, 108, 103, 96
+		const unsigned char *color = colors[(int)( particle->m_flLifetime * 10 ) % ARRAYSIZE( colors )];
+		return Vector( color[0], color[1], color[2] ) / 255;
+	}
+};
+
+static void Sparks( const Vector &at )
+{
+	CSmartPtr<CGnSparks> sparks = new CGnSparks;
+	sparks->SetSortOrigin( at );
+	const PMaterialHandle dot = ParticleMgr()->GetPMaterial( "native/white2" );
+	for ( int i = 0; i < 15; i++ )
+	{
+		SimpleParticle *particle = sparks->AddSimpleParticle( dot, at, 2, 2 );
+		if ( particle )
+			particle->m_vecVelocity.Init( random->RandomFloat( -32, 32 ), random->RandomFloat( -32, 32 ), random->RandomFloat( 80, 143 ) );
+	}
+}
+
+// hw.dll 10016540: SparkEffect
+static void SparkBurst( const Vector &at )
+{
+	CSmartPtr<CTrailParticles> sparks = CTrailParticles::Create( "GnSparkBurst" );
+	sparks->SetSortOrigin( at );
+	sparks->Setup( at, NULL, 0, 200, 200, 800, 0, bitsPARTICLE_TRAIL_VELOCITY_DAMPEN );
+	const PMaterialHandle dot = ParticleMgr()->GetPMaterial( "native/white2" );
+	for ( int i = 0; i < 8; i++ )
+	{
+		TrailParticle *spark = (TrailParticle *)sparks->AddParticle( sizeof( TrailParticle ), dot, at );
+		if ( !spark )
+			break;
+		spark->m_flLifetime = 0;
+		spark->m_flDieTime = random->RandomFloat( 0.1f, 0.5f );
+		spark->m_vecVelocity = RandomVector( -200, 200 );
+		spark->m_flWidth = 1;
+		spark->m_flLength = 0.04f;
+		const color32 color = { 255, 167, 17, 255 };
+		spark->m_color = color;
+	}
+	tempents->RicochetSprite( at, const_cast<model_t *>( modelinfo->GetModel( modelinfo->GetModelIndex( "sprites/richo1.vmt" ) ) ), 0.1f, random->RandomFloat( 0.5f, 1 ) );
+}
+
+// hw.dll 1001AD10: see Explosion and SpriteSmoke in gm_clienteffects.cpp
+static void Explosion( const Vector &at, float scale, float framerate )
+{
+	if ( scale )
+	{
+		C_LocalTempEntity *fire = tempents->DefaultSprite( at, modelinfo->GetModelIndex( VarArgs( "sprites/explosion%d.vmt", random->RandomInt( 1, 4 ) ) ), framerate );
+		tempents->Sprite_Explode( fire, scale, 0 );
+		Sparks( at );
+		Light( at, 200, 250, 250, 150, 0.01f, 800 );
+		Light( at, 150, 255, 190, 40, 1, 200 );
+	}
+	CLocalPlayerFilter filter;
+	EmitSound_t sound;
+	sound.m_nChannel = CHAN_AUTO;
+	sound.m_pSoundName = VarArgs( "weapons/explode%d.wav", random->RandomInt( 3, 5 ) );
+	sound.m_flVolume = 1;
+	sound.m_SoundLevel = ATTN_TO_SNDLVL( 0.3f );
+	sound.m_pOrigin = &at;
+	C_BaseEntity::EmitSound( filter, 0, sound );
+}
+
+static void Smoke( const Vector &at, float scale, float framerate )
+{
+	tempents->Sprite_Smoke( tempents->DefaultSprite( at, modelinfo->GetModelIndex( "sprites/steam1.vmt" ), framerate ), scale );
+}
+
 static void GaussEffect( const CEffectData &data )
 {
 	const Vector end = data.m_vOrigin, normal = data.m_vNormal;
@@ -184,6 +283,18 @@ static void GaussEffect( const CEffectData &data )
 	const int spark = modelinfo->GetModelIndex( "sprites/gausspark.vmt" );
 	switch ( data.m_nColor )
 	{
+	case GN_SCORCH:
+		Mark( data, "scorch1" );
+		break;
+	case GN_EXPLOSION:
+		Explosion( end, data.m_flScale, data.m_flMagnitude );
+		break;
+	case GN_SPARKS:
+		SparkBurst( end );
+		break;
+	case GN_SMOKE:
+		Smoke( end, data.m_flScale, data.m_flMagnitude );
+		break;
 	case GN_SINGLESHOT:										// EV_FireGauss
 		{
 			C_BaseEntity *gun = data.GetEntity();
@@ -229,14 +340,7 @@ static void GaussEffect( const CEffectData &data )
 	case GN_BOLTIMPACT:
 		{
 			Puff( end + normal * 16, 1, 10 );
-			dlight_t *light = effects->CL_AllocDlight( 0 );
-			light->origin = end;
-			light->radius = 130;
-			light->color.r = 0;
-			light->color.g = 150;
-			light->color.b = 255;
-			light->die = gpGlobals->curtime + 0.5f;
-			light->decay = 80;
+			Light( end, 130, 0, 150, 255, 0.5f, 80 );
 			AddFlat( true, end, normal, 150, 4, 8 );
 			Mark( data, "charge" );
 		}

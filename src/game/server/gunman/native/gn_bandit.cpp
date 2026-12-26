@@ -2,22 +2,19 @@
 // CAI_BaseNPC. Not here: the machine gun ("MechaGunBandit"), grenades and coming down a rope; no bandit of the map has them.
 // How the bandit walks, finds paths and cover, sees and hears is Source's own.
 #include "cbase.h"
-#include "ai_basenpc.h"
 #include "ai_moveprobe.h"
 #include "ai_motor.h"
 #include "ai_navigator.h"
 #include "ai_senses.h"
-#include "ai_squad.h"
-#include "ai_squadslot.h"
 #include "ai_hull.h"
 #include "ai_memory.h"
 #include "basecombatweapon.h"
-#include "gib.h"
 #include "npcevent.h"
 #include "soundent.h"
 #include "gunman/native/gn_native.h"
 #include "gn_level.h"
 #include "gn_gauss.h"
+#include "gn_bandit.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -30,68 +27,6 @@ static const char *const s_sounds[] = { "bandit/bandit_flinch1.wav", "bandit/ban
 static float s_talkWait;									// CTalkMonster::g_talkWaitTime
 static int s_question;										// g_fBanditQuestion
 
-class CGnBandit : public CAI_BaseNPC
-{
-	DECLARE_CLASS( CGnBandit, CAI_BaseNPC );
-	DECLARE_DATADESC();
-	DEFINE_CUSTOM_AI;
-public:
-	CGnBandit() { m_drawn = 1; }
-
-	virtual void Precache();
-	virtual void Spawn();
-	virtual Class_T Classify() { return CLASS_METROPOLICE; }	// at odds with the player and with nobody else here
-	virtual float MaxYawSpeed();
-	virtual Vector EyeOffset( Activity ) { return Vector( 0, 0, m_standing ? 60 : 32 ); }
-	virtual int GetSoundInterests() { return SOUND_WORLD | SOUND_COMBAT | SOUND_PLAYER | SOUND_DANGER; }
-	virtual float GetHitgroupDamageMultiplier( int group, const CTakeDamageInfo &info );
-	virtual bool FCanCheckAttacks() { return !HasCondition( COND_ENEMY_TOO_FAR ); }
-	virtual bool InnateWeaponLOSCondition( const Vector &, const Vector &, bool ) { return true; }	// RangeAttack1Conditions looks for itself
-	virtual int RangeAttack1Conditions( float dot, float distance );
-	virtual int MeleeAttack1Conditions( float dot, float distance ) { return distance <= 64 && dot >= 0.7f ? COND_CAN_MELEE_ATTACK1 : COND_NONE; }
-	virtual void GatherConditions();
-	virtual void PrescheduleThink();
-	virtual int SelectSchedule();
-	virtual int TranslateSchedule( int schedule );
-	virtual void StartTask( const Task_t *task );
-	virtual void RunTask( const Task_t *task );
-	virtual void HandleAnimEvent( animevent_t *event );
-	virtual void ResolveActivityToSequence( Activity activity, int &sequence, Activity &translated, Activity &weapon );
-	virtual void PainSound( const CTakeDamageInfo &info );
-	virtual void IdleSound();
-	virtual void Event_Killed( const CTakeDamageInfo &info );
-	virtual bool CanBecomeRagdoll() { return false; }
-	virtual bool IsLightDamage( const CTakeDamageInfo &info ) { return info.GetDamage() > 0; }
-	virtual bool IsHeavyDamage( const CTakeDamageInfo &info ) { return info.GetDamage() >= 20; }
-
-private:
-	enum { GUNS = 1, HEAD = 2 };							// bodygroups
-	enum { DRAWN = 0, HOLSTERED = 1, NONE = 3, HEADLESS = 4 };
-	enum { CLIP = 18 };
-	enum { SHOOT_LEFT = 1, SHOOT_RIGHT, DRAW_, HOLSTER, FAST_LEFT, FAST_RIGHT, PUNCH = 11, SOUND_ = 1004 };
-	enum Sentence { SAY_NONE = -1, SAY_GREN, SAY_ALERT, SAY_MONSTER, SAY_COVER, SAY_THROW, SAY_CHARGE, SAY_TAUNT };
-
-	Vector GunPosition( int gun );
-	Vector Aim( const Vector &from );
-	bool NoFriendlyFire();
-	bool Clear( const Vector &from, int gun );
-	void Shoot( int gun );
-	void ShootFast( int gun );
-	bool CanRoll( const Vector &to );
-	bool OkToSpeak();
-	void JustSpoke();
-	void Speak();
-	void Play( const char *group );
-	CGnBandit *Leader();
-	void DropGun( int gun );
-
-	bool m_standing, m_close, m_armed, m_firstEncounter;
-	int m_drawn, m_firing, m_ammo, m_say, m_pitch;
-	bool m_eluded;											// of the leader, for the whole squad
-	float m_seen;
-	float m_nextRoll;
-	Vector m_rollStart;
-};
 LINK_ENTITY_TO_CLASS( monster_human_bandit, CGnBandit );
 
 BEGIN_DATADESC( CGnBandit )
@@ -101,6 +36,7 @@ BEGIN_DATADESC( CGnBandit )
 	DEFINE_FIELD( m_firstEncounter, FIELD_BOOLEAN ),
 	DEFINE_KEYFIELD( m_drawn, FIELD_INTEGER, "StartDrawn" ),
 	DEFINE_FIELD( m_firing, FIELD_INTEGER ),
+	DEFINE_FIELD( m_clip, FIELD_INTEGER ),
 	DEFINE_FIELD( m_ammo, FIELD_INTEGER ),
 	DEFINE_FIELD( m_say, FIELD_INTEGER ),
 	DEFINE_FIELD( m_pitch, FIELD_INTEGER ),
@@ -110,79 +46,41 @@ BEGIN_DATADESC( CGnBandit )
 	DEFINE_FIELD( m_rollStart, FIELD_POSITION_VECTOR ),
 END_DATADESC()
 
-enum
-{
-	SCHED_GNB_FAIL = LAST_SHARED_SCHEDULE,
-	SCHED_GNB_COMBAT_FAIL,
-	SCHED_GNB_VICTORY_DANCE,
-	SCHED_GNB_ELOF_FAIL,
-	SCHED_GNB_TAKECOVER_FAILED,
-	SCHED_GNB_WAIT_IN_COVER,
-	SCHED_GNB_SWEEP,
-	SCHED_GNB_ESTABLISH_LINE_OF_FIRE,
-	SCHED_GNB_FOUND_ENEMY,
-	SCHED_GNB_COMBAT_FACE,
-	SCHED_GNB_SIGNAL_SUPPRESS,
-	SCHED_GNB_SUPPRESS,
-	SCHED_GNB_TAKE_COVER,
-	SCHED_GNB_TAKE_COVER_FROM_BEST_SOUND,
-	SCHED_GNB_HIDE_RELOAD,
-	SCHED_GNB_RELOAD,
-	SCHED_GNB_RANGE_STAND,
-	SCHED_GNB_RANGE_CROUCH,
-	SCHED_GNB_DRAW,
-	SCHED_GNB_DODGE_LEFT,
-	SCHED_GNB_DODGE_RIGHT,
-};
-enum
-{
-	TASK_GNB_CHECK_FIRE = LAST_SHARED_TASK,
-	TASK_GNB_SPEAK_SENTENCE,
-	TASK_GNB_ROLL_LEFT,
-	TASK_GNB_ROLL_RIGHT,
-};
-enum { COND_GNB_NOFIRE = LAST_SHARED_CONDITION };
-
 //-----------------------------------------------------------------------------
 void CGnBandit::Precache()
 {
 	PrecacheModel( "models/bandit.mdl" );
-	PrecacheModel( "models/humanskull.mdl" );
-	PrecacheModel( "models/hgibs.mdl" );
 	for ( int i = 0; i < ARRAYSIZE( s_sounds ); i++ )
 		PrecacheSound( s_sounds[i] );
 	UTIL_PrecacheOther( "weapon_gausspistol" );
 	BaseClass::Precache();
 }
 
-void CGnBandit::Spawn()
+void CGnBandit::SpawnBandit()								// CBaseBandit::Spawn
 {
-	const int body = m_nBody;
-	Precache();
-	SetModel( "models/bandit.mdl" );
-	SetHullType( HULL_HUMAN );
-	SetHullSizeNormal();
-	SetSolid( SOLID_BBOX );
-	AddSolidFlags( FSOLID_NOT_STANDABLE );
-	SetMoveType( MOVETYPE_STEP );
-	SetBloodColor( BLOOD_COLOR_RED );
-	m_iHealth = GN_Skill( "sk_bandit_h" );
-	m_flFieldOfView = 0.2f;
-	m_NPCState = NPC_STATE_NONE;
+	m_flFieldOfView = 0.2f;									// the demoman's; a bandit's is set after this, by his species
 	CapabilitiesAdd( bits_CAP_SQUAD | bits_CAP_DOORS_GROUP | bits_CAP_MOVE_GROUND | bits_CAP_INNATE_RANGE_ATTACK1 | bits_CAP_INNATE_MELEE_ATTACK1 );
-
 	m_standing = m_armed = m_firstEncounter = true;
 	m_close = m_eluded = false;
 	m_firing = 0;
 	m_say = SAY_NONE;
 	m_pitch = random->RandomInt( 0, 1 ) ? 90 + random->RandomInt( 0, 7 ) : 90;
-	m_ammo = CLIP;
+	m_ammo = m_clip;
 	m_nextRoll = m_seen = gpGlobals->curtime;
 	s_talkWait = 0;
-
 	NPCInit();
 	m_flDistTooFar = 4096;
 	SetViewOffset( EyeOffset( ACT_IDLE ) );
+}
+
+void CGnBandit::Spawn()
+{
+	const int body = m_nBody;
+	Precache();
+	Prepare( "models/bandit.mdl", HULL_HUMAN, BLOOD_COLOR_RED );
+	m_iHealth = GN_Skill( "sk_bandit_h" );
+	SpawnBandit();
+	m_flFieldOfView = VIEW_FIELD_WIDE;						// MonsterInit: gMonsterTypes[3]
 	m_nBody = 0;
 	SetBodygroup( HEAD, body == 0 ? random->RandomInt( 0, 2 ) : body - 1 );
 	SetBodygroup( GUNS, m_drawn != 1 ? HOLSTERED : DRAWN );
@@ -206,28 +104,6 @@ float CGnBandit::MaxYawSpeed()								// SetYawSpeed
 		return 80;
 	default:
 		return 120;
-	}
-}
-
-float CGnBandit::GetHitgroupDamageMultiplier( int group, const CTakeDamageInfo &info )	// CBaseMonster::TraceAttack
-{
-	switch ( group )
-	{
-	case HITGROUP_HEAD:
-	case 11:												// CBaseBandit::TraceAttack
-		return GN_Skill( "sk_monster_head" );
-	case HITGROUP_CHEST:
-		return GN_Skill( "sk_monster_chest" );
-	case HITGROUP_STOMACH:
-		return GN_Skill( "sk_monster_stomach" );
-	case HITGROUP_LEFTARM:
-	case HITGROUP_RIGHTARM:
-		return GN_Skill( "sk_monster_arm" );
-	case HITGROUP_LEFTLEG:
-	case HITGROUP_RIGHTLEG:
-		return GN_Skill( "sk_monster_leg" );
-	default:
-		return 1;
 	}
 }
 
@@ -274,7 +150,7 @@ Vector CGnBandit::GunPosition( int gun )					// sic: not where the guns are draw
 	return GetAbsOrigin() + Vector( 0, 0, 54 ) + right * ( gun ? -10 : 10 );
 }
 
-static Vector BodyOf( CBaseEntity *enemy )					// CBaseMonster::BodyTarget; that of the player goes a little about
+Vector GN_BodyOf( CBaseEntity *enemy )					// CBaseMonster::BodyTarget; that of the player goes a little about
 {
 	if ( enemy->IsPlayer() )								// CBasePlayer::BodyTarget: Center() + view_ofs * RANDOM_FLOAT( 0.5, 1.1 )
 	{
@@ -294,7 +170,7 @@ Vector CGnBandit::Aim( const Vector &from )					// ShootAtEnemy
 		GetVectors( &dir, NULL, NULL );
 		return dir;
 	}
-	dir = BodyOf( enemy ) - enemy->GetAbsOrigin() + GetEnemyLKP() - from;
+	dir = GN_BodyOf( enemy ) - enemy->GetAbsOrigin() + GetEnemyLKP() - from;
 	VectorNormalize( dir );
 	return dir;
 }
@@ -322,7 +198,7 @@ bool CGnBandit::NoFriendlyFire()							// CSquadMonster::NoFriendlyFire
 bool CGnBandit::Clear( const Vector &from, int gun )
 {
 	trace_t tr;
-	UTIL_TraceLine( from, BodyOf( GetEnemy() ), MASK_SHOT & ~CONTENTS_WINDOW, this, COLLISION_GROUP_NONE, &tr );
+	UTIL_TraceLine( from, GN_BodyOf( GetEnemy() ), MASK_SHOT & ~CONTENTS_WINDOW, this, COLLISION_GROUP_NONE, &tr );
 	return tr.fraction == 1 || tr.m_pEnt == GetEnemy();
 }
 
@@ -437,10 +313,6 @@ void CGnBandit::HandleAnimEvent( animevent_t *event )
 			}
 			hurt->SetAbsVelocity( hurt->GetAbsVelocity() - forward * 30 + up * 30 );
 		}
-		break;
-	case SOUND_:
-		if ( event->options[0] )
-			GN_Sound( this, CHAN_BODY, event->options );
 		break;
 	default:
 		BaseClass::HandleAnimEvent( event );
@@ -581,6 +453,8 @@ int CGnBandit::SelectSchedule()								// GetSchedule
 	}
 	else if ( HasCondition( COND_CAN_MELEE_ATTACK1 ) )
 		return SCHED_MELEE_ATTACK1;
+	else if ( HasGrenades() && HasCondition( COND_CAN_RANGE_ATTACK2 ) )
+		return SCHED_RANGE_ATTACK2;
 	else if ( HasCondition( COND_CAN_RANGE_ATTACK1 ) )
 	{
 		// if the enemy has eluded the squad and a squad member has just located the enemy and the enemy does not see the squad
@@ -627,6 +501,15 @@ int CGnBandit::SelectSchedule()								// GetSchedule
 	}
 	else if ( HasCondition( COND_ENEMY_OCCLUDED ) )
 	{
+		if ( HasCondition( COND_CAN_RANGE_ATTACK2 ) && OccupyStrategySlot( SQUAD_SLOT_SPECIAL_ATTACK ) )
+		{
+			if ( OkToSpeak() )
+			{
+				m_say = SAY_THROW;
+				Speak();
+			}
+			return SCHED_RANGE_ATTACK2;
+		}
 		const bool speak = OkToSpeak() && random->RandomInt( 0, 99 ) < 50;
 		if ( OccupyStrategySlotRange( SQUAD_SLOT_ATTACK1, SQUAD_SLOT_ATTACK2 ) )
 		{
@@ -650,8 +533,9 @@ int CGnBandit::TranslateSchedule( int schedule )			// GetScheduleOfType
 {
 	switch ( schedule )
 	{
-	case SCHED_TAKE_COVER_FROM_ENEMY:
 	case SCHED_GNB_ELOF_FAIL:
+		return TranslateSchedule( SCHED_TAKE_COVER_FROM_ENEMY );
+	case SCHED_TAKE_COVER_FROM_ENEMY:
 		return SCHED_GNB_TAKE_COVER;
 	case SCHED_TAKE_COVER_FROM_BEST_SOUND:
 		return SCHED_GNB_TAKE_COVER_FROM_BEST_SOUND;
@@ -728,7 +612,7 @@ void CGnBandit::RunTask( const Task_t *task )
 	case TASK_RELOAD:
 		if ( IsSequenceFinished() )							// on the run too, where the end of a step counts
 		{
-			m_ammo = CLIP;
+			m_ammo = m_clip;
 			ClearCondition( COND_NO_PRIMARY_AMMO );
 			TaskComplete();
 		}
@@ -758,21 +642,7 @@ void CGnBandit::Event_Killed( const CTakeDamageInfo &info )
 		DropGun( 0 );
 		DropGun( 1 );
 	}
-	if ( ( LastHitGroup() == HITGROUP_HEAD || LastHitGroup() == 11 ) && info.GetDamageType() & DMG_BULLET )	// GetDeathActivity: a head shot takes the head off
-	{
-		SetBodygroup( HEAD, HEADLESS );
-		static const char *const gibs[] = { "models/humanskull.mdl", "models/hgibs.mdl" };
-		for ( int i = 0; i < ARRAYSIZE( gibs ); i++ )
-		{
-			CGib *gib = CREATE_ENTITY( CGib, "gib" );
-			gib->Spawn( gibs[i] );
-			gib->m_nBody = i ? 8 : 0;
-			gib->SetBloodColor( BLOOD_COLOR_RED );
-			gib->SetAbsOrigin( EyePosition() + RandomVector( -4, 4 ) );
-			gib->SetAbsVelocity( Vector( random->RandomFloat( -100, 100 ), random->RandomFloat( -100, 100 ), random->RandomFloat( 200, 300 ) ) );
-			gib->SetLocalAngularVelocity( QAngle( random->RandomFloat( 100, 200 ), random->RandomFloat( 100, 300 ), 0 ) );
-		}
-	}
+	ThrowsHead( info, HEAD, HEADLESS );
 	BaseClass::Event_Killed( info );
 }
 

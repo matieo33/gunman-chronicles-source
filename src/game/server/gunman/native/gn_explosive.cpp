@@ -1,0 +1,489 @@
+// Hand grenade, demoman's mine and demoman's rocket: ggrenade.cpp and demoman.cpp of the original on Source's movement and damage.
+#include "cbase.h"
+#include "baseanimating.h"
+#include "soundent.h"
+#include "Sprite.h"
+#include "te_effect_dispatch.h"
+#include "gamerules.h"
+#include "gunman/native/gn_native.h"
+#include "gn_level.h"
+#include "gn_gauss.h"
+#include "gn_explosive.h"
+
+// memdbgon must be the last include file in a .cpp file!!!
+#include "tier0/memdbgon.h"
+
+static void Effect( GnEffect what, const Vector &at, float scale, float framerate )
+{
+	CEffectData data;
+	data.m_nColor = what;
+	data.m_vOrigin = at;
+	data.m_flScale = scale;
+	data.m_flMagnitude = framerate;
+	CDisablePredictionFiltering all;						// nothing is predicted here
+	DispatchEffect( "GnGauss", data );
+}
+
+void GN_Smoke( const Vector &at, float scale, float framerate ) { Effect( GN_SMOKE, at, scale, framerate ); }
+
+void GN_PrecacheExplosion()
+{
+	for ( int i = 1; i <= 4; i++ )
+		CBaseEntity::PrecacheModel( UTIL_VarArgs( "sprites/explosion%d.vmt", i ) );
+	CBaseEntity::PrecacheModel( "sprites/steam1.vmt" );
+	for ( int i = 1; i <= 3; i++ )
+	{
+		CBaseEntity::PrecacheSound( UTIL_VarArgs( "weapons/debris%d.wav", i ) );
+		CBaseEntity::PrecacheSound( UTIL_VarArgs( "weapons/explode%d.wav", i + 2 ) );
+	}
+	engine->PrecacheDecal( "decals/gunman/scorch1" );
+	CBaseEntity::PrecacheModel( "sprites/richo1.vmt" );
+}
+
+//-----------------------------------------------------------------------------
+// spark_shower: CShower, explode.cpp
+//-----------------------------------------------------------------------------
+class CGnShower : public CPointEntity
+{
+	DECLARE_CLASS( CGnShower, CPointEntity );
+public:
+	virtual int ObjectCaps() { return FCAP_DONT_SAVE; }
+	virtual void Spawn()
+	{
+		Vector velocity;
+		GetVectors( &velocity, NULL, NULL );
+		velocity *= random->RandomFloat( 200, 300 );
+		velocity.x += random->RandomFloat( -100, 100 );
+		velocity.y += random->RandomFloat( -100, 100 );
+		velocity.z += velocity.z >= 0 ? 200 : -200;
+		SetAbsVelocity( velocity );
+		SetMoveType( MOVETYPE_FLYGRAVITY, MOVECOLLIDE_FLY_BOUNCE );
+		SetElasticity( 1 );									// Touch slows it down
+		SetGravity( 0.5f );
+		SetSolid( SOLID_NONE );
+		UTIL_SetSize( this, vec3_origin, vec3_origin );
+		m_time = random->RandomFloat( 0.5f, 1.5f );
+		SetNextThink( gpGlobals->curtime + 0.1f );
+	}
+	virtual void Think()
+	{
+		Effect( GN_SPARKS, GetAbsOrigin(), 0, 0 );
+		m_time -= 0.1f;
+		if ( m_time > 0 )
+			SetNextThink( gpGlobals->curtime + 0.1f );
+		else
+			UTIL_Remove( this );
+		SetGroundEntity( NULL );
+	}
+	virtual void Touch( CBaseEntity * )
+	{
+		SetAbsVelocity( GetAbsVelocity() * ( GetFlags() & FL_ONGROUND ? 0.1f : 0.6f ) );
+		if ( GetAbsVelocity().Length2DSqr() < 10 )
+			m_time = 0;
+	}
+private:
+	float m_time;
+};
+LINK_ENTITY_TO_CLASS( gn_spark_shower, CGnShower );
+
+//-----------------------------------------------------------------------------
+BEGIN_DATADESC( CGnExplosive )
+	DEFINE_FIELD( m_exploded, FIELD_BOOLEAN ),
+	DEFINE_FIELD( m_damage, FIELD_FLOAT ),
+	DEFINE_FIELD( m_time, FIELD_TIME ),
+	DEFINE_FIELD( m_warned, FIELD_BOOLEAN ),
+	DEFINE_FUNCTION( Detonate ),
+	DEFINE_FUNCTION( Smoke ),
+END_DATADESC()
+
+void CGnExplosive::Precache()
+{
+	GN_PrecacheExplosion();
+	BaseClass::Precache();
+}
+
+int CGnExplosive::OnTakeDamage( const CTakeDamageInfo &info )
+{
+	if ( m_takedamage == DAMAGE_NO || m_exploded )
+		return 0;
+	m_iHealth -= info.GetDamage();
+	if ( m_iHealth <= 0 )
+		Event_Killed( info );
+	return 1;
+}
+
+void CGnExplosive::Event_Killed( const CTakeDamageInfo & )		// Killed. Later in the same tick, so that two mines do not go off within each other
+{
+	m_takedamage = DAMAGE_NO;
+	SetThink( &CGnExplosive::Detonate );
+	SetNextThink( gpGlobals->curtime );
+}
+
+void CGnExplosive::Detonate()
+{
+	trace_t tr;
+	const Vector from = GetAbsOrigin() + Vector( 0, 0, 8 );
+	UTIL_TraceLine( from, from - Vector( 0, 0, 40 ), MASK_SOLID_BRUSHONLY, this, COLLISION_GROUP_NONE, &tr );
+	Explode( tr );
+}
+
+void CGnExplosive::Explode( const trace_t &tr )
+{
+	if ( m_exploded )
+		return;
+	m_exploded = true;
+	Stop();
+	const float damage = GetDamage();
+	AddEffects( EF_NODRAW );
+	AddSolidFlags( FSOLID_NOT_SOLID );
+	m_takedamage = DAMAGE_NO;
+	SetTouch( NULL );
+	Vector at = GetAbsOrigin();
+	if ( tr.fraction != 1 )										// Pull out of the wall a bit
+		SetAbsOrigin( at = tr.endpos + tr.plane.normal * ( damage - 24 ) * 0.6f );
+	const bool water = ( UTIL_PointContents( at ) & MASK_WATER ) != 0;
+	Effect( GN_EXPLOSION, at, (int)( ( damage - 50 ) * 0.5f ) * 0.1f, 20 );
+	CSoundEnt::InsertSound( SOUND_COMBAT, at, 1024, 3 );
+	CBaseEntity *owner = GetOwnerEntity();
+	SetOwnerEntity( NULL );										// can't traceline attack owner if this is set
+	RadiusDamage( CTakeDamageInfo( this, owner ? owner : this, damage, DMG_BLAST ), at, damage * 2.5f, CLASS_NONE, NULL );
+	if ( random->RandomInt( 0, 1 ) )							// sic: the other half asks for {scorch2, which decals.wad has not got
+		GN_ShowScorch( tr );
+	GN_Sound( this, CHAN_VOICE, UTIL_VarArgs( "weapons/debris%d.wav", random->RandomInt( 1, 3 ) ), 0.55f );
+	SetMoveType( MOVETYPE_NONE );
+	SetAbsVelocity( vec3_origin );
+	SetThink( &CGnExplosive::Smoke );
+	SetNextThink( gpGlobals->curtime + 0.3f );
+	if ( !water )
+	{
+		QAngle angles;
+		VectorAngles( tr.plane.normal, angles );
+		for ( int i = random->RandomInt( 0, 3 ); i > 0; i-- )
+			CBaseEntity::Create( "gn_spark_shower", at, angles, NULL );
+	}
+}
+
+void CGnExplosive::Smoke()
+{
+	const Vector at = GetAbsOrigin();
+	if ( UTIL_PointContents( at ) & MASK_WATER )
+		UTIL_Bubbles( at - Vector( 64, 64, 64 ), at + Vector( 64, 64, 64 ), 100 );
+	else
+		GN_Smoke( at, MAX( (int)( ( GetDamage() - 50 ) * 0.8f ), 20 ) * 0.1f, 12 );
+	UTIL_Remove( this );
+}
+
+//-----------------------------------------------------------------------------
+// The hand grenade that the demoman throws: CGrenade::ShootTimed
+//-----------------------------------------------------------------------------
+class CGnGrenade : public CGnExplosive
+{
+	DECLARE_CLASS( CGnGrenade, CGnExplosive );
+	DECLARE_DATADESC();
+public:
+	virtual void Precache()
+	{
+		PrecacheModel( "models/w_grenade.mdl" );
+		for ( int i = 1; i <= 3; i++ )
+			PrecacheSound( UTIL_VarArgs( "weapons/grenade_hit%d.wav", i ) );
+		BaseClass::Precache();
+	}
+	virtual void Spawn()
+	{
+		Precache();
+		SetModel( "models/w_grenade.mdl" );
+		SetSolid( SOLID_BBOX );
+		SetMoveType( MOVETYPE_FLYGRAVITY, MOVECOLLIDE_FLY_BOUNCE );
+		UTIL_SetSize( this, vec3_origin, vec3_origin );
+		SetCollisionGroup( COLLISION_GROUP_PROJECTILE );
+		SetGravity( 0.5f );
+		SetFriction( 0.8f );
+		SetElasticity( 0.2f );									// MOVETYPE_BOUNCE: 2 - friction as overbounce
+		SetDamage( 100 );
+		m_takedamage = DAMAGE_NO;
+		ResetSequence( 0 );										// it asks for 3 to 6, but the model has only this one
+		SetTouch( &CGnGrenade::Bounce );
+		SetThink( &CGnGrenade::Tumble );
+		SetNextThink( gpGlobals->curtime + 0.1f );
+	}
+	void Bounce( CBaseEntity *other )
+	{
+		if ( other == GetOwnerEntity() )
+			return;
+		const Vector velocity = GetAbsVelocity();
+		if ( m_nextHit < gpGlobals->curtime && velocity.Length() > 100 )
+		{
+			if ( GetOwnerEntity() && other->m_takedamage != DAMAGE_NO )
+				other->TakeDamage( CTakeDamageInfo( this, GetOwnerEntity(), 1, DMG_CLUB ) );
+			m_nextHit = gpGlobals->curtime + 1;
+		}
+		if ( !m_warned && Vector( velocity.x, velocity.y, velocity.z * 0.45f ).Length() <= 60 )
+		{
+			CSoundEnt::InsertSound( SOUND_DANGER, GetAbsOrigin(), GetDamage() / 0.4f, 0.3f, this );
+			m_warned = true;
+		}
+		if ( GetFlags() & FL_ONGROUND )
+			SetAbsVelocity( velocity * 0.8f );
+		else if ( velocity.Length() > 24 )
+			GN_Sound( this, CHAN_VOICE, UTIL_VarArgs( "weapons/grenade_hit%d.wav", random->RandomInt( 1, 3 ) ), 0.25f );
+		const float rate = MIN( velocity.Length() / 200, 1.0f );
+		SetPlaybackRate( rate < 0.5f ? 0 : rate );
+	}
+	void Tumble()
+	{
+		if ( !IsInWorld() )
+		{
+			UTIL_Remove( this );
+			return;
+		}
+		StudioFrameAdvance();
+		SetNextThink( gpGlobals->curtime + 0.1f );
+		if ( m_time - 1 < gpGlobals->curtime )
+			CSoundEnt::InsertSound( SOUND_DANGER, GetAbsOrigin() + GetAbsVelocity() * ( m_time - gpGlobals->curtime ), 400, 0.1f, this );
+		if ( m_time <= gpGlobals->curtime )
+			SetThink( &CGnExplosive::Detonate );
+	}
+	void Fuse( float time ) { m_time = gpGlobals->curtime + time; }
+private:
+	float m_nextHit;
+};
+LINK_ENTITY_TO_CLASS( gn_grenade, CGnGrenade );
+BEGIN_DATADESC( CGnGrenade )
+	DEFINE_FIELD( m_nextHit, FIELD_TIME ),
+	DEFINE_ENTITYFUNC( Bounce ),
+	DEFINE_FUNCTION( Tumble ),
+END_DATADESC()
+
+void GN_ThrowGrenade( CBaseEntity *owner, const Vector &from, const Vector &velocity, float time )
+{
+	QAngle angles;
+	VectorAngles( velocity, angles );
+	CGnGrenade *grenade = static_cast<CGnGrenade *>( CBaseEntity::Create( "gn_grenade", from, angles, owner ) );
+	if ( !grenade )
+		return;
+	grenade->SetAbsVelocity( velocity );
+	grenade->Fuse( time );
+}
+
+//-----------------------------------------------------------------------------
+// demoman_mine: CDemomanMine
+//-----------------------------------------------------------------------------
+class CGnMine : public CGnExplosive
+{
+	DECLARE_CLASS( CGnMine, CGnExplosive );
+	DECLARE_DATADESC();
+public:
+	virtual void Precache()
+	{
+		PrecacheModel( "models/demomine.mdl" );
+		PrecacheModel( "sprites/camled.vmt" );
+		PrecacheSound( "weapons/dml_lock.wav" );
+		BaseClass::Precache();
+	}
+	virtual void Spawn()
+	{
+		Precache();
+		SetModel( "models/demomine.mdl" );
+		SetSolid( SOLID_BBOX );
+		SetMoveType( MOVETYPE_FLYGRAVITY );
+		UTIL_SetSize( this, Vector( -4, -4, 0 ), Vector( 4, 4, 8 ) );
+		SetDamage( GN_Skill( "sk_mine_d" ) );
+		m_takedamage = DAMAGE_YES;
+		m_iHealth = 0;											// any hit sets it off
+		ResetSequence( 0 );
+		SetThink( &CGnMine::Wait );
+		SetNextThink( gpGlobals->curtime + 0.1f );
+	}
+	virtual Class_T Classify() { return CLASS_METROPOLICE; }	// the demoman's side, see CGnBandit
+	virtual void Stop()
+	{
+		if ( m_led )
+			UTIL_Remove( m_led );
+		m_led = NULL;
+	}
+	void Wait()													// WaitToExplode
+	{
+		if ( !m_warned )
+		{
+			SetNextThink( gpGlobals->curtime + 0.3f );
+			Look();
+			return;
+		}
+		if ( !m_led )
+		{
+			CSprite *led = CSprite::SpriteCreate( "sprites/camled.vmt", GetAbsOrigin() + Vector( 0, 0, 4 ), true );
+			led->SetTransparency( kRenderTransAdd, 255, 255, 255, 255, kRenderFxNone );
+			led->SetScale( 0.4f );
+			led->TurnOn();
+			m_led = led;
+		}
+		if ( gpGlobals->curtime > m_blink )
+		{
+			GN_Sound( this, CHAN_ITEM, "weapons/dml_lock.wav" );
+			if ( m_led->IsEffectActive( EF_NODRAW ) )
+				m_led->RemoveEffects( EF_NODRAW );
+			else
+				m_led->AddEffects( EF_NODRAW );
+			m_blink = gpGlobals->curtime + ( m_time - gpGlobals->curtime ) / 20;	// faster as the time runs out
+		}
+		SetNextThink( gpGlobals->curtime + 0.1f );
+		if ( m_time <= gpGlobals->curtime )
+			Detonate();
+	}
+
+private:
+	void Look()
+	{
+		const Vector from = GetAbsOrigin() + Vector( 0, 0, 1 );
+		for ( CBaseEntity *entity = NULL; ( entity = gEntList.FindEntityInSphere( entity, from, 50 ) ) != NULL; )
+		{
+			if ( entity->m_takedamage == DAMAGE_NO || !entity->IsAlive() )
+				continue;
+			const Class_T kind = entity->Classify();			// IRelationship: whom CLASS_HUMAN_MILITARY does not leave alone
+			if ( kind != CLASS_PLAYER && kind != CLASS_PLAYER_ALLY && kind != CLASS_ANTLION )
+				continue;
+			trace_t tr;
+			UTIL_TraceLine( from, entity->WorldSpaceCenter(), MASK_SHOT, this, COLLISION_GROUP_NONE, &tr );
+			if ( tr.fraction != 1 && tr.m_pEnt != entity )
+				continue;
+			m_warned = true;
+			CSoundEnt::InsertSound( SOUND_DANGER, GetAbsOrigin(), GetDamage() * 2.5f, 0.3f, this );
+			m_time = gpGlobals->curtime + ( g_pGameRules->GetSkillLevel() == SKILL_HARD ? 1 : g_pGameRules->GetSkillLevel() == SKILL_MEDIUM ? 1.5f : 2.5f );
+			m_blink = ( m_time - gpGlobals->curtime ) / 20;		// sic: not from now on
+			CSoundEnt::InsertSound( SOUND_DANGER, GetAbsOrigin(), 400, 2, this );
+			return;
+		}
+	}
+	CHandle<CSprite> m_led;
+	float m_blink;
+};
+LINK_ENTITY_TO_CLASS( demoman_mine, CGnMine );
+BEGIN_DATADESC( CGnMine )
+	DEFINE_FIELD( m_led, FIELD_EHANDLE ),
+	DEFINE_FIELD( m_blink, FIELD_TIME ),
+	DEFINE_FUNCTION( Wait ),
+END_DATADESC()
+
+//-----------------------------------------------------------------------------
+// demoman_rocket: CDemomanRocket. It steers toward players near its path, less and less as it flies.
+//-----------------------------------------------------------------------------
+class CGnRocket : public CGnExplosive
+{
+	DECLARE_CLASS( CGnRocket, CGnExplosive );
+	DECLARE_DATADESC();
+public:
+	virtual void Precache()
+	{
+		PrecacheModel( "models/dmlrocket.mdl" );
+		PrecacheModel( "native/firebeam.vmt" );
+		PrecacheModel( "native/white2.vmt" );
+		PrecacheModel( "sprites/flame.vmt" );
+		PrecacheSound( "weapons/rocket1.wav" );
+		BaseClass::Precache();
+	}
+	virtual void Spawn()
+	{
+		Precache();
+		SetModel( "models/dmlrocket.mdl" );
+		SetSolid( SOLID_BBOX );
+		SetMoveType( MOVETYPE_FLY );
+		UTIL_SetSize( this, vec3_origin, vec3_origin );
+		SetDamage( GN_Skill( "sk_demoman_rocket_d" ) );
+		m_takedamage = DAMAGE_NO;
+		m_seek = 0.5f;
+		SetTouch( &CGnRocket::Hit );
+		SetThink( &CGnRocket::Ignite );
+		SetNextThink( gpGlobals->curtime + 0.1f );
+	}
+	virtual void Stop()
+	{
+		if ( m_flare )
+			UTIL_Remove( m_flare );
+		m_flare = NULL;
+		GN_StopSound( this, CHAN_VOICE );
+	}
+	void Hit( CBaseEntity *other )								// ExplodeTouch
+	{
+		if ( other->IsSolidFlagSet( FSOLID_TRIGGER | FSOLID_VOLUME_CONTENTS ) && other->IsSolidFlagSet( FSOLID_NOT_SOLID ) )
+			return;
+		Vector way = GetAbsVelocity();
+		VectorNormalize( way );
+		const Vector from = GetAbsOrigin() - way * 32;
+		trace_t tr;
+		UTIL_TraceLine( from, from + way * 64, MASK_SOLID_BRUSHONLY, this, COLLISION_GROUP_NONE, &tr );
+		Explode( tr );
+	}
+	void Ignite()
+	{
+		CSprite *flare = CSprite::SpriteCreate( "sprites/flame.vmt", GetAbsOrigin(), true );
+		flare->SetTransparency( kRenderTransAdd, 255, 255, 255, 255, kRenderFxNone );
+		flare->SetAttachment( this, 1 );
+		flare->m_flSpriteFramerate = 10;
+		flare->TurnOn();
+		m_flare = flare;
+		GN_Sound( this, CHAN_VOICE, "weapons/rocket1.wav", 0.5f, 0.5f );
+		CBroadcastRecipientFilter all;							// widths are to either side in the original
+		te->BeamFollow( all, 0, entindex(), PrecacheModel( "native/firebeam.vmt" ), 0, 0.8f, 10, 10, 0.8f, 224, 224, 255, 255 );
+		te->BeamFollow( all, 0, entindex(), PrecacheModel( "native/white2.vmt" ), 0, 0.9f, 2, 2, 0.9f, 255, 255, 255, 150 );
+		SetThink( &CGnRocket::Accelerate );
+		SetNextThink( gpGlobals->curtime + 0.1f );
+	}
+	void Accelerate()
+	{
+		const Vector at = GetAbsOrigin();
+		if ( fabs( at.x ) > 4096 || fabs( at.y ) > 4096 || fabs( at.z ) > 4096 )
+		{
+			Stop();
+			UTIL_Remove( this );
+			return;
+		}
+		Vector velocity = GetAbsVelocity(), way = velocity;
+		CBasePlayer *player = UTIL_GetLocalPlayer();
+		m_seek *= 0.95f;
+		if ( player && player->IsAlive() && ( PlayerOrigin( player ) - at ).Length() <= 1024 )
+		{
+			Vector to = PlayerOrigin( player ) - at;
+			VectorNormalize( to );
+			to.x *= 0.7f;
+			to.y *= 0.7f;
+			VectorNormalize( to );
+			VectorNormalize( velocity );
+			velocity += to * m_seek;							// sic: the speed is gone, and comes back as the least below
+		}
+		way = velocity;
+		VectorNormalize( way );
+		float speed = velocity.Length() + 50;
+		speed = speed > 1500 ? 1400 : speed < 1200 ? 1200 : speed;
+		SetAbsVelocity( way * speed );
+		QAngle angles;
+		VectorAngles( way, angles );
+		SetAbsAngles( angles );
+		SetNextThink( gpGlobals->curtime + 0.1f );
+	}
+
+private:
+	static Vector PlayerOrigin( CBasePlayer *player )			// the original's is in the middle of the box
+	{
+		return player->GetAbsOrigin() + Vector( 0, 0, player->GetFlags() & FL_DUCKING ? 18 : 36 );
+	}
+	CHandle<CSprite> m_flare;
+	float m_seek;
+};
+LINK_ENTITY_TO_CLASS( demoman_rocket, CGnRocket );
+BEGIN_DATADESC( CGnRocket )
+	DEFINE_FIELD( m_flare, FIELD_EHANDLE ),
+	DEFINE_FIELD( m_seek, FIELD_FLOAT ),
+	DEFINE_ENTITYFUNC( Hit ),
+	DEFINE_FUNCTION( Ignite ),
+	DEFINE_FUNCTION( Accelerate ),
+END_DATADESC()
+
+void GN_ShootRocket( CBaseEntity *owner, const Vector &from )
+{
+	GN_Smoke( from, 1.3f, 12 );
+	Vector forward;
+	owner->GetVectors( &forward, NULL, NULL );
+	CBaseEntity *rocket = CBaseEntity::Create( "demoman_rocket", from, owner->GetAbsAngles(), owner );
+	if ( rocket )
+		rocket->SetAbsVelocity( owner->GetAbsVelocity() + forward * 100 );
+}

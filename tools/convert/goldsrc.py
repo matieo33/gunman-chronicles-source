@@ -116,7 +116,7 @@ def cstr(raw):
 
 
 def parse_entities(text):
-    return [re.findall(r'"([^"]*)"\s*"([^"]*)"', block) for block in re.findall(r"\{([^{}]*)\}", text)]
+    return [re.findall(r'"([^"]*)"\s*"([^"]*)"', block) for block in re.findall(r'\{((?:\s*"[^"]*"\s*"[^"]*")*)\s*\}', text)]   # a decal's name begins with a brace
 
 
 def read_miptex(raw, ofs):

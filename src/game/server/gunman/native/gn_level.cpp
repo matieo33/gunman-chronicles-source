@@ -21,6 +21,7 @@ static const struct { const char *name; float value; } s_settings[] =
 	{ "sv_gravity", 800 }, { "sv_maxspeed", 320 }, { "sv_accelerate", 10 }, { "sv_airaccelerate", 10 }, { "sv_friction", 4 },
 	{ "sv_stopspeed", 100 }, { "sv_stepsize", 18 }, { "sv_rollangle", 2 }, { "sv_rollspeed", 200 },
 	{ "player_old_armor", 1 },												// 0.2 and 0.5: ARMOR_RATIO and ARMOR_BONUS, player.cpp
+	{ "old_radiusdamage", 1 },												// RadiusDamage, combat.cpp: whoever is behind something is not hurt
 	{ "sk_dmg_take_scale1", 1 }, { "sk_dmg_take_scale2", 1 }, { "sk_dmg_take_scale3", 1 },
 	{ "sk_dmg_inflict_scale1", 1 }, { "sk_dmg_inflict_scale2", 1 }, { "sk_dmg_inflict_scale3", 1 },
 };

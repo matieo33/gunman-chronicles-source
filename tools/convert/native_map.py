@@ -24,6 +24,7 @@ import goldsrc
 from bsp_to_source import LINEAR, Converter, rgbexp
 
 C_PLAYERCLIP, C_MONSTERCLIP, C_LADDER = 0x10000, 0x20000, 0x20000000
+NATIVE = {"west4a", "west4b"}                    # a level change to any other map is left out
 HULL = (16.0, 16.0, 36.0)                       # half the size of hull 1
 SKY = -6                                        # contents of a leaf
 RENDER_NONE = "10"
@@ -32,15 +33,20 @@ USE = {"ambient_generic": "ToggleSound", "env_shooter": "Shoot", "env_sprite": "
        "multi_manager": "Trigger", "trigger_relay": "Trigger", "env_render": "Trigger", "env_shake": "StartShake", "env_beam": "Toggle",
        "func_door": "Toggle", "func_door_rotating": "Toggle", "func_pendulum": "Toggle", "player_speaker": "Speak",
        "entity_spritegod": "Toggle", "trigger_hurt": "Toggle", "func_breakable": "Break",
-       "func_tank": "Deactivate"}               # a toggle in the original; both tanks of the trial map start active
+       "scripted_sequence": "GunmanUse", "aiscripted_sequence": "GunmanUse", "scripted_sentence": "BeginSentence",
+       "func_button": "Press", "func_rot_button": "Press", "infodecal": "Activate",
+       "func_tank": "Deactivate"}               # a toggle in the original; all tanks of the trial's maps start active
 # Classes that keep their name and keys: Source has the same one, or it is one of ours.
 SAME = {"func_wall", "func_wall_toggle", "trigger_autosave", "info_player_start", "info_target", "info_node", "decore_cactus",
         "env_sound", "gunman_cycler", "func_pendulum", "env_render", "random_speaker", "player_speaker", "entity_spritegod",
-        "func_tankcontrols"}
+        "func_tankcontrols", "info_landmark", "trigger_transition", "env_glow", "func_monsterclip", "decore_prickle", "demoman_mine",
+        "item_armor"}
 BAKED = {"light", "light_spot", "light_environment"}
-LEFT_OUT = {"trigger_changelevel": "no other map is native", "trigger_transition": "no other map is native",
-            "info_landmark": "no other map is native", "scripted_sentence": "nothing in the map starts it",
-            "infodecal": "has no texture"}
+LEFT_OUT = {"trigger_changelevel": "to maps that are not native", "weapon_dml": "the DML is not native yet"}
+MONSTERS = {"monster_human_bandit", "monster_human_demoman", "monster_scorpion", "monster_human_unarmed"}
+# What a broken box leaves behind: CBreakable::pSpawnObjects of the original, as far as we have it
+INSIDE = {2: "item_gunman_healthkit", 9: "weapon_gausspistol", 15: "ammo_gaussclip", 16: "weapon_gausspistol", 20: "item_armor"}
+DOOR_USE_ONLY, DOOR_TOUCH, DOOR_SILENT, DOOR_IGNORE_USE = 256, 1024, 4096, 32768
 # Attenuation 2, 1.25 and 0.8 as the radius that gives the same sound level in Source (50 + 20 / attenuation)
 RADIUS = {2: 360, 4: 718, 8: 2024}
 
@@ -229,8 +235,32 @@ class NativeConverter(Converter):
             return [("classname", c), *without("targetname"), ("target", target), ("targetname", f"{target}_controls")]
         if c in SAME:
             return [("classname", c), *out]
-        if c == "monster_human_bandit":
-            return [("classname", c), *without("netname", "rendercolor"), ("squadname", e.get("netname", ""))]
+        if c == "trigger_changelevel":
+            return [("classname", c), *without("map"), ("map", e["map"] + "_native")] if e["map"] in NATIVE else None
+        if c in MONSTERS:                           # flags 4 and 16 mean other things in Source
+            squad = [("squadname", e["netname"])] if e.get("netname") and c != "monster_scorpion" else []
+            return [("classname", c), *without("netname", "rendercolor", "spawnflags", "TriggerTarget", "TriggerCondition"), *squad,
+                    ("spawnflags", str(flags & ~20)), ("hitclip", str(flags >> 2 & 1)), ("prisoner", str(flags >> 4 & 1)),
+                    ("gunman_trigger", e.get("TriggerCondition", "0")), *self.fire("OnGunmanTrigger", e.get("TriggerTarget"), once=True)]
+        if c in ("scripted_sequence", "aiscripted_sequence"):
+            # The original looks for the entity by its name in the whole map, and for a class within the radius. An aiscripted_sequence
+            # only takes monsters that have nothing better to do (CCineAI::FCanOverrideState), a scripted_sequence takes any.
+            named = any(o.get("targetname") == e.get("m_iszEntity") for o in self.original)
+            flags |= (64 if c == "scripted_sequence" else 0) | (16 if e.get("m_iszIdle") and name else 0)
+            return [("classname", "scripted_sequence"), *without("spawnflags", *(["m_flRadius"] if named else [])), ("spawnflags", str(flags)),
+                    *([("m_flRadius", "0")] if named else []), *self.fire("OnEndSequence", target, delay, kill)]
+        if c == "scripted_sentence":
+            who = e.get("listener")
+            return [("classname", c), *without("listener"), *([("listener", "!player" if who == "player" else who)] if who else []), *self.fire("OnBeginSentence", target, 0, kill)]
+        if c in ("func_button", "func_rot_button"):
+            move = [("movedir", e.get("angles", "0 0 0"))] if c == "func_button" else []
+            flags = flags & ~64 | 4096 if c == "func_button" and flags & 64 else flags
+            return [("classname", c), *without("angles", "spawnflags"), *move, ("spawnflags", str(flags | (0 if flags & 256 else 1024))),
+                    *self.fire("OnIn", target, delay, kill)]
+        if c == "func_illusionary":
+            return [("classname", c), *without("skin")]
+        if c == "infodecal":
+            return [("classname", c), *without("texture"), ("texture", "decals/gunman/" + e["texture"].lstrip("{").lower())]
         if c == "item_healthkit":
             return [("classname", "item_gunman_healthkit"), *out]
         if c == "multi_manager":
@@ -247,12 +277,20 @@ class NativeConverter(Converter):
         if c == "trigger_hurt":
             return [("classname", c), *without("spawnflags", "dmg", "damagetype"), ("damage", e["dmg"]), ("damagetype", e["damagetype"]),
                     ("spawnflags", "3"), ("StartDisabled", str(flags >> 1 & 1))]
-        if c == "func_breakable":
-            return [("classname", c), *out, *self.fire("OnBreak", target, delay, kill, True)]
+        if c in ("func_breakable", "func_pushable"):
+            inside = INSIDE.get(int(e.get("spawnobject", 0) or 0))
+            speed = [("maxspeed", f'{400 - min(float(e.get("friction", 0) or 0), 399):g}')] if c == "func_pushable" else []
+            return [("classname", "gn_pushable" if speed else c), *without("spawnobject", "friction", "buoyancy", "gibmodel"), *speed, *([("gunman_spawnobject", inside)] if inside else []),
+                    *self.fire("OnBreak", target, delay, kill, True)]
         if c in ("func_door", "func_door_rotating"):
-            # Named doors ignore touches in the original (CBaseDoor::DoorTouch), so no touch flag. "Hit top" and "hit bottom" both fire.
+            # Named doors ignore touches (CBaseDoor::DoorTouch), and only a "use only" door can be used. "Hit top" and "hit bottom" both fire.
             move = [("movedir", e.get("angles", "0 0 0"))] if c == "func_door" else []
-            return [("classname", c), *without("angles", "spawnflags"), *move, ("spawnflags", str(flags | 32768 | 4096)),
+            flags |= 0 if flags & DOOR_USE_ONLY else DOOR_IGNORE_USE | (0 if name else DOOR_TOUCH)
+            moves, stops = int(e.get("movesnd", 0) or 0), int(e.get("stopsnd", 0) or 0)
+            sounds = [(key, f"doors/{file}{n}.wav" if n else "common/null.wav") for key, file, n in (("noise1", "doormove", moves), ("noise2", "doorstop", stops))]
+            if not moves and not stops:
+                flags, sounds = flags | DOOR_SILENT, []
+            return [("classname", c), *without("angles", "spawnflags", "movesnd", "stopsnd"), *move, *sounds, ("spawnflags", str(flags)),
                     *self.fire("OnFullyOpen", target, delay, kill), *self.fire("OnFullyClosed", target, delay, kill)]
         if c == "func_tank":
             box = any(o["classname"] == "func_tankcontrols" and o.get("target") == e.get("targetname") for o in self.original)
@@ -285,7 +323,7 @@ class NativeConverter(Converter):
                 m = self.src.models[int(e["model"][1:])]
                 keep.append([("classname", "gn_ladder"), ("boxmins", "%g %g %g" % tuple(m[0:3])), ("boxmaxs", "%g %g %g" % tuple(m[3:6]))])
                 continue
-            new = None if c in LEFT_OUT else self.translate(e)
+            new = self.translate(e)
             if new is None:
                 left[c] = left.get(c, 0) + 1
             else:
@@ -302,7 +340,7 @@ def materials(out):
     """Beams and trails need the plain shader; the pictures are those of the converted sprites."""
     folder = Path(out) / "materials" / "native"
     folder.mkdir(parents=True, exist_ok=True)
-    for name in ("flambeam", "gaussbeam1", "gaussbeam2", "muzzleflash3"):
+    for name in ("flambeam", "gaussbeam1", "gaussbeam2", "muzzleflash3", "firebeam", "white2"):
         (folder / f"{name}.vmt").write_text(
             f'"UnlitGeneric"\n{{\n\t"$basetexture" "sprites/{name}"\n\t"$additive" "1"\n\t"$vertexcolor" "1"\n\t"$vertexalpha" "1"\n\t"$nocull" "1"\n}}\n')
 

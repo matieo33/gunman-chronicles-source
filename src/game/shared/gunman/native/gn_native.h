@@ -5,13 +5,17 @@
 
 bool GN_Native();
 
-// What the server tells the client to show, as the effect "GnGauss". Sent by gn_gauss.cpp, shown by gn_effects.cpp.
+// What the server tells the client to show, as the effect "GnGauss". Sent by gn_gauss.cpp and gn_explosive.cpp, shown by gn_effects.cpp.
 enum GnEffect
 {
 	GN_SINGLESHOT = 1,		// EV_FireGauss; entity: who fired; attachment: which gun, 0 for the player's
 	GN_RAPIDIMPACT,			// EV_RapidImpact
 	GN_BOLTIMPACT,			// EV_ChargedImpact
 	GN_BOLTSPARKS,			// CBoltShot::ThrowSparks
+	GN_SCORCH,				// the mark of an explosion
+	GN_EXPLOSION,			// TE_EXPLOSION, with a scale and a framerate (m_flMagnitude)
+	GN_SPARKS,				// TE_SPARKS
+	GN_SMOKE,				// TE_SMOKE, the same
 };
 enum { GN_HIT_BRUSH = 1, GN_HIT_DECAL = 2 };
 

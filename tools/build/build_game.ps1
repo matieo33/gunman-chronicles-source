@@ -89,6 +89,14 @@ $changes = @(
     , @('game\server\ai_basenpc.h', "${t}void$t$t$t${t}ResolveActivityToSequence(Activity NewActivity, int &iSequence, Activity &translatedActivity, Activity &weaponActivity);`n", "protected:`n${t}virtual void$t${t}ResolveActivityToSequence(Activity NewActivity, int &iSequence, Activity &translatedActivity, Activity &weaponActivity);`nprivate:`n")
     , @('game\server\hl2\hl2_player.cpp', "LINK_ENTITY_TO_CLASS( player, CHL2_Player );", "")
     , @('game\shared\hl2\hl2_gamerules.cpp', "$t${t}def.AddAmmoType(`"AR2`",", "$t${t}def.AddAmmoType(`"uranium`", DMG_ENERGYBEAM, TRACER_NONE, 0, 0, 150, 0, 0 );`n$t${t}def.AddAmmoType(`"AR2`",")
+    # its scripts: being used once makes the monster take its place, being used again starts the sequence (CCineMonster::Use and PossessEntity, scripted.cpp)
+    , @('game\server\scripted.h', "${t}void InputMoveToPosition( inputdata_t &inputdata );", "${t}void InputMoveToPosition( inputdata_t &inputdata );`n${t}void InputGunmanUse( inputdata_t &inputdata );")
+    , @('game\server\scripted.cpp', "${t}DEFINE_INPUTFUNC( FIELD_VOID, `"BeginSequence`", InputBeginSequence ),", "${t}DEFINE_INPUTFUNC( FIELD_VOID, `"BeginSequence`", InputBeginSequence ),`n${t}DEFINE_INPUTFUNC( FIELD_VOID, `"GunmanUse`", InputGunmanUse ),")
+    , @('game\server\scripted.cpp', "void CAI_ScriptedSequence::InputCancelSequence( inputdata_t &inputdata )`n{", "void CAI_ScriptedSequence::InputGunmanUse( inputdata_t &inputdata )`n{`n${t}const bool walks = m_fMoveTo == CINE_MOVETO_WALK || m_fMoveTo == CINE_MOVETO_RUN;`n${t}CBaseEntity *pTarget = GetTarget();`n${t}// a sequence that follows another takes over before the monster has thought of anything else`n${t}const bool follows = !pTarget && dynamic_cast<CAI_ScriptedSequence *>( inputdata.pCaller ) && !HasSpawnFlags( SF_SCRIPT_OVERRIDESTATE );`n${t}if ( pTarget && pTarget->MyNPCPointer() && pTarget->MyNPCPointer()->m_scriptState == CAI_BaseNPC::SCRIPT_PLAYING )`n${t}${t}return;`n${t}if ( pTarget || walks )`n${t}${t}InputBeginSequence( inputdata );`n${t}else`n${t}{`n${t}${t}if ( follows )`n$t$t{`n$t$t${t}AddSpawnFlags( SF_SCRIPT_OVERRIDESTATE );`n$t$t${t}SetNextThink( TICK_NEVER_THINK );`n$t$t${t}m_bWaitForBeginSequence = true;`n$t$t${t}ScriptThink();`n$t$t${t}RemoveSpawnFlags( SF_SCRIPT_OVERRIDESTATE );`n$t$t}`n${t}${t}else`n$t$t${t}InputMoveToPosition( inputdata );`n${t}}`n}`n`nvoid CAI_ScriptedSequence::InputCancelSequence( inputdata_t &inputdata )`n{")
+    # its sentences (attenuation 2, 1.25, .8 and none), its buttons' sounds and what lies in its boxes
+    , @('game\server\scripted.cpp', "${t}m_TempAttenuation = 0;`n", "${t}extern bool GN_Native();`n${t}static const soundlevel_t gmlevels[] = { SNDLVL_60dB, (soundlevel_t)66, SNDLVL_75dB, SNDLVL_NONE };`n${t}if ( GN_Native() )`n$t${t}m_iSoundLevel = gmlevels[clamp( m_TempAttenuation, 0, 3 )];`n${t}m_TempAttenuation = 0;`n")
+    , @('game\server\buttons.cpp', "string_t MakeButtonSound( int sound )`n{ `n", "string_t MakeButtonSound( int sound )`n{ `n${t}extern bool GN_Native();`n${t}extern const char *GN_ButtonSound( int );`n${t}if ( GN_Native() )`n$t${t}return MAKE_STRING( GN_ButtonSound( sound ) );`n")
+    , @('game\server\func_break.cpp', "${t}else if (FStrEq(szKeyName, `"spawnobject`") )`n", "${t}else if (FStrEq(szKeyName, `"gunman_spawnobject`") )`n$t${t}m_iszSpawnObject = AllocPooledString( szValue );`n${t}else if (FStrEq(szKeyName, `"spawnobject`") )`n")
     # studio_render.cpp: rotations between two frames and between two poses; Source's shortcut is up to 1.7 units off (MODEL_PORTING.md)
     , @('public\bone_setup.cpp', 'QuaternionBlend( q1, q2, s, q );', 'QuaternionSlerp( q1, q2, s, q );')
     , @('public\bone_setup.cpp', 'QuaternionBlend( q2[i], q1[i], s1, q3 );', 'QuaternionSlerp( q2[i], q1[i], s1, q3 );')
@@ -127,7 +135,7 @@ $lists.server += "$t$t$t`$File$t`"gunman\gm_message.cpp`""
 $lists.client += "$t$t$t`$File$t`"gunman\goldsrc\gm_menu.cpp`"$plain"
 $lists.client += 'effects', 'mouth', 'hud', 'hud_draw', 'music', 'menu_panel', 'ragdoll', 'loading', 'subtitles' | ForEach-Object { "$t$t$t`$File$t`"gunman\gm_$_.cpp`"" }
 foreach ($side in 'server', 'client') { $lists.$side += "$shared\native\gn_native.cpp`"" }
-$lists.server += 'level', 'movement', 'player', 'entities', 'gauss', 'bandit' | ForEach-Object { "$t$t$t`$File$t`"gunman\native\gn_$_.cpp`"" }
+$lists.server += 'level', 'movement', 'player', 'entities', 'gauss', 'monster', 'bandit', 'demoman', 'scorpion', 'unarmed', 'pushable', 'explosive' | ForEach-Object { "$t$t$t`$File$t`"gunman\native\gn_$_.cpp`"" }
 $lists.client += 'effects', 'hud' | ForEach-Object { "$t$t$t`$File$t`"gunman\native\gn_$_.cpp`"" }
 $regenerate = $false
 foreach ($side in 'server', 'client') {

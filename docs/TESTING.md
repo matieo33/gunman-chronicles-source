@@ -100,9 +100,18 @@ Done with it:
 
 This does not show sound, how the game feels, or whether the timing is that of the running original.
 
-The native trial ([NATIVE_TRIAL.md](NATIVE_TRIAL.md)) was started several times in a hidden window and checked by screenshots and
-console: running, jumping, a ladder, all three kinds of shot, a fight with both bandits, a head shot, the gun at the window, saving and
-loading. `west4b` and `city1a` for the normal port convert to the same bytes as before. Nobody has played it through.
+The native trial ([NATIVE_TRIAL.md](NATIVE_TRIAL.md)) was started many times in a hidden window and checked by screenshots and
+console:
+
+- `west4b`: running, jumping, a ladder, all three kinds of shot, a fight with both bandits, a head shot, the gun at the window. This map
+  was also played once.
+- Both maps: saving and loading, and the way from one to the other and back with health and ammunition.
+- `west4a`: the four bandits climb out of their pits and fight; the demoman lays his mine, fires homing rockets, throws grenades, kicks and
+  shoots; mines go off near the player and hurt; scorpions charge, sting, die by shots and underfoot; bodies stay; a box is pushed, pulled
+  and shot open; armour is picked up; the piano sounds.
+- Not tried: bodies blown to pieces, the prisoner whose death sets something off, `func_monsterclip`. Nobody has played `west4a` through.
+
+`west4a`, `west4b` and `city1a` for the normal port convert to the same bytes as before.
 
 ## Movement test
 

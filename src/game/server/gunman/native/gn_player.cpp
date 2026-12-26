@@ -1,6 +1,7 @@
 // The player on native maps: HL2's, with the original's speed and damage.
 #include "cbase.h"
 #include "hl2_player.h"
+#include "ai_basenpc.h"
 #include "gunman/native/gn_native.h"
 #include "gn_level.h"
 
@@ -84,4 +85,21 @@ CON_COMMAND( gunman_native_where, "Position, speed and health of the player" )
 		Msg( "GN %.3f at %.2f %.2f %.2f speed %.2f %.2f %.2f view %.2f ground %d flags %x health %d ammo %d\n", gpGlobals->curtime, VectorExpand( player->GetAbsOrigin() ),
 			VectorExpand( player->GetAbsVelocity() ), player->GetViewOffset().z, player->GetGroundEntity() != NULL, player->GetFlags(), player->GetHealth(),
 			player->GetAmmoCount( "uranium" ) );
+}
+
+CON_COMMAND( gunman_native_who, "What entities of a class (* at its end for any that begin so) are doing" )
+{
+	if ( args.ArgC() < 2 )
+		return;
+	for ( CBaseEntity *it = NULL; ( it = gEntList.FindEntityByClassname( it, args[1] ) ) != NULL; )
+	{
+		CAI_BaseNPC *npc = it->MyNPCPointer();
+		CBaseAnimating *model = it->GetBaseAnimating();
+		Msg( "WHO %d %s '%s' at %.0f %.0f %.0f speed %.0f health %d", it->entindex(), it->GetClassname(), STRING( it->GetEntityName() ), VectorExpand( it->GetSolid() == SOLID_BSP ? it->WorldSpaceCenter() : it->GetAbsOrigin() ), it->GetAbsVelocity().Length(), it->GetHealth() );
+		if ( model && model->GetModelPtr() )
+			Msg( " plays %s", model->GetSequenceName( model->GetSequence() ) );
+		if ( npc )
+			Msg( " state %d schedule %s enemy %s", npc->GetState(), npc->GetCurSchedule() ? npc->GetCurSchedule()->GetName() : "none", npc->GetEnemy() ? npc->GetEnemy()->GetClassname() : "none" );
+		Msg( "\n" );
+	}
 }

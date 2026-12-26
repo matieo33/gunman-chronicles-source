@@ -68,6 +68,12 @@ static void Show( GnEffect effect, const trace_t &tr, CBaseEntity *entity = NULL
 
 void GN_ShowSingleShot( CBaseEntity *shooter, int gun, const trace_t &tr ) { Show( GN_SINGLESHOT, tr, shooter, gun ); }
 
+void GN_ShowScorch( const trace_t &tr )
+{
+	if ( HitFlags( tr ) & GN_HIT_DECAL )
+		Show( GN_SCORCH, tr );
+}
+
 // EV_RapidImpact and EV_ChargedImpact look for the wall from ten units before the shot
 static void ShowImpact( CBaseEntity *shot, GnEffect effect, const Vector &forward )
 {
