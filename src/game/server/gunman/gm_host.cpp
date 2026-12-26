@@ -608,6 +608,9 @@ void CGunmanPlayer::Show( CBasePlayer *player )
 		player->IncrementInterpolationFrame();		// a teleport
 	player->SetAbsOrigin( origin );
 	player->SetAbsVelocity( velocity );
+	// Source's own PostThink does this. The client takes a new eye height or kick of the view only together with a new time:
+	// without it a crouch or a shot on the spot was still on the screen after it was over.
+	player->SetSimulationTime( gpGlobals->curtime );
 	player->SetLocalAngles( QAngle( 0, player->pl.v_angle.y, 0 ) );
 	player->SetViewOffset( Vector( 0, 0, p.viewheight + half ) );
 	if ( player->GetDefaultFOV() != 90 )				// default_fov, cl_dll/hud.cpp; HL2 has 75

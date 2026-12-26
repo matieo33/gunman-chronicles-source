@@ -12,6 +12,7 @@
 //   push                 walk against every func_pushable from four sides, and write down where it goes; then pull it back with "use"
 //   ammo                 take one of each ammo item and weapon, and write down what the player has then
 //   melee                fists, knife and all kinds of DML grenades against a bandit: what he loses, and where the grenades fly
+//   grab <weapon> <n>    let the weapon fall and put the player on it n ticks after it has come down
 //   follow <seconds>     let the map run by itself through its own level changes, write down when the player is frozen, then walk
 //   play                 play a movement test (tools/movement/make_test.py) and write the result to <log>.txt, in the
 //                        format of tools/movement/reference
@@ -970,6 +971,54 @@ static void Ammo()									// the amounts are in the messages to the HUD (AmmoPi
 	}
 }
 
+// A weapon that is taken right after it has come down: CBasePlayerItem::FallThink only looks every 0.1 s
+static void Grab( const char *weapon, int wait )
+{
+	for ( int t = 0; t < 40; t++ )
+		Tick();
+	float home[3], away[3];
+	Copy( GM_Entity( 1 )->v.origin, home );
+	Copy( home, away );
+	away[2] += 4000;									// out of the map: he touches nothing there
+	Place( away );
+	edict_t *e = AllocEdict();
+	e->v.classname = AllocString( weapon );
+	if ( !InitClass( e, weapon ) )
+	{
+		Log( "NO %s", weapon );
+		return;
+	}
+	Copy( home, e->v.origin );
+	sv.dll.pfnSpawn( e );
+	e->v.owner = GM_Entity( 0 );					// it was dropped by someone
+	int t = 0;
+	for ( ; t < 200 && !( e->v.flags & FL_ONGROUND ); t++ )
+	{
+		Place( away );
+		Protect();
+		Tick();
+	}
+	Log( "GRAB %s %d ticks after it came down (%d), next look in %.3f", weapon, wait, t, e->v.nextthink - GM_LevelTime() );
+	for ( t = 1; t < wait; t++ )
+	{
+		Place( away );
+		Tick();
+	}
+	float at[3];
+	Copy( e->v.origin, at );
+	at[2] = home[2];
+	Place( at );
+	const int number = e->serialnumber;
+	for ( t = 0; t < 134; t++ )
+	{
+		Protect();
+		Tick( 0, t & 32 ? 100.0f : -100.0f );
+		if ( e->free || e->serialnumber != number )
+			break;
+	}
+	Log( "AFTER %d ticks: %s", t, t < 134 ? "GONE" : e->v.aiment == GM_Entity( 1 ) ? "in his hands" : "on the ground" );
+}
+
 int main( int argc, char **argv )
 {
 	if ( argc < 5 )
@@ -1019,6 +1068,8 @@ int main( int argc, char **argv )
 		Shoot();
 	else if ( !strcmp( mode, "melee" ) )
 		Melee();
+	else if ( !strcmp( mode, "grab" ) && argc > 7 )
+		Grab( argv[6], atoi( argv[7] ) );
 	else if ( !strcmp( mode, "push" ) )
 		Push();
 	else if ( !strcmp( mode, "ammo" ) )

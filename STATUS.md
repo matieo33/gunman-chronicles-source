@@ -19,10 +19,10 @@ Nothing is confirmed yet. "Checked" is as far as agents can take a feature.
 
 | Feature | State | Note | Test on |
 |---|---|---|---|
-| Running, jumping, crouching, ladders, swimming | Checked | 200 of 200 runs equal to the retail DLL, at 66.7 ticks a second. Eye height (64 units) and field of view (90) measured in the game; view bob and leaning are Built | any map; ladders `rust7b`, water `rust5a` |
+| Running, jumping, crouching, ladders, swimming | Checked | 200 of 200 runs equal to the retail DLL, at 66.7 ticks a second. Eye height (64 units) and field of view (90) measured in the game; view bob and leaning are Built. The view no longer stays down or up after crouching on the spot since 2026-12-26: reported by the user, measured in the game, waits for a look | any map; ladders `rust7b`, water `rust5a` |
 | Damage, health, armour, death | Built | The original code decides. Dying and starting again from the last save tried in the game on 2026-12-24; no saving while dead | `rust1` |
 | Difficulty | Built | Chosen on the menu's "New game" page; taken from Source's `skill` at the start of a level | New game |
-| Saving and loading | Checked | Offline on 72 maps; the runner still finds differences on some. In the game on 2026-12-26: in fights (`rust1`, `west2`), on the train (`city1a`) and on a lift no entity was lost or misplaced; driving a tank (`west5b`, `end1`, `city3a`) goes on after loading | in the middle of scripted scenes |
+| Saving and loading | Checked | Offline on 72 maps; the runner still finds differences on some. In the game on 2026-12-26: in fights (`rust1`, `west2`), on the train (`city1a`) and on a lift no entity was lost or misplaced; driving a tank (`west5b`, `end1`, `city3a`) goes on after loading. "Saved..." appears after a quick save or a save from the menu, not after an autosave, as in the original | in the middle of scripted scenes |
 | Level changes, maps remembering their state | Checked | Offline, all 72 maps; `rebar2k` to `rebar2e` is 1 unit off. In the game on 2026-12-26: 135 of 138 level changes arrive; the other three cannot be reached in play: [TESTING.md](TESTING.md#in-the-game-without-a-window) | `rust7a` and `rust7e`; the `rebar2` maps |
 | Flashlight | Checked | Key `F`. Drawn with the formula of `hw.dll` on walls and models; on a wall in `city2b` it brightens as much and as far as the original's in photographs | dark places in `rust1` |
 
@@ -33,11 +33,11 @@ All eight weapons and the AI core run their original server code: damage, ammuni
 
 | Feature | State | Note | Test on |
 |---|---|---|---|
-| Fists and knife, gauss pistol, shotgun, minigun, beam gun, DML, DML grenades, chemical gun | Checked | Offline all of them hurt a bandit as with the retail DLL, tick for tick; the fists, the knife and all kinds of grenades, tripmines included, since 2026-12-26 | any map, with `gunman give` |
+| Fists and knife, gauss pistol, shotgun, minigun, beam gun, DML, DML grenades, chemical gun | Checked | Offline all of them hurt a bandit as with the retail DLL, tick for tick; the fists, the knife and all kinds of grenades, tripmines included, since 2026-12-26. The crash when a dropped weapon was picked up just as it landed (`mayan0a`, reported by the user) is fixed; the original has it too: [SOURCE_COMPATIBILITY.md](SOURCE_COMPATIBILITY.md#one-change-to-the-original-code) | `mayan0a`; any map, with `gunman give` |
 | Weapon in the hand, its animations | Built | Placed and swayed by the original client code, drawn by Source. Seen with knife, gauss pistol, minigun and shotgun | knife in `city2b`; any map after `impulse 101` |
 | Choosing a weapon: number keys, wheel, attack to choose, `hud_fastswitch` | Built | Original client code. A weapon that is picked up is drawn at once when the hand is empty or `hud_autoswitch` is 1, the original's default. That is done by the original's client, not its server | knife in `city2b` |
 | Muzzle flashes, shells, beams, tracers, bullet holes, shot sounds from client events | Built | The original `ev_hldm.cpp` runs. Seen in the game: shells, sparks and impacts, scorch marks, the pistol's shot, rockets. The beam gun: hold the trigger, it charges for 0.73 s first; its beam is as thin as the original's since 2026-12-24. The fire at the muzzle since 2026-12-24 (bug 44), seen for pistol, shotgun and minigun; the pistol's is like the original's in pictures. Not yet looked at: fists | any map after `impulse 101` |
-| Kick of the view when shooting | Built | The original client code turns the view; it was left out until 2026-12-24. Traced picture by picture: moves with each shot, dead still for 24 s without one | shotgun, minigun |
+| Kick of the view when shooting | Built | The original client code turns the view; it was left out until 2026-12-24. Traced picture by picture: moves with each shot, dead still for 24 s without one. The pistol's charged shot, after which the view stayed up (reported by the user), goes back to 0 since 2026-12-26 | gauss pistol in charge mode, shotgun, minigun |
 | Animation when the mode of a weapon changes | Built | Original code. Seen for shotgun, minigun, rocket launcher and chemical gun; the beam gun's only turns the hand a little. The pistol changes only to and from the sniper rifle | all weapons |
 | Boxes to push and pull | Built | 70 of the 88 in the maps move offline, as with the retail DLL; the others are stuck there too. One pushed in the game (`city2b`) | `rust1`, `rust7e`, `city2b` |
 | Customization menu | Built | Original client code, on the second mouse button. Seen for gauss pistol and shotgun | any map after `impulse 101` |
@@ -49,7 +49,7 @@ All eight weapons and the AI core run their original server code: damage, ammuni
 | Feature | State | Note | Test on |
 |---|---|---|---|
 | Behaviour of all monsters, allies and turrets | Checked | Original code; logs compared with the retail DLL on 72 maps, not identical on all of them | `rust1`, `west1`, `mayan1` |
-| Models, animation, turning heads, attached parts | Built | Bones are Checked offline. Walking and turning glide as in the original since 2026-12-23. Since 2026-12-24 nothing hangs in the air any more after a scripted animation that ends elsewhere | `city2a`, `rust1`, `west1` |
+| Models, animation, turning heads, attached parts | Built | Bones are Checked offline. Walking and turning glide as in the original since 2026-12-23. Since 2026-12-24 nothing hangs in the air any more after a scripted animation that ends elsewhere. Since 2026-12-26 the mouse ship of `city1b` no longer jumps back to its start for a moment at the end of its flight; probably the ship the user saw "fling" | `city1b`, `city2a`, `rust1`, `west1` |
 | Positions of bones and attachments on the server | Checked | All models, offline. Decides where shots start and where a scripted animation leaves an actor | crawling soldier in `city2b` |
 | Hitboxes: head shots, damage by body part | Checked | Rule and boxes from `hw.dll`, compared with its own trace function for every model placed in the maps. In the game a sniper shot took a bandit's head off, one in the leg did not kill. Head ×3 on easy, ×2 on medium and hard; arms ×1.5 and legs ×1.25, except on hard | bandits in `rebar2a`, `west1` |
 | Paths of monsters (node graphs) | Checked | The original's own `.nod` files, for all 58 maps that have path nodes. Nothing to build by hand | |
@@ -64,7 +64,7 @@ All eight weapons and the AI core run their original server code: damage, ammuni
 |---|---|---|---|
 | Geometry, textures, light | Checked | All 72 files. Colours compared with the original on `city1a` only | every chapter |
 | Collision | Checked | All 72; the original trees are used | |
-| Doors, buttons, lifts, trains, breakables, triggers, scripts | Checked | Original code, compared offline. Seen in the game only on the first maps | City maps |
+| Doors, buttons, lifts, trains, breakables, triggers, scripts | Checked | Original code, compared offline. Seen in the game only on the first maps. The guns on the rising tables of the training range (`city3a`) sank 2.6 units into them while these moved (reported by the user); measured in the game since 2026-12-26: they lie on them | training range in `city3a` |
 | Animated, scrolling and see-through textures | Built | | `rebar2a` to `rebar2l` |
 | Water and lava | Checked | The original's waves, ripples and strength (`hw.dll` 1003754C), and its fog under water in the colour of the liquid (1002EF81) | `rust5a`, `mayan3a`, `rebar3d`, `west2` |
 | Sky | Checked | Since 2026-12-26 drawn as the original draws it (`hw.dll` 100387F6 to 10038A66): a box that hides what is farther away. In `city1a` the same things are hidden as in a photograph of the original. Also ends the black sky that Source showed in places of `west6a`: [MAP_PORTING.md](MAP_PORTING.md#sky) | `city1a`, `west1`, `west6a` |
@@ -131,9 +131,10 @@ Give each a number that is never used again. Move it to "Closed" with date and c
 | # | What | How it was checked |
 |---|---|---|
 | 49 | `west1`: the crashed ship is not in sight on arrival. It lies on the cliff above and behind the player, who looks at the opposite wall | Pictures of the running original: same place, same view, same ship on the same ledge |
+| 57 | `city3b`: the dropship flies off without a flame at its engines | The retail server DLL sends no sprite and no effect during the take-off; the model has no flame texture, no events and no attachment points. Not filmed in the running original, which does not start on a hidden desktop |
 | 18 | `rebar2a`: an enemy near the lift always bursts. The map's trigger `chag` closes doors and a hurting field on him | Same tick, same place with the retail DLL |
 | 22 | `city2a`: the HUD goes away after a second when the map is started directly. The map switches it over; coming from `city1a`, where it was switched off, it goes on. For the same reason it goes away for good when the game is started at `city2b` and `city2a` is entered from there. Start with "New game", or load the map again with `map` | Same messages with the retail server and client DLLs; `city1a` to `city2b` and back to `city2a` keeps it on in both |
 
-Fixed bugs are in the Git history; their numbers are not used again (the highest so far is 51).
+Fixed bugs are in the Git history; their numbers are not used again (the highest so far is 57).
 
 Questions about the original that nobody has answered yet are in [ROADMAP.md](ROADMAP.md#unresolved-questions).

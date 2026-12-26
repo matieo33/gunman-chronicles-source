@@ -100,7 +100,7 @@ are in the code.
 - **Animation:** the server sends the original's own numbers, and the client works out the frame, the 0.2 second fade between
   sequences and the glide of heads and turrets as the original did. Source's own animation clock is not used.
 - **Movement:** monsters move ten times a second and are shown gliding between the places. Source's interpolation does that,
-  0.1 s late. What `hw.dll` does not smooth (10009663: everything but walking, stepping and flying things) is shown at its newest place. When the server
+  0.1 s late. What `hw.dll` does not smooth (10009663: everything but walking, stepping and flying things) is shown at its newest place. So is what lies on a door or a lift: the original draws both late, here neither is. When the server
   puts something elsewhere, place and pose change in the same picture, without a fade from the old pose (10073CB0).
 - **Attached models** (`MOVETYPE_FOLLOW`) take over the other model's bones. Sprites can stand at an attachment.
 - **Glow sprites** keep their size on the screen, fade with distance and vanish behind the world and solid brushes.

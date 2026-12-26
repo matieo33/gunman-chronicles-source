@@ -79,6 +79,9 @@ sound, message and console variable.
 - **Open:** in `rust7d` the player starts with another animation sequence (0 in our build, 2 in the retail DLL), and some weapons have
   meaningless angles, in one DLL or the other. Neither is explained.
 - Mode `melee` tries fists, knife and all kinds of DML grenades on a bandit.
+- Mode `grab <weapon> <ticks>` lets a weapon fall and puts the player on it that many ticks after it has landed. Four weapons, 1 to 10 ticks each:
+  he keeps all 40. Without our change to `FallThink` 24 of the 40 vanish from his hands; the retail DLL crashes at `gunman.dll` 10042A57
+  (tried with the shotgun).
 - Mode `fire <names> <actor>` uses the entities with these names and writes down where an actor goes, then tries the knife.
 - Mode `hits <hw.dll>` compares our trace against models with the retail engine's own function; mode `shoot` fires at every hit group.
 - The converted maps give byte-identical logs to the original ones in mode `touch`.
@@ -107,6 +110,13 @@ beside other work. Done with it on 2026-12-26. The console showed no errors but 
   and a late save, and on `rust1` for coming back.
 - **Cutscenes:** `cinematic1` to `cinematic4`, the arrivals in `rust1` and `west1`, and `end2` with its credits, from start to end,
   two pictures a second. `end2` stays on Rewolf's logo after the last credit: the map has nothing that ends it.
+
+- **View of the player** (`city2b`), written down for every picture: crouching on the spot goes from 64 to 30 units and stays there, standing up is
+  one step of 16 units and 0.12 s for the rest, as the original's client code smooths a stair. The pistol's charged shot kicks the view up by 10 degrees and it comes
+  back to 0. The view is at most one server step (15 ms) behind.
+- **Mouse ship in `city1b`:** its flight ends on the last picture of the animation. Before, it was drawn at its start again for 3 or 4 pictures.
+- **Gun on a rising table (`city3a`):** from the moment the gun is lifted, the distance between the two does not change (measured to 0.01 units).
+- **"Saved...":** photographed after `save`; not there after `autosave`.
 
 Not shown by this: sound (it was off), how it feels, and whether the timing is that of the running original.
 

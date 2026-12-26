@@ -28,6 +28,12 @@ EDITS = [
     # gunman.dll draws the one to the right first (file offsets 88eb0, 8a6eb).
     ("dlls/dmlgrenade.cpp", "pCluster->pev->velocity = vecForward * RANDOM_LONG( 50, 250 ) + gpGlobals->v_right * RANDOM_LONG( -200, 200 );",
      "{ int right = RANDOM_LONG( -200, 200 ); pCluster->pev->velocity = vecForward * RANDOM_LONG( 50, 250 ) + gpGlobals->v_right * right; }", 3),
+    # A bug of the original that ends the game, the one place where this copy does something else than gunman.dll: a dropped
+    # weapon that is picked up less than 0.1 s after it landed still runs this think. In the player's hands it then becomes
+    # touchable again, counts as a second one of itself, and is removed while the player still holds it (crash in gunman.dll at
+    # 10042A57). Test: the runner's mode "grab".
+    ("dlls/weapons.cpp", "if ( pev->flags & FL_ONGROUND )\n\t{\n\t\t// clatter if we have an owner",
+     "if ( ( pev->flags & FL_ONGROUND ) && pev->movetype != MOVETYPE_FOLLOW )\n\t{\n\t\t// clatter if we have an owner", 1),
 ]
 
 

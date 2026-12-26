@@ -187,6 +187,12 @@ float C_GmModel::Frame( CStudioHdr *hdr, float time )
 		f += ( (double)time - m_now.animtime ) * m_now.framerate * animation.fps;
 	if ( hdr->pSeqdesc( m_now.sequence ).flags & STUDIO_LOOPING )
 	{
+		// The original draws right after the server has run, so a monster's next thought, 0.1 s later, comes before the end of its
+		// animation is passed. Source's client is up to a step ahead of the server: wait for its word, or the mouse ship of
+		// city1b, which is removed at the end of its flight, is back at the start for a moment.
+		const double late = (double)time - m_now.animtime - 0.1, step = m_now.framerate * animation.fps;
+		if ( late > 0 && late < 2 * TICK_INTERVAL && f >= frames - 1.0 && f - late * step <= frames - 1.0 + 0.01 )
+			return frames - 1.001f;
 		f = fmod( f, frames - 1.0 );
 		return (float)( f < 0 ? f + frames - 1 : f );
 	}

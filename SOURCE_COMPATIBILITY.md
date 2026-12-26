@@ -64,7 +64,7 @@ The original server code is not ported. It runs as it is, on a small copy of the
 shows what it does.
 
 ```
-gunman_logic.dll             the reconstructed server code, unmodified (tools/logic/build_logic.py)
+gunman_logic.dll             the reconstructed server code, with one bug fixed (tools/logic/build_logic.py)
    |  the original engine interface (eiface.h)
 src/game/server/gunman/
     goldsrc/                 our engine layer: edicts, traces, physics, movement, visibility, saves; no Source code in it
@@ -113,6 +113,18 @@ What it costs:
 |---|---|---|
 | At most 900 entities and 512 models | 2,048 each | Stays; only matters where the original would stop with an error |
 | Fatal errors end the game | Printed | Stays |
+
+### One change to the original code
+
+A weapon that is dropped looks every 0.1 s whether it has landed (`CBasePlayerItem::FallThink`). If the player takes it between the landing and that look,
+it is made touchable again in his hands, counts as a second one of itself and is deleted while he still holds it. The game crashes. The retail DLL does
+the same when it runs in our engine layer; it was not tried in the original engine. `tools/logic/build_logic.py` makes the look do nothing for a weapon that is
+already held. Nothing else in play changes.
+
+| Alternative | Why not |
+|---|---|
+| Leave it, as a quirk of the original | It ends the game, and nobody would miss it |
+| Catch it in our engine layer | The layer would have to know about weapons |
 
 ### Decision: run the original client code too
 

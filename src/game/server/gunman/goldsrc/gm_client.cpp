@@ -81,6 +81,10 @@ bool GM_GetEntityInfo( int index, GmEntityInfo &out )
 		out.color[i] = (int)v.rendercolor[i];
 	out.pusher = v.movetype == MOVETYPE_PUSH;
 	out.prompt = v.movetype == MOVETYPE_NONE || ( v.movetype >= MOVETYPE_WALK && v.movetype <= MOVETYPE_FLY );
+	// What lies on a door or a lift moves with it, and the original draws both with the same delay (10007EB0). Ours has none.
+	if ( ( v.movetype == MOVETYPE_TOSS || v.movetype == MOVETYPE_BOUNCE ) && ( v.flags & FL_ONGROUND ) && v.groundentity
+		&& v.groundentity->v.movetype == MOVETYPE_PUSH )
+		out.prompt = true;
 	out.jumped = ( v.effects & EF_NOINTERP ) != 0;
 	out.nodraw = ( v.effects & EF_NODRAW ) != 0;
 	out.lightFromAbove = ( v.effects & EF_INVLIGHT ) != 0;

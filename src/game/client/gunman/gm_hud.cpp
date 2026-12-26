@@ -254,6 +254,16 @@ static void MessageForClient( bf_read &msg )
 		s_engine->Message( type, name, data, size );
 }
 
+// Source's engine says "GAMESAVED" after "save", not after an autosave, as hw.dll 10041F56 does. The text is in titles.txt.
+bool GM_HudText( const char *name )
+{
+	if ( !s_engine )
+		return false;
+	if ( name )
+		s_engine->Message( 64, "HudText", name, Q_strlen( name ) + 1 );
+	return true;
+}
+
 static void State( C_BasePlayer *player, GmClientState &s )
 {
 	V_memset( &s, 0, sizeof( s ) );

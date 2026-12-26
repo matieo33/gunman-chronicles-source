@@ -46,6 +46,10 @@ $changes = @(
     , @('game\shared\baseplayer_shared.cpp', "${t}CalcViewRoll( eyeAngles );`n`n$t// Apply punch angle`n${t}VectorAdd( eyeAngles, m_Local.m_vecPunchAngle, eyeAngles );", "#ifdef CLIENT_DLL`n${t}extern bool GM_CalcViewAngles( C_BasePlayer *, QAngle & );`n${t}if ( !IsLocalPlayer() || !GM_CalcViewAngles( this, eyeAngles ) )`n#endif`n${t}{`n$t${t}CalcViewRoll( eyeAngles );`n$t${t}VectorAdd( eyeAngles, m_Local.m_vecPunchAngle, eyeAngles );`n${t}}")
     # cl_dll/message.cpp, MessageAdd: one text at a time, a new one replaces the old, even one that does not exist
     , @('game\client\message.cpp', "${t}float time = gpGlobals->curtime;`n`n${t}client_textmessage_t *pMessage = NULL;", "${t}float time = gpGlobals->curtime;`n${t}for ( i = 0; i < maxHUDMessages; i++ )`n$t${t}m_pMessages[i] = NULL;`n`n${t}client_textmessage_t *pMessage = NULL;")
+    # the eye height of the original counts at once: it stands up in one step, together with the flag, which is not smoothed either
+    , @('game\client\c_baseplayer.cpp', "${t}AddVar( &m_vecViewOffset, &m_iv_vecViewOffset, LATCH_SIMULATION_VAR );`n", "")
+    # "Saved..." goes to the original's HUD, see src/game/client/gunman/gm_hud.cpp
+    , @('game\client\message.cpp', "void DispatchHudText( const char *pszText )`n{", "extern bool GM_HudText( const char * );`nvoid DispatchHudText( const char *pszText )`n{`n${t}if ( GM_HudText( pszText ) )`n$t${t}return;")
     # the paths of HL2's own monsters: the original's monsters use the original's .nod files, which its DLL reads and makes itself
     , @('game\server\ai_networkmanager.cpp', "void CAI_NetworkManager::DelayedInit( void )`n{", "extern bool GM_LevelRunning();`nvoid CAI_NetworkManager::DelayedInit( void )`n{`n${t}if ( GM_LevelRunning() )`n${t}{`n$t${t}SetThink( NULL );`n$t${t}return;`n${t}}")
     # the original client DLL, see src/game/client/gunman/gm_hud.cpp: its messages, its input, its field of view (the weapon in the hand has the same)
