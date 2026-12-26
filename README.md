@@ -111,10 +111,16 @@ This is an unofficial, non-commercial fan project. It isn't affiliated with or e
 Sierra or whoever holds the rights today. *Gunman Chronicles*, *Half-Life*, *Source* and *Steam* belong to their owners,
 and I don't claim any of it as mine.
 
-Source SDK code is covered by Valve's
-[Source 1 SDK License](https://github.com/ValveSoftware/source-sdk-2013/blob/singleplayer/LICENSE), which only allows
-free distribution. The reconstructed game code comes without a licence of its own; it isn't in this repository, and the
-build script downloads it from its authors. The installer includes Python, which has its own licence in the download.
+My own code in this repository is under the [0BSD licence](LICENSE): do what you like with it, no credit needed. That only
+covers what's mine to give away. It doesn't cover:
+
+- **Source SDK code**, which is under Valve's
+  [Source 1 SDK License](https://github.com/ValveSoftware/source-sdk-2013/blob/singleplayer/LICENSE). It only allows free
+  distribution, so a built version of this port can't be sold.
+- **The reconstructed game code** from FWGS, which comes without a licence of its own. It isn't in this repository (the build
+  script downloads it from its authors), but `gunman_logic.dll` and `gunman_client.dll` are built from it.
+- **Anything from the game itself**, including the dialogue in `captions/english.txt`.
+- **Python**, which the installer includes. Its licence is in the download.
 
 It comes as is, with no warranty. If you hold rights to something here and want it changed or removed, please open an
 issue.
