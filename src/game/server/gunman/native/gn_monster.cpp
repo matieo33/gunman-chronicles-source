@@ -14,6 +14,7 @@ BEGIN_DATADESC( CGnMonster )
 	DEFINE_KEYFIELD( m_prisoner, FIELD_BOOLEAN, "prisoner" ),		// SF_MONSTER_PRISONER, which is another flag in Source
 	DEFINE_KEYFIELD( m_hitclip, FIELD_BOOLEAN, "hitclip" ),			// SF_MONSTER_HITMONSTERCLIP, likewise
 	DEFINE_OUTPUT( m_onTrigger, "OnGunmanTrigger" ),
+	DEFINE_FIELD( m_fades, FIELD_TIME ),
 END_DATADESC()
 
 void CGnMonster::Precache()
@@ -154,6 +155,35 @@ void CGnMonster::GatherConditions()
 {
 	BaseClass::GatherConditions();
 	CheckTrigger();
+}
+
+// The body of a spawner's monster goes away: SUB_StartFadeOut and SUB_FadeOut, combat.cpp
+void CGnMonster::RunTask( const Task_t *task )
+{
+	BaseClass::RunTask( task );
+	if ( task->iTask != TASK_DIE || m_lifeState != LIFE_DEAD || m_fades || !HasSpawnFlags( SF_NPC_FADE_CORPSE ) )
+		return;
+	SetRenderMode( kRenderTransTexture );
+	SetRenderColorA( 255 );
+	AddSolidFlags( FSOLID_NOT_SOLID );
+	m_fades = gpGlobals->curtime;
+}
+
+void CGnMonster::Think()
+{
+	if ( !m_fades )
+	{
+		BaseClass::Think();
+		return;
+	}
+	const int left = 255 - 7 * (int)( ( gpGlobals->curtime - m_fades ) * 10 + 0.1f );	// 36 times, and 0.2 s after the last one it goes
+	if ( left <= -14 )
+	{
+		UTIL_Remove( this );
+		return;
+	}
+	SetRenderColorA( MAX( left, 0 ) );
+	SetNextThink( gpGlobals->curtime + 0.1f );
 }
 
 void CGnMonster::Event_Killed( const CTakeDamageInfo &info )

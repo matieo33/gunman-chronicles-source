@@ -27,6 +27,48 @@ static void Effect( GnEffect what, const Vector &at, float scale, float framerat
 
 void GN_Smoke( const Vector &at, float scale, float framerate ) { Effect( GN_SMOKE, at, scale, framerate ); }
 
+// RadiusDamage, combat.cpp. Source's meets the box around somebody, not his body, and is stronger for that; and knows nothing of where it hit.
+void GN_RadiusDamage( const CTakeDamageInfo &info, const Vector &at, float radius )
+{
+	const float falloff = radius ? info.GetDamage() / radius : 1;
+	const bool water = ( UTIL_PointContents( at ) & MASK_WATER ) != 0;
+	const Vector from = at + Vector( 0, 0, 1 );
+	CBaseEntity *victim;
+	for ( CEntitySphereQuery sphere( from, radius ); ( victim = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
+	{
+		if ( victim->m_takedamage == DAMAGE_NO || victim->GetWaterLevel() == ( water ? 0 : 3 ) )
+			continue;
+		Vector to = victim->WorldSpaceCenter();					// BodyTarget
+		if ( victim->IsPlayer() )
+			to += ( victim->GetViewOffset() - Vector( 0, 0, victim->GetFlags() & FL_DUCKING ? 18 : 36 ) ) * random->RandomFloat( 0.5f, 1.1f );
+		else if ( victim->MyNPCPointer() )
+			to = to * 0.75f + victim->EyePosition() * 0.25f;
+		trace_t tr;
+		UTIL_TraceLine( from, to, MASK_SHOT, info.GetInflictor(), COLLISION_GROUP_NONE, &tr );
+		if ( tr.fraction != 1 && tr.m_pEnt != victim )
+			continue;
+		if ( tr.startsolid )
+		{
+			tr.endpos = from;
+			tr.fraction = 0;
+		}
+		CTakeDamageInfo mine = info;
+		mine.SetDamage( MAX( info.GetDamage() - ( from - tr.endpos ).Length() * falloff, 0 ) );
+		mine.SetDamagePosition( from );
+		Vector dir = to - from;
+		VectorNormalize( dir );
+		CalculateExplosiveDamageForce( &mine, dir, from );
+		if ( tr.fraction == 1 )
+		{
+			victim->TakeDamage( mine );
+			continue;
+		}
+		ClearMultiDamage();
+		victim->DispatchTraceAttack( mine, dir, &tr );
+		ApplyMultiDamage();
+	}
+}
+
 void GN_PrecacheExplosion()
 {
 	for ( int i = 1; i <= 4; i++ )
@@ -150,7 +192,7 @@ void CGnExplosive::Explode( const trace_t &tr )
 	CSoundEnt::InsertSound( SOUND_COMBAT, at, 1024, 3 );
 	CBaseEntity *owner = GetOwnerEntity();
 	SetOwnerEntity( NULL );										// can't traceline attack owner if this is set
-	RadiusDamage( CTakeDamageInfo( this, owner ? owner : this, damage, DMG_BLAST ), at, damage * 2.5f, CLASS_NONE, NULL );
+	GN_RadiusDamage( CTakeDamageInfo( this, owner ? owner : this, damage, DMG_BLAST ), at, damage * 2.5f );
 	if ( random->RandomInt( 0, 1 ) )							// sic: the other half asks for {scorch2, which decals.wad has not got
 		GN_ShowScorch( tr );
 	GN_Sound( this, CHAN_VOICE, UTIL_VarArgs( "weapons/debris%d.wav", random->RandomInt( 1, 3 ) ), 0.55f );
@@ -510,3 +552,54 @@ void GN_ShootRocket( CBaseEntity *owner, const Vector &from )
 	if ( rocket )
 		rocket->SetAbsVelocity( owner->GetAbsVelocity() + forward * 100 );
 }
+
+//-----------------------------------------------------------------------------
+// env_explosion: CEnvExplosion, explode.cpp
+//-----------------------------------------------------------------------------
+class CGnExplosion : public CPointEntity
+{
+	DECLARE_CLASS( CGnExplosion, CPointEntity );
+	DECLARE_DATADESC();
+public:
+	enum { NO_DAMAGE = 1, REPEATABLE = 2, NO_FIREBALL = 4, NO_SMOKE = 8, NO_DECAL = 16, NO_SPARKS = 32 };
+	virtual void Precache() { GN_PrecacheExplosion(); }
+	virtual void Spawn() { Precache(); }
+	void InputExplode( inputdata_t & )
+	{
+		trace_t tr;
+		const Vector from = GetAbsOrigin() + Vector( 0, 0, 8 );
+		UTIL_TraceLine( from, from - Vector( 0, 0, 40 ), MASK_SOLID_BRUSHONLY, this, COLLISION_GROUP_NONE, &tr );
+		if ( tr.fraction != 1 )										// Pull out of the wall a bit. Sic: also down, and again each time
+			SetAbsOrigin( tr.endpos + tr.plane.normal * ( m_magnitude - 24 ) * 0.6f );
+		const Vector at = GetAbsOrigin();
+		if ( !HasSpawnFlags( NO_DECAL ) && random->RandomInt( 0, 1 ) )	// sic, see Explode
+			GN_ShowScorch( tr );
+		Effect( GN_EXPLOSION, at, HasSpawnFlags( NO_FIREBALL ) ? 0 : Scale(), 15 );
+		if ( !HasSpawnFlags( NO_DAMAGE ) )
+			GN_RadiusDamage( CTakeDamageInfo( this, this, m_magnitude, DMG_BLAST ), at, m_magnitude * 2.5f );
+		SetThink( &CGnExplosion::Smoke );
+		SetNextThink( gpGlobals->curtime + 0.3f );
+		if ( HasSpawnFlags( NO_SPARKS ) )
+			return;
+		QAngle angles;
+		VectorAngles( tr.plane.normal, angles );
+		for ( int i = random->RandomInt( 0, 3 ); i > 0; i-- )
+			CBaseEntity::Create( "gn_spark_shower", at, angles, NULL );
+	}
+	void Smoke()
+	{
+		if ( !HasSpawnFlags( NO_SMOKE ) )
+			GN_Smoke( GetAbsOrigin(), Scale(), 12 );
+		if ( !HasSpawnFlags( REPEATABLE ) )
+			UTIL_Remove( this );
+	}
+private:
+	float Scale() const { return (unsigned char)(int)MAX( ( m_magnitude - 50 ) * 0.6f, 10.0f ) * 0.1f; }	// sic: more than 25.5 begins again at 0
+	int m_magnitude;
+};
+LINK_ENTITY_TO_CLASS( gn_explosion, CGnExplosion );
+BEGIN_DATADESC( CGnExplosion )
+	DEFINE_KEYFIELD( m_magnitude, FIELD_INTEGER, "iMagnitude" ),
+	DEFINE_FUNCTION( Smoke ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "Explode", InputExplode ),
+END_DATADESC()

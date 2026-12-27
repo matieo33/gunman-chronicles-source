@@ -4,6 +4,8 @@
 #include "bone_setup.h"
 #include "filesystem.h"
 #include "istudiorender.h"
+#include "iefx.h"
+#include "dlight.h"
 #include "engine/ivmodelrender.h"
 #include "gm_mouth.h"
 #include "gm_light.h"
@@ -419,7 +421,7 @@ static ConVar gunman_skylight( "gunman_skylight", "0 0 0 0 0 0", FCVAR_REPLICATE
 class CGmModelLight : public CAutoGameSystem
 {
 public:
-	CGmModelLight() : CAutoGameSystem( "GunmanModelLight" ), m_movingCount( 1 ), m_lampUntil( 0 ) {}
+	CGmModelLight() : CAutoGameSystem( "GunmanModelLight" ), m_movingCount( 1 ), m_lampUntil( 0 ), m_native( false ) {}
 	virtual void LevelInitPreEntity()
 	{
 		CUtlBuffer file;
@@ -428,6 +430,7 @@ public:
 		if ( !filesystem->ReadFile( engine->GetLevelName(), "GAME", file ) )
 			return;
 		const void *map = GM_FindMap( file.Base(), file.TellPut(), size );
+		m_native = !map && ( map = GM_FindMap( file.Base(), file.TellPut(), size, "LCNG" ) ) != NULL;
 		if ( map && !m_light.Load( map, size ) )
 			Warning( "Gunman: %s has no light for models. Convert it again.\n", engine->GetLevelName() );
 	}
@@ -446,6 +449,7 @@ public:
 	int m_movingCount;
 	CUtlVector<GmEffectLight> m_entityLights;
 	float m_lampUntil;
+	bool m_native;							// a map of the native port: only the light is the original's
 
 	const GmMovingLight *Moving( int &count ) const
 	{
@@ -463,7 +467,7 @@ public:
 };
 static CGmModelLight s_modelLight;
 
-const CGmLight *GM_MapLight() { return s_modelLight.m_light.IsLoaded() ? &s_modelLight.m_light : NULL; }
+const CGmLight *GM_MapLight() { return s_modelLight.m_light.IsLoaded() && !s_modelLight.m_native ? &s_modelLight.m_light : NULL; }
 
 void GM_LightWalls( int model, const Vector &origin, const Vector &eye, GmLitWall wall, void *data )
 {
@@ -485,6 +489,26 @@ void GM_LightWalls( int model, const Vector &origin, const Vector &eye, GmLitWal
 void GM_Water( int model, const Vector &eye, float height, float up, float wave, GmLitWall wall, void *data )
 {
 	s_modelLight.m_light.Water( model, eye.Base(), height, up, wave, gpGlobals->curtime, wall, data );
+}
+
+// Native maps: any model, with the light of the engine's moving lights as well
+bool GN_BeginModelLight( const Vector &origin )
+{
+	if ( !s_modelLight.m_native || !s_modelLight.m_light.IsLoaded() )
+		return false;
+	dlight_t *lights[MAX_DLIGHTS];
+	const int count = effects->CL_GetActiveDLights( lights );
+	s_modelLight.m_movingCount = 1;
+	for ( int i = 0; i < count && s_modelLight.m_movingCount < CGmModelLight::MAX_MOVING; i++ )
+	{
+		GmMovingLight &to = s_modelLight.m_moving[s_modelLight.m_movingCount++];
+		to.radius = lights[i]->radius;
+		VectorCopy( lights[i]->origin.Base(), to.origin );
+		to.color[0] = lights[i]->color.r;
+		to.color[1] = lights[i]->color.g;
+		to.color[2] = lights[i]->color.b;
+	}
+	return s_modelLight.Begin( origin, false );
 }
 
 bool CGmModelLight::Begin( const Vector &origin, bool fromAbove )

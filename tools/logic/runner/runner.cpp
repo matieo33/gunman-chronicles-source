@@ -93,7 +93,13 @@ static void HostMessage( const GmMessage &m )
 	}
 	Log( "message %d %d %s to %d: %s", m.dest, m.type, m.name, m.entity, hex.c_str() );
 }
-static void HostLight( int style, const char *pattern ) { Log( "light %d %s", style, pattern ); }
+static std::string s_styles[64];
+static void HostLight( int style, const char *pattern )
+{
+	Log( "light %d %s", style, pattern );
+	if ( style >= 0 && style < 64 )
+		s_styles[style] = pattern;
+}
 static void HostDecal( const char *name, const float *o, int entity, int model ) { Log( "decal %s %.1f %.1f %.1f %d %d", name, o[0], o[1], o[2], entity, model ); }
 static void HostFreed( int ) {}
 static void HostServerCommand( const char *line ) { Log( "server command %s", Printable( line ).c_str() ); }
@@ -513,6 +519,27 @@ static void Play( const char *file, const char *log )
 		fclose( f );
 	if ( out )
 		fclose( out );
+}
+
+// Writes down every tick where the player and everything whose name begins with w_ is, and the patterns of the switched lights
+static void Watch( int seconds )
+{
+	while ( GM_LevelTime() < seconds )
+	{
+		Tick();
+		const double time = GM_LevelTime();
+		for ( int i = 1; i < GM_EntityCount(); i++ )
+		{
+			const entvars_t &v = GM_Entity( i )->v;
+			if ( GM_Entity( i )->free || ( i > 1 && strncmp( GM_String( v.targetname ), "w_", 2 ) ) )
+				continue;
+			Log( "WATCH %.3f %s %.3f %.3f %.3f %.2f %.2f %.2f %.1f %d", time, i == 1 ? "player" : GM_String( v.targetname ), v.origin[0], v.origin[1], v.origin[2],
+				i == 1 ? 0 : v.angles[0], i == 1 ? 0 : v.angles[1], i == 1 ? 0 : v.angles[2], v.deadflag ? 0 : v.health, v.solid == SOLID_NOT && *GM_ModelName( v.modelindex ) == '*' );
+		}
+		for ( int i = 32; i < 64; i++ )
+			if ( !s_styles[i].empty() )
+				Log( "WATCH %.3f style%d %s", time, i, s_styles[i].c_str() );
+	}
 }
 
 static void Fire( const char *targets, const char *actor )
@@ -1056,6 +1083,8 @@ int main( int argc, char **argv )
 		Follow( argv[3], atoi( argv[6] ) );
 	else if ( !strcmp( mode, "walk" ) && argc > 6 )
 		Walk( argv[6] );
+	else if ( !strcmp( mode, "watch" ) && argc > 6 )
+		Watch( atoi( argv[6] ) );
 	else if ( !strcmp( mode, "fire" ) && argc > 7 )
 		Fire( argv[6], argv[7] );
 	else if ( !strcmp( mode, "hits" ) && argc > 6 )

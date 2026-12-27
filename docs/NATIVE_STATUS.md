@@ -25,7 +25,11 @@ Both are in the same DLLs. Every change to shared or Valve code has to leave map
 - Source allows 8192 brushes in a map. The converter's count for a large map (`west2`) is close to that, so nothing else should become a brush.
 - Brush entities report 0 0 0 as their origin.
 - A hidden window gets no keys. A test that needs one presses it on the server (`gunman_native_suit`).
-- After any change to native code, the converter or the build script's changes: `tools/ingame/native_test.py` ([TESTING.md](TESTING.md#native-maps)).
+- Source fires outputs at the end of a tick, and those of one name from the last to the first. What the original does at once comes one to five ticks (15 ms each) later.
+- `Teleport` touches triggers at once, so whatever they need to find, the speed for example, has to be set before it.
+- A brush trigger has to forget its `angles` once it has read its direction, or its box turns with them.
+- A beam whose picture has no material in `materials/native` ends the game as soon as it is drawn. A new picture belongs in `BEAMS` of `native_map.py`.
+- After any change to native code, the converter or the build script's changes: `tools/ingame/native_test.py` and `logic_test.py` ([TESTING.md](TESTING.md#native-maps)).
 
 ## Done
 
@@ -42,10 +46,18 @@ Both are in the same DLLs. Every change to shared or Valve code has to leave map
 | DML launcher with all settings | Built, flight paths compared with the hosted game | `gn_dml.cpp` |
 | Explosions, grenades, mines, rockets | Built | `gn_explosive.cpp` |
 | Bandit, demoman, scorpion, unarmed man | Built, on `CAI_BaseNPC` | `gn_bandit.*`, `gn_demoman.cpp`, `gn_scorpion.cpp`, `gn_unarmed.cpp` |
-| 64 entity classes, scripted scenes, boxes to push | Built | `native_map.py`, `gn_entities.cpp`, `gn_pushable.cpp` |
+| 83 entity classes, scripted scenes, boxes to push | Built | `native_map.py`, `gn_entities.cpp`, `gn_pushable.cpp` |
+| Paths and trains: `path_corner`, `func_train`, `path_track`, `func_tracktrain` | Compared tick by tick with the original code | `gn_train.cpp` |
+| Logic: `multi_manager`, `multisource`, `trigger_relay`, `trigger_auto`, `trigger_counter`, `trigger_changetarget`, `trigger_kill`, `env_global`; switching on, off or over as each user of a target does | The same | `gn_logic.cpp`, `native_map.py` |
+| Triggers one touches: `trigger_multiple`, `trigger_once`, `trigger_teleport`, `trigger_push`, `trigger_gravity`; also `trigger_gunmanteleport` | The same | `gn_logic.cpp` |
+| `trigger_camera` | Its path is compared the same way; the view was looked at in `mayan8` | `gn_logic.cpp` |
+| `monstermaker` | Compared for one monster and two kinds of ammunition. Makes whatever has a native class | `gn_logic.cpp` |
+| `env_explosion`, and the damage of every explosion | Damage compared with the original code | `gn_explosive.cpp` |
+| Lights that are switched | The styles are compared the same way; walls and models follow them, looked at in `rust2a` and `rebar2e` | Source's `light`, `gm_model.cpp` |
+| Light on models | The hosted port's code, from the original's light in the lump `GNCL`: the floor below, light styles, sun, moving lights | `gm_model.cpp` (`GN_BeginModelLight`) |
 | Saving, level change between native maps | Tested | Source's own |
 | HUD and menus | The original client DLL | `gn_hud.cpp` |
-| Regression test, strict converter | Done: the converter stops and lists everything it would lose | `native_test.py`, `native_map.py` |
+| Tests, strict converter | Done: the converter stops and lists everything it would lose; `--incomplete` converts such a map anyway, for tests | `native_test.py`, `logic_test.py`, `native_map.py` |
 
 ## Partly done
 
@@ -53,26 +65,28 @@ Both are in the same DLLs. Every change to shared or Valve code has to leave map
 |---|---|
 | Water | Movement in water is HL2's. 22 maps have `func_water` |
 | Player | No flashlight, view when dead, screen messages, subtitles |
+| `monstermaker` | In 40 maps some of them make a monster that has no native class yet; those are left out |
+| Target of a `trigger_hurt` (only `end1` has one) | Translated, never tried |
 | Ammunition lying about | Does not glow every few seconds (`CBasePlayerAmmo::GlowThink`) |
 
 ## Not done
 
 Weapons: fists and knife, shotgun, minigun, beam gun, DML grenades, chemical gun, sniper shot of the pistol, AI core. Also the tank.
 
-Classes of the original's maps without a translation, with the number of maps that have them (128 of 192 classes):
+Classes of the original's maps without a translation, with the number of maps that have them (109 of 192 classes):
 
 | Kind | Classes |
 |---|---|
-| Other | `path_corner` 51, `monstermaker` 43, `env_explosion` 33, `env_spark` 26, `targ_speaker` 20, `env_fade` 19, `multisource` 18, `random_trigger` 13, `info_teleport_destination` 12, `meteor_god` 11, `player_loadsaved` 11, `player_togglehud` 11, `env_laser` 9, `target_cdaudio` 9, `env_message` 8, `env_bubbles` 7, `env_global` 6, `info_player_deathmatch` 5, `meteor_target` 5, `path_track` 5, `button_aiwallplug` 4, `player_weaponstrip` 3, `sphere_explosion` 3, `cycler` 2, `env_funnel` 2, `lava_god` 2, `entity_clustergod` 1, `entity_digitgod` 1, `env_clusterExplosion` 1, `hologram_beak` 1, `hologram_damage` 1, `info_node_air` 1, `momentary_door` 1, `momentary_rot_button` 1 |
-| Weapons, ammunition, items | `weapon_minigun` 18, `weapon_shotgun` 18, `weapon_beamgun` 10, `cust_2GaussPistolSniper` 8, `weapon_SPchemicalgun` 5, `cust_2MinigunCooled` 4, `item_gascan` 3, `weapon_gausspistol` 2, `weapon_aicore` 1, `weapon_fists` 1 |
-| Brushes | `func_healthcharger` 38, `func_rotating` 31, `func_train` 31, `func_water` 22, `func_conveyor` 7, `func_tracktrain` 3, `func_tanklaserrust` 1 |
+| Other | `env_spark` 26, `targ_speaker` 20, `env_fade` 19, `random_trigger` 13, `meteor_god` 11, `player_loadsaved` 11, `player_togglehud` 11, `env_laser` 9, `target_cdaudio` 9, `env_message` 8, `env_bubbles` 7, `info_player_deathmatch` 5, `meteor_target` 5, `button_aiwallplug` 4, `player_weaponstrip` 3, `sphere_explosion` 3, `cycler` 2, `env_funnel` 2, `lava_god` 2, `entity_clustergod` 1, `entity_digitgod` 1, `env_clusterExplosion` 1, `hologram_beak` 1, `hologram_damage` 1, `info_node_air` 1, `momentary_door` 1, `momentary_rot_button` 1 |
+| Weapons, ammunition, items | `weapon_minigun` 18, `weapon_shotgun` 18, `weapon_beamgun` 10, `cust_2GaussPistolSniper` 8, `weapon_SPchemicalgun` 5, `cust_2MinigunCooled` 4, `item_gascan` 3, `weapon_aicore` 1, `weapon_fists` 1 |
+| Brushes | `func_healthcharger` 38, `func_rotating` 31, `func_water` 22, `func_conveyor` 7, `func_tanklaserrust` 1 |
 | Monsters | `monster_furniture` 38, `monster_generic` 26, `monster_scientist` 24, `monster_beak` 16, `monster_rustbot` 14, `monster_rustbit` 11, `monster_tube` 10, `monster_human_scientist` 8, `monster_critter` 6, `monster_raptor` 6, `monster_sentry` 6, `monster_targetrocket` 6, `monster_hatchetfish` 5, `monster_human_gunman` 5, `monster_largescorpion` 5, `monster_maggot` 5, `monster_cricket` 4, `monster_rustbit_friendly` 4, `monster_rustflier` 4, `monster_rustgunr` 4, `monster_xenome` 4, `monster_aigirl` 3, `monster_beakbirther` 3, `monster_dragonfly` 3, `monster_microraptor` 3, `monster_gunner_friendly` 2, `monster_human_chopper` 2, `monster_rustbot_friendly` 2, `monster_trainingbot` 2, `monster_darttrap` 1, `monster_endboss` 1, `monster_flashlight` 1, `monster_gator` 1, `monster_ourano` 1, `monster_renesaur` 1, `monster_sentry_mini` 1, `monster_tank` 1, `monster_tube_embryo` 1, `monster_tubequeen` 1, `monster_xenome_embryo` 1 |
-| Triggers and logic | `trigger_multiple` 35, `trigger_changetarget` 33, `trigger_teleport` 13, `trigger_camera` 9, `trigger_push` 6, `trigger_gunmanteleport` 5, `trigger_counter` 4, `trigger_tank` 4, `trigger_tankshell` 4, `trigger_tankoutofgas` 3, `trigger_kill` 2, `trigger_gravity` 1 |
+| Triggers and logic | `trigger_tank` 4, `trigger_tankshell` 4, `trigger_tankoutofgas` 3 |
 | Decoration | `decore_cam` 11, `decore_pipes` 8, `decore_gutspile` 7, `decore_torch` 7, `decore_swampplants` 6, `decore_pteradon` 5, `decore_labstuff` 4, `decore_asteroid` 3, `decore_butterflyflock` 3, `decore_eagle` 3, `decore_explodable` 3, `decore_nest` 3, `decore_baboon` 2, `decore_bodygib` 2, `decore_hatgib` 2, `decore_foot` 1, `decore_ice` 1, `decore_mushroom` 1, `decore_mushroom2` 1, `decore_sittingtubemortar` 1, `decore_spacedebris` 1 |
 | Tank | `vehicle_tank_barrel` 8, `vehicle_tank_body` 8, `vehicle_tank_turret` 8, `vehicle_tank` 3 |
 
-Also not translated, and reported by the converter: lights that are switched (named lights are in 46 maps), using a `func_wall` or
-`func_illusionary`, a monster's own path, some contents of breakable boxes, a spawner's monster that has no native class.
+Also not translated, and reported by the converter: using a `func_wall` (9 maps), a `trigger_autosave` (3), a `player_giveitems` (1) or a bandit (1), a
+bandit's or demoman's own path (7 maps), some contents of breakable boxes, a spawner's monster that has no native class.
 
 ## Roadmap
 
@@ -82,7 +96,7 @@ The order follows what depends on what. Each step ends with something that can b
 |---|---|---|
 | N0 Safety net | Regression test, strict converter | **Done** |
 | N1 Combat core | One table each for relations, monsters, items and ammunition; suit and `sv_maxvelocity` | **Done** |
-| N2 World logic | Paths, trains, spawners, explosions, `trigger_multiple`, `trigger_changetarget`, switched lights | One test case for each |
+| N2 World logic | Paths, trains, spawners, explosions, `trigger_multiple`, `trigger_changetarget`, switched lights | **Done** |
 | N3 Third map | Raptor, chopper, `west3b` | `west3b`, `west4a` and `west4b` connect both ways |
 | N4 Arsenal | Shotgun, minigun, fists, sniper shot, then DML grenades, beam gun, chemical gun | Damage and timing agree with the hosted port |
 | N5 Player | Water, flashlight, death, messages | The movement test passes on a map with water |

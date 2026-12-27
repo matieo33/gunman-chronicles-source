@@ -108,7 +108,7 @@ public:
 		GN_Sound( this, CHAN_WEAPON, UTIL_VarArgs( "weapons/kaboom%d.wav", random->RandomInt( 1, 3 ) ), 1, 0.8f, 85 + random->RandomInt( 0, 31 ) );
 		CSoundEnt::InsertSound( SOUND_COMBAT, at, 1024, 3 );
 		CBaseEntity *owner = GetOwnerEntity();
-		RadiusDamage( CTakeDamageInfo( this, owner ? owner : this, GetDamage(), DMG_BLAST ), at, GetDamage() * 2.5f, CLASS_NONE, NULL );
+		GN_RadiusDamage( CTakeDamageInfo( this, owner ? owner : this, GetDamage(), DMG_BLAST ), at, GetDamage() * 2.5f );
 		if ( random->RandomInt( 0, 1 ) )							// sic: the other half asks for {scorch2, which decals.wad has not got
 			GN_ShowScorch( tr );
 		AddEffects( EF_NODRAW );
@@ -599,7 +599,7 @@ void CGnDmlRocket::Boom()
 	const float damage = GetDamage() * ( Set( DETONATE ) == DETONATE_PROXIMITY ? 1.5f : 1 );
 	GN_Sound( this, CHAN_WEAPON, UTIL_VarArgs( "weapons/kabam%d.wav", random->RandomInt( 1, 3 ) ) );
 	CBaseEntity *owner = GetOwnerEntity();
-	RadiusDamage( CTakeDamageInfo( this, owner ? owner : this, damage, DMG_BLAST | DMG_ALWAYSGIB ), at, damage * 2, CLASS_NONE, NULL );
+	GN_RadiusDamage( CTakeDamageInfo( this, owner ? owner : this, damage, DMG_BLAST | DMG_ALWAYSGIB ), at, damage * 2 );
 }
 
 // Where clusters and the beam of a tripmine go: away from a wall that is near. Sic: the pitch is the wrong way round in both cases.

@@ -23,6 +23,8 @@ public:
 	virtual void Activate();
 	virtual float GetHitgroupDamageMultiplier( int group, const CTakeDamageInfo &info );
 	virtual void GatherConditions();
+	virtual void RunTask( const Task_t *task );
+	virtual void Think();
 	virtual void Event_Killed( const CTakeDamageInfo &info );
 	virtual bool QuerySeeEntity( CBaseEntity *entity, bool onlyHateOrFear );
 	virtual void HandleAnimEvent( animevent_t *event );
@@ -48,8 +50,10 @@ private:
 	int m_trigger;
 	COutputEvent m_onTrigger;
 	bool m_prisoner, m_hitclip;
+	float m_fades;											// since when the body fades away
 public:
 	bool IsPrisoner() const { return m_prisoner; }
+	void SetHitClip() { m_hitclip = true; }
 };
 
 #endif

@@ -157,6 +157,15 @@ public:
 		{
 			Set();
 			LoadCollision();
+			const char *sun = strstr( entities, "\"gunman_sun\" \"" );	// for the light on models
+			char light[128] = "0 0 0 0 0 0";
+			if ( sun && sun < end )
+			{
+				Q_strncpy( light, sun + 14, sizeof( light ) );
+				if ( char *quote = strchr( light, '"' ) )
+					*quote = 0;
+			}
+			ConVarRef( "gunman_skylight" ).SetValue( light );
 		}
 	}
 	virtual void LevelInitPostEntity()

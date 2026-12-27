@@ -63,9 +63,10 @@ LINEAR = [255.0 * v ** DISPLAY_GAMMA for v in GOLDSRC_LIGHT]
 
 class Converter:
     def __init__(self, game, name, out, sdk_bin):
-        self.game, self.name, self.out, self.sdk_bin = Path(game), name, Path(out), sdk_bin
+        # name: of one of the game's maps, or the path of any other .bsp
+        self.game, self.name, self.out, self.sdk_bin = Path(game), Path(name).stem, Path(out), sdk_bin
         self.solids = {}
-        self.src = goldsrc.Bsp(goldsrc.find(self.game / "maps", name + ".bsp"))
+        self.src = goldsrc.Bsp(name if name.endswith(".bsp") else goldsrc.find(self.game / "maps", name + ".bsp"))
         self.planes, self.plane_ids = [], {}
         self.brushes, self.sides, self.stats = [], [], {}
         world = self.src.models[0]                 # can be larger than what is drawn

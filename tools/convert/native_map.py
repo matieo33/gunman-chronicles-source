@@ -3,17 +3,19 @@
   python -I native_map.py <retail rewolf folder> <map name> <output mod folder> <SDK Base bin folder>
 
 Writes maps/<name>_native.bsp. Geometry, textures, light and visibility are those of bsp_to_source.py. Different here:
-  no GMHL lump     without it the DLLs run Source's own game code. Instead a lump GNCL with the original's collision trees: the
-                   player's movement (gn_movement.cpp) meets the world in these, standing and ducked, as in the original
+  no GMHL lump     without it the DLLs run Source's own game code. Instead a lump GNCL with the original's collision trees and light: the
+                   player's movement (gn_movement.cpp) meets the world in these, standing and ducked, as in the original, and
+                   the client lights models by them (gm_model.cpp)
   entities         translated to Source's entities, inputs and outputs. What has no counterpart keeps its name and is a class
                    of ours in src/game/server/gunman/native
   clipping hull    the original's hull for standing players and monsters, as clip brushes, because some walls exist only
                    there. This is for the monsters
   ladders          brushes with Source's ladder contents
-  model light      the original's formula, worked out beforehand at several places in every leaf
-See docs/NATIVE_TRIAL.md. Stops with a list if the map has anything that would be lost.
+  model light      for what the client does not light itself: the original's formula, worked out beforehand at several places in every leaf
+See docs/NATIVE_TRIAL.md. Stops with a list if the map has anything that would be lost. With --incomplete, for test maps, it only says so.
 """
 import math
+import re
 import struct
 import sys
 import time
@@ -27,30 +29,45 @@ from bsp_to_source import LINEAR, Converter, rgbexp
 C_PLAYERCLIP, C_MONSTERCLIP, C_LADDER = 0x10000, 0x20000, 0x20000000
 NATIVE = {"west4a", "west4b"}                    # a level change to any other map is left out
 HULL = (16.0, 16.0, 36.0)                       # half the size of hull 1
-COLLISION = (1, 5, 9, 10, 14)                   # planes, nodes, clipnodes, leaves, models: what CGmCollision reads
+NOT_NEEDED = (0, 4, 11)                         # entities, visibility, faces of the leaves: CGmCollision and CGmLight::Model read all others
 SKY = -6                                        # contents of a leaf
 RENDER_NONE = "10"
-# What "being used" does to an entity (its Use function in the original), as an input of Source's.
-USE = {"ambient_generic": "ToggleSound", "env_shooter": "Shoot", "env_sprite": "ToggleSprite", "func_wall_toggle": "Toggle",
-       "multi_manager": "Trigger", "trigger_relay": "Trigger", "env_render": "Trigger", "env_shake": "StartShake", "env_beam": "Toggle",
+# What "being used" does to an entity (its Use function in the original), as an input of Source's. Three inputs: for a use that toggles,
+# one that switches on and one that switches off. Most do not ask which it is.
+TOGGLE, ON, OFF = range(3)
+SWITCH = ("Toggle", "TurnOn", "TurnOff")
+USE = {"ambient_generic": ("ToggleSound", "PlaySound", "StopSound"), "env_shooter": "Shoot", "env_sprite": ("ToggleSprite", "ShowSprite", "HideSprite"), "func_wall_toggle": SWITCH,
+       "multi_manager": "Trigger", "trigger_relay": "Trigger", "env_render": "Trigger", "env_shake": "StartShake", "env_beam": SWITCH, "light": SWITCH, "light_spot": SWITCH,
        "func_door": "Toggle", "func_door_rotating": "Toggle", "func_pendulum": "Toggle", "player_speaker": "Speak",
        "entity_spritegod": "Toggle", "trigger_hurt": "Toggle", "func_breakable": "Break",
        "scripted_sequence": "GunmanUse", "aiscripted_sequence": "GunmanUse", "scripted_sentence": "BeginSentence",
        "func_button": "Press", "func_rot_button": "Press", "infodecal": "Activate",
-       "func_tank": "Deactivate"}               # a toggle in the original; all tanks of the trial's maps start active
+       "func_tank": ("Deactivate", "Activate", "Deactivate"),       # a toggle in the original; all tanks of the trial's maps start active
+       "func_train": "Toggle", "func_tracktrain": SWITCH, "path_track": SWITCH, "monstermaker": SWITCH, "trigger_camera": SWITCH,
+       "trigger_push": "Toggle", "trigger_counter": "Count", "trigger_kill": "Trigger", "trigger_gunmanteleport": "Trigger",
+       "trigger_changetarget": "Trigger", "env_explosion": "Explode", "env_global": ("TurnOff", "TurnOn", "Remove", "Toggle")}
 # Being used does nothing to these: they have no Use function in the original.
-UNUSED = set()
+UNUSED = {"trigger_multiple", "trigger_once", "trigger_teleport", "trigger_gravity", "path_corner", "info_target", "info_teleport_destination"}
 # Classes that keep their name and keys: Source has the same one, or it is one of ours.
-SAME = {"func_wall", "func_wall_toggle", "trigger_autosave", "info_target", "info_node", "decore_cactus",
+SAME = {"func_wall", "func_wall_toggle", "trigger_autosave", "info_target", "info_teleport_destination", "info_node", "decore_cactus",
         "env_sound", "gunman_cycler", "func_pendulum", "env_render", "random_speaker", "player_speaker", "entity_spritegod",
         "func_tankcontrols", "info_landmark", "trigger_transition", "env_glow", "func_monsterclip", "decore_prickle", "demoman_mine",
-        "item_armor", "weapon_dml", "player_giveitems", "ammo_buckshot", "ammo_chemical", "ammo_beamgunclip", "ammo_minigunClip",
+        "item_armor", "weapon_dml", "weapon_gausspistol", "player_giveitems", "ammo_buckshot", "ammo_chemical", "ammo_beamgunclip", "ammo_minigunClip",
         "ammo_dmlclip", "ammo_dmlsingle", "ammo_gaussclip"}
 # Losses that were looked into and change nothing in this map.
 CHECKED = {("west4a", "the target of a monster_human_bandit")}       # a gun, not a path: he cannot get there and stays (runner, 1500 ticks)
+# Classes of ours that take the original's keys but not its name, because Source's own class of that name is another one.
+OURS = {"func_train": "gn_train", "trigger_teleport": "gn_teleport", "trigger_push": "gn_push", "trigger_gravity": "gn_gravity",
+        "env_explosion": "gn_explosion", "trigger_camera": "trigger_camera", "trigger_kill": "trigger_kill",
+        "trigger_gunmanteleport": "trigger_gunmanteleport"}
+# Keys that the engine takes itself; a multi_manager's other keys are the names of its targets
+ENTVARS = {"classname", "origin", "angles", "targetname", "target", "killtarget", "spawnflags", "wait", "style", "model", "netname", "message",
+           "rendermode", "renderamt", "rendercolor", "renderfx", "speed", "health", "skin", "body", "globalname"}
 BAKED = {"light", "light_spot", "light_environment"}
 LEFT_OUT = {"trigger_changelevel": "to maps that are not native"}
 MONSTERS = {"monster_human_bandit", "monster_human_demoman", "monster_scorpion", "monster_human_unarmed"}
+# What else a monstermaker can make
+MADE = {"decore_cactus", "decore_prickle", "demoman_mine", "item_gunman_healthkit", "item_armor", "weapon_dml", "weapon_gausspistol"} | {c for c in SAME if c.startswith("ammo_")}
 # What a broken box leaves behind: CBreakable::pSpawnObjects of the original, as far as we have it
 INSIDE = {2: "item_gunman_healthkit", 8: "weapon_dml", 10: "ammo_buckshot", 11: "ammo_chemical", 12: "ammo_beamgunclip",
           13: "ammo_minigunClip", 14: "ammo_dmlclip", 9: "weapon_gausspistol", 15: "ammo_gaussclip", 16: "weapon_gausspistol", 20: "item_armor"}
@@ -59,14 +76,35 @@ DOOR_USE_ONLY, DOOR_TOUCH, DOOR_SILENT, DOOR_IGNORE_USE = 256, 1024, 4096, 32768
 RADIUS = {2: 360, 4: 718, 8: 2024}
 
 
+def atof(text):
+    """As the original reads a number: nothing where there is none."""
+    m = re.match(r"\s*[-+]?(\d+\.?\d*|\.\d+)", text)
+    return float(m[0]) if m else 0.0
+
+
 class NativeConverter(Converter):
-    def __init__(self, game, name, out, sdk_bin):
+    def __init__(self, game, name, out, sdk_bin, incomplete=False):
         super().__init__(game, name, out, sdk_bin)
+        self.incomplete = incomplete               # for test maps: say what is lost, but go on
         self.original = [dict(e) for e in self.src.entities]
-        self.name = name + "_native"
+        self.name += "_native"
         self.lost = set()                          # what the original does and the translation would not; the conversion stops then
         # A brush that is only ever hidden needs no second model; env_render of ours hides it as an entity.
         self.src.entities = [e for e in self.src.entities if not (dict(e).get("classname") == "env_render" and self.hides(dict(e)))]
+        # CMultiSource::Register: a switch for each entity that fires it, in the map's order, and then for each multi_manager
+        self.switches = {}
+        for name in {e["targetname"] for e in self.original if e["classname"] == "multisource" and e.get("targetname")}:
+            by = [i for i, e in enumerate(self.original) if e.get("target") == name]
+            by += [i for i, e in enumerate(self.original) if e["classname"] == "multi_manager" and any(k.split("#")[0] == name for k in e)]
+            self.switches[name] = by[:32]
+        # trigger_changetarget: the entities whose target can change (the first of that name) fire a gn_choice instead
+        self.choices = {}
+        for e in self.original:
+            if e["classname"] == "trigger_changetarget" and e.get("target"):
+                i = next((i for i, o in enumerate(self.original) if o.get("targetname") == e["target"]), None)
+                if i is not None and self.original[i]["classname"] not in ("path_corner", "path_track"):
+                    self.choices.setdefault(i, []).append(e.get("m_iszNewTarget", ""))
+        self.current, self.how = 0, TOGGLE         # the entity that is being translated and how it uses its targets
         env = next((e for e in self.original if e["classname"] == "light_environment"), None)
         self.sun = None
         if env:                                    # CEnvLight::KeyValue and Spawn, lights.cpp
@@ -84,12 +122,7 @@ class NativeConverter(Converter):
     GAME_LUMP = b"LCNG"
 
     def game_lump(self):
-        head, body = struct.pack("<i", 30), b""
-        for i in range(15):
-            at, size = struct.unpack_from("<ii", self.src.data, 4 + i * 8)
-            head += struct.pack("<ii", 124 + len(body), size if i in COLLISION else 0)
-            body += self.src.data[at:at + size] + bytes(-size % 4) if i in COLLISION else b""
-        return bytes(20) + head + body
+        return bytes(20) + goldsrc.without_pixels(self.src, NOT_NEEDED)
 
     # --- brushes ------------------------------------------------------------------------------------
     def clip_cells(self):
@@ -220,15 +253,42 @@ class NativeConverter(Converter):
     # --- entities -----------------------------------------------------------------------------------
     def fire(self, output, target, delay=0, kill=None, once=False):
         """The outputs that do what SUB_UseTargets does with a target and a killtarget."""
-        out, times = [], 1 if once else -1
-        for c in {e["classname"] for e in self.original if target and e.get("targetname") == target} - set(USE) - set(UNUSED):
-            self.lost.add(f"using a {c}")
+        out, times, uses = [], 1 if once else -1, []
         if kill:
             out.append((output, f"{kill},Kill,,{delay:g},{times}"))
-        for use in sorted({USE[e["classname"]] for e in self.original if target and e.get("targetname") == target and e["classname"] in USE}):
-            # one output for each kind: Source ignores an input that an entity of that name does not have
-            out.append((output, f"{target},{use},,{delay:g},{times}"))
-        return out
+        if target and target.endswith("@target"):
+            uses.append("Fire,")
+        for e in self.original:
+            c = e["classname"]
+            if not target or e.get("targetname") != target or c in UNUSED:
+                continue
+            if c == "multisource":                 # who is not registered, as what SUB_UseTargets leaves behind for a delay, has the last switch
+                switches = self.switches[target]
+                known = self.current in switches and (not delay or self.original[self.current]["classname"] == "multi_manager")
+                use = f"Switch,{switches.index(self.current) if known else len(switches) - 1}"
+            elif c not in USE:
+                self.lost.add(f"using a {c}")
+                continue
+            else:
+                use = USE[c]
+                how = self.how if c != "env_global" else min(int(e.get("triggermode", 0) or 0), 3)
+                use = (use if isinstance(use, str) else use[how]) + ","
+            if use not in uses:                    # one output for each kind: Source ignores an input that an entity of that name does not have
+                uses.append(use)
+        return out + [(output, f"{target},{use},{delay:g},{times}") for use in uses]
+
+    def choice(self, i):
+        """What an entity fires whose target can change."""
+        names = list(dict.fromkeys(n for n in [self.original[i].get("target", ""), *self.choices[i]] if n))
+        if len(names) > 8:
+            raise ValueError(f"{self.original[i]['targetname']} has more than 8 targets")
+        e = [("classname", "gn_choice"), ("targetname", self.original[i]["targetname"] + "@target"), ("target", self.original[i].get("target", ""))]
+        delay = float(self.original[i].get("delay", 0) or 0)
+        for k, n in enumerate(names):
+            # the delay has passed already, but it still decides which switch of a multisource it is
+            fired = [(o, ",".join((v.split(",")[0], v.split(",")[1], v.split(",")[2], "0", "-1"))) for o, v in self.fire(f"OnFire{k}", n, delay)]
+            e += [(f"choice{k}", n), *fired]
+        return e
 
     def translate(self, e):
         c, flags = e["classname"], int(e.get("spawnflags", 0) or 0)
@@ -245,6 +305,8 @@ class NativeConverter(Converter):
             out += [("rendermode", mode), ("renderamt", amount)]
         without = lambda *keys: [kv for kv in out if kv[0] not in keys]
         target, kill, delay = e.get("target"), e.get("killtarget"), float(e.get("delay", 0) or 0)
+        if self.current in self.choices:
+            target = e["targetname"] + "@target"
 
         if c == "env_render":
             return [("classname", c), *without("rendermode", "renderamt"), ("target", target),
@@ -287,19 +349,58 @@ class NativeConverter(Converter):
         if c == "item_healthkit":
             return [("classname", "item_gunman_healthkit"), *out]
         if c == "multi_manager":
-            rest = [(k.split("#")[0], v) for k, v in e.items() if k not in ("classname", "origin", "targetname", "spawnflags", "wait")]
-            return [("classname", "logic_relay"), *name, ("origin", e["origin"]), ("spawnflags", "2"),
-                    *(o for k, v in rest for o in self.fire("OnTrigger", k, float(v)))]
+            rest = sorted(((k.split("#")[0], atof(v)) for k, v in [kv for kv in e.items() if kv[0] not in ENTVARS][:16]), key=lambda kv: kv[1])
+            return [("classname", c), *name, ("origin", e["origin"]), ("spawnflags", str(flags & 1)), ("count", str(len(rest))),
+                    *(o for i, (k, v) in enumerate(rest) for o in ((f"delay{i}", f"{v:g}"), *self.fire(f"OnTime{i}", k)))]
+        if c == "multisource":                     # fires what depends on it only on, if there is a global state
+            self.how = ON if e.get("globalstate") else TOGGLE
+            return [("classname", "gn_multisource"), *name, ("origin", e["origin"]), ("total", str(len(self.switches[e["targetname"]]))),
+                    *([("globalstate", e["globalstate"])] if e.get("globalstate") else []), *self.fire("OnTrigger", target, delay, kill)]
+        if c == "trigger_changetarget":            # its own delay and killtarget do nothing in the original
+            i = next((i for i, o in enumerate(self.original) if o.get("targetname") == target), None)
+            to = [] if i is None else [("OnTrigger", f"{target}{'@target' if i in self.choices else ''},GunmanTarget,{e.get('m_iszNewTarget', '')},0,-1")]
+            return [("classname", "logic_relay"), *name, ("origin", e["origin"]), ("spawnflags", "2"), *to]
+        if c == "env_global":
+            return [("classname", c), *out]
+        if c in ("light", "light_spot"):           # the switch of a light style; the light itself is in the map's light
+            return [("classname", "light"), *name, ("origin", e["origin"]), ("style", e["style"]), ("spawnflags", str(flags & 1)),
+                    *([("pattern", e["pattern"])] if e.get("pattern") else [])]
+        if c == "trigger_counter":
+            return [("classname", c), *without("delay", "spawnflags"), *self.fire("OnTrigger", target, delay, kill)]
+        if c == "path_corner":
+            return [("classname", "gn_corner"), *without("message"), ("target", e.get("target", "")), *self.fire("OnPass", e.get("message"))]
+        if c == "path_track":
+            return [("classname", "gn_track"), *without("message", "netname"), ("target", e.get("target", "")),
+                    *self.fire("OnPass", e.get("message")), *self.fire("OnDeadEnd", e.get("netname"))]
+        if c == "func_tracktrain":
+            return [("classname", "gn_tracktrain"), *without("volume"), ("trainvolume", f'{int(float(e.get("volume", 0) or 0)) / 10:g}'), ("target", e.get("target", ""))]
+        if c in ("trigger_multiple", "trigger_once"):
+            return [("classname", "gn_trigger"), *without("wait"), ("wait", "-1" if c == "trigger_once" else e.get("wait", "0")),
+                    *self.fire("OnTrigger", target, delay, kill)]
+        if c == "monstermaker":
+            kind = {"item_healthkit": "item_gunman_healthkit"}.get(e["monstertype"], e["monstertype"])
+            if kind not in MONSTERS | MADE:
+                self.lost.add(f"{kind} from a monstermaker")
+                return None
+            count, fade = int(e.get("monstercount", 0) or 0), int(e.get("fadestatus", -1) or 0)
+            return [("classname", c), *without("monstertype", "fadestatus"), ("monstertype", kind),
+                    ("fades", str(int(fade == 1 or fade == -1 and count != 1))), *self.fire("OnMake", target)]
+        if c in OURS:
+            fired = self.fire("OnEnd", target) if c == "trigger_camera" else []
+            return [("classname", OURS[c]), *out, *([("target", e["target"])] if target else []), *fired]
         if c == "trigger_relay":
+            self.how = self.type(e)
             return [("classname", "logic_relay"), *name, ("origin", e["origin"]), ("spawnflags", str(2 | flags & 1)),
                     *self.fire("OnTrigger", target, delay, kill)]
         if c == "trigger_auto":
-            return [("classname", "logic_auto"), ("origin", e["origin"]), ("spawnflags", "1"), *self.fire("OnMapSpawn", target, delay, kill, True)]
-        if c == "trigger_once":
-            return [("classname", c), *without("spawnflags"), ("spawnflags", "1"), *self.fire("OnTrigger", target, delay, kill, True)]
+            self.how = self.type(e)
+            return [("classname", c), *without("triggerstate", "delay"), *self.fire("OnTrigger", target, delay, kill)]
         if c == "trigger_hurt":
-            return [("classname", c), *without("spawnflags", "dmg", "damagetype"), ("damage", e["dmg"]), ("damagetype", e["damagetype"]),
-                    ("spawnflags", "3"), ("StartDisabled", str(flags >> 1 & 1))]
+            who = 2 if flags & 8 else 1 if flags & 32 else 3                    # 1: players, 2: monsters
+            hurt = ("OnHurtPlayer",) if flags & 16 else ("OnHurtPlayer", "OnHurt")
+            return [("classname", c), *without("spawnflags", "dmg", "damagetype"), ("damage", e.get("dmg", "0")), ("damagetype", e.get("damagetype", "0")),
+                    ("spawnflags", str(who)), ("StartDisabled", str(flags >> 1 & 1)),
+                    *(kv for o in hurt for kv in self.fire(o, target, delay, kill, bool(flags & 1)))]
         if c in ("func_breakable", "func_pushable"):
             number = int(e.get("spawnobject", 0) or 0)
             inside = INSIDE.get(number)
@@ -332,46 +433,64 @@ class NativeConverter(Converter):
         if c == "env_shake":
             return [("classname", c), *out]
         if c == "env_beam":                        # widths are tenths of a unit in the original, to either side
-            texture = "materials/native/" + e["texture"].split("/")[-1].rsplit(".", 1)[0] + ".vmt"
+            texture = e["texture"].split("/")[-1].rsplit(".", 1)[0].lower()
+            if texture not in BEAMS:
+                self.lost.add(f"a beam with the picture {texture}")
+            texture = f"materials/native/{texture}.vmt"
             return [("classname", c), *without("BoltWidth", "texture"), ("BoltWidth", f'{float(e["BoltWidth"]) / 5:g}'), ("texture", texture[10:])]
         return None
 
+    @staticmethod
+    def type(e):
+        """How a trigger_relay or trigger_auto uses its target: without the key it switches off (CTriggerRelay::KeyValue, triggers.cpp)."""
+        return {"0": OFF, "2": TOGGLE}.get(e["triggerstate"], ON) if "triggerstate" in e else OFF
+
     def entities(self):
         world = self.original[0]
-        keep = [[("classname", "worldspawn"), ("gunman_native", "1"), *((k, world[k]) for k in ("skyname", "message") if world.get(k))]]
+        sun = [("gunman_sun", " ".join(f"{v:g}" for v in (*self.sun[0], *self.sun[1])))] if self.sun else []
+        keep = [[("classname", "worldspawn"), ("gunman_native", "1"), *sun, *((k, world[k]) for k in ("skyname", "message") if world.get(k))]]
         left, baked = {}, 0
-        for e in self.original[1:]:
+        for i, e in enumerate(self.original[1:], 1):
             c = e["classname"]
             if c in BAKED:
                 baked += 1
-                if e.get("targetname"):
-                    self.lost.add(f"switching a {c}")
-                continue
+                if not e.get("targetname") or int(e.get("style", 0) or 0) < 32:       # CLight::Use only knows the styles that the compiler gave
+                    continue
             if c == "func_ladder":                     # the movement needs the box, the brush is part of the world
                 m = self.src.models[int(e["model"][1:])]
                 keep.append([("classname", "gn_ladder"), ("boxmins", "%g %g %g" % tuple(m[0:3])), ("boxmaxs", "%g %g %g" % tuple(m[3:6]))])
                 continue
+            self.current, self.how = i, TOGGLE
             new = self.translate(e)
             if new is None:
                 left[c] = left.get(c, 0) + 1
-            else:
-                keep.append(new)
+                continue
+            # Source fires the outputs of a name from the last to the first
+            outputs = [kv for kv in new if kv[0].startswith("On") and kv[1].count(",") == 4]
+            keep.append([kv for kv in new if kv not in outputs] + outputs[::-1])
+            if i in self.choices:
+                keep.append(self.choice(i))
         self.lost = {l for l in self.lost if l.removeprefix("using a ") not in left and (self.name[:-7], l) not in CHECKED}      # said once is enough
         self.lost |= set(left) - set(LEFT_OUT)
-        self.lost |= {f"{e['monstertype']} from a monstermaker" for e in self.original if e["classname"] == "monstermaker"
-                      and e.get("monstertype") and e["monstertype"] not in MONSTERS}
-        if self.lost:
+        if self.lost and self.incomplete:
+            self.stats["LOST"] = ", ".join(sorted(self.lost))
+        elif self.lost:
             raise ValueError(f"no translation for {', '.join(sorted(self.lost))}")
         self.stats["entities"] = f"{len(keep)} translated, {baked} lights in the light of the map, left out: " + ", ".join(
-            f"{n} {c} ({LEFT_OUT[c]})" for c, n in sorted(left.items()))
+            f"{n} {c} ({LEFT_OUT.get(c, 'no translation')})" for c, n in sorted(left.items()))
         return "".join("{\n" + "".join(f'"{k}" "{v}"\n' for k, v in e) + "}\n" for e in keep).encode("latin-1") + b"\0"
+
+
+# Every picture that an env_beam of the 72 maps has, and those of the weapons and effects. A beam without one ends the game.
+BEAMS = {"laserbeam", "lgtning", "beamlight1", "beamlight2", "drips1", "drips2", "flambeam", "smoke", "flare1", "firebeam", "gaussbeam1", "gaussbeam2",
+         "muzzleflash3", "white2", "dustyred", "xbeam1"}
 
 
 def materials(out):
     """Beams and trails need the plain shader; the pictures are those of the converted sprites."""
     folder = Path(out) / "materials" / "native"
     folder.mkdir(parents=True, exist_ok=True)
-    for name in ("flambeam", "gaussbeam1", "gaussbeam2", "muzzleflash3", "white2", "dustyred"):
+    for name in sorted(BEAMS):
         (folder / f"{name}.vmt").write_text(
             f'"UnlitGeneric"\n{{\n\t"$basetexture" "sprites/{name}"\n\t"$additive" "1"\n\t"$vertexcolor" "1"\n\t"$vertexalpha" "1"\n\t"$nocull" "1"\n}}\n')
 
@@ -401,13 +520,15 @@ WEAPONS = {"gausspistol": ("Gauss Pistol", "v_guasspistol", "w_gauss", "gauss", 
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 5:
+    incomplete = "--incomplete" in sys.argv
+    args = [a for a in sys.argv[1:] if a != "--incomplete"]
+    if len(args) != 4:
         sys.exit(__doc__)
     start = time.time()
-    conv = NativeConverter(*sys.argv[1:])
+    conv = NativeConverter(*args, incomplete)
     result = conv.convert()
-    materials(sys.argv[3])
-    scripts = Path(sys.argv[3]) / "scripts"
+    materials(args[2])
+    scripts = Path(args[2]) / "scripts"
     scripts.mkdir(exist_ok=True)
     for weapon, values in WEAPONS.items():
         (scripts / f"weapon_{weapon}.txt").write_text(WEAPON % values)

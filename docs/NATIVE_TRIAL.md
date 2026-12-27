@@ -22,12 +22,14 @@ start of the native port; what is done, missing and next is in [NATIVE_STATUS.md
 | Map entities | Source's own with inputs and outputs; our own classes for what Source lacks | Built. Scripted scenes, sentences, triggers, health kit, armour, ammunition, a button and the gun at the window were tried, the rest only loads |
 | Shots, rings, marks | Source's beams, sprites and decals; the rings, flames, trails and the shock wave of a cluster are drawn by us as the original does | Built |
 | Collision | Brushes for shots, sight and monsters. The player meets the world only in the original's clipping hulls, standing and ducked: the map holds the original collision trees and they are traced with the original's method. At slanted walls that lets the player's box reach into the wall. The standing hull is there a second time as clip brushes, for the monsters | Checked for the player. Source's physics would push the player out again, so it is off for the player |
-| Light on models | Source's ambient cubes, computed with the original's formula. Source's slow blending (`r_lightinterp`) is off | Built |
+| Light on models | The original's formula, worked out while drawing, by the same code as in the normal port. Ropes, debris and the like that this does not reach have Source's ambient cubes, computed beforehand with the same formula. Source's slow blending (`r_lightinterp`) is off | Built |
 | Saving and loading | Source's own | Tried in fights in both maps |
 | HUD and menus | The original's own client DLL, as in the normal port. The native code sends it the original's messages (`gn_hud.cpp`) and takes its commands | Numbers, weapon selection, pickups, damage flashes and the customization menus of pistol and launcher were tried |
 
 ## Known differences
 
+- Whatever fires a target does so one to five ticks (15 to 75 ms) later than in the original: Source works through its outputs at the end of a tick. After
+  loading it can be up to twelve. A chain of several adds up.
 - One starts with the pistol and 150 rounds. Level changes to maps that are not native are left out (`west3b`, `west5b`).
 - Rockets on the ground do not bring the grenade launcher along, which is not native yet.
 - Ammunition lying about does not glow every few seconds.
@@ -51,20 +53,22 @@ start of the native port; what is done, missing and next is in [NATIVE_STATUS.md
 |---|---|
 | Movement | 803 |
 | The original's tables | 269 |
-| Base of the monsters | 332 |
+| Base of the monsters | 366 |
 | Bandit | 966 |
 | Demoman | 397 |
 | Scorpion | 183 |
 | Unarmed man | 61 |
-| Grenades, mines, rockets, explosions | 552 |
+| Grenades, mines, rockets, explosions | 646 |
 | Base of the weapons, with aiming help | 291 |
 | Gauss pistol | 340 |
 | DML with rockets and clusters | 1077 |
 | Effects on the client, for shots and explosions | 670 |
 | Map entities, boxes | 746 |
-| Player, settings, sounds, collision | 439 |
+| Logic, triggers, camera, spawner | 812 |
+| Paths and trains | 612 |
+| Player, settings, sounds, collision | 448 |
 | What the original HUD is told | 157 |
-| Map converter | 416 |
+| Map converter | 537 |
 
 One monster is about as long as its original code, a weapon a quarter (pistol) to less than half (launcher) as long. A monster's code is only partly reusable: its schedules
 are its own, while movement, light, collision, sounds and shots are there for all. The second map needed about 1700 more lines, most of them for

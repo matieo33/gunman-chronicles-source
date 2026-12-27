@@ -155,7 +155,26 @@ and the player), and with HL2's sprinting, zoom and light let through, it fails 
 
 The test leaves out moving brushes, monsters in the way and water. It does not cover fights, rockets, sounds or the look of anything.
 
-What it found when it was new, all repaired: no acceleration when ducked, when walking slowly and in many directions when running; the ducked jump
+`tools/ingame/logic_test.py` compares the world's logic. It makes a map from the walls of `west4b` with its own list of entities, plays 31 seconds of
+it with the original code (in the runner) and with the native code, and compares every tick where 46 things are and what they do: trains, a lift
+and a press with the player under it, monsters and ammunition from spawners, boxes beside explosions, two cameras, the player pushed, thrown,
+teleported and hurt, and 32 lights whose style shows who was used, how and when.
+
+| Part | Result |
+|---|---|
+| All 46 things, from the start | Agree within 5 ticks and 2.5 units (4.5 for the fastest train, 4 for the player, 3.5 for the press), 6 points of health |
+| The same with saving and loading at 14 s | Agree within 12 ticks |
+| Death of a spawner's monster | Up to 40 ticks earlier or later: that depends on Source's animation |
+
+With trains that ignore being used it fails. What it found, all repaired: explosions and shots did the wrong damage to
+boxes; explosions did not reach what the original's reach; a push with a direction pushed from a turned box; a push that works once did not;
+teleporting lost the speed; the unarmed man's eyes were 20 units too low.
+
+Not in this test: the target of a `trigger_hurt`, sounds, how lightning, camera view and lights look. Seen in hidden windows: `rust2a`, `rebar2e`, `rust3a`,
+`rust4a`, `rust6b`, `mayan8` and `city1a`, converted with `--incomplete`, start, run for 20 seconds and end without a fault; the three cameras of `mayan8` show their view and
+give it back; a named light in `rust2a` and one in `rebar2e` goes out on the wall and on a man beside it. The hosted `city1a`, `rust2a` and `west4a` start with the same DLLs.
+
+What `native_test.py` found when it was new, all repaired: no acceleration when ducked, when walking slowly and in many directions when running; the ducked jump
 without crouching ("double duck") was missing; steering in the air ignored the leaning view; the world stopped the player up to 3 units
 too early at slanted walls and held them in the air at some places; Source's physics pushed the player away from such walls; hits on the demoman's
 second head box did a third of the damage; the player started 36 units too high.

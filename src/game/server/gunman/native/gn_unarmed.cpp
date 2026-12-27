@@ -26,12 +26,12 @@ public:
 		m_flFieldOfView = VIEW_FIELD_WIDE;
 		CapabilitiesAdd( bits_CAP_MOVE_GROUND | bits_CAP_DOORS_GROUP );
 		NPCInit();
-		SetViewOffset( Vector( 0, 0, 50 ) );
+		SetViewOffset( EyeOffset( ACT_IDLE ) );
 		SetBodygroup( 0, 0 );
 		SetBodygroup( 1, m_gun == 2 ? 2 : 0 );
 		SetBodygroup( 2, 0 );
 	}
-	virtual Vector EyeOffset( Activity ) { return Vector( 0, 0, 50 ); }
+	virtual Vector EyeOffset( Activity ) { return Vector( 0, 0, 70 ); }	// the model's: its Spawn says 50, but MonsterInit comes after
 	virtual GnKind Kind() { return GN_PLAYER_ALLY; }
 	virtual float MaxYawSpeed() { return GetActivity() == ACT_RUN ? 90 : 70; }
 	virtual int ObjectCaps() { return BaseClass::ObjectCaps() | FCAP_IMPULSE_USE; }

@@ -33,6 +33,7 @@ protected:
 };
 
 void GN_PrecacheExplosion();
+void GN_RadiusDamage( const CTakeDamageInfo &info, const Vector &at, float radius );
 void GN_Smoke( const Vector &at, float scale, float framerate );	// TE_SMOKE
 void GN_ThrowGrenade( CBaseEntity *owner, const Vector &from, const Vector &velocity, float time );	// CGrenade::ShootTimed
 void GN_ShootRocket( CBaseEntity *owner, const Vector &from );		// CDemoman::ShootRocket

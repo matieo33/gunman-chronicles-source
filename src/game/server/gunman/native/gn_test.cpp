@@ -12,6 +12,7 @@
 #include "gunman/native/gn_native.h"
 #include "gn_weapon.h"
 #include "gn_monster.h"
+#include "networkstringtable_gamedll.h"
 #include "ammodef.h"
 #include "hl2_player.h"
 
@@ -322,3 +323,50 @@ CON_COMMAND_F( gunman_native_suit, "Prints what the suit does while the keys for
 		ConVarRef( "sv_maxvelocity" ).GetFloat(), SENTENCEG_Lookup( "!HEV_DMG4" ) >= 0 && SENTENCEG_GetIndex( "HEV_DEAD" ) >= 0 );
 	player->m_nButtons = before;
 }
+
+//-----------------------------------------------------------------------------
+// The other half of tools/ingame/logic_test.py: like the runner's "watch"
+//-----------------------------------------------------------------------------
+class CGnWatch : public CAutoGameSystemPerFrame
+{
+public:
+	CGnWatch() : CAutoGameSystemPerFrame( "GnWatch" ), m_file( FILESYSTEM_INVALID_HANDLE ) {}
+	void Open( const char *name )
+	{
+		if ( m_file != FILESYSTEM_INVALID_HANDLE )
+			filesystem->Close( m_file );
+		m_file = name ? filesystem->Open( name, "wt", "MOD" ) : FILESYSTEM_INVALID_HANDLE;
+	}
+	virtual void FrameUpdatePostEntityThink()
+	{
+		if ( m_file == FILESYSTEM_INVALID_HANDLE )
+			return;
+		const CBaseEntity *player = UTIL_GetLocalPlayer();
+		for ( CBaseEntity *it = gEntList.FirstEnt(); it; it = gEntList.NextEnt( it ) )
+		{
+			if ( it != player && V_strncmp( STRING( it->GetEntityName() ), "w_", 2 ) )
+				continue;
+			const Vector at = it->GetAbsOrigin() + Vector( 0, 0, it != player ? 0 : it->GetFlags() & FL_DUCKING ? 18 : 36 );
+			const QAngle angles = it == player ? vec3_angle : it->GetAbsAngles();
+			filesystem->FPrintf( m_file, "WATCH %.3f %s %.3f %.3f %.3f %.2f %.2f %.2f %d %d\n", gpGlobals->curtime, it == player ? "player" : STRING( it->GetEntityName() ),
+				at.x, at.y, at.z, angles.x, angles.y, angles.z, it->IsAlive() || !it->IsNPC() ? it->GetHealth() : 0, it->GetSolid() == SOLID_BSP && !it->IsSolid() );
+		}
+		INetworkStringTable *styles = networkstringtable->FindTable( "lightstyles" );
+		for ( int i = 32; styles && i < MIN( 64, styles->GetNumStrings() ); i++ )
+		{
+			const char *pattern = (const char *)styles->GetStringUserData( i, NULL );
+			if ( pattern && *pattern )
+				filesystem->FPrintf( m_file, "WATCH %.3f style%d %s\n", gpGlobals->curtime, i, pattern );
+		}
+	}
+private:
+	FileHandle_t m_file;
+};
+static CGnWatch s_watch;
+
+CON_COMMAND_F( gunman_native_watch, "Writes down where things are, tick by tick, also on the next maps: <file in the mod folder>, or nothing to stop", FCVAR_CHEAT )
+{
+	s_watch.Open( args.ArgC() > 1 ? args[1] : NULL );
+}
+
+CON_COMMAND_F( gunman_native_time, "Prints the time of the map", FCVAR_CHEAT ) { Msg( "GNTEST time %.3f\n", gpGlobals->curtime ); }

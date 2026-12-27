@@ -10,6 +10,7 @@
 #include "gunman/native/gn_native.h"
 #include "gn_level.h"
 #include "gn_gauss.h"
+#include "gn_explosive.h"
 #include "gn_weapon.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -176,7 +177,7 @@ public:
 		else if ( m_bolt )
 		{
 			const float damage = GN_Skill( "sk_gaussslow_d" ) * 0.87f;
-			RadiusDamage( CTakeDamageInfo( this, attacker, damage, DMG_BLAST | DMG_NEVERGIB ), GetAbsOrigin(), damage * 2.5f, CLASS_NONE, NULL );
+			GN_RadiusDamage( CTakeDamageInfo( this, attacker, damage, DMG_BLAST | DMG_NEVERGIB ), GetAbsOrigin(), damage * 2.5f );
 		}
 		SetAbsVelocity( vec3_origin );
 		ShowImpact( this, m_bolt ? GN_BOLTIMPACT : GN_RAPIDIMPACT, m_forward );

@@ -252,3 +252,13 @@ The first folder is the mod with the new build and maps, the others are copies o
 window. It needs `build\reference.exe` and `build\runner.exe` (above), `build\gunman_logic.dll` and `original-retail/`; `--main` names the checkout that has them,
 `--original` the installed original. The console commands that do the work are in `gn_test.cpp`: `gunman_native_move`, `_shots`, `_tables`, `_relations`, `_pickups`, `_suit` and `_bursts`. `gunman_native_where` also
 says what the player is stuck in.
+
+```
+python -I tools/ingame/logic_test.py C:\Dev\gunman_native C:\Dev\gunman_native_t1
+```
+
+plays a test map of paths, trains, triggers, spawners, explosions and lights with the original code and with the native code and compares them. It takes about 40
+seconds, needs the same files and also has `--main`. The runner has to be built from this checkout, because of its mode `watch`; without the reconstructed code in
+it: `pwsh -File tools/logic/runner/build.ps1 -Original <its folder>`.
+
+To try a map that is not complete yet, convert it with `native_map.py ... --incomplete`; it then lists as `LOST` what is missing.
