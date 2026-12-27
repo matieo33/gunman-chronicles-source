@@ -94,6 +94,9 @@ $changes = @(
     , @('game\server\baseanimating.h', "float	GetLastVisibleCycle( CStudioHdr *pStudioHdr, int iSequence );", "virtual float	GetLastVisibleCycle( CStudioHdr *pStudioHdr, int iSequence );")
     , @('game\server\ai_basenpc_schedule.cpp', "$t$t$t${t}if ( !TaskIsComplete() )`n$t$t$t${t}{`n$t$t$t$t${t}bStopProcessing = true;", "$t$t$t${t}if ( !TaskIsComplete() || EndsThoughtWithTask() )`n$t$t$t${t}{`n$t$t$t$t${t}bStopProcessing = true;")
     , @('game\server\hl2\hl2_player.cpp', "LINK_ENTITY_TO_CLASS( player, CHL2_Player );", "")
+    , @('game\shared\beam_shared.cpp', "SendPropFloat${t}(SENDINFO(m_fAmplitude),${t}8,", "SendPropFloat${t}(SENDINFO(m_fAmplitude),${t}16,")
+    , @('game\server\te_basebeam.cpp', "SENDINFO(m_fAmplitude), 8,", "SENDINFO(m_fAmplitude), 16,")
+    , @('game\client\c_te_legacytempents.cpp', "void CTempEnts::PlaySound ( C_LocalTempEntity *pTemp, float damp )`n{", "bool GN_TempSound( C_LocalTempEntity *entity, float damp );`nvoid CTempEnts::PlaySound ( C_LocalTempEntity *pTemp, float damp )`n{`n${t}if ( GN_TempSound( pTemp, damp ) )`n${t}${t}return;")
     , @('game\server\hl2\hl2_player.cpp', "$t${t}EmitSound( `"HL2Player.PickupWeapon`" );`n", "")
     , @('game\client\c_basecombatweapon.cpp', "$t$t$t${t}pPlayer->EmitSound( `"Player.PickupWeapon`" );`n", "$t$t$t${t}; // HL2's sound and caption`n")
     , @('game\shared\hl2\hl2_gamerules.cpp', "$t${t}def.AddAmmoType(`"AR2`",", "$t${t}for ( int gm = 1; gm < GN_AMMO; gm++ )`n$t$t${t}def.AddAmmoType( g_gnAmmo[gm].name, g_gnAmmo[gm].damage, TRACER_NONE, 0, 0, g_gnAmmo[gm].max, 0, 0 );`n$t${t}def.AddAmmoType(`"AR2`",")
@@ -153,7 +156,7 @@ $lists.server += "$t$t$t`$File$t`"gunman\gm_message.cpp`""
 $lists.client += "$t$t$t`$File$t`"gunman\goldsrc\gm_menu.cpp`"$plain"
 $lists.client += 'effects', 'mouth', 'hud', 'hud_draw', 'music', 'menu_panel', 'ragdoll', 'loading', 'subtitles' | ForEach-Object { "$t$t$t`$File$t`"gunman\gm_$_.cpp`"" }
 foreach ($side in 'server', 'client') { $lists.$side += "$shared\native\gn_native.cpp`"" }
-$lists.server += 'tables', 'level', 'movement', 'player', 'entities', 'logic', 'train', 'gauss', 'monster', 'bandit', 'demoman', 'scorpion', 'raptor', 'chopper', 'bullet', 'unarmed', 'pushable', 'explosive', 'weapon', 'hud', 'dml', 'test' | ForEach-Object { "$t$t$t`$File$t`"gunman\native\gn_$_.cpp`"" }
+$lists.server += 'tables', 'level', 'movement', 'player', 'entities', 'logic', 'train', 'gauss', 'monster', 'bandit', 'demoman', 'scorpion', 'raptor', 'chopper', 'bullet', 'unarmed', 'pushable', 'explosive', 'weapon', 'hud', 'dml', 'dmlgrenade', 'shotgun', 'minigun', 'fists', 'beamgun', 'chemgun', 'test' | ForEach-Object { "$t$t$t`$File$t`"gunman\native\gn_$_.cpp`"" }
 $lists.client += 'effects' | ForEach-Object { "$t$t$t`$File$t`"gunman\native\gn_$_.cpp`"" }
 $regenerate = $false
 foreach ($side in 'server', 'client') {

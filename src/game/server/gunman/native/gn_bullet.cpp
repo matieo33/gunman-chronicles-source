@@ -1,8 +1,13 @@
 // Bullets as one sees and hears them: ev_hldm.cpp, and TE_GUNSHOTDECAL. The damage is up to who shoots.
 #include "cbase.h"
+#include "player.h"
+#include "gamerules.h"
 #include "te_effect_dispatch.h"
 #include "gunman/native/gn_native.h"
 #include "gn_level.h"
+#include "gn_gauss.h"
+#include "gn_monster.h"
+#include "gn_weapon.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -56,44 +61,168 @@ void GN_PrecacheBullets()
 		CBaseEntity::PrecacheSound( UTIL_VarArgs( "weapons/ric%d.wav", i ) );
 		engine->PrecacheDecal( UTIL_VarArgs( "decals/gunman/shot%d", i ) );
 	}
-	CBaseEntity::PrecacheModel( "models/shell.mdl" );
+	static const char *const models[] = { "models/shell.mdl", "models/smallwoodgib.mdl", "sprites/wallpuff.vmt", "sprites/bulletpuff.vmt" };
+	for ( int i = 0; i < ARRAYSIZE( models ); i++ )
+		CBaseEntity::PrecacheModel( models[i] );
+	CBaseEntity::PrecacheSound( "buttons/spark5.wav" );
+	CBaseEntity::PrecacheSound( "buttons/spark6.wav" );
 }
 
 // EV_HLDM_FireBullets: the client of the original traces the shot once more, with a spread of its own
-void GN_ShowBullet( CBaseEntity *shooter, const Vector &from, const Vector &to, bool tracer )
+static void SoundAt( const Vector &at, const char *file, float volume, float attenuation, int pitch )
+{
+	CPASAttenuationFilter filter( at, ATTN_TO_SNDLVL( attenuation ) );
+	EmitSound_t sound;
+	sound.m_nChannel = CHAN_STATIC;
+	sound.m_pSoundName = file;
+	sound.m_flVolume = volume;
+	sound.m_SoundLevel = ATTN_TO_SNDLVL( attenuation );
+	sound.m_nPitch = pitch;
+	sound.m_pOrigin = &at;
+	CBaseEntity::EmitSound( filter, 0, sound );
+}
+
+static const GnImpact &Impact( char type )
+{
+	for ( int i = 0; i < ARRAYSIZE( s_impacts ); i++ )
+		if ( s_impacts[i].type == type )
+			return s_impacts[i];
+	return s_impacts[0];
+}
+
+Vector GN_ShowBullet( CBaseEntity *shooter, const Vector &from, const Vector &to, bool tracer, bool sound )
 {
 	trace_t tr;
 	UTIL_TraceLine( from, to, MASK_SHOT, shooter, COLLISION_GROUP_NONE, &tr );
 	if ( tracer )												// then nothing else
 	{
 		Send( GN_TRACER, from, tr.endpos - from, 0, NULL );
-		return;
+		return tr.endpos;
 	}
 	if ( tr.fraction == 1 || !tr.m_pEnt || tr.surface.flags & SURF_SKY )
-		return;
+		return tr.endpos;
 	const char type = tr.m_pEnt->IsPlayer() ? 'F' : tr.m_pEnt->IsWorld() ? GN_TextureType( tr.surface.name ) : 0;
-	const GnImpact *impact = s_impacts;
-	for ( int i = 0; i < ARRAYSIZE( s_impacts ); i++ )
-		if ( s_impacts[i].type == type )
-			impact = &s_impacts[i];
-	CPASAttenuationFilter filter( tr.endpos, ATTN_TO_SNDLVL( 0.8f ) );
-	EmitSound_t sound;
-	sound.m_nChannel = CHAN_STATIC;
-	sound.m_pSoundName = FileOf( *impact, random->RandomInt( 1, impact->count ) );
-	sound.m_flVolume = impact->volume;
-	sound.m_SoundLevel = ATTN_TO_SNDLVL( type == 'F' ? 1 : 0.8f );
-	sound.m_nPitch = 96 + random->RandomInt( 0, 15 );
-	sound.m_pOrigin = &tr.endpos;
-	CBaseEntity::EmitSound( filter, 0, sound );
+	const GnImpact &impact = Impact( type );
+	if ( sound )
+		SoundAt( tr.endpos, FileOf( impact, random->RandomInt( 1, impact.count ) ), impact.volume, type == 'F' ? 1 : 0.8f, 96 + random->RandomInt( 0, 15 ) );
 	int parts = 0;												// EV_HLDM_TextureEffect
 	if ( tr.m_pEnt->IsBSPModel() )
 	{
 		const char texture = GN_TextureType( tr.surface.name );
-		parts = texture == 'M' ? GN_BULLET_SPARKS : !texture || texture == 'C' ? GN_BULLET_FLAME | GN_BULLET_DOTS : 0;
+		parts = texture == 'M' ? GN_BULLET_SPARKS : !texture || texture == 'C' ? GN_BULLET_FLAME | GN_BULLET_DOTS :
+			texture == 'G' ? GN_BULLET_CHIPS : texture == 'V' || texture == 'T' ? GN_BULLET_PUFF : 0;
 		parts |= GN_BULLET_SOUND | ( tr.m_pEnt->GetRenderMode() == kRenderNormal ? GN_BULLET_MARK : 0 );
 	}
 	if ( parts )
 		Send( GN_BULLET, tr.endpos, tr.plane.normal, parts, tr.m_pEnt );
+	return tr.endpos;
+}
+
+void GN_ShowBullets( CBasePlayer *player, int count, float cone, float range, bool minigun )
+{
+	Vector forward, right, up;
+	AngleVectors( player->EyeAngles(), &forward, &right, &up );		// without the kick
+	const Vector from = player->Weapon_ShootPosition();
+	for ( int i = 0; i < count; i++ )
+	{
+		const Vector end = GN_ShowBullet( player, from, from + GN_Spread( forward, right, up, cone ) * range, false, minigun );
+		const Vector muzzle = from + Vector( 0, 0, -4 ) + right * 2 + forward * 16;		// EV_HLDM_CheckTracer
+		if ( minigun )
+			Send( GN_TRACER, muzzle, end - muzzle, 0, NULL );
+	}
+}
+
+QAngle GN_FireBullets( CBasePlayer *player, int count, float cone, float range, float damage )
+{
+	const QAngle aim = GN_Autoaim( player, 0.0871557427f );			// AUTOAIM_5DEGREES
+	Vector forward, right, up;
+	AngleVectors( aim, &forward, &right, &up );
+	const Vector from = player->Weapon_ShootPosition();
+	CTakeDamageInfo info( player, player, damage, DMG_BULLET | DMG_NEVERGIB );
+	ClearMultiDamage();
+	for ( int i = 0; i < count; i++ )
+	{
+		const Vector dir = GN_Spread( forward, right, up, cone );
+		trace_t tr;
+		UTIL_TraceLine( from, from + dir * range, MASK_SHOT, player, COLLISION_GROUP_NONE, &tr );
+		if ( tr.fraction != 1 && tr.m_pEnt && tr.m_pEnt->m_takedamage != DAMAGE_NO )
+		{
+			CalculateBulletDamageForce( &info, 0, dir, tr.endpos );
+			tr.m_pEnt->DispatchTraceAttack( info, dir, &tr );
+		}
+		UTIL_BubbleTrail( from, tr.endpos, range * tr.fraction / 64 );
+	}
+	ApplyMultiDamage();
+	return aim;
+}
+
+void GN_TextureSound( const trace_t &tr )
+{
+	CBaseEntity *hit = tr.m_pEnt;
+	const int kind = hit ? GN_KindOf( hit ) : GN_NONE;
+	if ( kind != GN_NONE && kind != GN_MACHINE )
+		return;													// the blow has its own
+	const char type = GN_TextureType( tr.surface.name );
+	const GnImpact &impact = Impact( type );
+	float volume = impact.volume;
+	if ( hit && FClassnameIs( hit, "func_breakable" ) )
+		volume /= 1.5f;
+	else if ( type == 'P' && random->RandomInt( 0, 1 ) )
+	{
+		Send( GN_SPARKS, tr.endpos, tr.plane.normal, 0, NULL );
+		SoundAt( tr.endpos, random->RandomInt( 0, 1 ) ? "buttons/spark5.wav" : "buttons/spark6.wav", random->RandomFloat( 0.7f, 1 ), 0.8f, 100 );
+	}
+	SoundAt( tr.endpos, FileOf( impact, random->RandomInt( 1, impact.count ) ), volume, 0.8f, 96 + random->RandomInt( 0, 15 ) );
+}
+
+void GN_ShowGunfire( CBasePlayer *player, GnGun gun, int shells, float kick )
+{
+	CEffectData data;
+	data.m_nColor = GN_GUNFIRE;
+	data.m_nAttachmentIndex = gun;
+	data.m_nHitBox = shells;
+	data.m_flScale = kick;
+	data.m_vOrigin = player->Weapon_ShootPosition();
+	data.m_vAngles = player->EyeAngles();
+	data.m_vStart = player->GetAbsVelocity();
+	data.m_nEntIndex = player->entindex();
+	CDisablePredictionFiltering all;
+	DispatchEffect( "GnGauss", data );
+}
+
+void GN_ShowSpray( const Vector &at, const Vector &dir, const char *sprite, int count, int speed, float noise )
+{
+	CEffectData data;
+	data.m_nColor = GN_SPRAY;
+	data.m_nHitBox = modelinfo->GetModelIndex( sprite );
+	data.m_vOrigin = at;
+	data.m_vStart = dir * 100;									// it is sent in 32nds of a unit
+	data.m_nDamageType = count;
+	data.m_flMagnitude = speed;
+	data.m_flScale = noise;
+	CDisablePredictionFiltering all;
+	DispatchEffect( "GnGauss", data );
+}
+
+void GN_ShowBlood( const Vector &at, int color, int size )
+{
+	CEffectData data;
+	data.m_nColor = GN_BLOODSPRITE;
+	data.m_nHitBox = color;
+	data.m_vOrigin = at;
+	data.m_flScale = size;
+	CDisablePredictionFiltering all;
+	DispatchEffect( "GnGauss", data );
+}
+
+void GN_ShowHeat( CBasePlayer *player, int color )
+{
+	CEffectData data;
+	data.m_nColor = GN_HEAT;
+	data.m_nHitBox = color;
+	data.m_vOrigin = player->Weapon_ShootPosition();
+	CDisablePredictionFiltering all;
+	DispatchEffect( "GnGauss", data );
 }
 
 void GN_ShowShells( const Vector &from, const Vector &dir ) { Send( GN_SHELLS, from, dir, 0, NULL ); }

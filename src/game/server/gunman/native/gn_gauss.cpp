@@ -1,4 +1,4 @@
-// The Gauss pistol: gausspistol.cpp of the original. The sniper case is not in the trial map and not here.
+// The Gauss pistol and its sniper case: gausspistol.cpp of the original.
 #include "cbase.h"
 #include "in_buttons.h"
 #include "ipredictionsystem.h"
@@ -21,9 +21,10 @@ static const char SHOT_SPRITE[] = "sprites/gausswomp.vmt";
 void GN_PrecacheGauss()
 {
 	static const char *const models[] = { "sprites/gausswomp.vmt", "sprites/gausspark.vmt", "sprites/gausspuff.vmt", "sprites/muzzleflash3.vmt",
-		"native/gaussbeam2.vmt", "native/muzzleflash3.vmt" };
+		"native/gaussbeam2.vmt", "native/muzzleflash3.vmt", "native/gaussbeam1.vmt" };
 	static const char *const sounds[] = { "weapons/gauss_charge.wav", "weapons/gauss_fire1.wav", "weapons/gauss_fire2.wav", "weapons/gauss_fire3.wav",
-		"weapons/gauss_fire4.wav", "weapons/gauss_spritesmall.wav", "weapons/gauss_spritebig.wav", "weapons/357_cock1.wav" };
+		"weapons/gauss_fire4.wav", "weapons/gauss_spritesmall.wav", "weapons/gauss_spritebig.wav", "weapons/357_cock1.wav",
+		"weapons/gsnipe_zoom.wav", "weapons/sniperzoom.wav", "weapons/sniperunzoom.wav", "common/null.wav" };
 	for ( int i = 0; i < ARRAYSIZE( models ); i++ )
 		CBaseEntity::PrecacheModel( models[i] );
 	for ( int i = 0; i < ARRAYSIZE( sounds ); i++ )
@@ -67,6 +68,7 @@ static void Show( GnEffect effect, const trace_t &tr, CBaseEntity *entity = NULL
 	DispatchEffect( "GnGauss", data );
 }
 
+void GN_ShowHit( GnEffect effect, const trace_t &tr, int what ) { Show( effect, tr, NULL, what ); }
 void GN_ShowSingleShot( CBaseEntity *shooter, int gun, const trace_t &tr ) { Show( GN_SINGLESHOT, tr, shooter, gun ); }
 
 void GN_ShowTrail( CBaseEntity *entity, int trail )
@@ -221,6 +223,31 @@ void GN_BoltShot( CBaseEntity *owner, const Vector &from, const QAngle &angles )
 }
 
 //-----------------------------------------------------------------------------
+// entity_null: CNullEnt, the beam of a sniper shot. It stands still and fades in ten steps.
+//-----------------------------------------------------------------------------
+class CGnSniperBeam : public CPointEntity
+{
+	DECLARE_CLASS( CGnSniperBeam, CPointEntity );
+public:
+	virtual int ObjectCaps() { return FCAP_DONT_SAVE; }
+	virtual void Think()
+	{
+		CReliableBroadcastRecipientFilter filter;
+		const float width = m_charged ? 1.6f : 0.8f;		// the original draws its beams that wide to either side
+		te->BeamPoints( filter, 0, &GetAbsOrigin(), &m_end, modelinfo->GetModelIndex( "native/gaussbeam1.vmt" ), 0, 0, 0, 0.1f, width, width, 0, 0,
+			255, 255, 255, m_light, 0 );
+		m_light -= 10;
+		if ( m_light < 5 )
+			SetThink( &CBaseEntity::SUB_Remove );
+		SetNextThink( gpGlobals->curtime + 0.1f );
+	}
+	Vector m_end;
+	bool m_charged;
+	int m_light;
+};
+LINK_ENTITY_TO_CLASS( entity_null, CGnSniperBeam );
+
+//-----------------------------------------------------------------------------
 // The weapon
 //-----------------------------------------------------------------------------
 class CWeaponGaussPistol : public CGnWeapon
@@ -229,13 +256,13 @@ class CWeaponGaussPistol : public CGnWeapon
 	DECLARE_SERVERCLASS();
 	DECLARE_DATADESC();
 public:
-	enum { IDLE, IDLERESTLESS, SINGLESHOT, RAPIDFIRE, CHARGEFIRE, DRAW };
-	enum { SINGLE = 1, BOLT, RAPID };						// the fire types of the original's menu
+	enum { IDLE, IDLERESTLESS, SINGLESHOT, RAPIDFIRE, CHARGEFIRE, DRAW, HOLSTER, SNIPERIDLE, SNIPERIDLERESTLESS, SNIPERIDLEFIDGET, SNIPERSHOOT, SNIPERDRAW, SNIPERHOLSTER };
+	enum { SINGLE = 1, BOLT, RAPID, SNIPER };				// the fire types of the original's menu
 
 	virtual int Id() const { return 30; }					// WEAPON_GAUSSPISTOL
 	virtual void Customize( int option, int value )
 	{
-		if ( option == 1 && value >= SINGLE && value <= RAPID )		// the fourth is the sniper case
+		if ( option == 1 && value >= SINGLE && value <= SNIPER && ( value != SNIPER || Player()->Weapon_OwnsThisType( "cust_2GaussPistolSniper" ) ) )
 			m_setting[0] = value;
 	}
 	virtual void Precache()
@@ -245,10 +272,24 @@ public:
 		PrecacheSound( "items/9mmclip1.wav" );
 		PrecacheModel( "models/guassammo.mdl" );
 	}
-	virtual bool Deploy() { return Raise( DRAW ); }
-	virtual void SecondaryAttack() {}						// only the sniper shot has one
+	virtual bool Deploy() { return Raise( m_body ? SNIPERDRAW : DRAW ); }
+	virtual bool Holster( CBaseCombatWeapon *next )
+	{
+		if ( Player() )
+			Cancel( 2 );
+		return BaseClass::Holster( next );
+	}
+	virtual void SecondaryAttack()
+	{
+		if ( Setting( 1 ) == SNIPER )
+			Cancel( 2 );
+	}
 	virtual void PrimaryAttack()
 	{
+		if ( ( Setting( 1 ) == SNIPER ) != ( m_body != 0 ) )	// the sniper case has to come on or off first
+			return WeaponIdle();
+		if ( Setting( 1 ) == SNIPER )
+			return ChargeSniper();
 		CBasePlayer *player = ToBasePlayer( GetOwner() );
 		CSoundEnt::InsertSound( SOUND_COMBAT, GetAbsOrigin(), 600, 0.3f, player );
 		const int ammo = player->GetAmmoCount( m_iPrimaryAmmoType );
@@ -321,21 +362,148 @@ public:
 	virtual void WeaponIdle()
 	{
 		GN_Autoaim( Player(), 0.0871557427f );				// AUTOAIM_5DEGREES. It moves the sight, not the shots
+		if ( m_aims )
+			FireSniper();
+		m_aims = false;
+		m_startAim = 0;
 		m_emptySound = true;
 		m_shots = 0;
+		const bool sniper = Setting( 1 ) == SNIPER;
+		if ( sniper != ( m_body != 0 ) )
+			return ChangeCase( sniper );
 		if ( m_flTimeWeaponIdle > gpGlobals->curtime )
 			return;
-		const bool usual = random->RandomInt( 0, 99 ) < 96;
-		Anim( usual && random->RandomInt( 0, 99 ) >= 75 ? IDLERESTLESS : IDLE );
+		const bool usual = random->RandomInt( 0, 99 ) < 96, restless = usual && random->RandomInt( 0, 99 ) >= 75;
+		if ( sniper )
+			Anim( !usual ? SNIPERIDLEFIDGET : restless ? SNIPERIDLERESTLESS : SNIPERIDLE );
+		else
+			Anim( restless ? IDLERESTLESS : IDLE );
 		m_flTimeWeaponIdle = gpGlobals->curtime + ( usual ? random->RandomFloat( 3, 10 ) : 3 );
 	}
 
 private:
+	void Cancel( float wait )
+	{
+		CBasePlayer *player = Player();
+		m_aims = m_charged = false;
+		m_startAim = 0;
+		player->SetNextAttack( gpGlobals->curtime + wait );
+		GN_ShowZoom( player, 0 );
+		GN_Sound( player, CHAN_WEAPON, "common/null.wav" );
+	}
+	void ChangeCase( bool on )								// the pistol goes down, and comes up with the case on or off
+	{
+		const float now = gpGlobals->curtime;
+		Player()->SetNextAttack( now + ( on ? 1 : 2 ) );
+		m_flTimeWeaponIdle = now + ( on ? 2 : 1.5f );
+		if ( !m_change )
+		{
+			Anim( on ? HOLSTER : SNIPERHOLSTER );
+			m_change = now + 0.25f;
+		}
+		else if ( now > m_change )
+		{
+			m_change = 0;
+			m_body = on;
+			Anim( on ? SNIPERDRAW : DRAW );
+			m_flTimeWeaponIdle = now + ( on ? 0 : 0.25f );
+			Player()->SetNextAttack( now + 1 );
+		}
+	}
+	void ChargeSniper()										// while the attack button is held
+	{
+		CBasePlayer *player = Player();
+		const float now = gpGlobals->curtime;
+		if ( player->GetAmmoCount( m_iPrimaryAmmoType ) < 20 )
+			return Empty();
+		m_aims = true;
+		if ( !m_startAim )
+		{
+			m_startAim = now;
+			GN_Sound( player, CHAN_WEAPON, "weapons/gsnipe_zoom.wav" );
+			GN_ShowZoom( player, 1 );
+		}
+		player->SetNextAttack( now + 0.01f );
+		if ( player->m_nButtons & IN_JUMP )
+			Cancel( 3 );
+		else if ( now - m_startAim > 0.5f )
+			m_charged = true;
+	}
+	void FireSniper()
+	{
+		CBasePlayer *player = Player();
+		const float now = gpGlobals->curtime;
+		Vector forward, right, up;
+		AngleVectors( player->EyeAngles() + player->m_Local.m_vecPunchAngle, &forward, &right, &up );
+		const Vector from = player->Weapon_ShootPosition();
+		Anim( SNIPERSHOOT );
+		player->SetAnimation( PLAYER_ATTACK1 );
+		GN_ShowZoom( player, m_charged ? 3 : 0 );
+		player->RemoveAmmo( m_charged ? 20 : 8, m_iPrimaryAmmoType );
+		GN_Sound( player, CHAN_WEAPON, m_charged ? "weapons/sniperzoom.wav" : "weapons/sniperunzoom.wav" );
+		player->SetNextAttack( now + ( m_charged ? 0.8f : 0.65f ) );
+		const float damage = m_charged ? MIN( ( now - m_startAim ) * 100, 133.0f ) : 40;
+
+		trace_t tr;
+		UTIL_TraceLine( from, from + forward * 8192, MASK_SHOT, player, COLLISION_GROUP_NONE, &tr );
+		CBaseEntity *hit = tr.m_pEnt;
+		if ( tr.allsolid || !hit )
+			return;											// sic: then it stays charged
+		CSoundEnt::InsertSound( SOUND_COMBAT, tr.endpos, 600, 0.4f, player );
+		if ( hit->m_takedamage != DAMAGE_NO )
+		{
+			CTakeDamageInfo info( player, player, damage, DMG_BULLET | DMG_NEVERGIB );
+			CalculateBulletDamageForce( &info, 0, forward, tr.endpos );
+			ClearMultiDamage();
+			hit->DispatchTraceAttack( info, forward, &tr );
+			ApplyMultiDamage();
+		}
+		const Vector muzzle = from + right + forward * 11 - up;
+		CEffectData data;
+		data.m_nColor = GN_SNIPERSHOT;
+		data.m_vOrigin = tr.endpos;
+		data.m_vStart = muzzle;
+		data.m_vNormal = tr.plane.normal;
+		data.m_nHitBox = m_charged;
+		data.m_fFlags = HitFlags( tr );
+		data.m_nDamageType = hit->entindex();
+		CDisablePredictionFiltering all;
+		DispatchEffect( "GnGauss", data );
+
+		CGnSniperBeam *beam = CREATE_ENTITY( CGnSniperBeam, "entity_null" );
+		beam->SetAbsOrigin( muzzle );
+		beam->m_end = tr.endpos;
+		beam->m_charged = m_charged;
+		beam->m_light = 90;
+		beam->SetNextThink( now + 0.2f );
+		m_charged = false;
+	}
 	int m_shots;
+	bool m_aims, m_charged;
+	float m_startAim, m_change;
 };
 LINK_ENTITY_TO_CLASS( weapon_gausspistol, CWeaponGaussPistol );
 IMPLEMENT_SERVERCLASS_ST( CWeaponGaussPistol, DT_WeaponGaussPistol )
 END_SEND_TABLE()
 BEGIN_DATADESC( CWeaponGaussPistol )
 	DEFINE_FIELD( m_shots, FIELD_INTEGER ),
+	DEFINE_FIELD( m_aims, FIELD_BOOLEAN ),
+	DEFINE_FIELD( m_charged, FIELD_BOOLEAN ),
+	DEFINE_FIELD( m_startAim, FIELD_TIME ),
+	DEFINE_FIELD( m_change, FIELD_TIME ),
 END_DATADESC()
+
+class CGnSniperCase : public CGnFound						// CCust2GaussPistolSniper
+{
+	DECLARE_CLASS( CGnSniperCase, CGnFound );
+	DECLARE_SERVERCLASS();
+public:
+	virtual int Id() const { return 18; }					// WEAPON_CUST_SNIPER
+	virtual void Spawn()
+	{
+		SetClassname( "cust_2GaussPistolSniper" );
+		BaseClass::Spawn();
+	}
+};
+GN_WEAPON( cust_2GaussPistolSniper, CGnSniperCase, DT_GnSniperCase )
+LINK_ENTITY_TO_CLASS( customization_sniper, CGnSniperCase );

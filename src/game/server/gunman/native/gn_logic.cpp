@@ -785,5 +785,5 @@ void CGnMaker::Lightning( float side, float low, float high )
 	GetVectors( &forward, &right, &up );
 	const Vector from = GetAbsOrigin(), to = from + forward * random->RandomFloat( -30, 30 ) + up * random->RandomFloat( low, high ) + right * ( side * random->RandomFloat( 12, 27 ) );
 	CPVSFilter all( from );
-	te->BeamPoints( all, 0, &from, &to, modelinfo->GetModelIndex( "native/xbeam1.vmt" ), 0, 0, 0, 0.1f, 2.4f, 2.4f, 0, 5, 80, 255, 120, 100, 5 );
+	te->BeamPoints( all, 0, &from, &to, modelinfo->GetModelIndex( "native/xbeam1.vmt" ), 0, 0, 0, 0.1f, 2.4f, 2.4f, 0, 0.5f, 80, 255, 120, 100, 5 );
 }

@@ -22,7 +22,7 @@ enum { FLIGHT_GUIDED = 1, FLIGHT_HOMING, FLIGHT_SPIRAL };
 enum { DETONATE_IMPACT = 1, DETONATE_PROXIMITY, DETONATE_TIMED, DETONATE_TRIPPED };
 enum { PAYLOAD_EXPLOSIVE = 1, PAYLOAD_CLUSTER };
 
-static void ShowEffect( GnEffect what, const Vector &at )
+void GN_ShowBlast( GnEffect what, const Vector &at )
 {
 	CEffectData data;
 	data.m_nColor = what;
@@ -104,7 +104,7 @@ public:
 		UTIL_TraceLine( from, from - Vector( 0, 0, 40 ), MASK_SOLID_BRUSHONLY, this, COLLISION_GROUP_NONE, &tr );
 		AddSolidFlags( FSOLID_NOT_SOLID );
 		SetTouch( NULL );
-		ShowEffect( GN_CLUSTEREXPLOSION, at );
+		GN_ShowBlast( GN_CLUSTEREXPLOSION, at );
 		GN_Sound( this, CHAN_WEAPON, UTIL_VarArgs( "weapons/kaboom%d.wav", random->RandomInt( 1, 3 ) ), 1, 0.8f, 85 + random->RandomInt( 0, 31 ) );
 		CSoundEnt::InsertSound( SOUND_COMBAT, at, 1024, 3 );
 		CBaseEntity *owner = GetOwnerEntity();
@@ -591,7 +591,7 @@ void CGnDmlRocket::Boom()
 	const Vector at = GetAbsOrigin();
 	Vector forward;
 	AngleVectors( m_ownerAngles, &forward );
-	ShowEffect( GN_ROCKETEXPLOSION, at - forward * 32 );
+	GN_ShowBlast( GN_ROCKETEXPLOSION, at - forward * 32 );
 	CSprite *smoke = CSprite::SpriteCreate( "sprites/part2.vmt", at + Vector( 0, 0, 16 ), true );
 	smoke->SetScale( 4 );
 	smoke->AnimateAndDie( 10 );

@@ -3,6 +3,7 @@
 #define GN_EXPLOSIVE_H
 
 #include "gn_tables.h"
+#include "gunman/native/gn_native.h"
 
 class CGnExplosive : public CBaseAnimating
 {
@@ -24,6 +25,7 @@ public:
 
 protected:
 	void Explode( const trace_t &tr );
+	virtual float BlastScale() { return (int)( ( GetDamage() - 50 ) * 0.5f ) * 0.1f; }
 	bool m_exploded;
 	float m_damage;
 	float m_time;												// when it goes off
@@ -33,7 +35,9 @@ protected:
 };
 
 void GN_PrecacheExplosion();
-void GN_RadiusDamage( const CTakeDamageInfo &info, const Vector &at, float radius );
+Vector GN_BodyTarget( CBaseEntity *victim );						// where to shoot at him
+void GN_RadiusDamage( const CTakeDamageInfo &info, const Vector &at, float radius, int chemical = 0 );	// chemical: ChemicalRadiusDamage, 1 acid, 2 base, 5 neutral
+void GN_ShowBlast( GnEffect what, const Vector &at );				// the explosions of the DML's rockets and clusters
 void GN_Smoke( const Vector &at, float scale, float framerate );	// TE_SMOKE
 void GN_ThrowGrenade( CBaseEntity *owner, const Vector &from, const Vector &velocity, float time );	// CGrenade::ShootTimed
 void GN_ShootRocket( CBaseEntity *owner, const Vector &from );		// CDemoman::ShootRocket

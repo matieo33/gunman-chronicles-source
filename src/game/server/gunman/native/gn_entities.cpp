@@ -589,9 +589,11 @@ public:
 		Precache();
 		Place( GN_FindPickup( GetClassname() )->model, true );
 	}
-	virtual bool MyTouch( CBasePlayer *player )					// the rockets bring the grenade launcher along, which is not native yet
+	virtual bool MyTouch( CBasePlayer *player )
 	{
 		const GnPickup *what = GN_FindPickup( GetClassname() );
+		if ( !Q_strnicmp( GetClassname(), "ammo_dml", 8 ) && !player->Weapon_OwnsThisType( "weapon_dmlGrenade" ) )
+			player->GiveNamedItem( "weapon_dmlGrenade" );			// a rocket is a grenade as well
 		if ( player->CBasePlayer::GiveAmmo( what->count, g_gnAmmo[what->ammo].name, true ) <= 0 )
 			return false;
 		if ( !m_quiet )

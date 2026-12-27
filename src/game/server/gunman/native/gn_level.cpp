@@ -73,8 +73,11 @@ float GN_Skill( const char *name )
 
 static soundlevel_t Level( float attenuation ) { return attenuation > 0 ? ATTN_TO_SNDLVL( attenuation ) : SNDLVL_NONE; }
 
+void (*g_gnHeard)( CBaseEntity *entity, const char *file );
 void GN_Sound( CBaseEntity *entity, int channel, const char *file, float volume, float attenuation, int pitch )
 {
+	if ( g_gnHeard )
+		g_gnHeard( entity, file );
 	CPASAttenuationFilter filter( entity, attenuation );
 	EmitSound_t sound;
 	sound.m_nChannel = channel;

@@ -28,10 +28,9 @@ CGnWeapon::CGnWeapon()
 void CGnWeapon::Spawn()
 {
 	BaseClass::Spawn();
-	int option = 0;
 	for ( int i = 0; i < ARRAYSIZE( g_gnItems ); i++ )
-		if ( g_gnItems[i].customizes && !g_gnItems[i].IsFound() && FClassnameIs( this, g_gnItems[i].customizes ) && option < SETTINGS )
-			m_setting[option++] = MAX( g_gnItems[i].standard, 1 );
+		if ( g_gnItems[i].customizes && !g_gnItems[i].IsFound() && FClassnameIs( this, g_gnItems[i].customizes ) )
+			m_setting[g_gnItems[i].Option() - 1] = MAX( g_gnItems[i].standard, 1 );
 }
 
 bool g_gnGiving;
@@ -41,6 +40,15 @@ void CGnWeapon::Equip( CBaseCombatCharacter *owner )				// AddToPlayer
 	CBasePlayer *player = ToBasePlayer( owner );
 	if ( player && !( g_gnGiving && ( Id() == 7 || Id() == 17 || Id() == 30 ) ) )	// the others tell it even then
 		GN_ShowWeaponPickup( player, Id() );
+}
+
+void CGnFound::Equip( CBaseCombatCharacter *owner )
+{
+	CBaseEntity *maker = GetOwnerEntity();
+	BaseClass::Equip( owner );
+	if ( maker && maker != owner )
+		maker->DeathNotice( this );									// CCust2GaussPistolSniper::AddToPlayer
+	AddEffects( EF_NODRAW );
 }
 
 bool CGnWeapon::Raise( int sequence )
@@ -65,6 +73,12 @@ void CGnWeapon::Anim( int sequence )
 	if ( model )
 		model->m_nBody = m_body;
 	SendViewModelAnim( sequence );
+}
+
+void CGnWeapon::PutAway( float time )
+{
+	if ( Player() )
+		Player()->SetNextAttack( gpGlobals->curtime + time );
 }
 
 void CGnWeapon::Empty()
@@ -207,21 +221,23 @@ void GN_ResetAutoaim( CBasePlayer *player )							// CBasePlayer::ResetAutoaim
 	GM_SendMessage( player, message );
 }
 
-void GN_Autoaim( CBasePlayer *player, float delta )
+QAngle GN_Autoaim( CBasePlayer *player, float delta )
 {
 	static ConVarRef sv_aim( "sv_aim" );
+	const QAngle view = player->EyeAngles() + player->m_Local.m_vecPunchAngle;
 	if ( g_pGameRules->IsSkillLevel( SKILL_HARD ) )
-		return;
+		return view;
 	s_aim.Init();
 	if ( sv_aim.IsValid() && !sv_aim.GetFloat() )
 	{
 		g_gnOnTarget = false;
-		return;
+		return view;
 	}
 	GnFound found;
 	const QAngle angles = Clamped( Deflection( player, delta, found ) );
 	s_aim = angles * ( g_pGameRules->IsSkillLevel( SKILL_EASY ) ? 0.33f : 0.9f );
 	TellAim( player );
+	return view + s_aim;
 }
 
 Vector GN_StickyAutoaim( CBasePlayer *player, float delta, GnFound &found )

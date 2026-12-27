@@ -56,7 +56,7 @@ static void SendState( CBasePlayer *player, int health )
 	{
 		CBaseCombatWeapon *weapon = player->GetWeapon( i );
 		for ( int j = 0; weapon && j < ARRAYSIZE( g_gnItems ); j++ )
-			if ( !g_gnItems[j].IsFound() && !Q_stricmp( weapon->GetClassname(), g_gnItems[j].customizes ? g_gnItems[j].customizes : g_gnItems[j].name ) )
+			if ( !Q_stricmp( weapon->GetClassname(), g_gnItems[j].customizes && !g_gnItems[j].IsFound() ? g_gnItems[j].customizes : g_gnItems[j].name ) )
 				weapons |= 1 << ( g_gnItems[j].id & 31 );				// sic: cust_2ShotgunShells is number 32
 	}
 	CBaseCombatWeapon *active = player->GetActiveWeapon();
@@ -148,10 +148,18 @@ void GN_ShowItemPickup( CBasePlayer *player, const char *name )
 
 void GN_TellSettings( CBasePlayer *player, CGnWeapon *weapon )
 {
-	int option = 0;
 	for ( int i = 0; i < ARRAYSIZE( g_gnItems ); i++ )
-		if ( g_gnItems[i].customizes && !g_gnItems[i].IsFound() && !Q_stricmp( g_gnItems[i].customizes, weapon->GetClassname() ) )
-			GnMessage( player, "SliderX" ).Byte( g_gnItems[i].id ).Byte( weapon->Setting( ++option ) );
+	{
+		const GnItem &item = g_gnItems[i];
+		if ( !item.customizes || Q_stricmp( item.customizes, weapon->GetClassname() ) )
+			continue;
+		if ( item.id == 23 )										// sic: the coolers get the position of the minigun's other slider
+			GnMessage( player, "SliderX" ).Byte( item.id ).Byte( weapon->Setting( 1 ) );
+		else if ( !item.IsFound() )
+			GnMessage( player, "SliderX" ).Byte( item.id ).Byte( weapon->Setting( item.Option() ) );
+	}
 }
 
+void GN_ShowZoom( CBasePlayer *player, int state ) { GnMessage( player, "Zoom" ).Short( state ); }
+void GN_ShowTemperature( CBasePlayer *player, int id, int temperature ) { GnMessage( player, "TempX" ).Byte( id ).Byte( temperature ); }
 void GN_ShowLock( CBasePlayer *player, int state ) { GnMessage( player, "DmlCross" ).Short( state ); }

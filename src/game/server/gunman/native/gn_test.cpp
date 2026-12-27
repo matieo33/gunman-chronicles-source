@@ -13,6 +13,8 @@
 #include "gn_weapon.h"
 #include "gn_monster.h"
 #include "networkstringtable_gamedll.h"
+#include "usercmd.h"
+#include "gn_level.h"
 #include "ammodef.h"
 #include "hl2_player.h"
 
@@ -394,4 +396,138 @@ CON_COMMAND_F( gunman_native_outline, "Prints where shots from the front meet th
 		}
 		Msg( "GNTEST OUTLINE %d %s\n", z, line );
 	}
+}
+
+//-----------------------------------------------------------------------------
+// The other half of tools/ingame/weapon_test.py: like the runner's "arsenal"
+//-----------------------------------------------------------------------------
+class CGnArsenal : public CAutoGameSystemPerFrame
+{
+public:
+	CGnArsenal() : CAutoGameSystemPerFrame( "GnArsenal" ), m_file( FILESYSTEM_INVALID_HANDLE ) {}
+	bool Open( const char *in, const char *out );
+	void Close()
+	{
+		if ( m_file != FILESYSTEM_INVALID_HANDLE )
+			filesystem->Close( m_file );
+		m_file = FILESYSTEM_INVALID_HANDLE;
+		g_gnPlay = NULL;
+		g_gnHeard = NULL;
+	}
+	void Step( CBasePlayer *player, CUserCmd *command );
+	void Heard( CBaseEntity *entity, const char *file ) { filesystem->FPrintf( m_file, "ARM %d sound %d %s\n", m_tick, entity == UTIL_GetLocalPlayer(), file ); }
+	virtual void FrameUpdatePostEntityThink();
+	virtual void LevelShutdownPreEntity() { Close(); }
+private:
+	static bool IsTarget( CBaseEntity *it ) { return !V_strncmp( STRING( it->GetEntityName() ), "w_", 2 ); }
+	FileHandle_t m_file;
+	CUtlBuffer m_schedule;
+	int m_tick, m_left, m_buttons;
+	QAngle m_view;
+};
+static CGnArsenal s_arsenal;
+static void Step( CBasePlayer *player, CUserCmd *command ) { s_arsenal.Step( player, command ); }
+static void Heard( CBaseEntity *entity, const char *file ) { s_arsenal.Heard( entity, file ); }
+
+bool CGnArsenal::Open( const char *in, const char *out )
+{
+	Close();
+	m_schedule.Clear();
+	m_schedule.SetBufferType( true, false );
+	if ( !filesystem->ReadFile( in, "MOD", m_schedule ) )
+		return false;
+	m_file = filesystem->Open( out, "wt", "MOD" );
+	m_tick = m_left = m_buttons = 0;
+	g_gnPlay = ::Step;
+	g_gnHeard = ::Heard;
+	return true;
+}
+
+void CGnArsenal::Step( CBasePlayer *player, CUserCmd *command )
+{
+	char line[256];
+	while ( !m_left )
+	{
+		float v[5];
+		int impulse;
+		m_schedule.GetLine( line, sizeof( line ) );
+		line[strcspn( line, "\r\n" )] = 0;
+		if ( !m_schedule.IsValid() || !*line )
+		{
+			Close();
+			Msg( "GNTEST arsenal done\n" );
+			return;
+		}
+		if ( !V_strncmp( line, "phase ", 6 ) )
+		{
+			filesystem->FPrintf( m_file, "ARM phase %s\n", line + 6 );
+			m_tick = 0;
+		}
+		else if ( !V_strncmp( line, "cmd give ", 9 ) )
+			player->GiveNamedItem( line + 9 );
+		else if ( !V_strncmp( line, "cmd ", 4 ) )
+		{
+			CCommand args;
+			args.Tokenize( line + 4 );
+			player->ClientCommand( args );
+		}
+		else if ( sscanf( line, "impulse %d", &impulse ) == 1 )
+			command->impulse = impulse;
+		else if ( sscanf( line, "place %f %f %f %f %f", &v[0], &v[1], &v[2], &v[3], &v[4] ) == 5 )
+		{
+			for ( CBaseEntity *it = gEntList.FirstEnt(); it; it = gEntList.NextEnt( it ) )
+				if ( it == player || IsTarget( it ) )
+					it->SetHealth( 100000 );
+			player->SetArmorValue( 0 );
+			player->SetAbsOrigin( Vector( v[0], v[1], v[2] - 36 ) );
+			player->SetAbsVelocity( vec3_origin );
+			player->SetGroundEntity( NULL );
+			m_view = QAngle( v[3], v[4], 0 );
+		}
+		else
+			sscanf( line, "keys %d %d", &m_left, &m_buttons );
+	}
+	m_left--;
+	m_tick++;
+	command->buttons = m_buttons;
+	command->viewangles = m_view;
+	command->forwardmove = command->sidemove = command->upmove = 0;
+	for ( CBaseEntity *it = gEntList.FirstEnt(); it; it = gEntList.NextEnt( it ) )	// the targets stand still
+	{
+		if ( !it->MyNPCPointer() || !IsTarget( it ) )
+			continue;
+		it->SetNextThink( TICK_NEVER_THINK );
+		it->MyNPCPointer()->SetSequence( 0 );
+		it->MyNPCPointer()->SetCycle( 0 );
+		it->SetAbsVelocity( vec3_origin );
+	}
+}
+
+void CGnArsenal::FrameUpdatePostEntityThink()
+{
+	CBasePlayer *player = UTIL_GetLocalPlayer();
+	if ( m_file == FILESYSTEM_INVALID_HANDLE || !player || !m_tick )
+		return;
+	for ( CBaseEntity *it = gEntList.FirstEnt(); it; it = gEntList.NextEnt( it ) )
+	{
+		const Vector &at = it->GetAbsOrigin();
+		if ( it == player || IsTarget( it ) )
+			filesystem->FPrintf( m_file, "ARM %d health %s %d\n", m_tick, it == player ? "player" : STRING( it->GetEntityName() ), it->GetHealth() );
+		else if ( ( it->GetOwnerEntity() == player || V_stristr( it->GetClassname(), "gren" ) ) && !it->IsEffectActive( EF_NODRAW ) && !it->IsBaseCombatWeapon() && it != player->GetViewModel() )
+			filesystem->FPrintf( m_file, "ARM %d flies %s %d %.2f %.2f %.2f\n", m_tick, it->GetClassname(), it->entindex(), VectorExpand( at ) );
+	}
+	for ( int i = 1; i < GN_AMMO; i++ )
+		filesystem->FPrintf( m_file, "ARM %d ammo %d %d\n", m_tick, i, player->GetAmmoCount( GetAmmoDef()->Index( g_gnAmmo[i].name ) ) );
+	const CBaseViewModel *model = player->GetViewModel();
+	filesystem->FPrintf( m_file, "ARM %d anim %d\n", m_tick, model ? const_cast<CBaseViewModel *>( model )->GetSequence() : -1 );
+	if ( const CGnWeapon *weapon = dynamic_cast<CGnWeapon *>( player->GetActiveWeapon() ) )
+		filesystem->FPrintf( m_file, "ARM %d heat %d\n", m_tick, weapon->Heat() );
+	const Vector &speed = player->GetAbsVelocity();
+	filesystem->FPrintf( m_file, "ARM %d speed %.1f %.1f %.1f\n", m_tick, VectorExpand( speed ) );
+}
+
+CON_COMMAND_F( gunman_native_play, "Plays a schedule of buttons and writes down what the weapons do: <input file> <output file>, both in the mod folder", FCVAR_CHEAT )
+{
+	if ( args.ArgC() != 3 || !GN_Native() || !s_arsenal.Open( args[1], args[2] ) )
+		Msg( "GNTEST arsenal failed\n" );
 }

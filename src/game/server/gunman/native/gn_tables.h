@@ -37,6 +37,7 @@ struct GnItem														// GetItemInfo of the weapons and of what customizes 
 	int ammo, max, slot, position, id;								// ammo: row of g_gnAmmo, 0 for none
 	const char *customizes;
 	int settings, standard;
+	int Option() const { return name[5] - '0'; }					// of a customization: cust_2ShotgunShells is the weapon's second
 	bool IsFound() const { return id == 18 || id == 23; }			// the sniper case and the coolers lie in the maps; the others come with their weapon
 };
 extern const GnItem g_gnItems[29];									// by id, as the HUD hears of them

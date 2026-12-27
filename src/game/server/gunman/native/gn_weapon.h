@@ -14,6 +14,7 @@ public:
 	virtual int Id() const = 0;										// WEAPON_..., weapons.h
 	virtual void Customize( int option, int value ) = 0;			// from the menu: which setting, from 1, and its new value
 	virtual void InventoryFrame() {}								// each frame, in the hand or not
+	virtual int Heat() const { return 0; }
 	int Setting( int option ) const { return m_setting[option - 1]; }
 
 	virtual bool WeaponShouldBeLowered() { return false; }
@@ -27,12 +28,16 @@ protected:
 	CBasePlayer *Player() { return ToBasePlayer( GetOwner() ); }
 	bool Raise( int sequence );										// DefaultDeploy
 	void Anim( int sequence );										// SendWeaponAnim: the body goes with it
+	void PutAway( float time );										// what most of the original's weapons do in Holster
 	void Empty();													// PlayEmptySound
 	bool StartReload( int sequence, float time );					// DefaultReload
 	int m_setting[SETTINGS];
 	int m_body;
 	bool m_emptySound;
 };
+
+// Tests: instead of what comes from the keyboard
+extern void (*g_gnPlay)( CBasePlayer *player, CUserCmd *command );
 
 // The HUD: gn_hud.cpp
 void GN_UpdateHud( CBasePlayer *player );							// what has changed since the last time
@@ -46,11 +51,31 @@ void GN_ShowItemPickup( CBasePlayer *player, const char *name );
 void GN_TellSettings( CBasePlayer *player, CGnWeapon *weapon );	// UpdateOwner
 void GN_ShowLock( CBasePlayer *player, int state );				// DmlCross: 0 no sight, 1 the sight, 2 locked, 3 something is in it
 
-// The original's help in aiming. Here it only moves the sight, except for the launcher's homing rockets.
+void GN_ShowZoom( CBasePlayer *player, int state );				// Zoom: the sniper's sight. 0 off, 1 on, 3 off after a moment
+void GN_ShowTemperature( CBasePlayer *player, int id, int temperature );	// TempX
+
+void GN_ShowHeat( CBasePlayer *player, int color );				// EV_MinigunHeat: the weapon in the hand glows. 0 not, 1 orange, 2 blue
+
+// The original's help in aiming. It moves the sight, and the shots of the shotgun, the minigun and the beam gun.
 enum GnFound { GN_FOUND_NOTHING, GN_FOUND_AHEAD, GN_FOUND_NEAR };
-void GN_Autoaim( CBasePlayer *player, float delta );				// CBasePlayer::GetAutoaimVector
+QAngle GN_Autoaim( CBasePlayer *player, float delta );			// CBasePlayer::GetAutoaimVector: where the shot goes
 Vector GN_StickyAutoaim( CBasePlayer *player, float delta, GnFound &found );	// CDml::GetAutoaimVector
 void GN_ForgetAutoaim();											// what CBasePlayer's does when it is not asked for any
 void GN_ResetAutoaim( CBasePlayer *player );
+
+// What a customization is found as: the sniper case and the coolers
+class CGnFound : public CGnWeapon
+{
+	DECLARE_CLASS( CGnFound, CGnWeapon );
+public:
+	virtual void Customize( int, int ) {}
+	virtual bool Deploy() { return false; }
+	virtual void Equip( CBaseCombatCharacter *owner );
+};
+
+#define GN_WEAPON( name, type, table ) \
+	LINK_ENTITY_TO_CLASS( name, type ); \
+	IMPLEMENT_SERVERCLASS_ST( type, table ) \
+	END_SEND_TABLE()
 
 #endif

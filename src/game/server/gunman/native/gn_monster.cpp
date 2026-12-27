@@ -234,8 +234,7 @@ void CGnMonster::Spray( const char *sprite, const Vector &at, const Vector &way,
 {
 	if ( !sprite )
 		return;
-	CPVSFilter filter( at );
-	te->SpriteSpray( filter, 0, &at, &way, modelinfo->GetModelIndex( sprite ), 100, 100, count );
+	GN_ShowSpray( at, way, sprite, count, 200, 1 );
 }
 
 void CGnMonster::TraceAttack( const CTakeDamageInfo &info, const Vector &dir, trace_t *tr, CDmgAccumulator *sum )
@@ -322,8 +321,7 @@ public:
 			if ( random->RandomInt( 0, 99 ) < 100 - ( m_until - time ) * 4 )
 				return;
 			const Vector at = GetAbsOrigin(), up( 0, 0, 1 );
-			CPVSFilter all( at );
-			te->SpriteSpray( all, 0, &at, &up, modelinfo->GetModelIndex( "sprites/smokepuff.vmt" ), 200, 20, 1 );
+			GN_ShowSpray( at, up, "sprites/smokepuff.vmt", 1, 200, 0.2f );
 		}
 		else if ( !m_until )									// WaitTillLand
 		{

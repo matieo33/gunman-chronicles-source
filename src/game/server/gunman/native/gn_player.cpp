@@ -3,6 +3,7 @@
 #include "hl2_player.h"
 #include "ai_basenpc.h"
 #include "in_buttons.h"
+#include "usercmd.h"
 #include "npcevent.h"
 #include "bone_setup.h"
 #include "vphysics_interface.h"
@@ -13,6 +14,8 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+void (*g_gnPlay)( CBasePlayer *player, CUserCmd *command );
+
 class CGnPlayer : public CHL2_Player
 {
 	DECLARE_CLASS( CGnPlayer, CHL2_Player );
@@ -21,7 +24,9 @@ public:
 	{
 		BaseClass::Precache();
 		UTIL_PrecacheOther( "weapon_gausspistol" );
-		UTIL_PrecacheOther( "weapon_dml" );
+		static const char *const weapons[] = { "weapon_dml", "weapon_dmlGrenade", "weapon_fists", "weapon_shotgun", "weapon_minigun", "weapon_beamgun", "weapon_SPchemicalgun", "cust_2GaussPistolSniper", "cust_2MinigunCooled" };
+		for ( int i = 0; i < ARRAYSIZE( weapons ); i++ )
+			UTIL_PrecacheOther( weapons[i] );
 		PrecacheSound( "items/gunpickup2.wav" );
 	}
 	// Source's physics would push the player out of walls that the original lets the box reach into (see CGnMovement::Box). Nothing in
@@ -40,6 +45,23 @@ public:
 		// Only for the trial, whose map one normally reaches with weapons from earlier ones
 		GiveNamedItem( "weapon_gausspistol" );
 		CBasePlayer::GiveAmmo( 115, "uranium", true );
+	}
+	virtual void PlayerRunCommand( CUserCmd *command, IMoveHelper *helper )
+	{
+		if ( g_gnPlay )
+			g_gnPlay( this, command );
+		BaseClass::PlayerRunCommand( command, helper );
+	}
+	virtual void CheatImpulseCommands( int impulse )
+	{
+		static const char *const all[] = { "weapon_fists", "weapon_shotgun", "weapon_gausspistol", "cust_2GaussPistolSniper", "weapon_SPchemicalgun", "weapon_beamgun",
+			"weapon_minigun", "cust_2MinigunCooled", "weapon_dml", "weapon_dmlGrenade" };	// weapon_aicore is still to come
+		if ( !GN_Native() || impulse != 101 || !sv_cheats->GetBool() )
+			return BaseClass::CheatImpulseCommands( impulse );
+		g_gnGiving = true;
+		for ( int i = 0; i < ARRAYSIZE( all ); i++ )
+			GiveNamedItem( all[i] );
+		g_gnGiving = false;
 	}
 	virtual void PreThink()
 	{
@@ -189,10 +211,12 @@ public:
 		return true;										// also for a miss: false would make him a box
 	}
 	virtual void FlashlightTurnOn() {}							// HL2's; the original's is still to come
-	// HL2 chooses a weapon as soon as its ammunition is given, which is before it has an owner. It could not be drawn then, and never was.
+	// The player chooses his weapon himself: AddPlayerItem has the switch commented out. SelectItem does not ask for ammunition.
 	virtual bool Weapon_CanSwitchTo( CBaseCombatWeapon *weapon )
 	{
-		return ( !GN_Native() || weapon->GetOwner() == this ) && BaseClass::Weapon_CanSwitchTo( weapon );
+		if ( !GN_Native() )
+			return BaseClass::Weapon_CanSwitchTo( weapon );
+		return m_choosing && !dynamic_cast<CGnFound *>( weapon ) && ( !GetActiveWeapon() || GetActiveWeapon()->CanHolster() );
 	}
 	virtual bool BumpWeapon( CBaseCombatWeapon *weapon )
 	{
@@ -243,8 +267,10 @@ public:
 		else if ( !Q_strncmp( name, "weapon_", 7 ) )			// SelectItem
 		{
 			CBaseCombatWeapon *next = Weapon_OwnsThisType( name );
-			if ( next && next != GetActiveWeapon() && ( !weapon || weapon->CanHolster() ) )
+			m_choosing = true;
+			if ( next && next != GetActiveWeapon() )
 				Weapon_Switch( next );
+			m_choosing = false;
 		}
 		else
 			return BaseClass::ClientCommand( args );
@@ -274,6 +300,7 @@ private:
 		ResetSequenceInfo();
 	}
 	Vector m_damageFrom;
+	bool m_choosing;
 };
 
 // "player" is one class on native maps and another on all others

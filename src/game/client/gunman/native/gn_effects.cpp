@@ -31,7 +31,7 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-IMaterial *GN_Material( const char *texture, bool additive, bool hud )
+IMaterial *GN_Material( const char *texture, bool additive, bool hud, int frame )
 {
 	KeyValues *values = new KeyValues( "UnlitGeneric" );
 	values->SetString( "$basetexture", VarArgs( "sprites/%s", texture ) );
@@ -48,7 +48,8 @@ IMaterial *GN_Material( const char *texture, bool additive, bool hud )
 		values->SetFloat( "$alphatestreference", 0.5f );		// its lines are one pixel wide
 	}
 	values->SetInt( "$ignorez", hud );
-	IMaterial *material = materials->CreateMaterial( VarArgs( "__gn_%s_%d%d", texture, additive, hud ), values );
+	values->SetInt( "$frame", frame );
+	IMaterial *material = materials->CreateMaterial( VarArgs( "__gn_%s_%d%d_%d", texture, additive, hud, frame ), values );
 	material->IncrementReferenceCount();
 	return material;
 }
@@ -61,10 +62,11 @@ struct GnFlat
 	int kind;
 	Vector origin, normal;
 	float start, end, speed, fade, light;					// the size at the end; speed and fading 30 times a second
+	int picture, rate, frames;								// of a FLIP
 };
 static CUtlVector<GnFlat> s_flats;
 
-enum { FLAME, RING, SPHERE, CYLINDER, FIRE, BULLET_FLAME };
+enum { FLAME, RING, SPHERE, CYLINDER, FIRE, BULLET_FLAME, HOOP, FLIP };
 
 static GnFlat &AddFlat( int kind, const Vector &origin, const Vector &normal, float end, float speed, float fade, float light = 255 )
 {
@@ -103,6 +105,82 @@ static void DrawRing( const GnFlat &flat, float scale, unsigned char light )
 	}
 	builder.End();
 	mesh->Draw();
+}
+
+// EFFECT_RING: DrawStrip, bent to a ring
+static void DrawHoop( const GnFlat &flat, float radius, unsigned char light )
+{
+	static IMaterial *const material = GN_Material( "gaussring", true, false );
+	enum { SEGMENTS = 32 };
+	QAngle angles;
+	VectorAngles( flat.normal, angles );
+	CMatRenderContextPtr context( materials );
+	context->Bind( material );
+	IMesh *mesh = context->GetDynamicMesh();
+	CMeshBuilder builder;
+	builder.Begin( mesh, MATERIAL_TRIANGLE_STRIP, SEGMENTS * 2 );
+	for ( int i = 0; i <= SEGMENTS; i++ )
+	{
+		Vector forward, up;
+		angles.z = 360.0f * i / SEGMENTS;
+		AngleVectors( angles, &forward, NULL, &up );
+		for ( int k = 0; k < 2; k++ )
+		{
+			builder.Position3fv( ( flat.origin - up * radius + forward * ( k ? 0 : 8 ) ).Base() );
+			builder.TexCoord2f( 0, k, (float)i / SEGMENTS );
+			builder.Color4ub( light, light, light, 255 );
+			builder.AdvanceVertex();
+		}
+	}
+	builder.End();
+	mesh->Draw();
+}
+
+// EFFECT_SPRITE: DrawSprites, a moving picture flat on what was hit. False: it is over.
+static const char *const s_pictures[] = { "gausspoof", "ballpop" };
+enum { POOF, BALLPOP };
+static GnFlat &AddFlip( int picture, const Vector &origin, const Vector &normal, float size, float fade, int rate, int frames )
+{
+	GnFlat &flat = AddFlat( FLIP, origin, normal, size, 0, fade );
+	flat.picture = picture;
+	flat.rate = rate;
+	flat.frames = frames;
+	return flat;
+}
+static bool DrawFlip( const GnFlat &flat )
+{
+	enum { FRAMES = 16 };
+	static IMaterial *looks[ARRAYSIZE( s_pictures )][FRAMES];
+	const float passed = gpGlobals->curtime - flat.start;
+	const int frame = passed * flat.rate;
+	if ( passed < 0 || passed * flat.rate > flat.frames )
+		return false;
+	IMaterial *&material = looks[flat.picture][( frame % flat.frames ) % FRAMES];
+	if ( !material )
+		material = GN_Material( s_pictures[flat.picture], true, false, frame % flat.frames );
+	const float half = ( flat.speed ? passed * flat.speed * 30 + 1 : flat.end ) / 2;
+	const unsigned char light = clamp( 255 - passed * flat.fade * 30, 1.0f, 255.0f );
+	QAngle angles;
+	Vector right, up;
+	VectorAngles( flat.normal, angles );
+	AngleVectors( angles, NULL, &right, &up );
+	const Vector middle = flat.origin + flat.normal;
+	CMatRenderContextPtr context( materials );
+	context->Bind( material );
+	IMesh *mesh = context->GetDynamicMesh();
+	CMeshBuilder builder;
+	builder.Begin( mesh, MATERIAL_QUADS, 1 );
+	static const float corners[4][4] = { { -1, 1, 0, 0 }, { 1, 1, 0, 1 }, { 1, -1, 1, 1 }, { -1, -1, 1, 0 } };
+	for ( int i = 0; i < 4; i++ )
+	{
+		builder.Position3fv( ( middle + right * ( corners[i][0] * half ) + up * ( corners[i][1] * half ) ).Base() );
+		builder.TexCoord2f( 0, corners[i][2], corners[i][3] );
+		builder.Color4ub( light, light, light, 255 );
+		builder.AdvanceVertex();
+	}
+	builder.End();
+	mesh->Draw();
+	return true;
 }
 
 static void DrawFlame( const GnFlat &flat, float scale, unsigned char light )
@@ -367,10 +445,19 @@ void GN_DrawEffects()
 	for ( int i = s_flats.Count() - 1; i >= 0; i-- )
 	{
 		const GnFlat &flat = s_flats[i];
-		if ( flat.kind == FIRE )
+		if ( flat.kind == FIRE || flat.kind == FLIP )
 		{
-			if ( !DrawFire( flat ) )
+			if ( !( flat.kind == FIRE ? DrawFire( flat ) : DrawFlip( flat ) ) )
 				s_flats.Remove( i );
+			continue;
+		}
+		if ( flat.kind == HOOP )
+		{
+			const float light = flat.light - flat.fade * ( gpGlobals->curtime - flat.start ) * 30;
+			if ( light < 5 || light > flat.light )
+				s_flats.Remove( i );
+			else
+				DrawHoop( flat, flat.speed * ( gpGlobals->curtime - flat.start ) * 30 + 8, light );
 			continue;
 		}
 		const float steps = ( gpGlobals->curtime - flat.start ) * 30, scale = 1 + flat.speed * steps;
@@ -585,6 +672,28 @@ static void BulletDots( const Vector &at )						// hw.dll 10068040: R_BulletImpa
 	}
 }
 
+static void Dust( const Vector &at, const Vector &velocity, const char *sprite, float scale, int rate, bool adds, int light )	// R_TempSprite
+{
+	const int model = modelinfo->GetModelIndex( sprite );
+	if ( model < 0 )
+		return;
+	C_LocalTempEntity *puff = tempents->TempSprite( at, velocity, scale, model, adds ? kRenderTransAdd : kRenderTransAlpha, kRenderFxNoDissipation, light / 255.0f, 10, FTENT_SPRANIMATE );
+	if ( puff )
+		puff->m_flFrameRate = rate;
+}
+
+static void WallPuff( const Vector &at, const Vector &normal )	// EV_HLDM_TextureEffect for tiles and ducts
+{
+	QAngle angles;
+	Vector forward, right, up;
+	VectorAngles( normal, angles );
+	AngleVectors( angles, &forward, &right, &up );
+	Dust( at + normal * 3, forward * random->RandomFloat( 10, 35 ) + up * random->RandomFloat( -15, 15 ) + right * random->RandomFloat( -15, 15 ),
+		"sprites/wallpuff.vmt", 0.5f, 20, true, 70 );
+	if ( normal.z > 0.5f )
+		Dust( at + Vector( 0, 0, 10 ), vec3_origin, "sprites/bulletpuff.vmt", 0.75f, 40, false, 255 );
+}
+
 static void Bullet( const CEffectData &data )
 {
 	const Vector at = data.m_vOrigin;
@@ -598,6 +707,10 @@ static void Bullet( const CEffectData &data )
 		AddFlat( BULLET_FLAME, at, data.m_vNormal, 6, 0.4f, 20, 200 );
 		SparkBurst( at );
 	}
+	if ( parts & GN_BULLET_CHIPS )								// a splinter of wood off a grate, sic
+		tempents->BreakModel( at, vec3_angle, Vector( 1, 1, 1 ), data.m_vNormal, 1, 1, 1, modelinfo->GetModelIndex( "models/smallwoodgib.mdl" ), 0 );
+	if ( parts & GN_BULLET_PUFF )
+		WallPuff( at, data.m_vNormal );
 	if ( parts & GN_BULLET_SOUND && random->RandomInt( 0, 1 ) )	// not every bullet makes a sound
 	{
 		CLocalPlayerFilter filter;
@@ -612,19 +725,126 @@ static void Bullet( const CEffectData &data )
 	Mark( data, VarArgs( "shot%d", random->RandomInt( 1, 5 ) ) );
 }
 
+static void Brass( const char *file, const Vector &at, float yaw, const Vector &velocity, int sound )		// R_TempModel
+{
+	const model_t *model = modelinfo->GetModel( modelinfo->GetModelIndex( file ) );
+	C_LocalTempEntity *shell = model ? tempents->SpawnTempModel( model, at, QAngle( 0, yaw, 0 ), velocity, 2.5f,
+		FTENT_COLLIDEWORLD | FTENT_GRAVITY | FTENT_ROTATE | ( sound == BOUNCE_SHOTSHELL ? FTENT_SLOWGRAVITY : 0 ) ) : NULL;
+	if ( !shell )
+		return;
+	shell->hitSound = sound;
+	shell->m_vecTempEntAngVelocity.Init( random->RandomFloat( -512, 511 ), random->RandomFloat( -256, 255 ), random->RandomFloat( -256, 255 ) );
+}
+
+static void Shell( const char *file, const Vector &at, const QAngle &angles, const Vector &carried, int sound )	// EV_GetDefaultShellInfo
+{
+	Vector forward, right, up;
+	AngleVectors( angles, &forward, &right, &up );
+	Brass( file, at, angles.y, carried + right * random->RandomFloat( 50, 70 ) + up * random->RandomFloat( 100, 150 ) + forward * 25, sound );
+}
+
+// CTempEnts::PlaySound asks here first: hw.dll 10019FA0, for the shells
+bool GN_TempSound( C_LocalTempEntity *entity, float damp )
+{
+	if ( !GN_Native() || ( entity->hitSound != BOUNCE_SHELL && entity->hitSound != BOUNCE_SHOTSHELL ) )
+		return false;
+	const bool shotgun = entity->hitSound == BOUNCE_SHOTSHELL;
+	const int speed = abs( (int)entity->GetVelocity().z );
+	if ( ( speed < 200 && random->RandomInt( 0, 3 ) ) || damp <= 0 )
+		return true;
+	CLocalPlayerFilter filter;
+	EmitSound_t sound;
+	sound.m_nChannel = CHAN_AUTO;
+	sound.m_pSoundName = VarArgs( shotgun ? "weapons/sshell%d.wav" : "player/pl_shell%d.wav", random->RandomInt( 1, 3 ) );
+	sound.m_flVolume = ( shotgun ? 0.5f : 0.8f ) * MIN( 1.0f, speed / 350.0f );
+	sound.m_SoundLevel = ATTN_TO_SNDLVL( 1.0f );
+	sound.m_pOrigin = &entity->GetAbsOrigin();
+	C_BaseEntity::EmitSound( filter, 0, sound );
+	return true;
+}
+
 static void Shells( const Vector &at, const Vector &dir )		// EV_ChopperFire
 {
-	const model_t *model = modelinfo->GetModel( modelinfo->GetModelIndex( "models/shell.mdl" ) );
+	const QAngle angles( dir.x, dir.y, dir.z );					// sic: the way of the shot taken for angles
 	Vector forward, right, up;
-	AngleVectors( QAngle( dir.x, dir.y, dir.z ), &forward, &right, &up );		// sic: the way of the shot taken for angles
-	for ( int i = 0; model && i < 2; i++ )
+	AngleVectors( angles, &forward, &right, &up );
+	for ( int i = 0; i < 2; i++ )
+		Shell( "models/shell.mdl", at + Vector( 0, 0, 28 ) + forward * 24 - up * 15 + right * 11, angles, vec3_origin, BOUNCE_SHELL );
+}
+
+static void Gunfire( const CEffectData &data )					// EV_FireGWShotgun and EV_FireGWMinigun
+{
+	const bool minigun = data.m_nAttachmentIndex == 1;
+	Vector forward, right, up;
+	AngleVectors( data.m_vAngles, &forward, &right, &up );
+	const Vector at = data.m_vOrigin + ( minigun ? forward * 22 - up * 4 + right * 12 : forward * 32 - up * 12 + right * 6 );
+	for ( int i = 0; i < data.m_nHitBox; i++ )
+		Shell( minigun ? "models/shell.mdl" : "models/shotgunshell.mdl", at, data.m_vAngles, data.m_vStart, minigun ? BOUNCE_SHELL : BOUNCE_SHOTSHELL );
+	s_kick = data.m_flScale;
+	C_BasePlayer *player = C_BasePlayer::GetLocalPlayer();
+	C_BaseViewModel *hand = player ? player->GetViewModel() : NULL;
+	Vector muzzle;
+	QAngle turn;
+	if ( !hand || !hand->GetAttachment( 1, muzzle, turn ) )
+		return;
+	dlight_t *light = effects->CL_AllocElight( 0 );				// hw.dll 10072DF0: only on the weapon itself
+	light->origin = muzzle;
+	light->radius = 16;
+	light->color.r = 255;
+	light->color.g = 192;
+	light->color.b = 64;
+	light->die = gpGlobals->curtime + 0.05f;
+	light->decay = 320;
+}
+
+static int s_heat;												// the glow of the weapon in the hand
+
+static void SniperShot( const CEffectData &data )				// EV_SniperShot
+{
+	const bool charged = data.m_nHitBox != 0;
+	s_kick = -2.2f;
+	Vector way = data.m_vOrigin - data.m_vStart;
+	const float length = VectorNormalize( way );
+	for ( int i = 80; charged && i < length; i += 80 )
+		AddFlat( HOOP, data.m_vStart + way * i, way, 0, 0.1f, 5, 240 );
+	const float size = charged ? 100 : 60;
+	AddFlip( POOF, data.m_vOrigin, data.m_vNormal, size, 3, 13, 9 );
+	Light( data.m_vOrigin, size + 40, 0, 255, 0, 0.7f, 80 );
+	Mark( data, "pulse2" );
+}
+
+static void BallPop( const CEffectData &data )					// EV_BallLightning
+{
+	const bool ball = data.m_nAttachmentIndex != 0;
+	if ( ball )
+		Light( data.m_vOrigin + data.m_vNormal * 16 - Vector( 0, 0, 8 ), 130, 180, 0, 255, 1, 80 );
+	Mark( data, ball ? "balburn" : "pulse" );
+	AddFlip( BALLPOP, data.m_vOrigin, data.m_vNormal, ball ? 130 : 65, 3, 10, 11 );
+}
+
+static void BloodSprite( const Vector &at, int kind, float size )	// hw.dll 100169A0
+{
+	static const unsigned char colors[3][4][3] = { { { 35, 35, 0 }, { 43, 43, 7 }, { 47, 47, 7 }, { 55, 55, 7 } },		// palette 53, 247 and 195
+		{ { 103, 0, 0 }, { 139, 0, 0 }, { 179, 0, 0 }, { 215, 0, 0 } }, { { 203, 183, 15 }, { 187, 167, 15 }, { 171, 151, 11 }, { 155, 131, 7 } } };
+	const int shade = random->RandomInt( 1, 3 ), drop = modelinfo->GetModelIndex( "sprites/blood.vmt" ), spray = modelinfo->GetModelIndex( "sprites/bloodspray.vmt" );
+	const unsigned char *color = colors[kind][shade], *before = colors[kind][shade - 1];
+	const int frames = modelinfo->GetModelFrameCount( modelinfo->GetModel( drop ) );
+	for ( int i = random->RandomInt( 1, 8 ) + random->RandomInt( 1, 8 ) + (int)size; i > 0; i-- )
 	{
-		const Vector velocity = right * random->RandomFloat( 50, 70 ) + up * random->RandomFloat( 100, 150 ) + forward * 25;
-		C_LocalTempEntity *shell = tempents->SpawnTempModel( model, at + Vector( 0, 0, 28 ) + forward * 24 - up * 15 + right * 11, QAngle( 0, dir.y, 0 ), velocity,
-			2.5f, FTENT_COLLIDEWORLD | FTENT_GRAVITY | FTENT_ROTATE );
-		if ( shell )
-			shell->m_vecTempEntAngVelocity.Init( random->RandomFloat( -512, 511 ), random->RandomFloat( -256, 255 ), random->RandomFloat( -256, 255 ) );
+		const Vector velocity( random->RandomFloat( -96, 95 ), random->RandomFloat( -96, 95 ), random->RandomFloat( -32, 95 ) );
+		C_LocalTempEntity *part = tempents->TempSprite( at, velocity, random->RandomFloat( size / 25, size / 15 ), drop, kRenderNormal, kRenderFxClampMinScale, 250 / 255.0f,
+			random->RandomFloat( 1, 2 ), FTENT_ROTATE | FTENT_SLOWGRAVITY | FTENT_COLLIDEWORLD );
+		if ( !part )
+			break;
+		const int frame = random->RandomInt( 1, MAX( frames - 1, 1 ) );
+		part->SetRenderColor( before[0], before[1], before[2] );
+		part->m_flFrame = frame > 8 ? frames - 1 : frame;
+		part->m_flFrameRate = 0;
+		part->bounceFactor = 0;
+		part->m_vecTempEntAngVelocity.Init( -255.5f, -255.5f, -255.5f );
+		part->SetLocalAnglesDim( Z_INDEX, random->RandomInt( 0, 360 ) );
 	}
+	tempents->BloodSprite( at, color[0], color[1], color[2], 250, spray, 0, size );
 }
 
 static void GaussEffect( const CEffectData &data )
@@ -666,6 +886,36 @@ static void GaussEffect( const CEffectData &data )
 		break;
 	case GN_SHELLS:
 		Shells( end, normal );
+		break;
+	case GN_GUNFIRE:
+		Gunfire( data );
+		break;
+	case GN_BRASS:
+		Brass( data.m_nHitBox ? "models/shellengine.mdl" : "models/shelltip.mdl", data.m_vOrigin, 0, data.m_vStart, BOUNCE_SHOTSHELL );
+		break;
+	case GN_SNIPERSHOT:
+		SniperShot( data );
+		break;
+	case GN_BALLPOP:
+		BallPop( data );
+		break;
+	case GN_CHEMRED:
+		Mark( data, "cg_red" );
+		break;
+	case GN_CHEMGREEN:
+		Mark( data, "cg_grn" );
+		break;
+	case GN_CHEMYELLOW:
+		Mark( data, "cg_yel" );
+		break;
+	case GN_SPRAY:
+		tempents->Sprite_Spray( data.m_vOrigin, data.m_vStart / 100, data.m_nHitBox, data.m_nDamageType, data.m_flMagnitude, data.m_flScale * 100 );
+		break;
+	case GN_BLOODSPRITE:
+		BloodSprite( data.m_vOrigin, data.m_nHitBox, data.m_flScale );
+		break;
+	case GN_HEAT:
+		s_heat = data.m_nHitBox;
 		break;
 	case GN_SMOKE:
 		Smoke( end, data.m_flScale, data.m_flMagnitude );
@@ -751,20 +1001,41 @@ public:
 	{
 		if ( event != 5001 && event != 5011 )
 			return BaseClass::OnFireEvent( model, origin, angles, event, options );
-		// R_MuzzleFlash: the options are type and size, 31 is the third sprite at a tenth
+		// R_MuzzleFlash (hw.dll 10017200): the options are size and type, 31 is the second sprite at three tenths
 		Vector position;
 		QAngle turn;
 		model->GetAttachment( event == 5001 ? 1 : 2, position, turn );
-		C_LocalTempEntity *flash = tempents->DefaultSprite( position, modelinfo->GetModelIndex( "sprites/muzzleflash3.vmt" ), 10 );
+		const int number = atoi( options ), kind = number % 10 % 3;
+		const int sprite = modelinfo->GetModelIndex( VarArgs( "sprites/muzzleflash%d.vmt", kind + 1 ) );
+		C_LocalTempEntity *flash = sprite < 0 ? NULL : tempents->DefaultSprite( position, sprite, 10 );
 		if ( !flash )
 			return true;
-		const int number = atoi( options );
-		flash->m_flSpriteScale = MAX( number / 10, 1 ) * 0.1f;
+		flash->m_flSpriteScale = number / 10 ? number / 10 * 0.1f : 0.5f;
+		flash->m_flFrame = random->RandomInt( 0, MAX( modelinfo->GetModelFrameCount( modelinfo->GetModel( sprite ) ) - 1, 0 ) );
 		flash->SetRenderMode( kRenderTransAdd );
 		flash->SetRenderColor( 255, 255, 255, 255 );
-		flash->SetLocalAnglesDim( Z_INDEX, random->RandomInt( 0, 359 ) );
+		flash->SetLocalAnglesDim( Z_INDEX, random->RandomInt( 0, kind ? 359 : 20 ) );
 		flash->die = gpGlobals->curtime + 0.01f;
 		return true;
+	}
+	virtual void ViewModelDrawn( C_BaseViewModel *model )	// kRenderFxGlowShell: see C_GmModel::DrawShell
+	{
+		BaseClass::ViewModelDrawn( model );
+		const CStudioHdr *hdr = s_heat ? model->GetModelPtr() : NULL;
+		const int skins = hdr ? hdr->numskinfamilies() / 3 : 0, skin = model->m_nSkin;
+		if ( !skins )
+			return;
+		static const float colors[2][3] = { { 1, 100 / 255.0f, 0 }, { 100 / 255.0f, 100 / 255.0f, 1 } };
+		float oldColor[3];
+		const float oldBlend = render->GetBlend();
+		render->GetColorModulation( oldColor );
+		model->m_nSkin = skins * 2 + skin % skins;
+		render->SetColorModulation( colors[s_heat - 1] );
+		render->SetBlend( 60 / 255.0f );
+		model->C_BaseAnimating::DrawModel( STUDIO_RENDER );
+		model->m_nSkin = skin;
+		render->SetColorModulation( oldColor );
+		render->SetBlend( oldBlend );
 	}
 };
 
@@ -783,3 +1054,11 @@ public:
 
 GN_CLIENT_WEAPON( weapon_gausspistol, C_WeaponGaussPistol, CWeaponGaussPistol, DT_WeaponGaussPistol )
 GN_CLIENT_WEAPON( weapon_dml, C_WeaponDml, CWeaponDml, DT_WeaponDml )
+GN_CLIENT_WEAPON( weapon_dmlGrenade, C_WeaponDmlGrenade, CWeaponDmlGrenade, DT_WeaponDmlGrenade )
+GN_CLIENT_WEAPON( weapon_shotgun, C_WeaponShotgun_, CWeaponShotgun_, DT_WeaponShotgun_ )
+GN_CLIENT_WEAPON( weapon_minigun, C_WeaponMinigun, CWeaponMinigun, DT_WeaponMinigun )
+GN_CLIENT_WEAPON( weapon_beamgun, C_WeaponBeamGun, CWeaponBeamGun, DT_WeaponBeamGun )
+GN_CLIENT_WEAPON( weapon_SPchemicalgun, C_WeaponChemicalGun, CWeaponChemicalGun, DT_WeaponChemicalGun )
+GN_CLIENT_WEAPON( weapon_fists, C_WeaponFists, CWeaponFists, DT_WeaponFists )
+GN_CLIENT_WEAPON( cust_2GaussPistolSniper, C_GnSniperCase, CGnSniperCase, DT_GnSniperCase )
+GN_CLIENT_WEAPON( cust_2MinigunCooled, C_GnCoolers, CGnCoolers, DT_GnCoolers )

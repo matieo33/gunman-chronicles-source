@@ -107,7 +107,7 @@ The order follows what depends on what. Each step ends with something that can b
 | N1 Combat core | One table each for relations, monsters, items and ammunition; suit and `sv_maxvelocity` | **Done** |
 | N2 World logic | Paths, trains, spawners, explosions, `trigger_multiple`, `trigger_changetarget`, switched lights | **Done** |
 | N3 Third map | Raptor, chopper, `west3b` | **Done** |
-| N4 Arsenal | Shotgun, minigun, fists, sniper shot, then DML grenades, beam gun, chemical gun | Damage and timing agree with the hosted port |
+| N4 Arsenal (**in progress**: all seven written, comparison not finished) | Shotgun, minigun, fists, sniper shot, then DML grenades, beam gun, chemical gun | Damage and timing agree with the hosted port |
 | N5 Player | Water, flashlight, death, messages | The movement test passes on a map with water |
 | N6 West chapter | Large scorpion, cricket, microraptor, sentry, tank | `west1` to `west6e` connect |
 | N7 Other chapters | The other monsters, by family | The campaign connects |

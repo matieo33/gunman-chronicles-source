@@ -18,6 +18,7 @@
 //                        format of tools/movement/reference
 // With the environment variable GM_MAPS the maps come from that folder, for example that of the converted ones.
 #include <windows.h>
+#include <fstream>
 #include <string>
 #include <map>
 #include <set>
@@ -152,6 +153,7 @@ static void DumpEntities( const char *title )
 }
 
 static float s_view[3];
+static int s_impulse;
 static void Tick( int buttons = 0, float forward = 0, float side = 0, float up = 0 )
 {
 	GmCommand cmd;
@@ -161,6 +163,8 @@ static void Tick( int buttons = 0, float forward = 0, float side = 0, float up =
 	cmd.forwardmove = forward;
 	cmd.sidemove = side;
 	cmd.upmove = up;
+	cmd.impulse = s_impulse;
+	s_impulse = 0;
 	Copy( s_view, cmd.viewangles );
 	s_where = "player";
 	GM_PlayerCommand( cmd );
@@ -1086,6 +1090,69 @@ static void Grab( const char *weapon, int wait )
 	Log( "AFTER %d ticks: %s", t, t < 134 ? "GONE" : e->v.aiment == GM_Entity( 1 ) ? "in his hands" : "on the ground" );
 }
 
+// Plays the schedule of tools/ingame/weapon_test.py. The other half is gunman_native_play in gn_test.cpp.
+static void Arsenal( const char *file )
+{
+	std::ifstream in( file );
+	std::string line;
+	for ( int t = 0; t < 100; t++ )
+		Tick();
+	while ( std::getline( in, line ) )
+	{
+		float v[5];
+		int ticks, buttons, impulse;
+		if ( !line.compare( 0, 6, "phase " ) )
+		{
+			Log( "ARM phase %s", line.c_str() + 6 );
+			s_tick = 0;
+		}
+		else if ( !line.compare( 0, 4, "cmd " ) )
+			GM_PlayerConsole( line.c_str() + 4 );
+		else if ( sscanf( line.c_str(), "impulse %d", &impulse ) == 1 )
+			s_impulse = impulse;
+		else if ( sscanf( line.c_str(), "place %f %f %f %f %f", &v[0], &v[1], &v[2], &v[3], &v[4] ) == 5 )
+		{
+			for ( int i = 1; i < GM_EntityCount(); i++ )
+				if ( !GM_Entity( i )->free && ( i == 1 || !strncmp( GM_String( GM_Entity( i )->v.targetname ), "w_", 2 ) ) )
+					GM_Entity( i )->v.health = 100000;
+			GM_Entity( 1 )->v.armorvalue = 0;
+			Place( v );
+			s_view[0] = v[3];
+			s_view[1] = v[4];
+		}
+		if ( sscanf( line.c_str(), "keys %d %d", &ticks, &buttons ) != 2 )
+			continue;
+		for ( ; ticks > 0; ticks-- )
+		{
+			for ( int i = 2; i < GM_EntityCount(); i++ )		// the targets stand still
+			{
+				edict_t *e = GM_Entity( i );
+				if ( e->free || !( e->v.flags & FL_MONSTER ) || strncmp( GM_String( e->v.targetname ), "w_", 2 ) )
+					continue;
+				e->v.nextthink = 0;
+				e->v.sequence = 0;
+				e->v.frame = e->v.framerate = 0;
+				Clear( e->v.velocity );
+			}
+			Tick( buttons );
+			for ( int i = 1; i < GM_EntityCount(); i++ )
+			{
+				const edict_t *e = GM_Entity( i );
+				const char *name = i == 1 ? "player" : GM_String( e->v.targetname );
+				if ( e->free )
+					continue;
+				if ( i == 1 || !strncmp( name, "w_", 2 ) )
+					Log( "ARM %d health %s %.2f", s_tick, name, e->v.health );
+				else if ( ( e->v.owner == GM_Entity( 1 ) || strstr( GM_String( e->v.classname ), "gren" ) ) && !( e->v.effects & EF_NODRAW ) )
+					Log( "ARM %d flies %s %d %.2f %.2f %.2f", s_tick, GM_String( e->v.classname ), i, e->v.origin[0], e->v.origin[1], e->v.origin[2] );
+			}
+			const entvars_t &p = GM_Entity( 1 )->v;
+			Log( "ARM %d anim %d", s_tick, p.weaponanim );
+			Log( "ARM %d speed %.1f %.1f %.1f", s_tick, p.velocity[0], p.velocity[1], p.velocity[2] );
+		}
+	}
+}
+
 int main( int argc, char **argv )
 {
 	if ( argc < 5 )
@@ -1110,7 +1177,7 @@ int main( int argc, char **argv )
 	if ( !GM_EngineInit( &host, dll ) )
 		return puts( "the DLL did not start" ), 2;
 	const char *mode = argc > 5 ? argv[5] : "300";
-	if ( !strcmp( mode, "shoot" ) || !strcmp( mode, "ammo" ) || !strcmp( mode, "melee" ) || !strcmp( mode, "outline" ) || ( !strcmp( mode, "watch" ) && argc > 7 ) )
+	if ( !strcmp( mode, "shoot" ) || !strcmp( mode, "ammo" ) || !strcmp( mode, "melee" ) || !strcmp( mode, "outline" ) || !strcmp( mode, "arsenal" ) || ( !strcmp( mode, "watch" ) && argc > 7 ) )
 		GM_SetEngineCvar( "sv_cheats", "1" );				// for impulse 101; read when the map starts
 	if ( !Start( argv[3], GM_START_NEW ) )
 		return 1;
@@ -1143,6 +1210,8 @@ int main( int argc, char **argv )
 		Grab( argv[6], atoi( argv[7] ) );
 	else if ( !strcmp( mode, "push" ) )
 		Push();
+	else if ( !strcmp( mode, "arsenal" ) && argc > 6 )
+		Arsenal( argv[6] );
 	else if ( !strcmp( mode, "ammo" ) )
 		Ammo();
 	else if ( !strcmp( mode, "play" ) && argc > 6 )

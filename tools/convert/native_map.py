@@ -52,8 +52,11 @@ UNUSED = {"trigger_multiple", "trigger_once", "trigger_teleport", "trigger_gravi
 SAME = {"func_wall", "func_wall_toggle", "trigger_autosave", "info_target", "info_teleport_destination", "info_node", "decore_cactus",
         "env_sound", "gunman_cycler", "func_pendulum", "env_render", "random_speaker", "player_speaker", "entity_spritegod",
         "func_tankcontrols", "info_landmark", "trigger_transition", "env_glow", "func_monsterclip", "decore_prickle", "demoman_mine",
-        "item_armor", "weapon_dml", "weapon_gausspistol", "player_giveitems", "ammo_buckshot", "ammo_chemical", "ammo_beamgunclip", "ammo_minigunClip",
+        "item_armor", "player_giveitems", "ammo_buckshot", "ammo_chemical", "ammo_beamgunclip", "ammo_minigunClip",
         "ammo_dmlclip", "ammo_dmlsingle", "ammo_gaussclip"}
+# The weapons lie about, come out of boxes and are given; the original has older names for some
+SAME |= {"weapon_dml", "weapon_beamgun", "weapon_polarisblade", "weapon_SPchemicalgun", "weapon_chemgun", "monster_tripmine", "weapon_dmlGrenade", "weapon_gausspistol", "weapon_fists", "weapon_shotgun", "weapon_minigun", "weapon_mechagun", "cust_2GaussPistolSniper", "customization_sniper",
+         "cust_2MinigunCooled", "customization_coolers"}
 # Losses that were looked into and change nothing in this map.
 CHECKED = {("west4a", "the target of a monster_human_bandit")}       # a gun, not a path: he cannot get there and stays (runner, 1500 ticks)
 # Classes of ours that take the original's keys but not its name, because Source's own class of that name is another one.
@@ -69,10 +72,11 @@ MONSTERS = {"monster_human_bandit", "monster_human_demoman", "monster_scorpion",
 NO_SQUAD = {"monster_scorpion", "monster_raptor", "monster_human_chopper"}      # without bits_CAP_SQUAD in the original
 CHOPPERS = {"monster_human_chopper"}             # these fly to their target
 # What else a monstermaker can make
-MADE = {"decore_cactus", "decore_prickle", "demoman_mine", "item_gunman_healthkit", "item_armor", "weapon_dml", "weapon_gausspistol"} | {c for c in SAME if c.startswith("ammo_")}
+MADE = {"decore_cactus", "decore_prickle", "demoman_mine", "item_gunman_healthkit", "item_armor"} | {c for c in SAME if c.startswith(("ammo_", "weapon_", "cust"))}
 # What a broken box leaves behind: CBreakable::pSpawnObjects of the original, as far as we have it
-INSIDE = {2: "item_gunman_healthkit", 8: "weapon_dml", 10: "ammo_buckshot", 11: "ammo_chemical", 12: "ammo_beamgunclip",
-          13: "ammo_minigunClip", 14: "ammo_dmlclip", 9: "weapon_gausspistol", 15: "ammo_gaussclip", 16: "weapon_gausspistol", 20: "item_armor"}
+INSIDE = {2: "item_gunman_healthkit", 3: "weapon_fists", 4: "weapon_shotgun", 5: "weapon_SPchemicalgun", 6: "weapon_beamgun", 7: "weapon_minigun", 8: "weapon_dml", 10: "ammo_buckshot", 11: "ammo_chemical", 12: "ammo_beamgunclip",
+          13: "ammo_minigunClip", 14: "ammo_dmlclip", 9: "weapon_gausspistol", 15: "ammo_gaussclip", 16: "weapon_gausspistol", 18: "cust_2MinigunCooled",
+          19: "cust_2GaussPistolSniper", 20: "item_armor"}
 DOOR_USE_ONLY, DOOR_TOUCH, DOOR_SILENT, DOOR_IGNORE_USE = 256, 1024, 4096, 32768
 # Attenuation 2, 1.25 and 0.8 as the radius that gives the same sound level in Source (50 + 20 / attenuation)
 RADIUS = {2: 360, 4: 718, 8: 2024}
@@ -489,7 +493,7 @@ class NativeConverter(Converter):
 
 # Every picture that an env_beam of the 72 maps has, and those of the weapons and effects. A beam without one ends the game.
 BEAMS = {"laserbeam", "lgtning", "beamlight1", "beamlight2", "drips1", "drips2", "flambeam", "smoke", "flare1", "firebeam", "gaussbeam1", "gaussbeam2",
-         "muzzleflash3", "white2", "dustyred", "xbeam1"}
+         "muzzleflash3", "white2", "dustyred", "xbeam1", "zbeam5"}
 
 
 def materials(out):
@@ -522,7 +526,15 @@ WEAPON = """WeaponData
 }
 """
 WEAPONS = {"gausspistol": ("Gauss Pistol", "v_guasspistol", "w_gauss", "python", 1, -1, 35, "uranium"),
-           "dml": ("DML", "v_dml", "w_dml", "bow", 5, 2, 2, "missiles")}
+           "dml": ("DML", "v_dml", "w_dml", "bow", 5, 2, 2, "missiles"),
+           "dmlGrenade": ("DML Grenade", "v_grenade", "w_grenade", "crowbar", 6, -1, 0, "missiles"),
+           "shotgun": ("Shotgun", "v_shotgun", "w_shotgun", "shotgun", 2, -1, 16, "gunman_buckshot"),
+           "minigun": ("Minigun", "v_mechagun", "w_mechagun", "mp5", 3, -1, 30, "9mm"),
+           "beamgun": ("Beam Gun", "v_beam", "w_beam", "egon", 4, -1, 20, "battery"),
+           "SPchemicalgun": ("Chemical Gun", "v_chemgun", "w_chemgun", "hive", 7, -1, 10, "ChemicalAcid"),
+           "fists": ("Fists", "v_hands", "w_knife", "crowbar", 0, -1, -1, "None"),
+           "cust_2GaussPistolSniper": ("Sniper Case", "w_snipercase", "w_snipercase", "python", 0, -1, -1, "None"),
+           "cust_2MinigunCooled": ("Coolers", "w_coolers", "w_coolers", "mp5", 0, -1, -1, "None")}
 
 
 if __name__ == "__main__":
@@ -537,7 +549,7 @@ if __name__ == "__main__":
     scripts = Path(args[2]) / "scripts"
     scripts.mkdir(exist_ok=True)
     for weapon, values in WEAPONS.items():
-        (scripts / f"weapon_{weapon}.txt").write_text(WEAPON % values)
+        (scripts / f"{'' if weapon.startswith('cust') else 'weapon_'}{weapon}.txt").write_text(WEAPON % values)
     for k, v in conv.stats.items():
         print(f"{k}: {v}")
     print(f"wrote {result} ({result.stat().st_size} bytes) in {time.time() - start:.1f} s")

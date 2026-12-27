@@ -29,7 +29,27 @@ static void Effect( GnEffect what, const Vector &at, float scale, float framerat
 void GN_Smoke( const Vector &at, float scale, float framerate ) { Effect( GN_SMOKE, at, scale, framerate ); }
 
 // RadiusDamage, combat.cpp. Source's meets the box around somebody, not his body, and is stronger for that; and knows nothing of where it hit.
-void GN_RadiusDamage( const CTakeDamageInfo &info, const Vector &at, float radius )
+Vector GN_BodyTarget( CBaseEntity *victim )
+{
+	Vector to = victim->WorldSpaceCenter();
+	if ( victim->IsPlayer() )
+		return to + ( victim->GetViewOffset() - Vector( 0, 0, victim->GetFlags() & FL_DUCKING ? 18 : 36 ) ) * random->RandomFloat( 0.5f, 1.1f );
+	if ( !victim->MyNPCPointer() )
+		return to;
+	CGnMonster *monster = dynamic_cast<CGnMonster *>( victim );
+	return ( monster ? monster->Core() : to ) * 0.75f + victim->EyePosition() * 0.25f;
+}
+
+// Acid is for people and base for aliens, everybody else takes half
+static void Chemical( CTakeDamageInfo &info, int chemical, CBaseEntity *victim )
+{
+	const int kind = GN_KindOf( victim );
+	const bool alien = kind == GN_ALIEN_BEAK || kind == GN_ALIEN_TUBE, human = kind == GN_PLAYER || kind == GN_HUMAN_PASSIVE || kind == GN_HUMAN_MILITARY;
+	info.ScaleDamage( chemical == 1 ? ( human ? 1 : 0.5f ) : chemical == 2 ? ( alien ? 1 : 0.5f ) : chemical == 5 ? 0.25f : 0.8f );
+	info.SetDamageType( chemical == 1 ? DMG_ACID | DMG_NEVERGIB : chemical == 2 ? DMG_BURN | DMG_NEVERGIB : chemical == 5 ? DMG_BLAST | DMG_NEVERGIB : DMG_BLAST );
+}
+
+void GN_RadiusDamage( const CTakeDamageInfo &info, const Vector &at, float radius, int chemical )
 {
 	const float falloff = radius ? info.GetDamage() / radius : 1;
 	const bool water = ( UTIL_PointContents( at ) & MASK_WATER ) != 0;
@@ -39,14 +59,7 @@ void GN_RadiusDamage( const CTakeDamageInfo &info, const Vector &at, float radiu
 	{
 		if ( victim->m_takedamage == DAMAGE_NO || victim->GetWaterLevel() == ( water ? 0 : 3 ) )
 			continue;
-		Vector to = victim->WorldSpaceCenter();					// BodyTarget
-		if ( victim->IsPlayer() )
-			to += ( victim->GetViewOffset() - Vector( 0, 0, victim->GetFlags() & FL_DUCKING ? 18 : 36 ) ) * random->RandomFloat( 0.5f, 1.1f );
-		else if ( victim->MyNPCPointer() )
-		{
-			CGnMonster *monster = dynamic_cast<CGnMonster *>( victim );
-			to = ( monster ? monster->Core() : to ) * 0.75f + victim->EyePosition() * 0.25f;
-		}
+		const Vector to = GN_BodyTarget( victim );
 		trace_t tr;
 		UTIL_TraceLine( from, to, MASK_SHOT, info.GetInflictor(), COLLISION_GROUP_NONE, &tr );
 		if ( tr.fraction != 1 && tr.m_pEnt != victim )
@@ -59,10 +72,12 @@ void GN_RadiusDamage( const CTakeDamageInfo &info, const Vector &at, float radiu
 		CTakeDamageInfo mine = info;
 		mine.SetDamage( MAX( info.GetDamage() - ( from - tr.endpos ).Length() * falloff, 0 ) );
 		mine.SetDamagePosition( from );
+		if ( chemical )
+			Chemical( mine, chemical, victim );
 		Vector dir = to - from;
 		VectorNormalize( dir );
 		CalculateExplosiveDamageForce( &mine, dir, from );
-		if ( tr.fraction == 1 )
+		if ( tr.fraction == 1 || chemical )
 		{
 			victim->TakeDamage( mine );
 			continue;
@@ -192,7 +207,7 @@ void CGnExplosive::Explode( const trace_t &tr )
 	if ( tr.fraction != 1 )										// Pull out of the wall a bit
 		SetAbsOrigin( at = tr.endpos + tr.plane.normal * ( damage - 24 ) * 0.6f );
 	const bool water = ( UTIL_PointContents( at ) & MASK_WATER ) != 0;
-	Effect( GN_EXPLOSION, at, (int)( ( damage - 50 ) * 0.5f ) * 0.1f, 20 );
+	Effect( GN_EXPLOSION, at, BlastScale(), 20 );
 	CSoundEnt::InsertSound( SOUND_COMBAT, at, 1024, 3 );
 	CBaseEntity *owner = GetOwnerEntity();
 	SetOwnerEntity( NULL );										// can't traceline attack owner if this is set
