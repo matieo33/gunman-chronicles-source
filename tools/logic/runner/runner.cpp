@@ -522,8 +522,15 @@ static void Play( const char *file, const char *log )
 }
 
 // Writes down every tick where the player and everything whose name begins with w_ is, and the patterns of the switched lights
-static void Watch( int seconds )
+static void Watch( int seconds, const char *weapon )
 {
+	if ( weapon )
+	{
+		for ( int i = 0; i < 20; i++ )
+			Tick();
+		GM_PlayerConsole( ( "give " + std::string( weapon ) ).c_str() );
+		GM_PlayerConsole( weapon );
+	}
 	while ( GM_LevelTime() < seconds )
 	{
 		Tick();
@@ -539,6 +546,39 @@ static void Watch( int seconds )
 		for ( int i = 32; i < 64; i++ )
 			if ( !s_styles[i].empty() )
 				Log( "WATCH %.3f style%d %s", time, i, s_styles[i].c_str() );
+	}
+}
+
+// Where shots from the front meet the player: a line for each height about his middle, with the part of the body or a dot
+static void Outline( float pitch, int buttons )
+{
+	for ( int i = 0; i < 20; i++ )
+		Tick();
+	GM_PlayerConsole( "give weapon_gausspistol" );
+	GM_PlayerConsole( "weapon_gausspistol" );
+	for ( int i = 0; i < 200; i++ )
+	{
+		s_view[0] = pitch;
+		Tick( buttons );
+	}
+	edict_t *player = GM_Entity( 1 );
+	Log( "OUTLINE sequence %d weapon %s", player->v.sequence, GM_String( player->v.weaponmodel ) );
+	const float yaw = s_view[1] * 0.017453293f, forward[2] = { cosf( yaw ), sinf( yaw ) };
+	for ( int z = 40; z >= -40; z -= 2 )
+	{
+		char line[50] = "";
+		for ( int i = 0; i < 49; i++ )
+		{
+			const float side = (float)( i - 24 );
+			float start[3] = { player->v.origin[0] + forward[1] * side + forward[0] * 60, player->v.origin[1] - forward[0] * side + forward[1] * 60, player->v.origin[2] + z };
+			float end[3] = { start[0] - forward[0] * 120, start[1] - forward[1] * 120, start[2] };
+			GmMoveTrace trace;
+			GmMath math;
+			g_globals.trace_flags = 0;
+			ClipMoveToEntity( player, start, g_origin, g_origin, end, trace );
+			line[i] = trace.fraction == 1 ? '.' : (char)( '0' + trace.hitgroup );
+		}
+		Log( "OUTLINE %d %s", z, line );
 	}
 }
 
@@ -1070,7 +1110,7 @@ int main( int argc, char **argv )
 	if ( !GM_EngineInit( &host, dll ) )
 		return puts( "the DLL did not start" ), 2;
 	const char *mode = argc > 5 ? argv[5] : "300";
-	if ( !strcmp( mode, "shoot" ) || !strcmp( mode, "ammo" ) || !strcmp( mode, "melee" ) )
+	if ( !strcmp( mode, "shoot" ) || !strcmp( mode, "ammo" ) || !strcmp( mode, "melee" ) || !strcmp( mode, "outline" ) || ( !strcmp( mode, "watch" ) && argc > 7 ) )
 		GM_SetEngineCvar( "sv_cheats", "1" );				// for impulse 101; read when the map starts
 	if ( !Start( argv[3], GM_START_NEW ) )
 		return 1;
@@ -1084,7 +1124,9 @@ int main( int argc, char **argv )
 	else if ( !strcmp( mode, "walk" ) && argc > 6 )
 		Walk( argv[6] );
 	else if ( !strcmp( mode, "watch" ) && argc > 6 )
-		Watch( atoi( argv[6] ) );
+		Watch( atoi( argv[6] ), argc > 7 ? argv[7] : NULL );
+	else if ( !strcmp( mode, "outline" ) && argc > 7 )
+		Outline( (float)atof( argv[6] ), atoi( argv[7] ) );
 	else if ( !strcmp( mode, "fire" ) && argc > 7 )
 		Fire( argv[6], argv[7] );
 	else if ( !strcmp( mode, "hits" ) && argc > 6 )

@@ -2,6 +2,8 @@
 #include "cbase.h"
 #include "gib.h"
 #include "npcevent.h"
+#include "player.h"
+#include "soundent.h"
 #include "ai_hull.h"
 #include "te_effect_dispatch.h"
 #include "gn_monster.h"
@@ -15,6 +17,8 @@ BEGIN_DATADESC( CGnMonster )
 	DEFINE_KEYFIELD( m_hitclip, FIELD_BOOLEAN, "hitclip" ),			// SF_MONSTER_HITMONSTERCLIP, likewise
 	DEFINE_OUTPUT( m_onTrigger, "OnGunmanTrigger" ),
 	DEFINE_FIELD( m_fades, FIELD_TIME ),
+	DEFINE_FIELD( m_calm, FIELD_TIME ),
+	DEFINE_FIELD( m_started, FIELD_BOOLEAN ),
 END_DATADESC()
 
 void CGnMonster::Precache()
@@ -38,6 +42,7 @@ void CGnMonster::Precache()
 
 void CGnMonster::Prepare( const char *model, Hull_t hull )
 {
+	SetBoneCacheFlags( BCF_NO_ANIMATION_SKIP );				// Source leaves unseen ones without a pose, and their muzzles nowhere
 	SetModel( model );
 	SetHullType( hull );
 	SetHullSizeNormal();
@@ -153,16 +158,34 @@ void CGnMonster::CheckTrigger()
 
 void CGnMonster::GatherConditions()
 {
+	// One with a name is meant for a script and begins with 5 seconds that only pain ends (StartMonster and slIdleTrigger, monsters.cpp and
+	// defaultai.cpp): it sees whoever is there, but takes nobody for its enemy
+	if ( !m_started )
+	{
+		m_started = true;
+		if ( GetEntityName() != NULL_STRING )
+			m_calm = gpGlobals->curtime + 5;
+	}
+	if ( GetState() == NPC_STATE_SCRIPT || HasCondition( COND_LIGHT_DAMAGE ) || HasCondition( COND_HEAVY_DAMAGE ) )
+		m_calm = 0;
 	BaseClass::GatherConditions();
 	CheckTrigger();
+	if ( IsCalm() )
+		for ( int i = COND_HEAR_DANGER; i <= COND_HEAR_SPOOKY; i++ )
+			ClearCondition( i );
 }
 
 // The body of a spawner's monster goes away: SUB_StartFadeOut and SUB_FadeOut, combat.cpp
 void CGnMonster::RunTask( const Task_t *task )
 {
 	BaseClass::RunTask( task );
-	if ( task->iTask != TASK_DIE || m_lifeState != LIFE_DEAD || m_fades || !HasSpawnFlags( SF_NPC_FADE_CORPSE ) )
+	if ( task->iTask != TASK_DIE || m_lifeState != LIFE_DEAD || m_fades )
 		return;
+	if ( !HasSpawnFlags( SF_NPC_FADE_CORPSE ) )
+	{
+		CSoundEnt::InsertSound( SOUND_CARCASS, GetAbsOrigin(), 384, 30 );	// body is gonna be around for a while, so have it stink for a bit
+		return;
+	}
 	SetRenderMode( kRenderTransTexture );
 	SetRenderColorA( 255 );
 	AddSolidFlags( FSOLID_NOT_SOLID );
@@ -176,14 +199,26 @@ void CGnMonster::Think()
 		BaseClass::Think();
 		return;
 	}
-	const int left = 255 - 7 * (int)( ( gpGlobals->curtime - m_fades ) * 10 + 0.1f );	// 36 times, and 0.2 s after the last one it goes
+	GN_Fade( this, m_fades );
+}
+
+bool GN_Fade( CBaseEntity *entity, float since )
+{
+	const int left = 255 - 7 * (int)( ( gpGlobals->curtime - since ) * 10 + 0.1f );	// 36 times, and 0.2 s after the last one it goes
 	if ( left <= -14 )
 	{
-		UTIL_Remove( this );
-		return;
+		UTIL_Remove( entity );
+		return false;
 	}
-	SetRenderColorA( MAX( left, 0 ) );
-	SetNextThink( gpGlobals->curtime + 0.1f );
+	entity->SetRenderColorA( MAX( left, 0 ) );
+	entity->SetNextThink( gpGlobals->curtime + 0.1f );
+	return true;
+}
+
+float GN_RandomHealth( const char *skill )
+{
+	const float health = GN_Skill( skill );
+	return health + random->RandomFloat( 0, health ) * GN_Skill( "sk_percent_random_h" ) * 0.01f;
 }
 
 void CGnMonster::Event_Killed( const CTakeDamageInfo &info )
@@ -261,11 +296,67 @@ void CGnMonster::ThrowParts( const GnGibs &gibs )
 			ThrowGib( gibs.model, 1, i );
 }
 
-void CGnMonster::ThrowGib( const char *model, float speed, int body )
+// CGib of the original. Source's own never goes away unless it is told to.
+class CGnGib : public CGib
 {
-	CGib *gib = CREATE_ENTITY( CGib, "gib" );
+	DECLARE_CLASS( CGnGib, CGib );
+public:
+	virtual void Think()
+	{
+		const float time = gpGlobals->curtime;
+		if ( m_fades )
+			GN_Fade( this, m_fades );
+		else if ( m_until && m_until < time )
+		{
+			SetRenderMode( kRenderTransTexture );				// SUB_StartFadeOut
+			AddSolidFlags( FSOLID_NOT_SOLID );
+			SetLocalAngularVelocity( vec3_angle );
+			m_fades = time;
+			SetNextThink( time + 0.1f );
+		}
+		else if ( m_smokes )									// GibSmokeThink: thins out as the gib's life runs down
+		{
+			SetNextThink( time + 0.1f );
+			if ( !m_until )
+				m_until = time + 25;
+			if ( random->RandomInt( 0, 99 ) < 100 - ( m_until - time ) * 4 )
+				return;
+			const Vector at = GetAbsOrigin(), up( 0, 0, 1 );
+			CPVSFilter all( at );
+			te->SpriteSpray( all, 0, &at, &up, modelinfo->GetModelIndex( "sprites/smokepuff.vmt" ), 200, 20, 1 );
+		}
+		else if ( !m_until )									// WaitTillLand
+		{
+			SetNextThink( time + 0.5f );
+			if ( !IsInWorld() )
+				UTIL_Remove( this );
+			else if ( GetAbsVelocity() == vec3_origin )
+			{
+				m_until = time + 25;
+				if ( BloodColor() != DONT_BLEED )				// If you bleed, you stink!
+					CSoundEnt::InsertSound( SOUND_MEAT, GetAbsOrigin(), 384, 25 );
+			}
+		}
+		else
+			SetNextThink( time + 0.5f );
+	}
+	int BloodColor() { return m_blood; }
+	bool m_smokes;
+	int m_blood;
+private:
+	float m_until, m_fades;
+};
+LINK_ENTITY_TO_CLASS( gn_gib, CGnGib );
+
+CBaseEntity *CGnMonster::ThrowGib( const char *model, float speed, int body, bool smokes )
+{
+	CGnGib *gib = CREATE_ENTITY( CGnGib, "gn_gib" );
+	gib->SetClassname( "gib" );
+	gib->m_smokes = smokes;
+	gib->m_blood = BloodColor();
 	gib->Spawn( model );
 	gib->m_nBody = body;
+	gib->SetNextThink( gpGlobals->curtime + 0.1f );
 	gib->SetBloodColor( BloodColor() );
 	gib->SetAbsOrigin( EyePosition() + RandomVector( -4, 4 ) );
 	Vector velocity( random->RandomFloat( -100, 100 ), random->RandomFloat( -100, 100 ), random->RandomFloat( 200, 300 ) );
@@ -281,11 +372,45 @@ void CGnMonster::ThrowGib( const char *model, float speed, int body )
 		velocity *= 1500 / velocity.Length();
 	gib->SetAbsVelocity( velocity );
 	gib->SetLocalAngularVelocity( QAngle( random->RandomFloat( 100, 200 ), random->RandomFloat( 100, 300 ), 0 ) );
+	return gib;
+}
+
+CBaseEntity *CGnMonster::StrikeEnemy( float reach, float damage, int punch, int knock )
+{
+	CBaseEntity *enemy = GetEnemy();
+	if ( !enemy || !FInViewCone( enemy ) )						// sic: without an enemy the original looks at whatever lies on the stack
+		return NULL;
+	const Vector size = enemy->CollisionProp()->OBBSize();
+	Vector there = enemy->GetAbsOrigin();						// the original's players and monsters have their origin in the middle and at the feet
+	if ( enemy->IsPlayer() )
+		there.z += size.z / 2;
+	if ( ( GetAbsOrigin() - there ).Length() - size.x / 2 > reach )
+		return NULL;
+	trace_t tr;
+	UTIL_TraceLine( GetAbsOrigin() + Vector( 0, 0, 8 ), enemy->WorldSpaceCenter(), MASK_SHOT_HULL, this, COLLISION_GROUP_NONE, &tr );
+	CBaseEntity *hit = tr.m_pEnt;
+	if ( !hit || damage <= 0 || hit->m_takedamage == DAMAGE_NO )
+		return hit;
+	hit->TakeDamage( CTakeDamageInfo( this, this, damage, DMG_SLASH ) );
+	if ( hit->IsNPC() || hit->IsPlayer() )
+	{
+		Vector forward, up;
+		GetVectors( &forward, NULL, &up );
+		hit->SetAbsVelocity( hit->GetAbsVelocity() + ( up - forward ) * knock );	// sic: towards the attacker
+		Bleed( hit, damage );
+	}
+	CBasePlayer *player = ToBasePlayer( hit );
+	if ( player )
+	{
+		player->m_Local.m_vecPunchAngle.SetZ( random->RandomInt( -punch, punch ) );
+		player->m_Local.m_vecPunchAngle.SetX( random->RandomInt( -punch, punch ) );
+	}
+	return hit;
 }
 
 void CGnMonster::Bleed( CBaseEntity *victim, float damage )
 {
-	const Vector from = WorldSpaceCenter(), to = victim->WorldSpaceCenter();
+	const Vector from = Core(), to = victim->WorldSpaceCenter();
 	Vector way = to - from;
 	VectorNormalize( way );
 	trace_t tr;

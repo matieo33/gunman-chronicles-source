@@ -137,6 +137,20 @@ void GN_TraceWorld( const Vector &start, const Vector &end, bool ducked, trace_t
 	}
 }
 
+int GN_Contents( const Vector &at )
+{
+	GmHull hull;
+	return s_collision.IsLoaded() && s_collision.GetHull( 0, 0, hull ) ? GM_HullContents( hull, hull.first, at.Base() ) : -1;
+}
+
+// PM_Ladder: inside the ladder's brush model, as the player's hull sees it
+bool GN_OnLadder( const GnLadder &ladder, const Vector &feet, bool ducked )
+{
+	GmHull hull;
+	const Vector middle = feet + Vector( 0, 0, ducked ? 18 : 36 );
+	return s_collision.IsLoaded() && s_collision.GetHull( ladder.model, ducked ? 3 : 1, hull ) && GM_HullContents( hull, hull.first, middle.Base() ) != -1;
+}
+
 class CGnLevel : public CAutoGameSystem
 {
 public:
@@ -213,7 +227,7 @@ private:
 static CGnLevel s_level;
 
 //-----------------------------------------------------------------------------
-// gn_ladder: where a func_ladder was. The original treats everything within the bounds of its brush model as the ladder.
+// gn_ladder: where a func_ladder was.
 //-----------------------------------------------------------------------------
 class CGnLadder : public CPointEntity
 {
@@ -223,14 +237,16 @@ public:
 	virtual void Activate()									// after loading a game too
 	{
 		BaseClass::Activate();
-		GnLadder ladder = { m_mins, m_maxs };
+		GnLadder ladder = { m_mins, m_maxs, m_model };
 		g_gnLadders.AddToTail( ladder );
 	}
 private:
 	Vector m_mins, m_maxs;
+	int m_model;
 };
 LINK_ENTITY_TO_CLASS( gn_ladder, CGnLadder );
 BEGIN_DATADESC( CGnLadder )
 	DEFINE_KEYFIELD( m_mins, FIELD_VECTOR, "boxmins" ),
 	DEFINE_KEYFIELD( m_maxs, FIELD_VECTOR, "boxmaxs" ),
+	DEFINE_KEYFIELD( m_model, FIELD_INTEGER, "number" ),
 END_DATADESC()

@@ -370,3 +370,28 @@ CON_COMMAND_F( gunman_native_watch, "Writes down where things are, tick by tick,
 }
 
 CON_COMMAND_F( gunman_native_time, "Prints the time of the map", FCVAR_CHEAT ) { Msg( "GNTEST time %.3f\n", gpGlobals->curtime ); }
+
+CON_COMMAND_F( gunman_native_outline, "Prints where shots from the front meet the player, like the runner's \"outline\"", FCVAR_CHEAT )
+{
+	CBasePlayer *player = UTIL_GetLocalPlayer();
+	if ( !player )
+		return;
+	Msg( "GNTEST OUTLINE sequence %s\n", player->GetSequenceName( player->GetSequence() ) );
+	Vector forward, right;
+	AngleVectors( QAngle( 0, player->EyeAngles().y, 0 ), &forward, &right, NULL );
+	const Vector middle = player->GetAbsOrigin() + Vector( 0, 0, player->GetFlags() & FL_DUCKING ? 18 : 36 );
+	for ( int z = 40; z >= -40; z -= 2 )
+	{
+		char line[50] = "";
+		for ( int i = 0; i < 49; i++ )
+		{
+			const Vector from = middle + Vector( 0, 0, z ) + right * ( i - 24 ) + forward * 60;
+			trace_t tr;
+			Ray_t ray;
+			ray.Init( from, from - forward * 120 );
+			enginetrace->ClipRayToEntity( ray, MASK_SHOT, player, &tr );
+			line[i] = tr.fraction == 1 ? '.' : (char)( '0' + tr.hitgroup );
+		}
+		Msg( "GNTEST OUTLINE %d %s\n", z, line );
+	}
+}

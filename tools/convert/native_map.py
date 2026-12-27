@@ -27,7 +27,7 @@ import goldsrc
 from bsp_to_source import LINEAR, Converter, rgbexp
 
 C_PLAYERCLIP, C_MONSTERCLIP, C_LADDER = 0x10000, 0x20000, 0x20000000
-NATIVE = {"west4a", "west4b"}                    # a level change to any other map is left out
+NATIVE = {"west3b", "west4a", "west4b"}                    # a level change to any other map is left out
 HULL = (16.0, 16.0, 36.0)                       # half the size of hull 1
 NOT_NEEDED = (0, 4, 11)                         # entities, visibility, faces of the leaves: CGmCollision and CGmLight::Model read all others
 SKY = -6                                        # contents of a leaf
@@ -36,7 +36,7 @@ RENDER_NONE = "10"
 # one that switches on and one that switches off. Most do not ask which it is.
 TOGGLE, ON, OFF = range(3)
 SWITCH = ("Toggle", "TurnOn", "TurnOff")
-USE = {"ambient_generic": ("ToggleSound", "PlaySound", "StopSound"), "env_shooter": "Shoot", "env_sprite": ("ToggleSprite", "ShowSprite", "HideSprite"), "func_wall_toggle": SWITCH,
+USE = {"ambient_generic": ("ToggleSound", "PlaySound", "StopSound"), "env_shooter": "Shoot", "env_sprite": ("ToggleSprite", "ShowSprite", "HideSprite"), "func_wall_toggle": SWITCH, "func_wall": "Toggle",
        "multi_manager": "Trigger", "trigger_relay": "Trigger", "env_render": "Trigger", "env_shake": "StartShake", "env_beam": SWITCH, "light": SWITCH, "light_spot": SWITCH,
        "func_door": "Toggle", "func_door_rotating": "Toggle", "func_pendulum": "Toggle", "player_speaker": "Speak",
        "entity_spritegod": "Toggle", "trigger_hurt": "Toggle", "func_breakable": "Break",
@@ -45,7 +45,7 @@ USE = {"ambient_generic": ("ToggleSound", "PlaySound", "StopSound"), "env_shoote
        "func_tank": ("Deactivate", "Activate", "Deactivate"),       # a toggle in the original; all tanks of the trial's maps start active
        "func_train": "Toggle", "func_tracktrain": SWITCH, "path_track": SWITCH, "monstermaker": SWITCH, "trigger_camera": SWITCH,
        "trigger_push": "Toggle", "trigger_counter": "Count", "trigger_kill": "Trigger", "trigger_gunmanteleport": "Trigger",
-       "trigger_changetarget": "Trigger", "env_explosion": "Explode", "env_global": ("TurnOff", "TurnOn", "Remove", "Toggle")}
+       "trigger_changetarget": "Trigger", "env_explosion": "Explode", "player_loadsaved": "Reload", "env_global": ("TurnOff", "TurnOn", "Remove", "Toggle")}
 # Being used does nothing to these: they have no Use function in the original.
 UNUSED = {"trigger_multiple", "trigger_once", "trigger_teleport", "trigger_gravity", "path_corner", "info_target", "info_teleport_destination"}
 # Classes that keep their name and keys: Source has the same one, or it is one of ours.
@@ -59,13 +59,15 @@ CHECKED = {("west4a", "the target of a monster_human_bandit")}       # a gun, no
 # Classes of ours that take the original's keys but not its name, because Source's own class of that name is another one.
 OURS = {"func_train": "gn_train", "trigger_teleport": "gn_teleport", "trigger_push": "gn_push", "trigger_gravity": "gn_gravity",
         "env_explosion": "gn_explosion", "trigger_camera": "trigger_camera", "trigger_kill": "trigger_kill",
-        "trigger_gunmanteleport": "trigger_gunmanteleport"}
+        "trigger_gunmanteleport": "trigger_gunmanteleport", "player_loadsaved": "gn_loadsaved"}
 # Keys that the engine takes itself; a multi_manager's other keys are the names of its targets
 ENTVARS = {"classname", "origin", "angles", "targetname", "target", "killtarget", "spawnflags", "wait", "style", "model", "netname", "message",
            "rendermode", "renderamt", "rendercolor", "renderfx", "speed", "health", "skin", "body", "globalname"}
 BAKED = {"light", "light_spot", "light_environment"}
 LEFT_OUT = {"trigger_changelevel": "to maps that are not native"}
-MONSTERS = {"monster_human_bandit", "monster_human_demoman", "monster_scorpion", "monster_human_unarmed"}
+MONSTERS = {"monster_human_bandit", "monster_human_demoman", "monster_scorpion", "monster_human_unarmed", "monster_raptor", "monster_human_chopper"}
+NO_SQUAD = {"monster_scorpion", "monster_raptor", "monster_human_chopper"}      # without bits_CAP_SQUAD in the original
+CHOPPERS = {"monster_human_chopper"}             # these fly to their target
 # What else a monstermaker can make
 MADE = {"decore_cactus", "decore_prickle", "demoman_mine", "item_gunman_healthkit", "item_armor", "weapon_dml", "weapon_gausspistol"} | {c for c in SAME if c.startswith("ammo_")}
 # What a broken box leaves behind: CBreakable::pSpawnObjects of the original, as far as we have it
@@ -320,20 +322,23 @@ class NativeConverter(Converter):
             return [("classname", c), *out]
         if c == "trigger_changelevel":
             return [("classname", c), *without("map"), ("map", e["map"] + "_native")] if e["map"] in NATIVE else None
-        if c in MONSTERS and target:
+        if c in MONSTERS - CHOPPERS and target:
             self.lost.add(f"the target of a {c}")
         if c in MONSTERS:                           # flags 4 and 16 mean other things in Source
-            squad = [("squadname", e["netname"])] if e.get("netname") and c != "monster_scorpion" else []
+            squad = [("squadname", e["netname"])] if e.get("netname") and c not in NO_SQUAD else []
+            squad += [("target", target)] if c in CHOPPERS and target else []
             return [("classname", c), *without("netname", "rendercolor", "spawnflags", "TriggerTarget", "TriggerCondition"), *squad,
                     ("spawnflags", str(flags & ~20)), ("hitclip", str(flags >> 2 & 1)), ("prisoner", str(flags >> 4 & 1)),
                     ("gunman_trigger", e.get("TriggerCondition", "0")), *self.fire("OnGunmanTrigger", e.get("TriggerTarget"), once=True)]
         if c in ("scripted_sequence", "aiscripted_sequence"):
             # The original looks for the entity by its name in the whole map, and for a class within the radius. An aiscripted_sequence
             # only takes monsters that have nothing better to do (CCineAI::FCanOverrideState), a scripted_sequence takes any.
-            named = any(o.get("targetname") == e.get("m_iszEntity") for o in self.original)
+            who = [o for o in self.original if e.get("m_iszEntity") in ([o.get("targetname"), o.get("netname")] if o["classname"] == "monstermaker" else [o.get("targetname")])]
+            named = bool(who)
+            flies = any(o.get("monstertype", o["classname"]) in CHOPPERS for o in who)     # then it leads to the first corner of the way
             flags |= (64 if c == "scripted_sequence" else 0) | (16 if e.get("m_iszIdle") and name else 0)
             return [("classname", "scripted_sequence"), *without("spawnflags", *(["m_flRadius"] if named else [])), ("spawnflags", str(flags)),
-                    *([("m_flRadius", "0")] if named else []), *self.fire("OnEndSequence", target, delay, kill)]
+                    *([("m_flRadius", "0")] if named else []), *([("target", target)] if flies and target else []), *self.fire("OnEndSequence", target, delay, kill)]
         if c == "scripted_sentence":
             who = e.get("listener")
             return [("classname", c), *without("listener"), *([("listener", "!player" if who == "player" else who)] if who else []), *self.fire("OnBeginSentence", target, 0, kill)]
@@ -386,7 +391,7 @@ class NativeConverter(Converter):
             return [("classname", c), *without("monstertype", "fadestatus"), ("monstertype", kind),
                     ("fades", str(int(fade == 1 or fade == -1 and count != 1))), *self.fire("OnMake", target)]
         if c in OURS:
-            fired = self.fire("OnEnd", target) if c == "trigger_camera" else []
+            fired = self.fire("OnEnd", target) if c == "trigger_camera" else [("renderamt", amount)] if c == "player_loadsaved" else []
             return [("classname", OURS[c]), *out, *([("target", e["target"])] if target else []), *fired]
         if c == "trigger_relay":
             self.how = self.type(e)
@@ -456,9 +461,10 @@ class NativeConverter(Converter):
                 baked += 1
                 if not e.get("targetname") or int(e.get("style", 0) or 0) < 32:       # CLight::Use only knows the styles that the compiler gave
                     continue
-            if c == "func_ladder":                     # the movement needs the box, the brush is part of the world
+            if c == "func_ladder":                     # the movement needs these, the brush is part of the world
                 m = self.src.models[int(e["model"][1:])]
-                keep.append([("classname", "gn_ladder"), ("boxmins", "%g %g %g" % tuple(m[0:3])), ("boxmaxs", "%g %g %g" % tuple(m[3:6]))])
+                keep.append([("classname", "gn_ladder"), ("boxmins", "%g %g %g" % tuple(m[0:3])), ("boxmaxs", "%g %g %g" % tuple(m[3:6])),
+                             ("number", e["model"][1:])])
                 continue
             self.current, self.how = i, TOGGLE
             new = self.translate(e)
@@ -515,7 +521,7 @@ WEAPON = """WeaponData
 	TextureData { }
 }
 """
-WEAPONS = {"gausspistol": ("Gauss Pistol", "v_guasspistol", "w_gauss", "gauss", 1, -1, 35, "uranium"),
+WEAPONS = {"gausspistol": ("Gauss Pistol", "v_guasspistol", "w_gauss", "python", 1, -1, 35, "uranium"),
            "dml": ("DML", "v_dml", "w_dml", "bow", 5, 2, 2, "missiles")}
 
 

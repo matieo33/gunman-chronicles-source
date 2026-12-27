@@ -14,6 +14,7 @@ class CGnMonster : public CAI_BaseNPC
 public:
 	virtual GnKind Kind() { return GN_NONE; }				// Classify of the original
 	virtual int Relation( CBaseEntity *target ) { return GN_TableRelation( this, target ); }	// IRelationship, for those with a mind of their own
+	virtual Vector Core() { return WorldSpaceCenter(); }	// Center of the original, by the box that SetObjectCollisionBox gives it
 	virtual int Species() { return 0; }						// MonsterType: 0 has no row, its Spawn sets blood and view itself
 	virtual Class_T Classify() { return CLASS_NONE; }		// HL2's rules for its own classes are not for us
 	virtual Disposition_t IRelationType( CBaseEntity *target ) { return GN_Disposition( GN_Relation( this, target ) ); }
@@ -23,7 +24,11 @@ public:
 	virtual void Activate();
 	virtual float GetHitgroupDamageMultiplier( int group, const CTakeDamageInfo &info );
 	virtual void GatherConditions();
+	virtual CBaseEntity *BestEnemy() { return IsCalm() ? NULL : BaseClass::BestEnemy(); }
+	bool IsCalm() const { return m_calm > gpGlobals->curtime; }
 	virtual void RunTask( const Task_t *task );
+	virtual bool EndsThoughtWithTask() { return true; }
+	virtual float GetLastVisibleCycle( CStudioHdr *model, int sequence ) { return 1; }
 	virtual void Think();
 	virtual void Event_Killed( const CTakeDamageInfo &info );
 	virtual bool QuerySeeEntity( CBaseEntity *entity, bool onlyHateOrFear );
@@ -40,10 +45,11 @@ protected:
 	void Prepare( const char *model, Hull_t hull );			// what every Spawn begins with
 	void TakeSpecies();										// MonsterInit: blood and view of the table
 	void Bleed( CBaseEntity *victim, float damage );		// TraceBleed after a blow
+	CBaseEntity *StrikeEnemy( float reach, float damage, int punch, int knock );	// CheckEnemyMeleeHit: whom it met
+	CBaseEntity *ThrowGib( const char *model, float speed, int body, bool smokes = false );	// CBaseMonster::SpawnGib
 	bool ThrowsHead( const CTakeDamageInfo &info, int group, int headless );	// a head shot takes the head off
 
 private:
-	void ThrowGib( const char *model, float speed, int body );	// CBaseMonster::SpawnGib
 	void ThrowParts( const GnGibs &gibs );
 	void Spray( const char *sprite, const Vector &at, const Vector &way, int count );
 	void CheckTrigger();
@@ -51,9 +57,14 @@ private:
 	COutputEvent m_onTrigger;
 	bool m_prisoner, m_hitclip;
 	float m_fades;											// since when the body fades away
+	float m_calm;											// until when it wants no enemy
+	bool m_started;
 public:
 	bool IsPrisoner() const { return m_prisoner; }
 	void SetHitClip() { m_hitclip = true; }
 };
+
+float GN_RandomHealth( const char *skill );				// UTIL_RandomizeHealth
+bool GN_Fade( CBaseEntity *entity, float since );			// SUB_FadeOut: false when it is gone
 
 #endif

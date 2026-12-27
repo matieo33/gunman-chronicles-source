@@ -3,6 +3,9 @@
 #include "hl2_player.h"
 #include "ai_basenpc.h"
 #include "in_buttons.h"
+#include "npcevent.h"
+#include "bone_setup.h"
+#include "vphysics_interface.h"
 #include "gunman/native/gn_native.h"
 #include "gn_level.h"
 #include "gn_weapon.h"
@@ -53,7 +56,144 @@ public:
 		m_nButtons = buttons;
 		SetMaxSpeed( 320 );									// HL2 sets its own walking and running speeds
 	}
+	// The pose decides where shots meet the player: CBasePlayer::SetAnimation. Nothing but the legs' own animation is left out, which the
+	// original's server does not count either (hw.dll 1006E450: SV_HullForStudioModel).
+	virtual void SetAnimation( PLAYER_ANIM anim )
+	{
+		if ( !GN_Native() )
+		{
+			BaseClass::SetAnimation( anim );
+			return;
+		}
+		if ( GetFlags() & FL_FROZEN )
+			anim = PLAYER_IDLE;
+		const Activity now = GetActivity();
+		Activity next = now;
+		switch ( anim )
+		{
+		case PLAYER_JUMP:
+			next = ACT_HOP;
+			break;
+		case PLAYER_SUPERJUMP:
+			next = ACT_LEAP;
+			break;
+		case PLAYER_DIE:
+			next = GetDeathActivity();
+			break;
+		case PLAYER_ATTACK1:
+			if ( now != ACT_HOVER && now != ACT_SWIM && now != ACT_HOP && now != ACT_LEAP && now != ACT_DIESIMPLE )
+				next = ACT_RANGE_ATTACK1;
+			break;
+		case PLAYER_IDLE:
+		case PLAYER_WALK:
+			if ( !( GetFlags() & FL_ONGROUND ) && ( now == ACT_HOP || now == ACT_LEAP ) )
+				break;											// still jumping
+			next = GetWaterLevel() <= 1 ? ACT_WALK : GetAbsVelocity().Length2D() == 0 ? ACT_HOVER : ACT_SWIM;
+			break;
+		default:
+			break;
+		}
+		if ( next != ACT_RANGE_ATTACK1 && next != ACT_WALK )
+		{
+			if ( next == now )
+				return;
+			SetActivity( next );
+			Pose( SelectWeightedSequence( next ), false );
+			return;
+		}
+		if ( next == ACT_WALK && now == ACT_RANGE_ATTACK1 && !IsSequenceFinished() )
+			return;
+		SetActivity( next );
+		const int sequence = LookupSequence( UTIL_VarArgs( "%s_%s_%s", GetFlags() & FL_DUCKING ? "crouch" : "ref", next == ACT_WALK ? "aim" : "shoot", m_szAnimExtension ) );
+		Pose( sequence, next == ACT_RANGE_ATTACK1 && !SequenceLoops() );
+	}
+	// The original's origin is the middle of the player, and so is that of his model
+	virtual bool TestHitboxes( const Ray_t &ray, unsigned int mask, trace_t &tr )
+	{
+		if ( !GN_Native() || !ray.m_IsRay )
+			return BaseClass::TestHitboxes( ray, mask, tr );
+		const bool bow = !Q_stricmp( m_szAnimExtension, "bow" );	// R_StudioPlayerBlend with the range of the model's sequences
+		const float from = bow ? -45 : -50, to = bow ? 45 : 35;
+		const float turn = (int)-AngleNormalize( EyeAngles().x );
+		SetPoseParameter( "blend0", clamp( ( turn - from ) / ( to - from ), 0.0f, 1.0f ) );
+		// What the sequence does not cover tilts all of him, by a third, about his middle
+		const Vector middle = GetAbsOrigin() + Vector( 0, 0, GetFlags() & FL_DUCKING ? 18 : 36 );
+		matrix3x4_t drawn, meant, back, there;
+		AngleMatrix( GetAbsAngles(), GetAbsOrigin(), drawn );
+		AngleMatrix( QAngle( ( clamp( turn, from, to ) - turn ) / 3, GetAbsAngles().y, 0 ), middle, meant );
+		MatrixInvert( drawn, back );
+		ConcatTransforms( meant, back, there );
+		CStudioHdr *model = GetModelPtr();
+		mstudiohitboxset_t *set = model ? model->pHitboxSet( m_nHitboxSet ) : NULL;
+		if ( !set || !( mask & CONTENTS_HITBOX ) )
+			return false;
+		matrix3x4_t *bones[MAXSTUDIOBONES];
+		GetBoneCache()->ReadCachedBonePointers( bones, model->numbones() );
+		const Vector start = ray.m_Start + ray.m_StartOffset;
+		bool met = false;
+		tr.fraction = 1;
+		tr.startsolid = tr.allsolid = false;
+		for ( int i = 0; i < set->numhitboxes; i++ )			// R_StudioHull (1006DED0) and SV_HullForStudioModel
+		{
+			const mstudiobbox_t *box = set->pHitbox( i );
+			matrix3x4_t bone;
+			ConcatTransforms( there, *bones[box->bone], bone );
+			Vector at, way;
+			VectorITransform( start, bone, at );
+			VectorIRotate( ray.m_Delta, bone, way );
+			float in = 0, out = 1;
+			int side = -1;
+			for ( int k = 0; k < 3 && in <= out; k++ )
+			{
+				const float wider = 0.5f * ( fabsf( bone[0][k] ) + fabsf( bone[1][k] ) + fabsf( bone[2][k] ) );	// sv_clienttrace 1
+				const float low = box->bbmin[k] - wider - at[k], high = box->bbmax[k] + wider - at[k];
+				if ( way[k] == 0 )
+				{
+					if ( low > 0 || high < 0 )
+						in = 2;
+					continue;
+				}
+				const float near_ = ( way[k] > 0 ? low : high ) / way[k], far_ = ( way[k] > 0 ? high : low ) / way[k];
+				if ( near_ > in )
+				{
+					in = near_;
+					side = k;
+				}
+				out = MIN( out, far_ );
+			}
+			if ( in > out || ( met && in >= tr.fraction ) )
+				continue;
+			met = true;
+			tr.fraction = in;
+			tr.startsolid = side < 0;
+			tr.allsolid = side < 0 && out >= 1;
+			if ( side >= 0 )
+				MatrixGetColumn( bone, side, tr.plane.normal );
+			if ( side >= 0 && way[side] > 0 )
+				tr.plane.normal = -tr.plane.normal;
+			tr.hitgroup = box->group;
+			tr.hitbox = i;
+			const mstudiobone_t *of = model->pBone( box->bone );
+			tr.contents = of->contents | CONTENTS_HITBOX;
+			tr.physicsbone = of->physicsbone;
+			tr.surface.name = "**studio**";
+			tr.surface.flags = SURF_HITBOX;
+			tr.surface.surfaceProps = physprops->GetSurfaceIndex( of->pszSurfaceProp() );
+		}
+		if ( met )
+		{
+			tr.startpos = start;
+			tr.endpos = start + ray.m_Delta * tr.fraction;
+			tr.plane.dist = DotProduct( tr.plane.normal, tr.endpos );
+		}
+		return true;										// also for a miss: false would make him a box
+	}
 	virtual void FlashlightTurnOn() {}							// HL2's; the original's is still to come
+	// HL2 chooses a weapon as soon as its ammunition is given, which is before it has an owner. It could not be drawn then, and never was.
+	virtual bool Weapon_CanSwitchTo( CBaseCombatWeapon *weapon )
+	{
+		return ( !GN_Native() || weapon->GetOwner() == this ) && BaseClass::Weapon_CanSwitchTo( weapon );
+	}
 	virtual bool BumpWeapon( CBaseCombatWeapon *weapon )
 	{
 		if ( !BaseClass::BumpWeapon( weapon ) )
@@ -123,6 +263,16 @@ public:
 		return BaseClass::OnTakeDamage_Alive( whole );
 	}
 private:
+	void Pose( int sequence, bool again )
+	{
+		if ( sequence < 0 )
+			sequence = 0;										// "look_idle"
+		if ( GetSequence() == sequence && !again )
+			return;
+		SetSequence( sequence );
+		SetCycle( 0 );
+		ResetSequenceInfo();
+	}
 	Vector m_damageFrom;
 };
 

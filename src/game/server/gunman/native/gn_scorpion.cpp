@@ -30,8 +30,7 @@ public:
 	{
 		Precache();
 		Prepare( "models/scorpion_small.mdl", HULL_TINY );				// 24 x 24 x 24. The original's yellow is darker (colour 200)
-		const float health = GN_Skill( "sk_smlscorp_h" );
-		m_iHealth = health + random->RandomFloat( 0, health ) * GN_Skill( "sk_percent_random_h" ) * 0.01f;	// UTIL_RandomizeHealth
+		m_iHealth = GN_RandomHealth( "sk_smlscorp_h" );
 		if ( !m_nSkin )
 			m_nSkin = m_skin;
 		CapabilitiesAdd( bits_CAP_MOVE_GROUND | bits_CAP_INNATE_RANGE_ATTACK1 | bits_CAP_INNATE_MELEE_ATTACK2 );
@@ -107,32 +106,11 @@ private:
 	enum { CLAW = 1, STING };
 	static Vector Middle( CBaseEntity *scorpion ) { return scorpion->GetAbsOrigin() + Vector( 0, 0, 6 ); }
 
-	void Strike( float damage )									// CBaseMonster::CheckEnemyMeleeHit( 64, damage, DMG_SLASH, 3, 0 )
+	void Strike( float damage )
 	{
-		CBaseEntity *enemy = GetEnemy();
-		if ( !enemy || !FInViewCone( enemy ) )
-			return;
-		const Vector size = enemy->CollisionProp()->OBBSize();
-		// the original's players and monsters have their origin in the middle and at the feet
-		Vector there = enemy->GetAbsOrigin();
-		if ( enemy->IsPlayer() )
-			there.z += size.z / 2;
-		if ( ( GetAbsOrigin() - there ).Length() - size.x / 2 > 64 )
-			return;
-		trace_t tr;
-		UTIL_TraceLine( GetAbsOrigin() + Vector( 0, 0, 8 ), enemy->WorldSpaceCenter(), MASK_SHOT_HULL, this, COLLISION_GROUP_NONE, &tr );
-		CBaseEntity *hit = tr.m_pEnt;
-		if ( !hit || damage <= 0 || hit->m_takedamage == DAMAGE_NO )
-			return;
-		hit->TakeDamage( CTakeDamageInfo( this, this, damage, DMG_SLASH ) );
-		if ( hit->IsNPC() || hit->IsPlayer() )
-			Bleed( hit, damage );
-		CBasePlayer *player = ToBasePlayer( hit );
-		if ( !player )
-			return;
-		player->m_Local.m_vecPunchAngle.SetZ( random->RandomInt( -3, 3 ) );
-		player->m_Local.m_vecPunchAngle.SetX( random->RandomInt( -3, 3 ) );
-		GN_Sound( player, CHAN_VOICE, "lg_scorp/lg_scorp_attackb.wav", 0.1f, 2, 70 );
+		CBaseEntity *hit = StrikeEnemy( 64, damage, 3, 0 );
+		if ( hit && hit->IsPlayer() )
+			GN_Sound( hit, CHAN_VOICE, "lg_scorp/lg_scorp_attackb.wav", 0.1f, 2, 70 );
 	}
 
 	// AlignToGround: it tilts to the slope, by how much it faces along it and across it

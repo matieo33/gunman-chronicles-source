@@ -88,6 +88,11 @@ $changes = @(
     , @('game\shared\hl2\hl_gamemovement.cpp', "${t}static CHL2GameMovement g_GameMovement;`n${t}IGameMovement *g_pGameMovement = ( IGameMovement * )&g_GameMovement;`n", "#ifdef CLIENT_DLL`n${t}static CHL2GameMovement g_GameMovement;`n${t}IGameMovement *g_pGameMovement = ( IGameMovement * )&g_GameMovement;`n")
     , @('game\shared\hl2\hl_gamemovement.cpp', "${t}EXPOSE_SINGLE_INTERFACE_GLOBALVAR(CGameMovement, IGameMovement,INTERFACENAME_GAMEMOVEMENT, g_GameMovement );", "${t}EXPOSE_SINGLE_INTERFACE_GLOBALVAR(CGameMovement, IGameMovement,INTERFACENAME_GAMEMOVEMENT, g_GameMovement );`n#endif")
     , @('game\server\ai_basenpc.h', "${t}void$t$t$t${t}ResolveActivityToSequence(Activity NewActivity, int &iSequence, Activity &translatedActivity, Activity &weaponActivity);`n", "protected:`n${t}virtual void$t${t}ResolveActivityToSequence(Activity NewActivity, int &iSequence, Activity &translatedActivity, Activity &weaponActivity);`nprivate:`n")
+    # the original's monsters end a thought with the task they were at; Source's go on to the next one at once (schedule.cpp: MaintainSchedule)
+    , @('game\server\ai_basenpc.h', "${t}void$t$t$t${t}MaintainSchedule( void );`n", "${t}void$t$t$t${t}MaintainSchedule( void );`npublic:`n${t}virtual bool$t$t${t}EndsThoughtWithTask() { return false; }`nprotected:`n")
+    # and play an animation to its end; Source's stop when the next one would be blended in
+    , @('game\server\baseanimating.h', "float	GetLastVisibleCycle( CStudioHdr *pStudioHdr, int iSequence );", "virtual float	GetLastVisibleCycle( CStudioHdr *pStudioHdr, int iSequence );")
+    , @('game\server\ai_basenpc_schedule.cpp', "$t$t$t${t}if ( !TaskIsComplete() )`n$t$t$t${t}{`n$t$t$t$t${t}bStopProcessing = true;", "$t$t$t${t}if ( !TaskIsComplete() || EndsThoughtWithTask() )`n$t$t$t${t}{`n$t$t$t$t${t}bStopProcessing = true;")
     , @('game\server\hl2\hl2_player.cpp', "LINK_ENTITY_TO_CLASS( player, CHL2_Player );", "")
     , @('game\server\hl2\hl2_player.cpp', "$t${t}EmitSound( `"HL2Player.PickupWeapon`" );`n", "")
     , @('game\client\c_basecombatweapon.cpp', "$t$t$t${t}pPlayer->EmitSound( `"Player.PickupWeapon`" );`n", "$t$t$t${t}; // HL2's sound and caption`n")
@@ -104,6 +109,8 @@ $changes = @(
     # its walls that come and go: something can switch them only on or only off
     , @('game\server\bmodels.cpp', "${t}void	InputToggle( inputdata_t &inputdata );`n`n${t}void	TurnOff( void );", "${t}void	InputToggle( inputdata_t &inputdata );`n${t}void	InputTurnOn( inputdata_t & ) { TurnOn(); }`n${t}void	InputTurnOff( inputdata_t & ) { TurnOff(); }`n`n${t}void	TurnOff( void );")
     , @('game\server\bmodels.cpp', "${t}DEFINE_INPUTFUNC( FIELD_VOID, `"Toggle`", InputToggle ),`n`nEND_DATADESC()`n`n`nLINK_ENTITY_TO_CLASS( func_wall_toggle,", "${t}DEFINE_INPUTFUNC( FIELD_VOID, `"Toggle`", InputToggle ),`n${t}DEFINE_INPUTFUNC( FIELD_VOID, `"TurnOn`", InputTurnOn ),`n${t}DEFINE_INPUTFUNC( FIELD_VOID, `"TurnOff`", InputTurnOff ),`n`nEND_DATADESC()`n`n`nLINK_ENTITY_TO_CLASS( func_wall_toggle,")
+    , @('game\server\bmodels.cpp', "USE_TYPE useType, float value );`n`n${t}int${t}${t}m_nState;", "USE_TYPE useType, float value );`n${t}void${t}InputFrame( inputdata_t & ) { SetTextureFrameIndex( m_nState = 1 - m_nState ); }`n`n${t}int${t}${t}m_nState;")   # func_wall: a use shows the other pictures of its textures
+    , @('game\server\bmodels.cpp', "${t}DEFINE_FIELD( m_nState,${t}FIELD_INTEGER ),`n", "${t}DEFINE_FIELD( m_nState,${t}FIELD_INTEGER ),`n${t}DEFINE_INPUTFUNC( FIELD_VOID, `"Toggle`", InputFrame ),`n")
     # its sentences (attenuation 2, 1.25, .8 and none), its buttons' sounds and what lies in its boxes
     , @('game\server\scripted.cpp', "${t}m_TempAttenuation = 0;`n", "${t}extern bool GN_Native();`n${t}static const soundlevel_t gmlevels[] = { SNDLVL_60dB, (soundlevel_t)66, SNDLVL_75dB, SNDLVL_NONE };`n${t}if ( GN_Native() )`n$t${t}m_iSoundLevel = gmlevels[clamp( m_TempAttenuation, 0, 3 )];`n${t}m_TempAttenuation = 0;`n")
     , @('game\server\buttons.cpp', "string_t MakeButtonSound( int sound )`n{ `n", "string_t MakeButtonSound( int sound )`n{ `n${t}extern bool GN_Native();`n${t}extern const char *GN_ButtonSound( int );`n${t}if ( GN_Native() )`n$t${t}return MAKE_STRING( GN_ButtonSound( sound ) );`n")
@@ -146,7 +153,7 @@ $lists.server += "$t$t$t`$File$t`"gunman\gm_message.cpp`""
 $lists.client += "$t$t$t`$File$t`"gunman\goldsrc\gm_menu.cpp`"$plain"
 $lists.client += 'effects', 'mouth', 'hud', 'hud_draw', 'music', 'menu_panel', 'ragdoll', 'loading', 'subtitles' | ForEach-Object { "$t$t$t`$File$t`"gunman\gm_$_.cpp`"" }
 foreach ($side in 'server', 'client') { $lists.$side += "$shared\native\gn_native.cpp`"" }
-$lists.server += 'tables', 'level', 'movement', 'player', 'entities', 'logic', 'train', 'gauss', 'monster', 'bandit', 'demoman', 'scorpion', 'unarmed', 'pushable', 'explosive', 'weapon', 'hud', 'dml', 'test' | ForEach-Object { "$t$t$t`$File$t`"gunman\native\gn_$_.cpp`"" }
+$lists.server += 'tables', 'level', 'movement', 'player', 'entities', 'logic', 'train', 'gauss', 'monster', 'bandit', 'demoman', 'scorpion', 'raptor', 'chopper', 'bullet', 'unarmed', 'pushable', 'explosive', 'weapon', 'hud', 'dml', 'test' | ForEach-Object { "$t$t$t`$File$t`"gunman\native\gn_$_.cpp`"" }
 $lists.client += 'effects' | ForEach-Object { "$t$t$t`$File$t`"gunman\native\gn_$_.cpp`"" }
 $regenerate = $false
 foreach ($side in 'server', 'client') {

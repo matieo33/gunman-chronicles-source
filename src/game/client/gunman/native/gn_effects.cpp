@@ -64,7 +64,7 @@ struct GnFlat
 };
 static CUtlVector<GnFlat> s_flats;
 
-enum { FLAME, RING, SPHERE, CYLINDER, FIRE };
+enum { FLAME, RING, SPHERE, CYLINDER, FIRE, BULLET_FLAME };
 
 static GnFlat &AddFlat( int kind, const Vector &origin, const Vector &normal, float end, float speed, float fade, float light = 255 )
 {
@@ -107,7 +107,8 @@ static void DrawRing( const GnFlat &flat, float scale, unsigned char light )
 
 static void DrawFlame( const GnFlat &flat, float scale, unsigned char light )
 {
-	static IMaterial *const material = GN_Material( "gaussimpact", true, false );
+	static IMaterial *const materials_[] = { GN_Material( "gaussimpact", true, false ), GN_Material( "flambeam", true, false ) };
+	IMaterial *const material = materials_[flat.kind == BULLET_FLAME];
 	enum { SEGMENTS = 16 };
 	const Vector origin = flat.origin + flat.normal * scale;
 	QAngle angles;
@@ -521,6 +522,111 @@ static void Smoke( const Vector &at, float scale, float framerate )
 	tempents->Sprite_Smoke( tempents->DefaultSprite( at, modelinfo->GetModelIndex( "sprites/steam1.vmt" ), framerate ), scale );
 }
 
+//-----------------------------------------------------------------------------
+// Bullets
+//-----------------------------------------------------------------------------
+static CTrailParticles *Streaks( const char *name, const Vector &at, float gravity )
+{
+	CTrailParticles *streaks = CTrailParticles::Create( name );
+	streaks->SetSortOrigin( at );
+	streaks->Setup( at, NULL, 0, 200, 200, gravity, 0, 0 );
+	return streaks;
+}
+
+static void AddStreak( CTrailParticles *streaks, const Vector &at, const Vector &velocity, float life, float length, const color32 &color )
+{
+	TrailParticle *streak = (TrailParticle *)streaks->AddParticle( sizeof( TrailParticle ), ParticleMgr()->GetPMaterial( "native/white2" ), at );
+	if ( !streak )
+		return;
+	streak->m_flLifetime = 0;
+	streak->m_flDieTime = life;
+	streak->m_vecVelocity = velocity;
+	streak->m_flWidth = 1;
+	streak->m_flLength = length;
+	streak->m_color = color;
+}
+
+static void Tracer( const Vector &from, Vector way )			// hw.dll 10014890: TracerEffect
+{
+	const float length = VectorNormalize( way );
+	const color32 color = { 102, 102, 51, 255 };				// tracerred, tracergreen, tracerblue and traceralpha
+	const Vector at = from + way * ( 30 + random->RandomInt( -10, 9 ) );
+	CSmartPtr<CTrailParticles> streaks = Streaks( "GnTracer", at, 0 );
+	AddStreak( streaks.GetObject(), at, way * 6000, length / 6000, 0.08f, color );
+}
+
+class CGnDots : public CSimpleEmitter
+{
+public:
+	CGnDots() : CSimpleEmitter( "GnDots" ) {}
+	virtual float UpdateAlpha( const SimpleParticle * ) { return 1; }
+	virtual float UpdateScale( const SimpleParticle * ) { return 0.6f; }
+	virtual void UpdateVelocity( SimpleParticle *particle, float time ) { particle->m_vecVelocity.z -= 40 * time; }	// pt_grav: a twentieth of the gravity
+};
+
+static void BulletDots( const Vector &at )						// hw.dll 10068040: R_BulletImpactParticles
+{
+	const color32 orange = { 255, 167, 17, 255 };
+	CSmartPtr<CTrailParticles> streaks = Streaks( "GnBulletStreaks", at, 40 );
+	for ( int i = 0; i < 2; i++ )
+		AddStreak( streaks.GetObject(), at, RandomVector( -200, 200 ), random->RandomFloat( 0.1f, 0.5f ), 0.05f, orange );
+	const float quality = MAX( ( 1000 - MIN( ( at - C_BasePlayer::GetLocalPlayer()->GetAbsOrigin() ).Length(), 1000.0f ) ) / 100, 1.0f );
+	CSmartPtr<CGnDots> dots = new CGnDots;
+	dots->SetSortOrigin( at );
+	for ( int i = 0; i < (int)( quality * 4 ); i++ )
+	{
+		SimpleParticle *dot = dots->AddSimpleParticle( ParticleMgr()->GetPMaterial( "native/white2" ), at, 0.5f, 1 );
+		if ( !dot )
+			break;
+		Vector way = RandomVector( -1, 1 );
+		VectorNormalize( way );
+		dot->m_vecVelocity = way * random->RandomFloat( 50, 100 );
+		dot->m_uchColor[0] = dot->m_uchColor[1] = dot->m_uchColor[2] = 16 * (int)( 3 - 30 * quality / 100 ) + 15;	// palette 3 to 0
+	}
+}
+
+static void Bullet( const CEffectData &data )
+{
+	const Vector at = data.m_vOrigin;
+	const int parts = data.m_nHitBox;
+	if ( parts & GN_BULLET_DOTS )
+		BulletDots( at );
+	if ( parts & GN_BULLET_FLAME )
+		AddFlat( BULLET_FLAME, at, data.m_vNormal, 3, 0.4f, 20, 200 );
+	if ( parts & GN_BULLET_SPARKS )
+	{
+		AddFlat( BULLET_FLAME, at, data.m_vNormal, 6, 0.4f, 20, 200 );
+		SparkBurst( at );
+	}
+	if ( parts & GN_BULLET_SOUND && random->RandomInt( 0, 1 ) )	// not every bullet makes a sound
+	{
+		CLocalPlayerFilter filter;
+		EmitSound_t sound;
+		sound.m_nChannel = CHAN_AUTO;
+		sound.m_pSoundName = VarArgs( "weapons/ric%d.wav", random->RandomInt( 1, 5 ) );
+		sound.m_flVolume = 1;
+		sound.m_SoundLevel = ATTN_TO_SNDLVL( 0.8f );
+		sound.m_pOrigin = &at;
+		C_BaseEntity::EmitSound( filter, 0, sound );
+	}
+	Mark( data, VarArgs( "shot%d", random->RandomInt( 1, 5 ) ) );
+}
+
+static void Shells( const Vector &at, const Vector &dir )		// EV_ChopperFire
+{
+	const model_t *model = modelinfo->GetModel( modelinfo->GetModelIndex( "models/shell.mdl" ) );
+	Vector forward, right, up;
+	AngleVectors( QAngle( dir.x, dir.y, dir.z ), &forward, &right, &up );		// sic: the way of the shot taken for angles
+	for ( int i = 0; model && i < 2; i++ )
+	{
+		const Vector velocity = right * random->RandomFloat( 50, 70 ) + up * random->RandomFloat( 100, 150 ) + forward * 25;
+		C_LocalTempEntity *shell = tempents->SpawnTempModel( model, at + Vector( 0, 0, 28 ) + forward * 24 - up * 15 + right * 11, QAngle( 0, dir.y, 0 ), velocity,
+			2.5f, FTENT_COLLIDEWORLD | FTENT_GRAVITY | FTENT_ROTATE );
+		if ( shell )
+			shell->m_vecTempEntAngVelocity.Init( random->RandomFloat( -512, 511 ), random->RandomFloat( -256, 255 ), random->RandomFloat( -256, 255 ) );
+	}
+}
+
 static void GaussEffect( const CEffectData &data )
 {
 	const Vector end = data.m_vOrigin, normal = data.m_vNormal;
@@ -551,6 +657,15 @@ static void GaussEffect( const CEffectData &data )
 		break;
 	case GN_SPARKS:
 		SparkBurst( end );
+		break;
+	case GN_BULLET:
+		Bullet( data );
+		break;
+	case GN_TRACER:
+		Tracer( end, data.m_vStart );
+		break;
+	case GN_SHELLS:
+		Shells( end, normal );
 		break;
 	case GN_SMOKE:
 		Smoke( end, data.m_flScale, data.m_flMagnitude );

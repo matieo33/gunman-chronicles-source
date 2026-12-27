@@ -5,7 +5,7 @@
 
 bool GN_Native();
 
-// What the server tells the client to show, as the effect "GnGauss". Sent by gn_gauss.cpp, gn_explosive.cpp and gn_dml.cpp, shown by gn_effects.cpp.
+// What the server tells the client to show, as the effect "GnGauss". Sent by gn_gauss.cpp, gn_explosive.cpp, gn_bullet.cpp and gn_dml.cpp, shown by gn_effects.cpp.
 enum GnTrail { GN_TRAIL_FIRE, GN_TRAIL_FIRE_SHORT, GN_TRAIL_WHITE, GN_TRAIL_SMOKE };
 
 enum GnEffect
@@ -22,7 +22,11 @@ enum GnEffect
 	GN_ROCKETEXPLOSION,		// TE_EXPLOSION of the DML's rocket: another picture and no sound
 	GN_TRAIL,				// TE_BEAMFOLLOW behind an entity: m_nHitBox is a GnTrail
 	GN_CLUSTEREXPLOSION,	// EV_ClusterExplosion and TE_BEAMCYLINDER of its clusters
+	GN_BULLET,				// what a bullet hits: m_nHitBox is made of the parts below
+	GN_TRACER,				// TE_TRACER; m_vStart: the way
+	GN_SHELLS,				// EV_ChopperFire: two shells; m_vNormal: the way of the shot
 };
 enum { GN_HIT_BRUSH = 1, GN_HIT_DECAL = 2 };
+enum { GN_BULLET_DOTS = 1, GN_BULLET_FLAME = 2, GN_BULLET_SPARKS = 4, GN_BULLET_SOUND = 8, GN_BULLET_MARK = 16 };
 
 #endif

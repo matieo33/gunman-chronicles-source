@@ -1,6 +1,6 @@
 # How the native maps work
 
-Two maps in a row, `west4a` and `west4b`, on Source's own systems instead of the original game code in a GoldSrc layer. It began as a trial and is now the
+Three maps in a row, `west3b`, `west4a` and `west4b`, on Source's own systems instead of the original game code in a GoldSrc layer. It began as a trial and is now the
 start of the native port; what is done, missing and next is in [NATIVE_STATUS.md](NATIVE_STATUS.md). The normal port and its maps are not affected: a map without `"gunman_native"` in its
 `worldspawn` runs as before.
 
@@ -15,6 +15,9 @@ start of the native port; what is done, missing and next is in [NATIVE_STATUS.md
 | Bandits | `CAI_BaseNPC` with the original's schedules, tasks and conditions, on Source's paths, senses and squads | Built. They see, shoot, reload, flinch, die, drop their guns and lose their heads. In `west4a` they climb out of the pits and attack |
 | Demoman | On the bandit: homing rockets, grenades, mines, shotgun, kick | Built. Lays his mine in the scripted scene, then fights. Sometimes leaves a rocket behind |
 | Scorpions | `CAI_BaseNPC`, the original's schedules | Built. They charge, sting and are squashed underfoot |
+| Raptor | `CAI_BaseNPC`, the original's schedules: runs, leaps, bites, eats | Built |
+| Chopper | Its own flight as in the original, on path corners and around its enemy; fire in bursts, smoke, fall and crash | Built |
+| Player as a target | The original's pose and all its hit boxes, traced as the original does. HL2 takes a plain box | Checked against the original |
 | Unarmed man | Answers when used, never follows | Built. He says nothing while his own sentence is running, as in the original |
 | Explosions | The original's damage and shapes: fire, smoke, sparks, scorch marks | Built |
 | Boxes to push | Our own class: Source's hangs in its physics | Built. Pushed, pulled with "use", broken, with their contents |
@@ -30,7 +33,7 @@ start of the native port; what is done, missing and next is in [NATIVE_STATUS.md
 
 - Whatever fires a target does so one to five ticks (15 to 75 ms) later than in the original: Source works through its outputs at the end of a tick. After
   loading it can be up to twelve. A chain of several adds up.
-- One starts with the pistol and 150 rounds. Level changes to maps that are not native are left out (`west3b`, `west5b`).
+- One starts with the pistol and 150 rounds. Level changes to maps that are not native are left out (`west3a`, `west5b`).
 - Rockets on the ground do not bring the grenade launcher along, which is not native yet.
 - Ammunition lying about does not glow every few seconds.
 - The laser spot disappears behind a rocket that sticks to the wall in front of it. The original draws it over everything near it.
@@ -40,9 +43,10 @@ start of the native port; what is done, missing and next is in [NATIVE_STATUS.md
 - Boxes are a unit smaller on each side when they touch something. The original counts the box around the model, Source the brushes.
 - Not the original's yet: messages on the screen, subtitles, flashlight, view when dead, movement in water, the sounds of using things,
   the tank's tracers.
-- Against brush entities the player meets the brushes, not their clipping hulls. This only matters at slanted sides.
+- Against brush entities the player meets the brushes, not their clipping hulls. At slanted sides he stands up to a unit higher or lower.
 - Nothing is predicted on the client. In a single-player game that makes no difference one can see.
 - Rapid fire stops at 0 rounds; the original goes to -1. Source cannot count that.
+- A raptor reaches the player up to a second earlier or later than in the original; from then on both keep the same rhythm.
 - Bandits have no machine gun or ropes: none in these maps uses them. `COND_ENEMY_FACING_ME`, the route finder and the search
   for cover are Source's, so they do not go where the original's would.
 - The texts for maps (`MaxRange` and the like) are not read.
@@ -51,24 +55,26 @@ start of the native port; what is done, missing and next is in [NATIVE_STATUS.md
 
 | | Lines |
 |---|---|
-| Movement | 803 |
+| Movement | 800 |
 | The original's tables | 269 |
-| Base of the monsters | 366 |
+| Base of the monsters | 502 |
 | Bandit | 966 |
 | Demoman | 397 |
-| Scorpion | 183 |
+| Scorpion | 161 |
+| Raptor | 429 |
+| Chopper, with its shots | 585 |
 | Unarmed man | 61 |
-| Grenades, mines, rockets, explosions | 646 |
+| Grenades, mines, rockets, explosions | 650 |
 | Base of the weapons, with aiming help | 291 |
 | Gauss pistol | 340 |
 | DML with rockets and clusters | 1077 |
-| Effects on the client, for shots and explosions | 670 |
-| Map entities, boxes | 746 |
+| Effects on the client, for shots and explosions | 785 |
+| Map entities, boxes | 790 |
 | Logic, triggers, camera, spawner | 812 |
 | Paths and trains | 612 |
-| Player, settings, sounds, collision | 448 |
+| Player, settings, sounds, collision | 624 |
 | What the original HUD is told | 157 |
-| Map converter | 537 |
+| Map converter | 543 |
 
 One monster is about as long as its original code, a weapon a quarter (pistol) to less than half (launcher) as long. A monster's code is only partly reusable: its schedules
 are its own, while movement, light, collision, sounds and shots are there for all. The second map needed about 1700 more lines, most of them for
@@ -79,11 +85,11 @@ three new monsters and their explosives.
 It needs an SDK copy and a mod folder of its own.
 
 1. `build_game.ps1 -Sdk <copy> -Out <mod>/bin -SkipLogic`. In a worktree without the reconstructed code, also `-Original <its folder>`.
-2. `python -I tools/convert/native_map.py <retail rewolf folder> <west4a or west4b> <mod> <SDK Base bin folder>` writes the map, its beam materials
+2. `python -I tools/convert/native_map.py <retail rewolf folder> <west3b, west4a or west4b> <mod> <SDK Base bin folder>` writes the map, its beam materials
    and the scripts of the weapons.
 3. The mod's `gameinfo.txt` has the folder of the normal port as a second search path, for models, sounds and textures. Its `bin` also needs
    `vgui.dll` from there; the HUD reads `original/` from it.
 4. For broken wood, stone and metal in the original's pieces: `propdata.txt` with `models/woodgibs.mdl`, `rockgibs.mdl` and `metalgibs.mdl`
    as `WoodChunks`, `ConcreteChunks` and `MetalChunks`.
-5. Start the mod and enter `map west4a_native` or `map west4b_native`. `gunman_native_where` prints position, speed and health of the player,
+5. Start the mod and enter `map west3b_native`, `map west4a_native` or `map west4b_native`. `gunman_native_where` prints position, speed and health of the player,
    `gunman_native_who <class>` place, health, animation, schedule and enemy of the monsters.

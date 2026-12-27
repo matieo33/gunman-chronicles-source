@@ -245,20 +245,27 @@ sees, gives it console commands and reads the console. How to use it is describe
 ### Testing the native maps
 
 ```
-python -I tools/ingame/native_test.py C:\Dev\gunman_native C:\Dev\gunman_native_t1 C:\Dev\gunman_native_t2
+python -I tools/ingame/native_test.py C:\Dev\gunman_native C:\Dev\gunman_native_t1 C:\Dev\gunman_native_t2 C:\Dev\gunman_native_t3
 ```
 
-The first folder is the mod with the new build and maps, the others are copies of it that the test plays in, both at once. It takes about 40 seconds and shows no
+The first folder is the mod with the new build and maps, the others are copies of it that the test plays in, all at once, one for each map. It takes about a minute and shows no
 window. It needs `build\reference.exe` and `build\runner.exe` (above), `build\gunman_logic.dll` and `original-retail/`; `--main` names the checkout that has them,
 `--original` the installed original. The console commands that do the work are in `gn_test.cpp`: `gunman_native_move`, `_shots`, `_tables`, `_relations`, `_pickups`, `_suit` and `_bursts`. `gunman_native_where` also
 says what the player is stuck in.
 
 ```
-python -I tools/ingame/logic_test.py C:\Dev\gunman_native C:\Dev\gunman_native_t1
+python -I tools/ingame/logic_test.py C:\Dev\gunman_native C:\Dev\gunman_native_t1 C:\Dev\gunman_native_t2
 ```
 
-plays a test map of paths, trains, triggers, spawners, explosions and lights with the original code and with the native code and compares them. It takes about 40
-seconds, needs the same files and also has `--main`. The runner has to be built from this checkout, because of its mode `watch`; without the reconstructed code in
+plays a test map of paths, trains, triggers, spawners, explosions and lights, and one with a chopper, with the original code and with the native code and compares
+them. It takes about 90 seconds, needs the same files and also has `--main`. The runner has to be built from this checkout, because of its modes `watch` and `outline`; without the reconstructed code in
 it: `pwsh -File tools/logic/runner/build.ps1 -Original <its folder>`.
+
+```
+python -I tools/ingame/fight_test.py C:\Dev\gunman_native C:\Dev\gunman_native_t1 C:\Dev\gunman_native_t2
+```
+
+compares fights the same way: where shots meet the player, a raptor's attack and a chopper's hits. It takes about 90 seconds. Tests that use the same
+copy cannot run at once.
 
 To try a map that is not complete yet, convert it with `native_map.py ... --incomplete`; it then lists as `LOST` what is missing.

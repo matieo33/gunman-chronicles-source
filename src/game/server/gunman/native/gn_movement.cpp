@@ -50,7 +50,7 @@ static void LoadTextures()								// PM_InitTextureTypes: sound/materials.txt
 	}
 }
 
-static int StepOf( const char *material )				// "gunman/anim_0wall": the names of tools/convert/bsp_to_source.py
+char GN_TextureType( const char *material )				// "gunman/anim_0wall": the names of tools/convert/bsp_to_source.py. 0: not in the list
 {
 	LoadTextures();
 	const char *name = V_UnqualifiedFileName( material );
@@ -63,17 +63,22 @@ static int StepOf( const char *material )				// "gunman/anim_0wall": the names o
 		}
 	for ( int i = 0; i < s_textures.Count(); i++ )
 		if ( !Q_strnicmp( name, s_textures[i].name, 12 ) )
-			switch ( s_textures[i].type )
-			{
-			case 'M': return STEP_METAL;
-			case 'D': return STEP_DIRT;
-			case 'V': return STEP_VENT;
-			case 'G': return STEP_GRATE;
-			case 'T': return STEP_TILE;
-			case 'S': return STEP_SLOSH;
-			default: return STEP_CONCRETE;
-			}
-	return STEP_CONCRETE;
+			return s_textures[i].type;
+	return 0;
+}
+
+static int StepOf( const char *material )
+{
+	switch ( GN_TextureType( material ) )
+	{
+	case 'M': return STEP_METAL;
+	case 'D': return STEP_DIRT;
+	case 'V': return STEP_VENT;
+	case 'G': return STEP_GRATE;
+	case 'T': return STEP_TILE;
+	case 'S': return STEP_SLOSH;
+	default: return STEP_CONCRETE;
+	}
 }
 
 static class CGnSteps : public CAutoGameSystem
@@ -687,17 +692,9 @@ void CGnMovement::CheckFalling()						// PM_CheckFalling, and the damage from CB
 //-----------------------------------------------------------------------------
 const GnLadder *CGnMovement::Ladder()
 {
-	const bool ducked = ( player->GetFlags() & FL_DUCKING ) != 0;
-	const Vector mins = mv->GetAbsOrigin() + GetPlayerMins( ducked ), maxs = mv->GetAbsOrigin() + GetPlayerMaxs( ducked );
 	for ( int i = 0; i < g_gnLadders.Count(); i++ )
-	{
-		if ( !IsBoxIntersectingBox( mins, maxs, g_gnLadders[i].mins, g_gnLadders[i].maxs ) )
-			continue;
-		trace_t tr;
-		UTIL_TraceHull( mv->GetAbsOrigin(), mv->GetAbsOrigin(), GetPlayerMins( ducked ), GetPlayerMaxs( ducked ), CONTENTS_LADDER, player, COLLISION_GROUP_NONE, &tr );
-		if ( tr.startsolid )
+		if ( GN_OnLadder( g_gnLadders[i], mv->GetAbsOrigin(), ( player->GetFlags() & FL_DUCKING ) != 0 ) )
 			return &g_gnLadders[i];
-	}
 	return NULL;
 }
 
@@ -740,7 +737,7 @@ void CGnMovement::LadderVelocity( const GnLadder &ladder )
 		mv->m_vecVelocity += normal * CLIMB;
 }
 
-bool GN_IsMetal( const char *material ) { return StepOf( material ) == STEP_METAL; }
+bool GN_IsMetal( const char *material ) { return GN_TextureType( material ) == 'M'; }
 
 //-----------------------------------------------------------------------------
 int CGnMovement::StepUnder()

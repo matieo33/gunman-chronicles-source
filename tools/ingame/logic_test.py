@@ -1,11 +1,11 @@
 """Test of the native maps' logic against the original game code: paths, trains, spawners, explosions, triggers and light switches.
 
-  python -I logic_test.py <mod> <test copy> [--main <folder>]
+  python -I logic_test.py <mod> <test copy 1> <test copy 2> [--main <folder>]
 
-Makes a map of its own: the walls of west4b with the entities of case() below, which start by themselves. The runner plays it with the
+Makes maps of its own: the walls of west4b with the entities of case() below, and those of west3b with a chopper, flight(). They start by themselves. The runner plays it with the
 original game code and the native port with the converter's translation, unseen, and both write down every tick where the
-watched things are. Then the native port plays it once more and saves and loads in the middle. Takes about a minute; exit code 0 if both
-agree. <test copy>: a mod folder as for native_test.py. --main: the checkout with original-retail/ and build/gunman_logic.dll.
+watched things are. Then the native port plays each once more and saves and loads in the middle. Takes about a minute; exit code 0 if both
+agree. <test copy>: mod folders as for native_test.py. --main: the checkout with original-retail/ and build/gunman_logic.dll.
 """
 import argparse
 import re
@@ -20,11 +20,11 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 sys.dont_write_bytecode = True
 sys.path[:0] = [str(HERE), str(HERE.parent / "convert")]
-NAME, WALLS = "gn_logic", "west4b"
-SAVED = 14.0                                        # the second time through
 TICKS = 5                                           # what may happen earlier or later: Source fires outputs at the end of a tick
 SLOW = {"w_man": 40, "l_born": 40}                  # a death lasts longer or shorter, by the monster's movement
 LOADED = 12                                         # and after loading: the clock has gone on a little
+EXACT, ROUTE, LATE = 9.5, 130.0, 120                  # the chopper: until when it is compared like all else; then units off the original's way, and ticks. The
+                                                    # original itself strays as far as that if it starts 2 units lower: a hair decides its next turn
 FAR, TURN, HARM = 2.5, 2.0, 6.0                     # units (two ticks of a train that is stopped on its way), degrees, health (whole numbers
                                                     # in Source; and a blast that meets an arm, which hangs elsewhere, has less far to go)
 FLOOR = -731.0                                      # for the player's middle
@@ -32,6 +32,23 @@ ZONE = (592, 656, -768)                             # brush 27, 256 x 24 x 384: 
 CUBE = (904, -2208, -608)                           # brush 21, 16 x 16 x 16
 STAGE = (-416, -960, -288)                          # brush 22, 192 x 144 x 96
 BOX = (192, -152, -728)                             # brush 24, 48 x 40 x 48
+
+
+def flight():
+    """The chopper of west3b on its way past the corners, and brought down over the valley. Without the spawner and the script that start it
+    there: when they come between two of its thoughts decides where it is half a minute later."""
+    corners = [(-506, 193, 887), (-528, -887, 863), (-512, -847, 23), (-461, -217, -5), (-343, 183, 14), (140, 323, 48), (-704, 420, 0), (-405, 80, 5), (-596, -564, 28)]
+    turns = [271, 270, 89, 89, 89, 218, 304, 270, 151]
+    ents = [{"classname": "path_corner", "targetname": f"h{i + 1}", "target": f"h{i + 2 if i < 8 else 3}", "origin": "%d %d %d" % at, "angles": f"0 {yaw} 0"}
+            for i, (at, yaw) in enumerate(zip(corners, turns))]
+    ents += [{"classname": "monster_human_chopper", "targetname": "w_chopper", "origin": "-502 962 670", "target": "h1"},
+             {"classname": "light", "targetname": "l_how", "style": "32", "spawnflags": "0", "_light": "1 1 1 1", "origin": "0 0 0"},
+             {"classname": "trigger_relay", "targetname": "r_how", "target": "l_how", "origin": "0 0 0"},
+             {"classname": "trigger_kill", "targetname": "down", "target": "w_chopper", "origin": "0 0 0"},
+             {"classname": "info_player_start", "origin": "567 1633 -72", "angles": "0 101 0"},
+             {"classname": "trigger_auto", "target": "go", "triggerstate": "2", "spawnflags": "1", "origin": "0 0 0"},
+             {"classname": "multi_manager", "targetname": "go", "r_how": "1", "down": "40", "origin": "0 0 0"}]
+    return ents, {"l_how": 32}
 
 
 def case():
@@ -210,25 +227,31 @@ def case():
     return ents, lamps
 
 
-def make_map(main, folder):
-    data = (main / "original-retail/rewolf/maps" / f"{WALLS}.bsp").read_bytes()
+# name, walls, entities, seconds, when to save and load the second time through
+CASES = (("gn_logic", "west4b", case, 31, 14.0), ("gn_flight", "west3b", flight, 46, 20.0))
+
+
+def make_map(main, folder, name, walls, entities):
+    data = (main / "original-retail/rewolf/maps" / f"{walls}.bsp").read_bytes()
     import goldsrc
-    world = goldsrc.Bsp(main / "original-retail/rewolf/maps" / f"{WALLS}.bsp").entities[0]
-    ents, lamps = case()
+    world = goldsrc.Bsp(main / "original-retail/rewolf/maps" / f"{walls}.bsp").entities[0]
+    ents, lamps = entities()
     text = "".join("{\n" + "".join(f'"{k}" "{v}"\n' for k, v in e.items()) + "}\n" for e in [dict(world), *ents]).encode("latin-1") + b"\0"
     head = data[:4] + struct.pack("<ii", len(data), len(text)) + data[12:]
-    path = folder / f"{NAME}.bsp"
+    path = folder / f"{name}.bsp"
     path.write_bytes(head + text)
     return path, lamps
 
 
 def read(path):
     """What was where at each tick: {name: {time: values}}; what was written later, after loading, counts."""
-    seen, styles = {}, {}
+    seen = {}
     for line in path.read_text("latin-1").splitlines():
         m = re.search(r"\bWATCH (\S+) (\S+) (.*)", line)
         if m:
             t, name, rest = round(float(m[1]) / 0.015), m[2], m[3].split()
+            if name == "w_chopper" and path.name == "gn_watch.txt":
+                rest[3] = str(-float(rest[3]))      # its nose goes up with a positive angle in the original
             seen.setdefault(name, {})[t] = rest if name.startswith("style") else [float(v) for v in rest]
     return seen
 
@@ -251,9 +274,14 @@ def compare(real, got, lamps, since=0):
     for name in sorted(set(real) | set(got)):
         a, b = real.get(name, {}), got.get(name, {})
         bad = []
-        ticks = SLOW.get(names.get(name, name), LOADED if since else TICKS)
+        usual = SLOW.get(names.get(name, name), LOADED if since else TICKS)
         for t in range(max(100, round(since / 0.015)), end):
             here = b.get(t + shift)
+            flies = name == "w_chopper" and t * 0.015 > EXACT
+            ticks = LATE if flies else usual
+            if flies and here and any(v and v[6] == here[6] and sum((x - y) ** 2 for x, y in zip(v[:3], here[:3])) < ROUTE ** 2
+                                      for v in (a.get(t + d) for d in range(-ticks, ticks + 1))):
+                continue
             around = [a.get(t + d) for d in range(-ticks, ticks + 1)]
             if not (any(x is None for x in around) if here is None else any(x is not None and same(name, x, here) for x in around)):
                 bad.append(t)
@@ -266,27 +294,38 @@ def compare(real, got, lamps, since=0):
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("mod", type=Path)
-    p.add_argument("copy", type=Path)
+    p.add_argument("copies", type=Path, nargs=2)
     p.add_argument("--main", type=Path, default=ROOT)
+    p.add_argument("--only", help=argparse.SUPPRESS)
     a = p.parse_args()
+    if a.only:
+        case = next(c for c in CASES if c[0] == a.only)
+        return play(a.mod / "logic_test", a.copies[0], a.only, case[2]()[1], *case[3:])
     start, work = time.time(), a.mod.resolve() / "logic_test"
     (work / "game/maps").mkdir(parents=True, exist_ok=True)
-    bsp, lamps = make_map(a.main, work / "game/maps")
+    maps = {name: make_map(a.main, work / "game/maps", name, walls, entities) for name, walls, entities, _, _ in CASES}
     from native_map import NativeConverter, materials
     from os import environ
-    seconds = 31
-    runner = subprocess.Popen([ROOT / "build/runner.exe", a.main / "build/gunman_logic.dll", a.main / "original-retail", NAME, work / "original.log", "watch", str(seconds)],
-                              env={**environ, "GM_MAPS": str(bsp.parent)})
-    for f in [*a.mod.glob("bin/*.dll"), *a.mod.glob("scripts/weapon_*.txt")]:
-        shutil.copy2(f, a.copy / f.relative_to(a.mod))
-    NativeConverter(a.main / "original-retail/rewolf", str(bsp), a.copy, "C:/Program Files (x86)/Steam/steamapps/common/Source SDK Base 2013 Singleplayer/bin").convert()
-    materials(a.copy)
-    if runner.wait(120):
+    runners = [subprocess.Popen([ROOT / "build/runner.exe", a.main / "build/gunman_logic.dll", a.main / "original-retail", name, work / f"{name}.log", "watch", str(seconds)],
+                                env={**environ, "GM_MAPS": str(work / "game/maps")}) for name, _, _, seconds, _ in CASES]
+    for (name, *_), copy in zip(CASES, a.copies):
+        for f in [*a.mod.glob("bin/*.dll"), *a.mod.glob("scripts/weapon_*.txt")]:
+            shutil.copy2(f, copy / f.relative_to(a.mod))
+        NativeConverter(a.main / "original-retail/rewolf", str(maps[name][0]), copy, "C:/Program Files (x86)/Steam/steamapps/common/Source SDK Base 2013 Singleplayer/bin").convert()
+        materials(copy)
+    if any(r.wait(120) for r in runners):
         sys.exit("the runner stopped")
-    real = read(work / "original.log")
+    runs = [subprocess.Popen([sys.executable, "-I", __file__, a.mod, copy, copy, "--only", c[0]]) for c, copy in zip(CASES, a.copies)]
+    failed = sum(r.wait() != 0 for r in runs)
+    print(f"{'FAILED' if failed else 'passed'} in {time.time() - start:.0f} s")
+    return failed
+
+
+def play(work, copy, name, lamps, seconds, saved):
     from hidden import Game
-    g = Game(str(a.copy.resolve()).replace("\\", "/"))
-    failed = 0
+    g = Game(str(copy.resolve()).replace("\\", "/"))
+    failed, what = 0, name[3:]
+    real = read(work / f"{name}.log")
 
     def until(when, limit=30):
         end = time.time() + limit
@@ -298,30 +337,31 @@ def main():
         raise RuntimeError(f"the map did not get to {when} s")
 
     try:
-        g.do(f"map {NAME}_native", 60)              # the server's commands need a map
+        g.do(f"map {name}_native", 60)              # the server's commands need a map
         until(1.2)
-        for what, since in (("logic", 0), ("logic after loading", SAVED + 1)):
-            log = a.copy / "gn_watch.txt"
+        for loads in (False, True):
+            log = copy / "gn_watch.txt"
             log.unlink(missing_ok=True)
-            g.do(f"skill 1; sv_cheats 1; host_timescale 1; gunman_native_watch gn_watch.txt; map {NAME}_native", 60)
+            g.do(f"skill 1; sv_cheats 1; host_timescale 1; gunman_native_watch gn_watch.txt; map {name}_native", 60)
             until(1.2)
-            if since:
-                until(SAVED)
-                g.do("save gn_logic")
+            if loads:
+                until(saved)
+                g.do(f"save {name}")
                 time.sleep(1.5)
-                g.do("load gn_logic", 60)
+                g.do(f"load {name}", 60)
             g.do("host_timescale 4")
             until(seconds)
             g.do("host_timescale 1; gunman_native_watch")
-            shutil.copy(log, work / f"native{'_loaded' if since else ''}.log")
+            shutil.copy(log, work / f"{name}_native{'_loaded' if loads else ''}.log")
             got = read(log)
-            faults = compare(real, got, lamps, since)
+            faults = compare(real, got, lamps, (saved + 1) * loads)
             failed += bool(faults)
-            print(f"{'FAIL' if faults else 'ok  '} {what}: {len(set(real) | set(got))} things over {seconds} s" + "".join("\n  " + f for f in faults), flush=True)
+            print(f"{'FAIL' if faults else 'ok  '} {what}{' after loading' if loads else ''}: {len(set(real) | set(got))} things over {seconds} s"
+                  + "".join("\n  " + f for f in faults), flush=True)
     finally:
         code = g.end()
     failed += code != "0x0"
-    print(f"{'ok  ' if code == '0x0' else 'FAIL'} ends cleanly: {code}\n{'FAILED' if failed else 'passed'} in {time.time() - start:.0f} s")
+    print(f"{'ok  ' if code == '0x0' else 'FAIL'} {what} ends cleanly: {code}", flush=True)
     return failed
 
 

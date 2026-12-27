@@ -646,3 +646,47 @@ public:
 	}
 };
 LINK_ENTITY_TO_CLASS( player_giveitems, CGnGiveItems );
+
+//-----------------------------------------------------------------------------
+// player_loadsaved: CRevertSaved, player.cpp. Source's own also holds the player and takes him for dead, and has lost its message.
+//-----------------------------------------------------------------------------
+class CGnLoadSaved : public CPointEntity
+{
+	DECLARE_CLASS( CGnLoadSaved, CPointEntity );
+	DECLARE_DATADESC();
+public:
+	void InputReload( inputdata_t & )
+	{
+		UTIL_ScreenFadeAll( GetRenderColor(), m_duration, m_hold, FFADE_OUT );
+		SetThink( &CGnLoadSaved::MessageThink );
+		SetNextThink( gpGlobals->curtime + m_messageTime );
+	}
+	void MessageThink()
+	{
+		if ( m_message != NULL_STRING )
+			UTIL_ShowMessageAll( STRING( m_message ) );
+		if ( m_loadTime <= m_messageTime )
+		{
+			LoadThink();
+			return;
+		}
+		SetThink( &CGnLoadSaved::LoadThink );
+		SetNextThink( gpGlobals->curtime + m_loadTime - m_messageTime );
+	}
+	void LoadThink() { engine->ServerCommand( "reload\n" ); }
+
+private:
+	string_t m_message;
+	float m_duration, m_hold, m_messageTime, m_loadTime;
+};
+LINK_ENTITY_TO_CLASS( gn_loadsaved, CGnLoadSaved );
+BEGIN_DATADESC( CGnLoadSaved )
+	DEFINE_KEYFIELD( m_message, FIELD_STRING, "message" ),
+	DEFINE_KEYFIELD( m_duration, FIELD_FLOAT, "duration" ),
+	DEFINE_KEYFIELD( m_hold, FIELD_FLOAT, "holdtime" ),
+	DEFINE_KEYFIELD( m_messageTime, FIELD_FLOAT, "messagetime" ),
+	DEFINE_KEYFIELD( m_loadTime, FIELD_FLOAT, "loadtime" ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "Reload", InputReload ),
+	DEFINE_FUNCTION( MessageThink ),
+	DEFINE_FUNCTION( LoadThink ),
+END_DATADESC()

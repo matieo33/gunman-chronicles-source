@@ -132,22 +132,24 @@ The original runs at up to 72 frames per second, Source at 66.7 ticks. Any effec
 
 ## Native maps
 
-`tools/ingame/native_test.py` ([BUILDING.md](BUILDING.md#testing-the-native-maps)) starts `west4a` and `west4b` unseen and checks:
+`tools/ingame/native_test.py` ([BUILDING.md](BUILDING.md#testing-the-native-maps)) starts `west3b`, `west4a` and `west4b` unseen and checks:
 
 | Part | Result |
 |---|---|
-| Movement, 60 runs a map, the input of the movement test above | `west4b`: all 60 equal to the retail DLL within 0.01 units. `west4a`: 55 of 60 |
+| Movement, 60 runs a map, the input of the movement test above | `west4b`: all 60 equal to the retail DLL within 0.01 units. `west4a`: 55 of 60. `west3b`: 53 of 60 |
 | Tables: who is at odds with whom, values of the kinds of monster, items | All 441 pairs and all 27 kinds as in the bytes of the retail `gunman.dll`; the 29 items as in the messages of the original code |
-| What the monsters of the map think of each other, through Source's functions | All 21 pairs as in the table |
+| What the monsters of the map think of each other, through Source's functions | All pairs as in the table |
 | Ammunition picked up when empty, almost full and full; `player_giveitems` | Amounts and limits of the original |
 | Suit, at the start, after loading and after level changes | Worn, with its voice; no sprinting, zoom, light or HUD of HL2; `sv_maxvelocity` 2000 |
 | Bursting of a monster of each class | Number of pieces and blood as the original's tables say |
-| The pistol's single shot at every part of all four kinds of monster | Damage and ammunition as in `skill.cfg` and in the original code |
+| The pistol's single shot at every part of the bandit, demoman, scorpion and unarmed man | Damage and ammunition as in `skill.cfg` and in the original code |
 | Saving and loading | Position, health and ammunition the same |
 | Level change through the real triggers, there and back | Same place against the landmark, health and ammunition the same |
 
-The five other runs of `west4a` are listed in the script (`ROUNDING`); a difference in any other run is a fault. In three of them the hosted port, which
-runs the original code, parts from the retail `client.dll` too. In the other two the paths part after a difference of less than 0.001 units. What follows the
+The other runs, five of `west4a` and seven of `west3b`, are listed in the script (`ROUNDING`, `WALLS`); a difference in any other run is a fault. In three of those of `west4a` the hosted port, which
+runs the original code, parts from the retail `client.dll` too. In the other two the paths part after a difference of less than 0.001 units. Five of `west3b` are
+rounding: the original parts from itself at that place when it starts 0.00004 to 0.002 units away. The other two touch a `func_wall`, where the player
+meets the brush and not the original's clipping hull. What follows the
 first difference in such a run says nothing.
 
 With the jump one unit too high (46 instead of 45) the test fails on both maps: only 4 of 120 runs still agree. With one changed relation (bandits
@@ -170,7 +172,25 @@ With trains that ignore being used it fails. What it found, all repaired: explos
 boxes; explosions did not reach what the original's reach; a push with a direction pushed from a turned box; a push that works once did not;
 teleporting lost the speed; the unarmed man's eyes were 20 units too low.
 
-Not in this test: the target of a `trigger_hurt`, sounds, how lightning, camera view and lights look. Seen in hidden windows: `rust2a`, `rebar2e`, `rust3a`,
+It also flies a chopper through `west3b` for 46 seconds. For the first 9.5 seconds place, direction and health agree as above. After that it has to be
+where the original comes by within 120 ticks and 130 units: the original itself strays that far when it starts 2 units lower.
+
+`tools/ingame/fight_test.py` compares what fights do to a player who stands still in `west3b`:
+
+| Part | Original | Native |
+|---|---|---|
+| Player's outline for shots, 41 x 49 lines from the front, standing and crouched, looking four ways | 445 to 594 hit | The same but for 2 to 35 lines |
+| Raptor, three places | First hurt after 7.3, 8.2 and 6.6 s; a bite every 0.62 to 0.63 s, 5 points | After 6.8, 8.6 and 7.5 s; a bite every 0.63 s, 5 points |
+| Chopper's hits in a main burst of 12, mean of 12 places | 4.2 | 3.8 |
+
+Aim and spread are random in both, so the number of hits of one place says little; the test allows 2 hits between the means. Before the repairs the chopper
+hit 6 to 7 times and the raptor bit every 0.53 seconds.
+
+Looked at in hidden windows in `west3b`: the scripted start of the chopper, its flight, smoke, fall, crash and pieces; the raptor's bite, wound and death; the
+first two raptors switch their two screens and beeps when shot; the crate's spawner makes its raptor. Not tried: a raptor that flees or eats, the choppers of `west6a` and
+`west6c`, sounds.
+
+Not in these tests: the target of a `trigger_hurt`, sounds, how lightning, camera view and lights look. Seen in hidden windows: `rust2a`, `rebar2e`, `rust3a`,
 `rust4a`, `rust6b`, `mayan8` and `city1a`, converted with `--incomplete`, start, run for 20 seconds and end without a fault; the three cameras of `mayan8` show their view and
 give it back; a named light in `rust2a` and one in `rebar2e` goes out on the wall and on a man beside it. The hosted `city1a`, `rust2a` and `west4a` start with the same DLLs.
 

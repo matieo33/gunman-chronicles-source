@@ -10,6 +10,7 @@
 #include "gn_level.h"
 #include "gn_gauss.h"
 #include "gn_explosive.h"
+#include "gn_monster.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -42,7 +43,10 @@ void GN_RadiusDamage( const CTakeDamageInfo &info, const Vector &at, float radiu
 		if ( victim->IsPlayer() )
 			to += ( victim->GetViewOffset() - Vector( 0, 0, victim->GetFlags() & FL_DUCKING ? 18 : 36 ) ) * random->RandomFloat( 0.5f, 1.1f );
 		else if ( victim->MyNPCPointer() )
-			to = to * 0.75f + victim->EyePosition() * 0.25f;
+		{
+			CGnMonster *monster = dynamic_cast<CGnMonster *>( victim );
+			to = ( monster ? monster->Core() : to ) * 0.75f + victim->EyePosition() * 0.25f;
+		}
 		trace_t tr;
 		UTIL_TraceLine( from, to, MASK_SHOT, info.GetInflictor(), COLLISION_GROUP_NONE, &tr );
 		if ( tr.fraction != 1 && tr.m_pEnt != victim )
