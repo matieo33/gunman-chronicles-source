@@ -10,7 +10,7 @@ at once. --main: the checkout with original-retail/ and build/ (runner.exe, refe
   tables        who is at odds with whom (all 441 pairs), monsters, weapons, ammunition: as in the retail gunman.dll, its messages and
                 the reconstructed code; and what the monsters of the map really think of each other
   pickups       what each kind of ammunition gives, and that nobody can carry more than in the original
-  suit          worn, and without HL2's sprinting, zoom, light and HUD
+  suit          worn, and without HL2's sprinting, zoom and HUD, but with the original's light
   bursting      the pieces and the blood of a monster of each class
   shots         the pistol's single shot at every part of a monster of each class: the damage of skill.cfg, which the original game code gives too
   save          position, health, ammunition and setting after saving and loading
@@ -34,8 +34,8 @@ PARTS = {"1": "head", "2": "chest", "3": "stomach", "4": "arm", "5": "arm", "6":
 PLACES, TOLERANCE = 60, 0.01
 SKILL = 1                                           # the runner's
 # Runs that differ from the original only by rounding (docs/TESTING.md). Any other one is a fault. Take out what no longer differs.
-ROUNDING = {"west4a": {8, 32, 33, 37, 47}, "west4b": set(), "west3b": {8, 23, 28, 29, 48}}
-WALLS = {"west3b": {18, 30}}                         # and those that touch a func_wall: the player meets its brush there, not its clipping hull
+ROUNDING = {"west4a": {8, 32, 33, 37, 47}, "west4b": set(), "west3b": {8, 23, 28, 29, 48}, "rust6c": {48}}
+WATER = {"west4b": "mayan6", "west3b": "rust6c"}          # test maps with water and lava, for the movement only: converted with --incomplete, tested after these
 
 
 def reference(main, original, name, out):
@@ -43,6 +43,8 @@ def reference(main, original, name, out):
     bsp, move = main / "original-retail/rewolf/maps" / f"{name}.bsp", HERE.parent / "movement"
     subprocess.run([sys.executable, "-I", move / "make_test.py", bsp, out / f"{name}.mt", str(PLACES)], check=True, capture_output=True)
     subprocess.run([main / "build/reference.exe", original, bsp, out / f"{name}.mt", out / f"{name}.ref"], check=True, capture_output=True)
+    if name not in MAPS:
+        return
     subprocess.run([main / "build/runner.exe", main / "build/gunman_logic.dll", main / "original-retail", name, out / f"{name}.shoot", "shoot"],
                    check=True, capture_output=True, timeout=300)
 
@@ -127,6 +129,10 @@ class Test:
         self.movement()
         self.load()
         self.bursts()
+        if self.name in WATER:
+            self.name = WATER[self.name]
+            self.load()
+            self.movement()
         self.check("ends cleanly", (code := self.game.end()) == "0x0", code)
         return self.failed
 
@@ -140,14 +146,14 @@ class Test:
         r = subprocess.run([sys.executable, "-I", HERE.parent / "movement/compare.py", self.work / f"{self.name}.mt", self.work / f"{self.name}.ref",
                             out, str(TOLERANCE)], capture_output=True, text=True)
         off = {int(n) for n in re.findall(r"^run (\d+) ", r.stdout, re.M)}
-        new = off - ROUNDING[self.name] - WALLS.get(self.name, set())
+        new = off - ROUNDING.get(self.name, set())
         told = [l for n in sorted(new)[:3] for l in re.findall(rf"^run {n} .*(?:\n  .*)*", r.stdout, re.M)]
         self.check("movement", "runs equal" in r.stdout and "expected" not in r.stdout and not new,
                    "\n".join([(r.stdout.strip() or r.stderr[-300:]).splitlines()[-1], *([f"new differences in runs {sorted(new)}"] if new else []), *told]))
 
     def suit(self, when=""):
         said = "".join(re.findall("GNTEST suit.*", self.game.do("sv_cheats 1; gunman_native_suit")))
-        self.check("suit" + when, "suit 1 sprint 0 zoom 0 light 0 hud 265 maxspeed 320 maxvelocity 2000 voice 1" in said, said)
+        self.check("suit" + when, "suit 1 sprint 0 zoom 0 light 1 hud 265 maxspeed 320 maxvelocity 2000 voice 1" in said, said)
 
     def bursts(self):
         """CBaseMonster::GibMonster: a head and five pieces of a human, else what gGibModels says of the kind of monster."""
@@ -249,7 +255,7 @@ def main():
     work.mkdir(exist_ok=True)
     from concurrent.futures import ThreadPoolExecutor
     with ThreadPoolExecutor() as pool:
-        for _ in pool.map(lambda n: reference(a.main, a.original, n, work), MAPS):
+        for _ in pool.map(lambda n: reference(a.main, a.original, n, work), [*MAPS, *WATER.values()]):
             pass
     for copy in a.copies:
         if copy.resolve() == a.mod.resolve():

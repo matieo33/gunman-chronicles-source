@@ -83,14 +83,16 @@ int main( int argc, char **argv )
 	for ( size_t at = 0; ( at = text.find( '{', at ) ) != std::string::npos; at++ )
 	{
 		std::string e = text.substr( at, text.find( '}', at ) - at ), name = Value( e, "classname" ), model = Value( e, "model" );
-		if ( model[0] != '*' || ( name != "func_wall" && name != "func_ladder" ) )
+		if ( model[0] != '*' || ( name != "func_wall" && name != "func_ladder" && name != "func_water" ) )
 			continue;
 		GmEntity out;
 		memset( &out, 0, sizeof( out ) );
 		out.model = atoi( model.c_str() + 1 );
 		sscanf( Value( e, "origin" ).c_str(), "%f %f %f", &out.origin[0], &out.origin[1], &out.origin[2] );
+		if ( name == "func_water" )
+			out.contents = atoi( Value( e, "skin" ).c_str() );
 		map.GetBounds( out.model, out.mins, out.maxs );
-		( name == "func_wall" ? ents : ladders ).push_back( out );
+		( name == "func_ladder" ? ladders : ents ).push_back( out );
 	}
 
 	FILE *in = fopen( argv[3], "r" ), *log = fopen( argv[4], "w" );

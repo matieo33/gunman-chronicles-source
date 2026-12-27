@@ -28,7 +28,8 @@ public:
 	{
 		do
 			Byte( *text );
-		while ( *text++ );
+		while ( *text++ && m_size < (int)sizeof( m_data ) - 1 );
+		m_data[m_size - 1] = 0;
 		return *this;
 	}
 private:
@@ -42,7 +43,7 @@ static struct
 {
 	bool known;
 	int health, armor, ammo[GN_AMMO], state, id, clip;
-	int weapons, waterlevel, shown;
+	int weapons, waterlevel, shown, hide;
 	char model[64];
 } s_sent;
 
@@ -74,7 +75,7 @@ static void SendState( CBasePlayer *player, int health )
 	GM_SendMessage( player, message );
 }
 
-void GN_UpdateHud( CBasePlayer *player )							// before Valve's own, which forgets that the HUD is new
+void GN_UpdateHud( CBasePlayer *player, int hide )							// before Valve's own, which forgets that the HUD is new
 {
 	if ( player->HUDNeedsRestart() || !s_sent.known )
 	{
@@ -85,7 +86,7 @@ void GN_UpdateHud( CBasePlayer *player )							// before Valve's own, which forg
 			s_sent.ammo[i] = -1;
 		GnMessage( player, "ResetHUD" ).Byte( 0 );
 		GnMessage( player, "InitHUD" );
-		GnMessage( player, "HideWeapon" ).Byte( 0 );
+		GnMessage( player, "HideWeapon" ).Byte( s_sent.hide = hide );
 		GnMessage( player, "SetFOV" ).Byte( 0 );
 		for ( int i = 0; i < ARRAYSIZE( g_gnItems ); i++ )
 		{
@@ -95,6 +96,8 @@ void GN_UpdateHud( CBasePlayer *player )							// before Valve's own, which forg
 				.Byte( item.settings ).Byte( item.standard );
 		}
 	}
+	if ( hide != s_sent.hide )
+		GnMessage( player, "HideWeapon" ).Byte( s_sent.hide = hide );
 	const int health = MAX( player->GetHealth(), 0 );
 	SendState( player, health );
 	if ( health != s_sent.health )
@@ -107,9 +110,11 @@ void GN_UpdateHud( CBasePlayer *player )							// before Valve's own, which forg
 		if ( count != s_sent.ammo[i] )
 			GnMessage( player, "AmmoX" ).Byte( i ).Byte( s_sent.ammo[i] = count );
 	}
+	if ( !player->IsAlive() )										// GN_ShowDeath has said it
+		return;
 	CGnWeapon *weapon = dynamic_cast<CGnWeapon *>( player->GetActiveWeapon() );	// CBasePlayerWeapon::UpdateClientData
-	const int state = !weapon ? 0 : g_gnOnTarget ? 0x40 : 1, id = weapon ? weapon->Id() : player->IsAlive() ? 0 : 0xFF;
-	const int clip = weapon ? weapon->m_iClip1.Get() : player->IsAlive() ? 0 : 0xFF;
+	const int state = !weapon ? 0 : g_gnOnTarget ? 0x40 : 1, id = weapon ? weapon->Id() : 0;
+	const int clip = weapon ? weapon->m_iClip1.Get() : 0;
 	if ( state != s_sent.state || id != s_sent.id || clip != s_sent.clip )
 	{
 		s_sent.state = state;
@@ -117,6 +122,26 @@ void GN_UpdateHud( CBasePlayer *player )							// before Valve's own, which forg
 		s_sent.clip = clip;
 		GnMessage( player, "CurWeapon" ).Byte( state ).Byte( id ).Byte( clip );
 	}
+}
+
+void GN_ShowDeath( CBasePlayer *player )							// CBasePlayer::Killed
+{
+	GnMessage( player, "Health" ).Byte( s_sent.health = 0 );
+	GnMessage( player, "CurWeapon" ).Byte( 0 ).Byte( 0xFF ).Byte( 0xFF );
+	GnMessage( player, "SetFOV" ).Byte( 0 );
+	s_sent.state = -1;
+}
+
+void GN_ShowNoWeapon( CBasePlayer *player ) { GnMessage( player, "CurWeapon" ).Byte( 0 ).Byte( 0 ).Byte( 0 ); }	// RemoveAllItems
+void GN_ShowTitle( CBasePlayer *player ) { GnMessage( player, "ShowGameTitle" ).Byte( 0 ); }
+void GN_ShowLampSwitch( CBasePlayer *player, bool on, int battery ) { GnMessage( player, "Flashlight" ).Byte( on ).Byte( battery ); }
+void GN_ShowLampBattery( CBasePlayer *player, int battery ) { GnMessage( player, "FlashBat" ).Byte( battery ); }
+
+void GN_ShowText( const char *name )
+{
+	CBasePlayer *player = UTIL_GetLocalPlayer();
+	if ( player )
+		GnMessage( player, "HudText" ).String( name );
 }
 
 void GN_ShowDamage( CBasePlayer *player, int save, int take, int bits, const Vector &from )

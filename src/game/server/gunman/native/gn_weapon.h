@@ -41,7 +41,14 @@ extern void (*g_gnPlay)( CBasePlayer *player, CUserCmd *command );
 extern bool g_gnPlaying;											// a command of the test
 
 // The HUD: gn_hud.cpp
-void GN_UpdateHud( CBasePlayer *player );							// what has changed since the last time
+void GN_UpdateHud( CBasePlayer *player, int hide );				// what has changed since the last time; hide: HIDEHUD_... of the original
+void GN_ShowText( const char *name );							// HudText: a message of titles.txt, or the text itself
+void GN_ShowTitle( CBasePlayer *player );						// ShowGameTitle
+void GN_ShowDeath( CBasePlayer *player );
+void GN_ShowNoWeapon( CBasePlayer *player );
+void GN_ShowLampSwitch( CBasePlayer *player, bool on, int battery );
+void GN_ShowLampBattery( CBasePlayer *player, int battery );
+void GN_ToggleHud( CBasePlayer *player );
 extern bool g_gnGiving;											// gEvilImpulse101: things are being given, not found
 void GN_ForgetHud();												// a new client: send it all again
 bool GN_HudKnown();

@@ -29,7 +29,13 @@ void GN_ShowBlood( const Vector &at, int color, int size );		// TE_BLOODSPRITE
 void GN_ShowGunshot( const trace_t &tr );						// TE_GUNSHOTDECAL
 void GN_ShowShells( const Vector &from, const Vector &dir );	// EV_ChopperFire
 
-int GN_Contents( const Vector &at );							// CONTENTS_... of the original at a point of the world
+void GN_TracePlayer( const Vector &start, const Vector &end, int hull, CBaseEntity *player, trace_t &tr );	// against everything; hull: 1 standing, 3 ducked, 0 a point
+
+enum { GN_EMPTY = -1, GN_SOLID = -2, GN_WATER = -3, GN_SLIME = -4, GN_LAVA = -5 };	// CONTENTS_... of the original
+inline bool GN_IsLiquid( int contents ) { return contents <= GN_WATER && contents > -15; }
+int GN_Contents( const Vector &at );							// of the world and of what was a func_water
+int GN_ModelContents( int model, const Vector &at );			// of a brush model of the original map, 0 the world, about its own origin
+int GN_PoolAt( const Vector &at );								// gn_water.cpp
 
 struct GnLadder { Vector mins, maxs; int model; };
 bool GN_OnLadder( const GnLadder &ladder, const Vector &feet, bool ducked );

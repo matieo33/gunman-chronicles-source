@@ -23,6 +23,7 @@ sys.path[:0] = [str(HERE), str(HERE.parent / "convert")]
 TICKS = 5                                           # what may happen earlier or later: Source fires outputs at the end of a tick
 SLOW = {"w_man": 40, "l_born": 40}                  # a death lasts longer or shorter, by the monster's movement
 LOADED = 12                                         # and after loading: the clock has gone on a little
+STOOD = {"l_every": 17}                             # a trigger he stands in waits up to 8 ticks longer, once: whenever one saves (11 to 14 ticks in all)
 EXACT, ROUTE, LATE = 9.5, 130.0, 120                  # the chopper: until when it is compared like all else; then units off the original's way, and ticks. The
                                                     # original itself strays as far as that if it starts 2 units lower: a hair decides its next turn
 FAR, TURN, HARM = 2.5, 2.0, 6.0                     # units (two ticks of a train that is stopped on its way), degrees, health (whole numbers
@@ -274,7 +275,7 @@ def compare(real, got, lamps, since=0):
     for name in sorted(set(real) | set(got)):
         a, b = real.get(name, {}), got.get(name, {})
         bad = []
-        usual = SLOW.get(names.get(name, name), LOADED if since else TICKS)
+        usual = SLOW.get(names.get(name, name), STOOD.get(names.get(name, name), LOADED) if since else TICKS)
         for t in range(max(100, round(since / 0.015)), end):
             here = b.get(t + shift)
             flies = name == "w_chopper" and t * 0.015 > EXACT

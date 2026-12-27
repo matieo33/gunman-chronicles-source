@@ -136,26 +136,42 @@ The original runs at up to 72 frames per second, Source at 66.7 ticks. Any effec
 
 | Part | Result |
 |---|---|
-| Movement, 60 runs a map, the input of the movement test above | `west4b`: all 60 equal to the retail DLL within 0.01 units. `west4a`: 55 of 60. `west3b`: 53 of 60 |
+| Movement, 60 runs a map, the input of the movement test above | `west4b`: all 60 equal to the retail DLL within 0.01 units. `west4a` and `west3b`: 55 of 60 |
+| The same in water (`mayan6`) and lava (`rust6c`): swimming up and down, against walls, at the surface, out over edges | `mayan6`: all 60. `rust6c`: 59 of 60 |
 | Tables: who is at odds with whom, values of the kinds of monster, items | All 441 pairs and all 27 kinds as in the bytes of the retail `gunman.dll`; the 29 items as in the messages of the original code |
 | What the monsters of the map think of each other, through Source's functions | All pairs as in the table |
 | Ammunition picked up when empty, almost full and full; `player_giveitems` | Amounts and limits of the original |
-| Suit, at the start, after loading and after level changes | Worn, with its voice; no sprinting, zoom, light or HUD of HL2; `sv_maxvelocity` 2000 |
+| Suit, at the start, after loading and after level changes | Worn, with its voice; the original's light; no sprinting, zoom or HUD of HL2; `sv_maxvelocity` 2000 |
 | Bursting of a monster of each class | Number of pieces and blood as the original's tables say |
 | The pistol's single shot at every part of the bandit, demoman, scorpion and unarmed man | Damage and ammunition as in `skill.cfg` and in the original code |
 | Saving and loading | Position, health and ammunition the same |
 | Level change through the real triggers, there and back | Same place against the landmark, health and ammunition the same |
 
-The other runs, five of `west4a` and seven of `west3b`, are listed in the script (`ROUNDING`, `WALLS`); a difference in any other run is a fault. In three of those of `west4a` the hosted port, which
-runs the original code, parts from the retail `client.dll` too. In the other two the paths part after a difference of less than 0.001 units. Five of `west3b` are
-rounding: the original parts from itself at that place when it starts 0.00004 to 0.002 units away. The other two touch a `func_wall`, where the player
-meets the brush and not the original's clipping hull. What follows the
+The other runs, five each of `west4a` and `west3b` and one of `rust6c`, are listed in the script (`ROUNDING`); a difference in any other run is a fault. In three of those of `west4a` the hosted port, which
+runs the original code, parts from the retail `client.dll` too. In the other two the paths part after a difference of less than 0.001 units. Those of `west3b` and
+`rust6c` are rounding: the original parts from itself at that place when it starts 0.00004 to 0.002 units away. What follows the
 first difference in such a run says nothing.
 
 With the jump one unit too high (46 instead of 45) the test fails on both maps: only 4 of 120 runs still agree. With one changed relation (bandits
 and the player), and with HL2's sprinting, zoom and light let through, it fails too.
 
-The test leaves out moving brushes, monsters in the way and water. It does not cover fights, rockets, sounds or the look of anything.
+The test leaves out moving brushes and monsters in the way. It does not cover fights, rockets, sounds or the look of anything.
+
+Tried in hidden windows:
+
+| Part | Seen |
+|---|---|
+| Drowning in `mayan6`, with 60 health | After 12 s one loses 3, 4, 5 and then 5 points each second; at the surface it all comes back, 10 every two seconds |
+| Lava in `rust6c` | Kills within a few tenths of a second |
+| Armour | Of 7 points of damage 1 goes to health and 2.8 to the armour, of 20 points 4 to health, as in the original's formula |
+| Death in `west4a` | The view falls to the floor and tips over; the weapon goes; after a key the last saved game loads |
+| Flashlight | Lights walls and brush entities; its battery is on the HUD |
+| Opening of `city1a`, credits, fade, HUD off and on, subtitles; the chapter's title in `rust5a` | Shown. `gametitle` shows nothing in the original either: `titles.txt` has no `GAMETITLE` |
+
+Not tried: slime, `player_weaponstrip`, how drowning and the flashlight sound.
+
+What the player's tests found, all repaired: armour took twice the wear (HL2's); a player stuck in a wall was moved out by small steps that the original only
+tests; a dead player could not go on; HL2 holds the player for three seconds after a new game.
 
 `tools/ingame/logic_test.py` compares the world's logic. It makes a map from the walls of `west4b` with its own list of entities, plays 31 seconds of
 it with the original code (in the runner) and with the native code, and compares every tick where 46 things are and what they do: trains, a lift
@@ -165,8 +181,10 @@ teleported and hurt, and 32 lights whose style shows who was used, how and when.
 | Part | Result |
 |---|---|
 | All 46 things, from the start | Agree within 5 ticks and 2.5 units (4.5 for the fastest train, 4 for the player, 3.5 for the press), 6 points of health |
-| The same with saving and loading at 14 s | Agree within 12 ticks |
+| The same with saving and loading at 14 s | Agree within 12 ticks. A trigger that fires every second under the player: 17, see below |
 | Death of a spawner's monster | Up to 40 ticks earlier or later: that depends on Source's animation |
+
+After loading, such a trigger once waits 6 to 8 ticks (0.1 s) longer, in all 11 to 14 ticks later than the original; the same with saves at 13.6, 14.05, 14.19 and 14.6 s.
 
 With trains that ignore being used it fails. What it found, all repaired: explosions and shots did the wrong damage to
 boxes; explosions did not reach what the original's reach; a push with a direction pushed from a turned box; a push that works once did not;

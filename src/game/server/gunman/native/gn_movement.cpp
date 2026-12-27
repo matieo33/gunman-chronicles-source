@@ -1,6 +1,6 @@
 // The player's movement on native maps: pm_shared.c of the original, written as a kind of Source's CGameMovement.
 // The server alone moves the player (gm_view.cpp switches the client's prediction off), so there is no client half.
-// Water is Source's own: the trial map has none.
+// Currents are left out: none of the 72 maps has any.
 #include "cbase.h"
 #include "hl_gamemovement.h"
 #include "in_buttons.h"
@@ -100,13 +100,6 @@ static class CGnSteps : public CAutoGameSystem
 } s_precacheSteps;
 
 //-----------------------------------------------------------------------------
-class COnlyEntities : public CTraceFilterSimple
-{
-public:
-	COnlyEntities( const IHandleEntity *player ) : CTraceFilterSimple( player, COLLISION_GROUP_PLAYER_MOVEMENT ) {}
-	virtual TraceType_t GetTraceType() const { return TRACE_ENTITIES_ONLY; }
-};
-
 class CGnMovement : public CHL2GameMovement
 {
 	typedef CHL2GameMovement BaseClass;
@@ -114,6 +107,7 @@ public:
 	virtual void PlayerMove();
 
 protected:
+	virtual int CheckStuck();
 	virtual void CheckParameters();
 	virtual void DecayPunchAngle();
 	virtual void CategorizePosition();
@@ -124,6 +118,7 @@ protected:
 	virtual void Duck();
 	virtual bool CheckJumpButton();
 	virtual void CheckFalling();
+	virtual bool CheckWater();
 
 private:
 	float Half() const { return player->GetFlags() & FL_DUCKING ? 18 : 36; }
@@ -133,6 +128,11 @@ private:
 	const GnLadder *Ladder();
 	void LadderVelocity( const GnLadder &ladder );
 	void EdgeFriction();
+	void CheckLeap();
+	void Leap();
+	void Swim();
+	void Toss();
+	void Wade();
 	void UpdateStep();
 	void PlayStep( int step, float volume );
 	int StepUnder();
@@ -146,16 +146,7 @@ EXPOSE_SINGLE_INTERFACE_GLOBALVAR( CGameMovement, IGameMovement, INTERFACENAME_G
 
 void CGnMovement::Box( const Vector &start, const Vector &end, bool ducked, trace_t &tr )
 {
-	// The world stops the player only where the clipping hull for this posture is solid, not where the walls one sees are: at slanted
-	// walls the box reaches into them. Everything else is met as usual.
-	Ray_t ray;
-	ray.Init( start, end, GetPlayerMins( ducked ), GetPlayerMaxs( ducked ) );
-	GN_TraceWorld( start, end, ducked, tr );
-	COnlyEntities others( player );
-	trace_t hit;
-	enginetrace->TraceRay( ray, PlayerSolidMask(), &others, &hit );
-	if ( hit.DidHit() && ( hit.fraction < tr.fraction || ( hit.startsolid && !tr.startsolid ) ) )
-		tr = hit;
+	GN_TracePlayer( start, end, ducked ? 3 : 1, player, tr );
 }
 
 void CGnMovement::TracePlayerBBox( const Vector &start, const Vector &end, unsigned int mask, int group, trace_t &tr )
@@ -221,7 +212,7 @@ void CGnMovement::PlayerMove()							// PM_PlayerMove
 		break;
 	case MOVETYPE_FLY:
 	case MOVETYPE_FLYGRAVITY:
-		FullTossMove();
+		Toss();
 		break;
 	case MOVETYPE_LADDER:
 		CheckWater();
@@ -238,6 +229,37 @@ void CGnMovement::PlayerMove()							// PM_PlayerMove
 		FullWalkMove();
 		break;
 	}
+}
+
+int CGnMovement::CheckStuck()							// PM_CheckStuck, on the server
+{
+	extern void CreateStuckTable();
+	extern int GetRandomStuckOffsets( CBasePlayer *player, Vector &offset );
+	extern void ResetStuckOffsets( CBasePlayer *player );
+	if ( !GN_Native() )
+		return BaseClass::CheckStuck();
+	static float s_checked;
+	trace_t tr;
+	CreateStuckTable();
+	const Vector at = mv->GetAbsOrigin();
+	if ( TestPlayerPosition( at, COLLISION_GROUP_PLAYER_MOVEMENT, tr ) == INVALID_ENTITY_HANDLE )
+	{
+		ResetStuckOffsets( player );
+		return 0;
+	}
+	const float time = gpGlobals->curtime;
+	if ( s_checked <= time && s_checked >= time - 0.05f )
+		return 1;
+	s_checked = time;
+	MoveHelper()->AddToTouched( tr, mv->m_vecVelocity );
+	Vector offset;
+	const int i = GetRandomStuckOffsets( player, offset );
+	if ( TestPlayerPosition( at + offset, COLLISION_GROUP_PLAYER_MOVEMENT, tr ) != INVALID_ENTITY_HANDLE )
+		return 1;
+	ResetStuckOffsets( player );
+	if ( i >= 27 )											// sic: the small steps do not move him, but he may try to walk
+		mv->SetAbsOrigin( at + offset );
+	return 0;
 }
 
 void CGnMovement::CheckParameters()						// PM_CheckParamters
@@ -278,7 +300,7 @@ void CGnMovement::CheckParameters()						// PM_CheckParamters
 	if ( IsDead() )
 	{
 		mv->m_vecAngles = mv->m_vecOldAngles;
-		player->SetViewOffset( Vector( 0, 0, 36 - 8 ) );			// PM_DEAD_VIEWHEIGHT
+		player->SetViewOffset( Vector( 0, 0, Half() - 8 ) );		// PM_DEAD_VIEWHEIGHT
 	}
 	else
 	{
@@ -326,7 +348,9 @@ void CGnMovement::CategorizePosition()					// PM_CatagorizePosition
 		else
 		{
 			player->m_flWaterJumpTime = 0;
+			const float down = mv->m_vecVelocity.z;
 			SetGroundEntity( &tr );
+			mv->m_vecVelocity.z = down;					// Source ends the fall here; the original does not under water
 			if ( player->GetWaterLevel() < 2 && !tr.startsolid && !tr.allsolid )
 				mv->SetAbsOrigin( tr.endpos );
 			if ( !tr.m_pEnt->IsWorld() )				// so signal that we are touching something
@@ -338,13 +362,37 @@ void CGnMovement::CategorizePosition()					// PM_CatagorizePosition
 
 void CGnMovement::FullWalkMove()						// PM_PlayerMove, MOVETYPE_WALK
 {
-	if ( !GN_Native() || player->GetWaterLevel() >= 2 || player->m_flWaterJumpTime )
+	if ( !GN_Native() )
 	{
 		BaseClass::FullWalkMove();
 		return;
 	}
-	if ( !CheckWater() )
+	if ( player->GetWaterLevel() <= 1 && !player->m_flWaterJumpTime )
 		StartGravity();
+	if ( player->m_flWaterJumpTime )
+	{
+		Leap();
+		TryPlayerMove();
+		CheckWater();
+		return;
+	}
+	if ( player->GetWaterLevel() >= 2 )
+	{
+		if ( player->GetWaterLevel() == 2 )
+			CheckLeap();
+		if ( mv->m_vecVelocity.z < 0 )					// falling again: he does not jump out any more
+			player->m_flWaterJumpTime = 0;
+		if ( mv->m_nButtons & IN_JUMP )
+			CheckJumpButton();
+		else
+			mv->m_nOldButtons &= ~IN_JUMP;
+		Swim();
+		mv->m_vecVelocity -= player->GetBaseVelocity();
+		CategorizePosition();
+		if ( ( m_nOldWaterLevel == 0 ) != ( player->GetWaterLevel() == 0 ) )
+			Wade();
+		return;
+	}
 	if ( mv->m_nButtons & IN_JUMP )
 	{
 		if ( !m_onLadder )
@@ -370,17 +418,108 @@ void CGnMovement::FullWalkMove()						// PM_PlayerMove, MOVETYPE_WALK
 	}
 	CategorizePosition();
 	CheckVelocity();
-	if ( !CheckWater() )
+	if ( player->GetWaterLevel() <= 1 )
 		FinishGravity();
 	if ( player->GetGroundEntity() )
 		mv->m_vecVelocity.z = 0;
 	CheckFalling();
 
-	if ( ( m_nOldWaterLevel == WL_NotInWater ) != ( player->GetWaterLevel() == WL_NotInWater ) )
+	if ( ( m_nOldWaterLevel == 0 ) != ( player->GetWaterLevel() == 0 ) )
+		Wade();											// PM_PlayWaterSounds
+}
+
+//-----------------------------------------------------------------------------
+// Water: PM_CheckWater, PM_CheckWaterJump, PM_WaterJump, PM_WaterMove
+//-----------------------------------------------------------------------------
+bool CGnMovement::CheckWater()
+{
+	if ( !GN_Native() )
+		return BaseClass::CheckWater();
+	const Vector feet = mv->GetAbsOrigin();
+	const float heights[] = { 1, Half(), player->GetViewOffset().z };
+	int level = 0, type = GN_EMPTY;
+	for ( ; level < 3; level++ )
 	{
-		PlaySwimSound();
-		player->Splash();
+		const int contents = GN_Contents( feet + Vector( 0, 0, heights[level] ) );
+		if ( !GN_IsLiquid( contents ) )
+			break;
+		if ( !level )
+			type = contents;
 	}
+	player->SetWaterLevel( level );
+	player->SetWaterType( type == GN_EMPTY ? CONTENTS_EMPTY : type == GN_WATER ? CONTENTS_WATER : CONTENTS_SLIME );
+	return level > 1;
+}
+
+void CGnMovement::Wade()
+{
+	GN_Sound( player, CHAN_BODY, UTIL_VarArgs( "player/pl_wade%d.wav", random->RandomInt( 1, 4 ) ) );
+}
+
+void CGnMovement::CheckLeap()							// at an edge he can jump out over
+{
+	if ( player->m_flWaterJumpTime || mv->m_vecVelocity.z < -180 )
+		return;
+	Vector speed( mv->m_vecVelocity.x, mv->m_vecVelocity.y, 0 ), ahead( m_vecForward.x, m_vecForward.y, 0 );
+	VectorNormalize( ahead );
+	if ( VectorNormalize( speed ) != 0 && DotProduct( speed, ahead ) < 0 )		// backing in from steps or something
+		return;
+	Vector from = mv->GetAbsOrigin() + Vector( 0, 0, Half() + 8 );
+	trace_t tr;
+	GN_TracePlayer( from, from + ahead * 24, 0, player, tr );
+	if ( tr.fraction == 1 || fabsf( tr.plane.normal.z ) >= 0.1f )
+		return;
+	from.z += Half() - 8;
+	player->m_vecWaterJumpVel = tr.plane.normal * -50;
+	GN_TracePlayer( from, from + ahead * 24, 0, player, tr );
+	if ( tr.fraction < 1 )
+		return;
+	player->m_flWaterJumpTime = 2000;
+	mv->m_vecVelocity.z = 225;
+	mv->m_nOldButtons |= IN_JUMP;
+	player->AddFlag( FL_WATERJUMP );
+}
+
+void CGnMovement::Leap()
+{
+	player->m_flWaterJumpTime -= 1000 * gpGlobals->frametime;
+	if ( player->m_flWaterJumpTime < 0 || !player->GetWaterLevel() )
+	{
+		player->m_flWaterJumpTime = 0;
+		player->RemoveFlag( FL_WATERJUMP );
+	}
+	mv->m_vecVelocity.x = player->m_vecWaterJumpVel.x;
+	mv->m_vecVelocity.y = player->m_vecWaterJumpVel.y;
+}
+
+void CGnMovement::Swim()
+{
+	Vector wish = m_vecForward * mv->m_flForwardMove + m_vecRight * mv->m_flSideMove;
+	if ( !mv->m_flForwardMove && !mv->m_flSideMove && !mv->m_flUpMove )
+		wish.z -= 60;									// drift towards bottom
+	else
+		wish.z += mv->m_flUpMove;
+	const float length = VectorNormalize( wish );
+	const float wanted = MIN( length, mv->m_flMaxSpeed ) * 0.8;
+
+	mv->m_vecVelocity += player->GetBaseVelocity();
+	const float speed = mv->m_vecVelocity.Length();
+	const float slower = speed ? MAX( speed - gpGlobals->frametime * speed * sv_friction.GetFloat(), 0.0f ) : 0;
+	if ( speed )
+		mv->m_vecVelocity *= slower / speed;
+	if ( wanted < 0.1f )
+		return;											// sic: he does not move at all then
+	if ( wanted > slower )
+		mv->m_vecVelocity += wish * MIN( sv_accelerate.GetFloat() * wanted * gpGlobals->frametime, wanted - slower );
+
+	// Assume it is a stair or a slope, so press down from stepheight above
+	const Vector dest = mv->GetAbsOrigin() + mv->m_vecVelocity * gpGlobals->frametime;
+	trace_t tr;
+	TracePlayerBBox( dest + Vector( 0, 0, sv_stepsize.GetFloat() + 1 ), dest, PlayerSolidMask(), COLLISION_GROUP_PLAYER_MOVEMENT, tr );
+	if ( !tr.startsolid && !tr.allsolid )
+		mv->SetAbsOrigin( tr.endpos );
+	else
+		TryPlayerMove();
 }
 
 void CGnMovement::EdgeFriction()						// PM_Friction
@@ -448,6 +587,42 @@ static void Clip( const Vector &in, const Vector &normal, Vector &out )		// PM_C
 		if ( out[i] > -0.1f && out[i] < 0.1f )			// STOP_EPSILON; Source has none
 			out[i] = 0;
 	}
+}
+
+void CGnMovement::Toss()								// PM_Physics_Toss: the dead
+{
+	if ( !GN_Native() )
+	{
+		FullTossMove();
+		return;
+	}
+	CheckWater();
+	if ( mv->m_vecVelocity.z > 0 )
+		SetGroundEntity( NULL );
+	Vector push = player->GetBaseVelocity();
+	if ( player->GetGroundEntity() && push == vec3_origin && mv->m_vecVelocity == vec3_origin )
+		return;
+	CheckVelocity();
+	if ( player->GetMoveType() == MOVETYPE_FLYGRAVITY )		// PM_AddGravity: all of it at once
+	{
+		mv->m_vecVelocity.z += ( push.z - ( player->GetGravity() ? player->GetGravity() : 1 ) * sv_gravity.GetFloat() ) * gpGlobals->frametime;
+		push.z = 0;
+		player->SetBaseVelocity( push );
+		CheckVelocity();
+	}
+	trace_t tr;
+	TracePlayerBBox( mv->GetAbsOrigin(), mv->GetAbsOrigin() + ( mv->m_vecVelocity + push ) * gpGlobals->frametime, PlayerSolidMask(), COLLISION_GROUP_PLAYER_MOVEMENT, tr );
+	mv->SetAbsOrigin( tr.endpos );
+	if ( tr.fraction < 1 )
+		MoveHelper()->AddToTouched( tr, mv->m_vecVelocity );
+	if ( tr.allsolid || ( tr.fraction < 1 && tr.plane.normal.z > 0.7f ) )
+	{
+		SetGroundEntity( &tr );
+		mv->m_vecVelocity.Init();
+	}
+	else if ( tr.fraction < 1 )
+		Clip( mv->m_vecVelocity, tr.plane.normal, mv->m_vecVelocity );
+	CheckWater();
 }
 
 int CGnMovement::TryPlayerMove( Vector *firstDest, trace_t *firstTrace )		// PM_FlyMove
@@ -635,8 +810,25 @@ void CGnMovement::Duck()								// PM_Duck
 
 bool CGnMovement::CheckJumpButton()						// PM_Jump
 {
-	if ( !GN_Native() || player->GetWaterLevel() >= 2 || player->m_flWaterJumpTime )
+	if ( !GN_Native() )
 		return BaseClass::CheckJumpButton();
+	if ( !IsDead() && player->m_flWaterJumpTime )
+	{
+		player->m_flWaterJumpTime = MAX( player->m_flWaterJumpTime - 1000 * gpGlobals->frametime, 0.0f );
+		return false;
+	}
+	if ( !IsDead() && player->GetWaterLevel() >= 2 )		// swimming, not jumping
+	{
+		SetGroundEntity( NULL );
+		const int liquid = GN_Contents( mv->GetAbsOrigin() + Vector( 0, 0, 1 ) );
+		mv->m_vecVelocity.z = liquid == GN_WATER ? 100 : liquid == GN_SLIME ? 80 : 50;
+		if ( player->m_flSwimSoundTime <= 0 )
+		{
+			player->m_flSwimSoundTime = 1000;
+			Wade();
+		}
+		return false;
+	}
 	if ( IsDead() || !player->GetGroundEntity() )
 	{
 		mv->m_nOldButtons |= IN_JUMP;					// don't jump again until released
@@ -786,9 +978,15 @@ void CGnMovement::UpdateStep()							// PM_UpdateStepSound
 		volume = 0.35f;
 		player->m_flStepSoundTime = 350;
 	}
+	else if ( GN_Contents( mv->GetAbsOrigin() + Vector( 0, 0, Half() * 0.4f ) ) == GN_WATER )		// the knees
+	{
+		step = STEP_WADE;
+		volume = 0.65f;
+		player->m_flStepSoundTime = 600;
+	}
 	else
 	{
-		step = StepUnder();
+		step = GN_Contents( mv->GetAbsOrigin() ) == GN_WATER ? STEP_SLOSH : StepUnder();
 		volume = step == STEP_DIRT ? ( walking ? 0.25f : 0.55f ) : step == STEP_VENT ? ( walking ? 0.4f : 0.7f ) : walking ? 0.2f : 0.5f;
 		player->m_flStepSoundTime = walking ? 400 : 300;
 	}

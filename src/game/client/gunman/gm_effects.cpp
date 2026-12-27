@@ -15,6 +15,7 @@
 #include "view_shared.h"
 #include "model_types.h"
 #include "cliententitylist.h"
+#include "gunman/native/gn_native.h"
 
 #define WIN32_LEAN_AND_MEAN
 #undef PlaySound
@@ -205,7 +206,7 @@ static void DrawWaterWall( const char *texture, const GmLitVertex *v, int count,
 	mesh->Draw();
 }
 
-void GM_DrawWater( C_GmProxy *entity )
+void GM_DrawWater( C_BaseEntity *entity, bool adds, float wave )
 {
 	GmWaterLook look = { WALL_SOLID, 255, 255, NULL };
 	const Vector eye = CurrentViewOrigin();
@@ -218,7 +219,7 @@ void GM_DrawWater( C_GmProxy *entity )
 	if ( name[0] != '*' )
 		return;
 	const int amount = entity->GetRenderColor().a;
-	if ( entity->m_adds )
+	if ( adds )
 	{
 		look.way = WALL_ADD;
 		look.color = amount;
@@ -234,7 +235,7 @@ void GM_DrawWater( C_GmProxy *entity )
 	context->MatrixMode( MATERIAL_MODEL );
 	context->PushMatrix();
 	context->LoadMatrix( Place( entity ) );
-	GM_Water( atoi( name + 1 ), eye, eye.z, entity->GetRenderOrigin().z, entity->m_flWave, DrawWaterWall, &look );
+	GM_Water( atoi( name + 1 ), eye, eye.z, entity->GetRenderOrigin().z, wave, DrawWaterWall, &look );
 	context->MatrixMode( MATERIAL_MODEL );
 	context->PopMatrix();
 	GM_EndDrawWorld();
@@ -333,9 +334,19 @@ void GM_DrawWallLights()
 	GM_DrawWater( NULL );
 	GM_LightWalls( 0, vec3_origin, eye, DrawWall, NULL );
 	CMatRenderContextPtr context( g_pMaterialSystem );
+	CUtlVector<C_BaseEntity *> brushes;
 	for ( int i = 0; i < GM_BrushCount(); i++ )
+		brushes.AddToTail( GM_Brush( i ) );
+	if ( GN_Native() )													// there they are Source's own entities
+		for ( ClientEntityHandle_t h = ClientEntityList().FirstHandle(); h != ClientEntityList().InvalidHandle(); h = ClientEntityList().NextHandle( h ) )
+		{
+			C_BaseEntity *entity = ClientEntityList().GetBaseEntityFromHandle( h );
+			if ( entity && entity->GetModel() && entity->index > 0 && modelinfo->GetModelType( entity->GetModel() ) == mod_brush )
+				brushes.AddToTail( entity );
+		}
+	for ( int i = 0; i < brushes.Count(); i++ )
 	{
-		C_GmProxy *brush = GM_Brush( i );
+		C_BaseEntity *brush = brushes[i];
 		const char *name = brush->GetModel() ? modelinfo->GetModelName( brush->GetModel() ) : "";
 		if ( name[0] != '*' || !brush->ShouldDraw() || brush->IsDormant() || brush->GetRenderMode() != kRenderNormal )
 			continue;														// the others are drawn without light

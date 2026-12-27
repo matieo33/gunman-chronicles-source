@@ -223,6 +223,8 @@ pwsh -File tools/client/menutest/build.ps1
 pwsh -File tools/movement/build.ps1
 ```
 
+If this checkout lacks the reconstructed code, add `-Original <its folder>`.
+
 ```powershell
 python -I tools/movement/make_test.py original-retail/rewolf/maps/CITY1A.bsp C:\Dev\gunman_test\city1a.mt
 ```
@@ -250,7 +252,7 @@ python -I tools/ingame/native_test.py C:\Dev\gunman_native C:\Dev\gunman_native_
 
 The first folder is the mod with the new build and maps, the others are copies of it that the test plays in, all at once, one for each map. It takes about a minute and shows no
 window. It needs `build\reference.exe` and `build\runner.exe` (above), `build\gunman_logic.dll` and `original-retail/`; `--main` names the checkout that has them,
-`--original` the installed original. The console commands that do the work are in `gn_test.cpp`: `gunman_native_move`, `_shots`, `_tables`, `_relations`, `_pickups`, `_suit` and `_bursts`. `gunman_native_where` also
+`--original` the installed original. It also needs two maps with water, `mayan6` and `rust6c`, converted with `--incomplete` (below). The console commands that do the work are in `gn_test.cpp`: `gunman_native_move`, `_shots`, `_tables`, `_relations`, `_pickups`, `_suit` and `_bursts`. `gunman_native_where` also
 says what the player is stuck in.
 
 ```
@@ -274,5 +276,7 @@ python -I tools/ingame/weapon_test.py C:\Dev\gunman_native C:\Dev\gunman_native_
 compares the weapons: the runner (mode `arsenal`) and the game (`gunman_native_play`) press the same buttons at the same ticks. It shares its 44 parts among the copies, which takes
 about 70 seconds with four. `--only <part>` plays some of them, `--show` prints both sides, `--judge` looks at the last run again. Tests that use the same
 copy cannot run at once.
+
+For subtitles the native mod needs a folder `resource`, filled with `captions.py` as [above](#the-game).
 
 To try a map that is not complete yet, convert it with `native_map.py ... --incomplete`; it then lists as `LOST` what is missing.

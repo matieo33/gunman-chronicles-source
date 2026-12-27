@@ -38,14 +38,15 @@ TOGGLE, ON, OFF = range(3)
 SWITCH = ("Toggle", "TurnOn", "TurnOff")
 USE = {"ambient_generic": ("ToggleSound", "PlaySound", "StopSound"), "env_shooter": "Shoot", "env_sprite": ("ToggleSprite", "ShowSprite", "HideSprite"), "func_wall_toggle": SWITCH, "func_wall": "Toggle",
        "multi_manager": "Trigger", "trigger_relay": "Trigger", "env_render": "Trigger", "env_shake": "StartShake", "env_beam": SWITCH, "light": SWITCH, "light_spot": SWITCH,
-       "func_door": "Toggle", "func_door_rotating": "Toggle", "func_pendulum": "Toggle", "player_speaker": "Speak",
+       "func_door": "Toggle", "func_water": "Toggle", "func_door_rotating": "Toggle", "func_pendulum": "Toggle", "player_speaker": "Speak",
        "entity_spritegod": "Toggle", "trigger_hurt": "Toggle", "func_breakable": "Break",
        "scripted_sequence": "GunmanUse", "aiscripted_sequence": "GunmanUse", "scripted_sentence": "BeginSentence",
        "func_button": "Press", "func_rot_button": "Press", "infodecal": "Activate",
        "func_tank": ("Deactivate", "Activate", "Deactivate"),       # a toggle in the original; all tanks of the trial's maps start active
        "func_train": "Toggle", "func_tracktrain": SWITCH, "path_track": SWITCH, "monstermaker": SWITCH, "trigger_camera": SWITCH,
        "trigger_push": "Toggle", "trigger_counter": "Count", "trigger_kill": "Trigger", "trigger_gunmanteleport": "Trigger",
-       "trigger_changetarget": "Trigger", "env_explosion": "Explode", "player_loadsaved": "Reload", "env_global": ("TurnOff", "TurnOn", "Remove", "Toggle")}
+       "trigger_changetarget": "Trigger", "env_explosion": "Explode", "player_loadsaved": "Reload", "env_global": ("TurnOff", "TurnOn", "Remove", "Toggle"),
+       "env_message": "ShowMessage", "env_fade": "Fade", "player_togglehud": "Toggle", "player_weaponstrip": "Strip"}
 # Being used does nothing to these: they have no Use function in the original.
 UNUSED = {"trigger_multiple", "trigger_once", "trigger_teleport", "trigger_gravity", "path_corner", "info_target", "info_teleport_destination"}
 # Classes that keep their name and keys: Source has the same one, or it is one of ours.
@@ -53,7 +54,7 @@ SAME = {"func_wall", "func_wall_toggle", "trigger_autosave", "info_target", "inf
         "env_sound", "gunman_cycler", "func_pendulum", "env_render", "random_speaker", "player_speaker", "entity_spritegod",
         "func_tankcontrols", "info_landmark", "trigger_transition", "env_glow", "func_monsterclip", "decore_prickle", "demoman_mine",
         "item_armor", "player_giveitems", "ammo_buckshot", "ammo_chemical", "ammo_beamgunclip", "ammo_minigunClip",
-        "ammo_dmlclip", "ammo_dmlsingle", "ammo_gaussclip"}
+        "ammo_dmlclip", "ammo_dmlsingle", "ammo_gaussclip", "player_togglehud"}
 # The weapons lie about, come out of boxes and are given; the original has older names for some
 SAME |= {"weapon_dml", "weapon_beamgun", "weapon_polarisblade", "weapon_SPchemicalgun", "weapon_chemgun", "monster_tripmine", "weapon_dmlGrenade", "weapon_gausspistol", "weapon_fists", "weapon_shotgun", "weapon_minigun", "weapon_mechagun", "cust_2GaussPistolSniper", "customization_sniper",
          "cust_2MinigunCooled", "customization_coolers"}
@@ -62,7 +63,7 @@ CHECKED = {("west4a", "the target of a monster_human_bandit")}       # a gun, no
 # Classes of ours that take the original's keys but not its name, because Source's own class of that name is another one.
 OURS = {"func_train": "gn_train", "trigger_teleport": "gn_teleport", "trigger_push": "gn_push", "trigger_gravity": "gn_gravity",
         "env_explosion": "gn_explosion", "trigger_camera": "trigger_camera", "trigger_kill": "trigger_kill",
-        "trigger_gunmanteleport": "trigger_gunmanteleport", "player_loadsaved": "gn_loadsaved"}
+        "trigger_gunmanteleport": "trigger_gunmanteleport", "player_loadsaved": "gn_loadsaved", "player_weaponstrip": "gn_strip"}
 # Keys that the engine takes itself; a multi_manager's other keys are the names of its targets
 ENTVARS = {"classname", "origin", "angles", "targetname", "target", "killtarget", "spawnflags", "wait", "style", "model", "netname", "message",
            "rendermode", "renderamt", "rendercolor", "renderfx", "speed", "health", "skin", "body", "globalname"}
@@ -397,6 +398,10 @@ class NativeConverter(Converter):
         if c in OURS:
             fired = self.fire("OnEnd", target) if c == "trigger_camera" else [("renderamt", amount)] if c == "player_loadsaved" else []
             return [("classname", OURS[c]), *out, *([("target", e["target"])] if target else []), *fired]
+        if c == "env_message":
+            return [("classname", "gn_message"), *out, *self.fire("OnShowMessage", target)]
+        if c == "env_fade":                        # fades to and from "renderamt", whatever the render mode
+            return [("classname", "gn_fade"), *without("renderamt", "rendermode"), ("renderamt", amount), *self.fire("OnBeginFade", target)]
         if c == "trigger_relay":
             self.how = self.type(e)
             return [("classname", "logic_relay"), *name, ("origin", e["origin"]), ("spawnflags", str(2 | flags & 1)),
@@ -428,6 +433,11 @@ class NativeConverter(Converter):
                 flags, sounds = flags | DOOR_SILENT, []
             return [("classname", c), *without("angles", "spawnflags", "movesnd", "stopsnd"), *move, *sounds, ("spawnflags", str(flags)),
                     *self.fire("OnFullyOpen", target, delay, kill), *self.fire("OnFullyClosed", target, delay, kill)]
+        if c == "func_water":                      # a door as well, but silent, and nothing can touch it
+            blends = [("rendermode", "2"), ("renderamt", amount)] if mode not in ("0", "4") and not self.hides(e) else [("rendermode", RENDER_NONE)] if self.hides(e) else []
+            return [("classname", "gn_water"), *without("angles", "spawnflags", "WaveHeight", "skin", "rendermode", "renderamt"), *blends, ("adds", str(int(mode == "5"))),
+                    ("wave", f'{atof(e.get("WaveHeight", "0")) / 8:g}'), ("liquid", e.get("skin", "0")), ("number", e["model"][1:]), ("movedir", e.get("angles", "0 0 0")),
+                    ("spawnflags", str(flags | DOOR_SILENT)), *self.fire("OnFullyOpen", target, delay, kill), *self.fire("OnFullyClosed", target, delay, kill)]
         if c == "func_tank":
             box = any(o["classname"] == "func_tankcontrols" and o.get("target") == e.get("targetname") for o in self.original)
             return [("classname", c), *out, ("bullet_damage_vs_player", e["bullet_damage"]), *self.fire("OnFire", target),
@@ -458,6 +468,9 @@ class NativeConverter(Converter):
         world = self.original[0]
         sun = [("gunman_sun", " ".join(f"{v:g}" for v in (*self.sun[0], *self.sun[1])))] if self.sun else []
         keep = [[("classname", "worldspawn"), ("gunman_native", "1"), *sun, *((k, world[k]) for k in ("skyname", "message") if world.get(k))]]
+        opening = [(k, world[k]) for k in ("gametitle", "startdark", "chaptertitle") if world.get(k, "0") not in ("", "0")]
+        if opening:                                # CWorld::KeyValue
+            keep.append([("classname", "gn_opening"), *opening])
         left, baked = {}, 0
         for i, e in enumerate(self.original[1:], 1):
             c = e["classname"]

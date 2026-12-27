@@ -6,6 +6,9 @@
 #include "gn_level.h"
 #include "gn_tables.h"
 
+CBaseEntity *GN_ThrowGib( CBaseCombatCharacter *from, const char *model, float speed, int body, bool smokes = false );	// CBaseMonster::SpawnGib
+void GN_ThrowHumanGibs( CBaseCombatCharacter *from );
+
 // A new monster says its kind and its species; relations, blood, gibs and view follow from the tables (gn_tables.cpp).
 class CGnMonster : public CAI_BaseNPC
 {
@@ -46,7 +49,7 @@ protected:
 	void TakeSpecies();										// MonsterInit: blood and view of the table
 	void Bleed( CBaseEntity *victim, float damage );		// TraceBleed after a blow
 	CBaseEntity *StrikeEnemy( float reach, float damage, int punch, int knock );	// CheckEnemyMeleeHit: whom it met
-	CBaseEntity *ThrowGib( const char *model, float speed, int body, bool smokes = false );	// CBaseMonster::SpawnGib
+	CBaseEntity *ThrowGib( const char *model, float speed, int body, bool smokes = false ) { return GN_ThrowGib( this, model, speed, body, smokes ); }
 	bool ThrowsHead( const CTakeDamageInfo &info, int group, int headless );	// a head shot takes the head off
 
 private:

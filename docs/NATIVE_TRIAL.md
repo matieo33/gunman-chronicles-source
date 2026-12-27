@@ -8,7 +8,9 @@ start of the native port; what is done, missing and next is in [NATIVE_STATUS.md
 
 | Part | How | State |
 |---|---|---|
-| Movement | `CGnMovement`, on HL2's movement: `pm_shared.c` rewritten for Source's origin at the feet | Checked against the retail DLL, tick by tick ([TESTING.md](TESTING.md#native-maps)). Water is HL2's |
+| Movement | `CGnMovement`, on HL2's movement: `pm_shared.c` rewritten for Source's origin at the feet | Checked against the retail DLL, tick by tick ([TESTING.md](TESTING.md#native-maps)), on land, on ladders and in water |
+| Water | `func_water` is not solid; the server asks the original's trees what is where, the client draws the surface with the hosted port's code | Tried in `mayan6` and `rust6c` |
+| Messages, fades, subtitles | `gn_message.cpp` sends the original HUD the original's messages; the subtitles are the hosted port's | Tried in `city1a` and `rust5a` |
 | Player | HL2's, with the original's speed, damage in whole points and strengths from `skill.cfg` | Built |
 | Gauss pistol | A Source weapon: single, bolt, rapid and sniper fire | Built |
 | Shotgun, minigun, fists, beam gun, DML grenades, chemical gun | Source weapons with all settings of the original | Compared with the original code, shot by shot ([TESTING.md](TESTING.md#native-maps)) |
@@ -33,7 +35,7 @@ start of the native port; what is done, missing and next is in [NATIVE_STATUS.md
 ## Known differences
 
 - Whatever fires a target does so one to five ticks (15 to 75 ms) later than in the original: Source works through its outputs at the end of a tick. After
-  loading it can be up to twelve. A chain of several adds up.
+  loading it can be up to twelve, and once up to 14 for a trigger that fires again and again under the player. A chain of several adds up.
 - One starts with the pistol and 150 rounds. Level changes to maps that are not native are left out (`west3a`, `west5b`).
 - What is fired or thrown first moves one tick (15 ms) later: Source does not move a thing in the tick it is made in. A bouncing chemical blob therefore meets the floor elsewhere and can go off a bounce earlier or later.
 - The beam gun can overheat one heating step (0.1 s) earlier or later.
@@ -45,9 +47,8 @@ start of the native port; what is done, missing and next is in [NATIVE_STATUS.md
 - With `god`, damage does not flash on the HUD.
 - Blood of scorpions is a lighter yellow: Source has no colour 200.
 - Boxes are a unit smaller on each side when they touch something. The original counts the box around the model, Source the brushes.
-- Not the original's yet: messages on the screen, subtitles, flashlight, view when dead, movement in water, the sounds of using things,
-  the tank's tracers.
-- Against brush entities the player meets the brushes, not their clipping hulls. At slanted sides he stands up to a unit higher or lower.
+- Not the original's yet: the sounds of using things, bubbles in water, the tank's tracers.
+- Against brush entities other than `func_wall` the player meets the brushes, not their clipping hulls. At slanted sides he stands up to a unit higher or lower.
 - Nothing is predicted on the client. In a single-player game that makes no difference one can see.
 - Rapid fire stops at 0 rounds; the original goes to -1. Source cannot count that.
 - A raptor reaches the player up to a second earlier or later than in the original; from then on both keep the same rhythm.
@@ -59,7 +60,7 @@ start of the native port; what is done, missing and next is in [NATIVE_STATUS.md
 
 | | Lines |
 |---|---|
-| Movement | 800 |
+| Movement | 998 |
 | The original's tables | 269 |
 | Base of the monsters | 502 |
 | Bandit | 966 |
@@ -78,11 +79,13 @@ start of the native port; what is done, missing and next is in [NATIVE_STATUS.md
 | Chemical gun with its blobs | 516 |
 | DML with rockets and clusters | 1077 |
 | Effects on the client, for shots and explosions | 1065 |
-| Map entities, boxes | 790 |
+| Map entities, boxes | 792 |
 | Logic, triggers, camera, spawner | 812 |
 | Paths and trains | 612 |
-| Player, settings, sounds, collision | 624 |
-| What the original HUD is told | 157 |
+| Player, settings, sounds, collision | 1048 |
+| Water, server and client | 138 |
+| Messages, fades, subtitles | 209 |
+| What the original HUD is told | 190 |
 | Map converter | 555 |
 
 One monster is about as long as its original code, a weapon a quarter to half as long. A monster's code is only partly reusable: its schedules

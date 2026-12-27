@@ -659,14 +659,14 @@ class CGnLoadSaved : public CPointEntity
 public:
 	void InputReload( inputdata_t & )
 	{
-		UTIL_ScreenFadeAll( GetRenderColor(), m_duration, m_hold, FFADE_OUT );
+		UTIL_ScreenFadeAll( GetRenderColor(), m_duration, m_hold, FFADE_OUT | FFADE_PURGE );	// the original knows one fade at a time
 		SetThink( &CGnLoadSaved::MessageThink );
 		SetNextThink( gpGlobals->curtime + m_messageTime );
 	}
 	void MessageThink()
 	{
 		if ( m_message != NULL_STRING )
-			UTIL_ShowMessageAll( STRING( m_message ) );
+			GN_ShowText( STRING( m_message ) );
 		if ( m_loadTime <= m_messageTime )
 		{
 			LoadThink();

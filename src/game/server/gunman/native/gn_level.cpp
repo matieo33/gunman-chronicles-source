@@ -6,6 +6,7 @@
 #include "utlbuffer.h"
 #include "gamerules.h"
 #include "engine/IEngineSound.h"
+#include "collisionutils.h"
 #include "utldict.h"
 #include "gunman/gm_hull.h"
 #include "gunman/native/gn_native.h"
@@ -107,19 +108,34 @@ static void LoadCollision()
 		Warning( "%s has no collision trees of the original: convert it again. The player uses its brushes instead\n", path );
 }
 
-// The player's box against the world, as the original traces it: PM_PlayerTrace with hull 1 or 3. The places are those of the feet.
-void GN_TraceWorld( const Vector &start, const Vector &end, bool ducked, trace_t &tr )
+// Walls that stand still. The original's trees tell for them as well where the player meets them.
+static bool IsWall( CBaseEntity *entity )
+{
+	return s_collision.IsLoaded() && ( FClassnameIs( entity, "func_wall" ) || FClassnameIs( entity, "func_wall_toggle" ) ) && *STRING( entity->GetModelName() ) == '*';
+}
+
+static CUtlVector<EHANDLE> &Walls()
+{
+	static CUtlVector<EHANDLE> s_walls;
+	static int s_tick = -1;
+	if ( s_tick != gpGlobals->tickcount )
+	{
+		s_tick = gpGlobals->tickcount;
+		s_walls.RemoveAll();
+		for ( CBaseEntity *it = gEntList.FirstEnt(); it; it = gEntList.NextEnt( it ) )
+			if ( IsWall( it ) )
+				s_walls.AddToTail( it );
+	}
+	return s_walls;
+}
+
+// PM_PlayerTrace against a brush model: hull 1 is for the standing player, 3 for the ducked one, 0 for a point. The places are those of the feet.
+static bool TraceHull( const Vector &start, const Vector &end, int number, int model, CBaseEntity *entity, trace_t &tr )
 {
 	GmHull hull;
-	if ( !s_collision.IsLoaded() || !s_collision.GetHull( 0, ducked ? 3 : 1, hull ) )
-	{
-		Ray_t ray;
-		ray.Init( start, end, VEC_HULL_MIN, ducked ? VEC_DUCK_HULL_MAX : VEC_HULL_MAX );
-		CTraceFilterWorldOnly world;
-		enginetrace->TraceRay( ray, CONTENTS_PLAYERCLIP, &world, &tr );
-		return;
-	}
-	const Vector half( 0, 0, ducked ? 18 : 36 ), from = start + half, to = end + half;
+	if ( !s_collision.IsLoaded() || !s_collision.GetHull( model, number, hull ) )
+		return false;
+	const Vector half( 0, 0, number == 1 ? 36 : number == 3 ? 18 : 0 ), away = half - entity->GetAbsOrigin(), from = start + away, to = end + away;
 	GmTrace hit;
 	const unsigned int precision = _controlfp( 0, 0 );
 	_controlfp( _PC_53, _MCW_PC );									// as in the retail DLLs; see gm_pmhost.cpp
@@ -127,7 +143,7 @@ void GN_TraceWorld( const Vector &start, const Vector &end, bool ducked, trace_t
 	_controlfp( precision, _MCW_PC );
 	UTIL_ClearTrace( tr );
 	tr.startpos = start;
-	tr.endpos = hit.fraction == 1 ? end : Vector( hit.endpos[0], hit.endpos[1], hit.endpos[2] ) - half;
+	tr.endpos = hit.fraction == 1 ? end : Vector( hit.endpos[0], hit.endpos[1], hit.endpos[2] ) - away;
 	tr.fraction = hit.fraction;
 	tr.startsolid = hit.startsolid != 0;
 	tr.allsolid = hit.allsolid != 0;
@@ -136,14 +152,85 @@ void GN_TraceWorld( const Vector &start, const Vector &end, bool ducked, trace_t
 	if ( tr.fraction < 1 || tr.startsolid )
 	{
 		tr.contents = CONTENTS_SOLID;
-		tr.m_pEnt = GetContainingEntity( INDEXENT( 0 ) );
+		tr.m_pEnt = entity;
+	}
+	return true;
+}
+
+static bool TraceWorld( const Vector &start, const Vector &end, int number, trace_t &tr )
+{
+	return TraceHull( start, end, number, 0, GetContainingEntity( INDEXENT( 0 ) ), tr );
+}
+
+void GN_TraceWorld( const Vector &start, const Vector &end, bool ducked, trace_t &tr )
+{
+	if ( TraceWorld( start, end, ducked ? 3 : 1, tr ) )
+		return;
+	Ray_t ray;
+	ray.Init( start, end, VEC_HULL_MIN, ducked ? VEC_DUCK_HULL_MAX : VEC_HULL_MAX );
+	CTraceFilterWorldOnly world;
+	enginetrace->TraceRay( ray, CONTENTS_PLAYERCLIP, &world, &tr );
+}
+
+class COtherEntities : public CTraceFilterSimple
+{
+public:
+	COtherEntities( const IHandleEntity *player ) : CTraceFilterSimple( player, COLLISION_GROUP_PLAYER_MOVEMENT ) {}
+	virtual TraceType_t GetTraceType() const { return TRACE_ENTITIES_ONLY; }
+	virtual bool ShouldHitEntity( IHandleEntity *handle, int mask )
+	{
+		CBaseEntity *entity = EntityFromEntityHandle( handle );
+		return !( entity && IsWall( entity ) ) && CTraceFilterSimple::ShouldHitEntity( handle, mask );
+	}
+};
+
+// The world stops the player only where the clipping hull for this posture is solid, not where the walls one sees are: at slanted
+// walls the box reaches into them. func_wall is the same. Everything else is met as usual.
+void GN_TracePlayer( const Vector &start, const Vector &end, int number, CBaseEntity *player, trace_t &tr )
+{
+	Ray_t ray;
+	if ( number )
+		ray.Init( start, end, VEC_HULL_MIN, number == 3 ? VEC_DUCK_HULL_MAX : VEC_HULL_MAX );
+	else
+		ray.Init( start, end );
+	if ( !TraceWorld( start, end, number, tr ) )
+	{
+		CTraceFilterWorldOnly world;
+		enginetrace->TraceRay( ray, MASK_PLAYERSOLID, &world, &tr );
+	}
+	COtherEntities others( player );
+	trace_t hit;
+	enginetrace->TraceRay( ray, MASK_PLAYERSOLID, &others, &hit );
+	if ( hit.DidHit() && ( hit.fraction < tr.fraction || ( hit.startsolid && !tr.startsolid ) ) )
+		tr = hit;
+	Vector low, high;
+	VectorMin( start, end, low );
+	VectorMax( start, end, high );
+	const CUtlVector<EHANDLE> &walls = Walls();
+	for ( int i = 0; i < walls.Count(); i++ )
+	{
+		CBaseEntity *wall = walls[i];
+		if ( !wall || !wall->IsSolid() )
+			continue;
+		Vector mins, maxs;
+		wall->CollisionProp()->WorldSpaceAABB( &mins, &maxs );
+		if ( IsBoxIntersectingBox( mins, maxs, low - Vector( 18, 18, 2 ), high + Vector( 18, 18, 74 ) )
+			&& TraceHull( start, end, number, atoi( STRING( wall->GetModelName() ) + 1 ), wall, hit )
+			&& ( hit.fraction < tr.fraction || ( hit.startsolid && !tr.startsolid ) ) )
+			tr = hit;
 	}
 }
 
-int GN_Contents( const Vector &at )
+int GN_ModelContents( int model, const Vector &at )
 {
 	GmHull hull;
-	return s_collision.IsLoaded() && s_collision.GetHull( 0, 0, hull ) ? GM_HullContents( hull, hull.first, at.Base() ) : -1;
+	return s_collision.IsLoaded() && s_collision.GetHull( model, 0, hull ) ? GM_HullContents( hull, hull.first, at.Base() ) : GN_EMPTY;
+}
+
+int GN_Contents( const Vector &at )								// PM_PointContents
+{
+	const int world = GN_ModelContents( 0, at ), pool = world == GN_SOLID ? GN_EMPTY : GN_PoolAt( at );
+	return pool != GN_EMPTY ? pool : world;
 }
 
 // PM_Ladder: inside the ladder's brush model, as the player's hull sees it

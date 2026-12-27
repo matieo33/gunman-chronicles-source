@@ -25,13 +25,23 @@ extern IGameMovement *g_pGameMovement;
 
 static float Middle( CBasePlayer *player ) { return player->GetFlags() & FL_DUCKING ? 18 : 36; }
 
-// The program that writes the reference, tools/movement/reference.cpp, knows the world, func_wall and ladders and nothing else
+// The program that writes the reference, tools/movement/reference.cpp, knows the world, func_wall, func_water and ladders and nothing else
 static void OnlyWalls()
 {
 	for ( CBaseEntity *it = gEntList.FirstEnt(); it; it = gEntList.NextEnt( it ) )
 		if ( !it->IsWorld() && !it->IsPlayer() && it->GetSolid() != SOLID_NONE && !FClassnameIs( it, "func_wall" ) )
 			it->AddSolidFlags( FSOLID_NOT_SOLID );
 }
+
+class CGnStart													// a friend of CBasePlayer
+{
+public:
+	static void Water( CBasePlayer *player )
+	{
+		player->m_flWaterJumpTime = player->m_flSwimSoundTime = 0;
+		player->RemoveFlag( FL_WATERJUMP );
+	}
+};
 
 static void Start( CBasePlayer *player, CMoveData &move, const Vector &at )
 {
@@ -43,6 +53,7 @@ static void Start( CBasePlayer *player, CMoveData &move, const Vector &at )
 	player->SetMoveType( MOVETYPE_WALK );
 	player->SetHealth( 100000 );									// falls must not end the test
 	player->SetWaterLevel( 0 );
+	CGnStart::Water( player );
 	player->m_Local.m_bDucking = player->m_Local.m_bDucked = false;
 	player->m_Local.m_flDucktime = 0;
 	player->m_Local.m_flFallVelocity = 0;
@@ -324,6 +335,7 @@ CON_COMMAND_F( gunman_native_suit, "Prints what the suit does while the keys for
 		player->FlashlightIsOn(), player->m_Local.m_iHideHUD & ( HIDEHUD_HEALTH | HIDEHUD_WEAPONSELECTION | HIDEHUD_CROSSHAIR ), player->MaxSpeed(),
 		ConVarRef( "sv_maxvelocity" ).GetFloat(), SENTENCEG_Lookup( "!HEV_DMG4" ) >= 0 && SENTENCEG_GetIndex( "HEV_DEAD" ) >= 0 );
 	player->m_nButtons = before;
+	player->FlashlightTurnOff();
 }
 
 //-----------------------------------------------------------------------------

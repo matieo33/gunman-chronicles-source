@@ -41,6 +41,28 @@ static float CalcBob( C_BasePlayer *player )
 	return bob;
 }
 
+// V_CalcNormalRefdef: the eyes keep away from the surface of the water, further where it has waves
+bool GN_InPool( const Vector &at, float *wave );
+static float WaterOffset( C_BasePlayer *player, const Vector &eye )
+{
+	const int level = player->GetWaterLevel();
+	if ( level < 2 )
+		return 0;
+	float wave = 0;
+	GN_InPool( player->WorldSpaceCenter(), &wave );
+	const int distance = (int)( 4 + wave * 16 );
+	const int way = level == 2 ? 1 : -1;							// above the water, or below it
+	Vector point = eye - Vector( 0, 0, way * distance );
+	for ( int i = 0; i < distance; i++ )
+	{
+		const bool wet = ( enginetrace->GetPointContents( point ) & ( CONTENTS_WATER | CONTENTS_SLIME ) ) || GN_InPool( point, NULL );
+		if ( wet == ( way < 0 ) )
+			break;
+		point.z += way;
+	}
+	return point.z + way * distance - eye.z;
+}
+
 void GM_CalcView( C_BasePlayer *player, Vector &eye )
 {
 	if ( GM_ClientView( player, eye, NULL ) )			// the original client DLL does all of this itself
@@ -48,6 +70,7 @@ void GM_CalcView( C_BasePlayer *player, Vector &eye )
 	static float oldz, lasttime;
 
 	eye.z += s_bob = CalcBob( player );
+	const float water = GN_Native() ? WaterOffset( player, eye ) : 0;
 
 	// Steps up are smoothed at 150 units a second, steps down not at all. The original works with the centre of the
 	// player, which also moves when crouching.
@@ -63,6 +86,7 @@ void GM_CalcView( C_BasePlayer *player, Vector &eye )
 	else
 		oldz = z;
 	lasttime = gpGlobals->curtime;
+	eye.z += water;
 }
 
 // The leaning, the kick of the player's own shots (V_PunchAxis, which only the original client knows) and that of the server
@@ -72,7 +96,12 @@ bool GM_CalcViewAngles( C_BasePlayer *player, QAngle &angles )
 	if ( GM_ClientView( player, eye, &angles ) )
 		return true;
 	extern float GN_Kick();
-	if ( GN_Native() )
-		angles.x += GN_Kick();
-	return false;
+	if ( !GN_Native() )
+		return false;
+	angles.x += GN_Kick();
+	if ( player->GetHealth() > 0 )
+		return false;
+	angles.z = 80;											// V_CalcViewRoll: he is dead
+	angles += player->m_Local.m_vecPunchAngle;
+	return true;
 }

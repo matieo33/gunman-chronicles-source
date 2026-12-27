@@ -269,11 +269,7 @@ bool CGnMonster::CorpseGib( const CTakeDamageInfo & )			// GibMonster
 	const bool human = kind == GN_HUMAN_MILITARY || kind == GN_PLAYER_ALLY || kind == GN_HUMAN_PASSIVE;	// HasHumanGibs
 	Spray( GN_BurstSprite( Species() ), GetAbsOrigin(), Vector( 0, 0, 1 ), 25 );
 	if ( Species() ? species.gibs == 1 : human )				// models/hgibs.mdl
-	{
-		ThrowGib( "models/hgibs.mdl", 1.6f, 0 );
-		for ( int i = random->RandomInt( 2, 3 ); i < 12; i += 2 )
-			ThrowGib( "models/hgibs.mdl", random->RandomFloat( 1, 2 ), i );
-	}
+		GN_ThrowHumanGibs( this );
 	if ( Species() )
 	{
 		ThrowParts( g_gnGibs[species.gibs] );
@@ -346,17 +342,17 @@ private:
 };
 LINK_ENTITY_TO_CLASS( gn_gib, CGnGib );
 
-CBaseEntity *CGnMonster::ThrowGib( const char *model, float speed, int body, bool smokes )
+CBaseEntity *GN_ThrowGib( CBaseCombatCharacter *from, const char *model, float speed, int body, bool smokes )
 {
 	CGnGib *gib = CREATE_ENTITY( CGnGib, "gn_gib" );
 	gib->SetClassname( "gib" );
 	gib->m_smokes = smokes;
-	gib->m_blood = BloodColor();
+	gib->m_blood = from->BloodColor();
 	gib->Spawn( model );
 	gib->m_nBody = body;
 	gib->SetNextThink( gpGlobals->curtime + 0.1f );
-	gib->SetBloodColor( BloodColor() );
-	gib->SetAbsOrigin( EyePosition() + RandomVector( -4, 4 ) );
+	gib->SetBloodColor( from->BloodColor() );
+	gib->SetAbsOrigin( from->EyePosition() + RandomVector( -4, 4 ) );
 	Vector velocity( random->RandomFloat( -100, 100 ), random->RandomFloat( -100, 100 ), random->RandomFloat( 200, 300 ) );
 	CBasePlayer *player = UTIL_GetLocalPlayer();
 	if ( player && random->RandomInt( 0, 99 ) < 5 )				// 5% chance the gib will be thrown at player's face
@@ -365,12 +361,19 @@ CBaseEntity *CGnMonster::ThrowGib( const char *model, float speed, int body, boo
 		VectorNormalize( velocity );
 		velocity = velocity * 300 + Vector( 0, 0, 100 );
 	}
-	velocity *= speed * ( m_iHealth > -50 ? 1 : m_iHealth > -200 ? 2 : 4 );
+	velocity *= speed * ( from->GetHealth() > -50 ? 1 : from->GetHealth() > -200 ? 2 : 4 );
 	if ( velocity.Length() > 1500 )								// CGib::LimitVelocity
 		velocity *= 1500 / velocity.Length();
 	gib->SetAbsVelocity( velocity );
 	gib->SetLocalAngularVelocity( QAngle( random->RandomFloat( 100, 200 ), random->RandomFloat( 100, 300 ), 0 ) );
 	return gib;
+}
+
+void GN_ThrowHumanGibs( CBaseCombatCharacter *from )
+{
+	GN_ThrowGib( from, "models/hgibs.mdl", 1.6f, 0 );				// one head
+	for ( int i = random->RandomInt( 2, 3 ); i < 12; i += 2 )
+		GN_ThrowGib( from, "models/hgibs.mdl", random->RandomFloat( 1, 2 ), i );
 }
 
 CBaseEntity *CGnMonster::StrikeEnemy( float reach, float damage, int punch, int knock )

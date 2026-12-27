@@ -42,9 +42,13 @@ Both are in the same DLLs. Every change to shared or Valve code has to leave map
 
 | System | State | Where |
 |---|---|---|
-| Player movement on land and ladders | Compared tick by tick with the retail DLL: 168 of 180 runs equal, ten part by rounding, two at a `func_wall` | `gn_movement.cpp` |
+| Player movement on land, on ladders and in water | Compared tick by tick with the retail DLL: 170 of 180 runs equal in the three maps, 119 of 120 in two maps with water and lava; the others part by rounding | `gn_movement.cpp` |
+| Water, slime and lava: `func_water`, its waves, fog and look, drowning, burning | Drowning, getting the health back and lava tried in hidden windows | `gn_water.cpp` (server and client), `gn_player.cpp`, `gm_effects.cpp` |
 | Collision of the player with the world | The original's own collision trees, stored in the map (lump `GNCL`), and its own trace | `native_map.py`, `gm_hull.cpp`, `GN_TraceWorld` in `gn_level.cpp` |
-| Player: speed, damage, armour | Built | `gn_player.cpp` |
+| Player: speed, damage, armour | Built; what armour takes is the original's | `gn_player.cpp` |
+| Flashlight with its battery; death, the view when dead, loading again | Tried in hidden windows | `gn_player.cpp`, `gm_view.cpp` |
+| Messages and titles on the screen, fades, a dark start, the HUD switched off, weapons taken away | Tried in `city1a` and `rust5a`; `player_weaponstrip` only built | `gn_message.cpp`, `gn_hud.cpp` |
+| Subtitles | The hosted port's texts and rules, for every sound and sentence of a native map | `CGnCaptions` in `gn_message.cpp` |
 | Player's pose and the parts of the body that shots hit | His outline for shots compared with the original in eight poses | `gn_player.cpp` |
 | Who is whose enemy | The original's table, all 441 pairs compared with the retail DLL. As in the original, nobody attacks those whom he only fears | `gn_tables.cpp` |
 | Values of each kind of monster: blood, view, gibs | The original's table, compared with the retail DLL; bursting tested for the four classes of `west4a` and `west4b` | `gn_tables.cpp`, `gn_monster.cpp` |
@@ -57,7 +61,7 @@ Both are in the same DLLs. Every change to shared or Valve code has to leave map
 | Bandit, demoman, scorpion, unarmed man | Built, on `CAI_BaseNPC` | `gn_bandit.*`, `gn_demoman.cpp`, `gn_scorpion.cpp`, `gn_unarmed.cpp` |
 | Raptor | Built. Its attack compared with the original: rhythm, damage, landing | `gn_raptor.cpp` |
 | Chopper | Built. Its flight and its hits compared with the original; falls and crashes | `gn_chopper.cpp`, `gn_bullet.cpp` |
-| 93 entity classes, scripted scenes, boxes to push | Built | `native_map.py`, `gn_entities.cpp`, `gn_pushable.cpp` |
+| 98 entity classes, scripted scenes, boxes to push | Built | `native_map.py`, `gn_entities.cpp`, `gn_pushable.cpp` |
 | Paths and trains: `path_corner`, `func_train`, `path_track`, `func_tracktrain` | Compared tick by tick with the original code | `gn_train.cpp` |
 | Logic: `multi_manager`, `multisource`, `trigger_relay`, `trigger_auto`, `trigger_counter`, `trigger_changetarget`, `trigger_kill`, `env_global`; switching on, off or over as each user of a target does | The same | `gn_logic.cpp`, `native_map.py` |
 | Triggers one touches: `trigger_multiple`, `trigger_once`, `trigger_teleport`, `trigger_push`, `trigger_gravity`; also `trigger_gunmanteleport` | The same | `gn_logic.cpp` |
@@ -75,9 +79,7 @@ Both are in the same DLLs. Every change to shared or Valve code has to leave map
 
 | System | What is missing |
 |---|---|
-| `func_wall` and other brush entities | The player meets their brushes, not the original's clipping hulls: up to a unit off at slanted sides, seen in 2 of 60 runs in `west3b` |
-| Water | Movement in water is HL2's. 22 maps have `func_water` |
-| Player | No flashlight, view when dead, screen messages, subtitles |
+| Brush entities other than `func_wall` | The player meets their brushes, not the original's clipping hulls: up to a unit off at slanted sides |
 | `monstermaker` | In 40 maps some of them make a monster that has no native class yet; those are left out |
 | Target of a `trigger_hurt` (only `end1` has one) | Translated, never tried |
 | Ammunition lying about | Does not glow every few seconds (`CBasePlayerAmmo::GlowThink`) |
@@ -86,13 +88,13 @@ Both are in the same DLLs. Every change to shared or Valve code has to leave map
 
 Weapons: the AI core, which only the story uses. Also the tank.
 
-Classes of the original's maps without a translation, with the number of maps that have them (99 of 192 classes):
+Classes of the original's maps without a translation, with the number of maps that have them (94 of 192 classes):
 
 | Kind | Classes |
 |---|---|
-| Other | `env_spark` 26, `targ_speaker` 20, `env_fade` 19, `random_trigger` 13, `meteor_god` 11, `player_togglehud` 11, `env_laser` 9, `target_cdaudio` 9, `env_message` 8, `env_bubbles` 7, `info_player_deathmatch` 5, `meteor_target` 5, `button_aiwallplug` 4, `player_weaponstrip` 3, `sphere_explosion` 3, `cycler` 2, `env_funnel` 2, `lava_god` 2, `entity_clustergod` 1, `entity_digitgod` 1, `env_clusterExplosion` 1, `hologram_beak` 1, `hologram_damage` 1, `info_node_air` 1, `momentary_door` 1, `momentary_rot_button` 1 |
+| Other | `env_spark` 26, `targ_speaker` 20, `random_trigger` 13, `meteor_god` 11, `env_laser` 9, `target_cdaudio` 9, `env_bubbles` 7, `info_player_deathmatch` 5, `meteor_target` 5, `button_aiwallplug` 4, `sphere_explosion` 3, `cycler` 2, `env_funnel` 2, `lava_god` 2, `entity_clustergod` 1, `entity_digitgod` 1, `env_clusterExplosion` 1, `hologram_beak` 1, `hologram_damage` 1, `info_node_air` 1, `momentary_door` 1, `momentary_rot_button` 1 |
 | Weapons, ammunition, items | `item_gascan` 3, `weapon_aicore` 1 |
-| Brushes | `func_healthcharger` 38, `func_rotating` 31, `func_water` 22, `func_conveyor` 7, `func_tanklaserrust` 1 |
+| Brushes | `func_healthcharger` 38, `func_rotating` 31, `func_conveyor` 7, `func_tanklaserrust` 1 |
 | Monsters | `monster_furniture` 38, `monster_generic` 26, `monster_scientist` 24, `monster_beak` 16, `monster_rustbot` 14, `monster_rustbit` 11, `monster_tube` 10, `monster_human_scientist` 8, `monster_critter` 6, `monster_sentry` 6, `monster_targetrocket` 6, `monster_hatchetfish` 5, `monster_human_gunman` 5, `monster_largescorpion` 5, `monster_maggot` 5, `monster_cricket` 4, `monster_rustbit_friendly` 4, `monster_rustflier` 4, `monster_rustgunr` 4, `monster_xenome` 4, `monster_aigirl` 3, `monster_beakbirther` 3, `monster_dragonfly` 3, `monster_microraptor` 3, `monster_gunner_friendly` 2, `monster_rustbot_friendly` 2, `monster_trainingbot` 2, `monster_darttrap` 1, `monster_endboss` 1, `monster_flashlight` 1, `monster_gator` 1, `monster_ourano` 1, `monster_renesaur` 1, `monster_sentry_mini` 1, `monster_tank` 1, `monster_tube_embryo` 1, `monster_tubequeen` 1, `monster_xenome_embryo` 1 |
 | Triggers and logic | `trigger_tank` 4, `trigger_tankshell` 4, `trigger_tankoutofgas` 3 |
 | Decoration | `decore_cam` 11, `decore_pipes` 8, `decore_gutspile` 7, `decore_torch` 7, `decore_swampplants` 6, `decore_pteradon` 5, `decore_labstuff` 4, `decore_asteroid` 3, `decore_butterflyflock` 3, `decore_eagle` 3, `decore_explodable` 3, `decore_nest` 3, `decore_baboon` 2, `decore_bodygib` 2, `decore_hatgib` 2, `decore_foot` 1, `decore_ice` 1, `decore_mushroom` 1, `decore_mushroom2` 1, `decore_sittingtubemortar` 1, `decore_spacedebris` 1 |
@@ -112,7 +114,7 @@ The order follows what depends on what. Each step ends with something that can b
 | N2 World logic | Paths, trains, spawners, explosions, `trigger_multiple`, `trigger_changetarget`, switched lights | **Done** |
 | N3 Third map | Raptor, chopper, `west3b` | **Done** |
 | N4 Arsenal | Shotgun, minigun, fists, sniper shot, then DML grenades, beam gun, chemical gun | **Done** |
-| N5 Player | Water, flashlight, death, messages | The movement test passes on a map with water |
+| N5 Player | Water, flashlight, death, messages | **Done** |
 | N6 West chapter | Large scorpion, cricket, microraptor, sentry, tank | `west1` to `west6e` connect |
 | N7 Other chapters | The other monsters, by family | The campaign connects |
 | N8 Presentation | What is still different to see and hear | Side by side with the original |

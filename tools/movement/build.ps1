@@ -1,10 +1,12 @@
-# Builds build\reference.exe (32-bit, like the retail client.dll it loads).
+# Builds build\reference.exe (32-bit, like the retail client.dll it loads). -Original: the reconstructed game code, if it is not in this checkout.
+param([string]$Original)
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path "$PSScriptRoot\..\..").Path
 $work = "$root\build\movement"
+$sdk = if ($Original) { $Original } else { "$root\sdk-decomps-gunman-chronicles" }
 New-Item -ItemType Directory -Force "$work\original" | Out-Null
 Copy-Item "$root\src\game\shared\gunman\gm_*.*", "$PSScriptRoot\reference.cpp" $work
-Copy-Item "$root\sdk-decomps-gunman-chronicles\pm_shared\*", "$root\sdk-decomps-gunman-chronicles\common\*" "$work\original"
+Copy-Item "$sdk\pm_shared\*", "$sdk\common\*" "$work\original"
 $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -latest -property installationPath | Select-Object -First 1
 if (-not $vs) { throw 'No Visual Studio C++ tools found' }
 Push-Location $work

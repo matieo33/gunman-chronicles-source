@@ -9,7 +9,13 @@
 #include "vphysics_interface.h"
 #include "gunman/native/gn_native.h"
 #include "gn_level.h"
+#include "gn_monster.h"
 #include "gn_weapon.h"
+#include "gunman/gm_message.h"
+#include "gamerules.h"
+#include "soundent.h"
+#include "recipientfilter.h"
+#include "usermessages.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -20,7 +26,9 @@ bool g_gnPlaying;
 class CGnPlayer : public CHL2_Player
 {
 	DECLARE_CLASS( CGnPlayer, CHL2_Player );
+	DECLARE_DATADESC();
 public:
+	CGnPlayer() : m_lampOn( false ), m_lampBattery( 99 ), m_lampTime( 0 ), m_hide( 0 ), m_armorPart( 0 ) {}
 	virtual void Precache()
 	{
 		BaseClass::Precache();
@@ -30,6 +38,12 @@ public:
 			UTIL_PrecacheOther( weapons[i] );
 		PrecacheSound( "items/gunpickup2.wav" );
 		PrecacheSound( "items/9mmclip1.wav" );
+		PrecacheSound( "items/flashlight1.wav" );
+		PrecacheSound( "common/bodysplat.wav" );
+		PrecacheModel( "models/hgibs.mdl" );
+		static const char *const own[] = { "pl_wade1", "pl_wade2", "pl_swim1", "pl_swim2", "pl_swim3", "pl_swim4", "drown1", "drown2", "drown3", "undrown1", "undrown2", "undrown3", "pl_pain5", "pl_pain6", "pl_pain7" };
+		for ( int i = 0; i < ARRAYSIZE( own ); i++ )
+			PrecacheSound( UTIL_VarArgs( "player/%s.wav", own[i] ) );
 	}
 	// Source's physics would push the player out of walls that the original lets the box reach into (see CGnMovement::Box). Nothing in
 	// these maps needs it: boxes, doors and trains are not physics objects.
@@ -233,7 +247,41 @@ public:
 		}
 		return true;										// also for a miss: false would make him a box
 	}
-	virtual void FlashlightTurnOn() {}							// HL2's; the original's is still to come
+	virtual int FlashlightIsOn() { return m_lampOn; }
+	virtual void FlashlightTurnOn() { SwitchLamp( true ); }
+	virtual void FlashlightTurnOff() { SwitchLamp( false ); }
+	virtual void PostThink()
+	{
+		BaseClass::PostThink();
+		ShowLamp();
+	}
+	void ToggleHud() { m_hide = m_hide & HIDE_HEALTH ? m_hide & ~( HIDE_HEALTH | HIDE_WEAPONS ) : m_hide | HIDE_HEALTH | HIDE_WEAPONS; }	// CToggleHud
+	virtual void WaterMove();
+	virtual void CheckTimeBasedDamage();
+	virtual void Event_Killed( const CTakeDamageInfo &info );
+	virtual bool ShouldGib( const CTakeDamageInfo &info )
+	{
+		return ( GetHealth() < -40 && !( info.GetDamageType() & DMG_NEVERGIB ) ) || ( info.GetDamageType() & DMG_ALWAYSGIB );
+	}
+	virtual bool Event_Gibbed( const CTakeDamageInfo & )
+	{
+		AddSolidFlags( FSOLID_NOT_SOLID );
+		GN_Sound( this, CHAN_WEAPON, "common/bodysplat.wav" );
+		GN_ThrowHumanGibs( this );
+		AddEffects( EF_NODRAW );
+		return true;
+	}
+	virtual void Event_Dying( const CTakeDamageInfo & )
+	{
+		const int cry = random->RandomInt( 1, 5 );				// DeathSound: two of five are silent
+		if ( cry <= 3 )
+			GN_Sound( this, CHAN_VOICE, UTIL_VarArgs( "player/pl_pain%d.wav", cry + 4 ) );
+		UTIL_EmitGroupnameSuit( edict(), "HEV_DEAD" );
+		SetLocalAngles( QAngle( 0, GetLocalAngles().y, 0 ) );
+	}
+	virtual void PlayerDeathThink();
+	virtual void DamageEffect( float, int ) {}					// HL2's colours, blood and sounds for what hits him
+	virtual void OnDamagedByExplosion( const CTakeDamageInfo & ) {}	// and its ringing in the ears
 	// The player chooses his weapon himself: AddPlayerItem has the switch commented out. SelectItem does not ask for ammunition.
 	virtual bool Weapon_CanSwitchTo( CBaseCombatWeapon *weapon )
 	{
@@ -284,11 +332,25 @@ public:
 	}
 	virtual void UpdateClientData()
 	{
-		GN_UpdateHud( this );
+		CBaseEntity *used = m_hUseEntity;
+		GN_UpdateHud( this, m_hide | ( used && FClassnameIs( used, "func_tank" ) ? HIDE_WEAPONS : 0 ) );	// CFuncTank::StartControl
 		if ( m_DmgTake || m_DmgSave || m_bitsHUDDamage != m_bitsDamageType )	// before HL2's, which forgets them
 			GN_ShowDamage( this, clamp( (int)m_DmgSave, 0, 255 ), clamp( (int)m_DmgTake, 0, 255 ),
 				m_bitsDamageType & g_pGameRules->Damage_GetShowOnHud(), m_damageFrom );
 		BaseClass::UpdateClientData();
+		if ( !m_lampTime || m_lampTime > gpGlobals->curtime )
+			return;
+		if ( !m_lampOn )										// the light costs nothing: that is commented out in the original
+		{
+			if ( m_lampBattery < 100 )
+			{
+				m_lampBattery++;
+				m_lampTime = gpGlobals->curtime + 0.2f;
+			}
+			else
+				m_lampTime = 0;
+		}
+		GN_ShowLampBattery( this, m_lampBattery );
 	}
 	virtual bool ClientCommand( const CCommand &args )			// client.cpp: what the original client DLL sends
 	{
@@ -322,17 +384,37 @@ public:
 	{
 		if ( info.GetInflictor() )
 			m_damageFrom = info.GetInflictor()->WorldSpaceCenter();		// VecBModelOrigin
-		const Vector speed = GetAbsVelocity();
+		// The armour of the original is worth twice HL2's and wears off in parts of a point. HL2 is not to see it: see OnTakeDamage_Alive.
+		const float before = m_DmgTake;
+		m_armor = m_ArmorValue + m_armorPart;
+		m_ArmorValue = 0;
+		m_taken = 0;
 		const int taken = BaseClass::OnTakeDamage( info );
-		if ( GN_Native() && info.GetInflictor() && info.GetInflictor()->IsWorld() )
-			SetAbsVelocity( speed );								// the world hurts, but does not push: FNullEnt( pevInflictor )
+		m_ArmorValue = (int)m_armor;
+		m_armorPart = m_armor - m_ArmorValue;
+		if ( !taken )
+			return 0;
+		m_DmgTake = before + m_taken;
+		if ( ( info.GetDamageType() & DMG_DROWN ) && IsAlive() && GetHealth() <= 75 && info.GetDamage() >= 5 )
+			GN_Sound( this, CHAN_VOICE, UTIL_VarArgs( "player/drown%d.wav", random->RandomInt( 1, 3 ) ), 0.5f );
 		return taken;
 	}
 	virtual int OnTakeDamage_Alive( const CTakeDamageInfo &info )
 	{
 		CTakeDamageInfo whole = info;
-		whole.SetDamage( (int)info.GetDamage() );			// CBaseMonster::TakeDamage takes whole points, after the armour
-		return BaseClass::OnTakeDamage_Alive( whole );
+		float damage = info.GetDamage();
+		if ( m_armor && !( info.GetDamageType() & ( DMG_FALL | DMG_DROWN ) ) )
+		{
+			const float rest = damage * 0.2f, armor = ( damage - rest ) * 0.5f;	// ARMOR_RATIO, ARMOR_BONUS
+			damage = armor > m_armor ? damage - m_armor * 2 : rest;
+			m_armor = MAX( m_armor - armor, 0.0f );
+		}
+		whole.SetDamage( m_taken = (int)damage );				// CBaseMonster::TakeDamage takes whole points, after the armour
+		const Vector speed = GetAbsVelocity();
+		const int taken = CBasePlayer::OnTakeDamage_Alive( whole );	// not HL2's own, which only adds sounds
+		if ( info.GetInflictor() && info.GetInflictor()->IsWorld() )
+			SetAbsVelocity( speed );								// the world hurts, but does not push: FNullEnt( pevInflictor )
+		return taken;
 	}
 private:
 	void Pose( int sequence, bool again )
@@ -345,9 +427,217 @@ private:
 		SetCycle( 0 );
 		ResetSequenceInfo();
 	}
+	enum { HIDE_WEAPONS = 1, HIDE_HEALTH = 8 };					// HIDEHUD_... of the original
+	void SwitchLamp( bool on )
+	{
+		GN_Sound( this, CHAN_WEAPON, "items/flashlight1.wav" );
+		m_lampOn = on;
+		GN_ShowLampSwitch( this, on, m_lampBattery );
+		m_lampTime = gpGlobals->curtime + ( on ? 1.2f : 0.2f );
+	}
+	void ShowLamp();
+	void HurtByWorld( float damage, int type );
 	Vector m_damageFrom;
 	bool m_choosing;
+	float m_armor;											// all of it, while he is being hurt
+	int m_taken;
+	bool m_lampOn;
+	int m_lampBattery;
+	float m_lampTime;
+	int m_hide;
+	float m_armorPart;										// of a point, on top of m_ArmorValue
 };
+BEGIN_DATADESC( CGnPlayer )
+	DEFINE_FIELD( m_lampOn, FIELD_BOOLEAN ),
+	DEFINE_FIELD( m_lampBattery, FIELD_INTEGER ),
+	DEFINE_FIELD( m_lampTime, FIELD_TIME ),
+	DEFINE_FIELD( m_hide, FIELD_INTEGER ),
+	DEFINE_FIELD( m_armorPart, FIELD_FLOAT ),
+END_DATADESC()
+
+void GN_ToggleHud( CBasePlayer *player )
+{
+	CGnPlayer *own = dynamic_cast<CGnPlayer *>( player );
+	if ( own )
+		own->ToggleHud();
+}
+
+// The light of the lamp: gm_hudstate.cpp has the same for the hosted game (the original client's 10009E96)
+void CGnPlayer::ShowLamp()
+{
+	static bool s_shown;
+	if ( !m_lampOn && !s_shown )
+		return;
+	s_shown = m_lampOn;
+	trace_t tr;
+	Vector forward;
+	AngleVectors( pl.v_angle, &forward );
+	UTIL_TraceLine( EyePosition(), EyePosition() + forward * 2000, MASK_SHOT, this, COLLISION_GROUP_NONE, &tr );
+	const float distance = tr.fraction * 2000, weaker = distance < 500 ? 1 : 500 / distance;
+	const Vector at = tr.m_pEnt && tr.m_pEnt->IsNPC() ? tr.m_pEnt->GetAbsOrigin() : tr.endpos;
+	CSingleUserRecipientFilter filter( this );					// not reliable: the next one comes in the next tick
+	UserMessageBegin( filter, "Gunman" );
+		WRITE_BYTE( GM_MESSAGE_LAMP );
+		WRITE_STRING( "" );
+		WRITE_BYTE( m_lampOn ? (int)( weaker * weaker * 255 ) : 0 );
+		WRITE_FLOAT( 80 );
+		for ( int i = 0; i < 3; i++ )
+			WRITE_FLOAT( at[i] );
+	MessageEnd();
+}
+
+// Drowning, bubbles, lava and slime: CBasePlayer::WaterMove, player.cpp
+void CGnPlayer::WaterMove()
+{
+	const float time = gpGlobals->curtime;
+	const int level = GetWaterLevel();
+	enum { AIRTIME = 12 };
+	if ( GetMoveType() == MOVETYPE_NOCLIP || GetHealth() < 0 )
+		return;
+	if ( level != 3 )
+	{
+		if ( m_AirFinished < time )
+			GN_Sound( this, CHAN_VOICE, "player/pl_wade1.wav" );
+		else if ( m_AirFinished < time + 9 )
+			GN_Sound( this, CHAN_VOICE, "player/pl_wade2.wav" );
+		m_AirFinished = time + AIRTIME;
+		m_nDrownDmgRate = 2;
+		if ( m_idrowndmg > m_idrownrestored )
+		{
+			m_bitsDamageType |= DMG_DROWNRECOVER;
+			m_bitsDamageType &= ~DMG_DROWN;
+			m_rgbTimeBasedDamage[itbd_DrownRecover] = 0;
+		}
+	}
+	else
+	{
+		m_bitsDamageType &= ~DMG_DROWNRECOVER;
+		m_rgbTimeBasedDamage[itbd_DrownRecover] = 0;
+		if ( m_AirFinished >= time )
+			m_bitsDamageType &= ~DMG_DROWN;
+		else if ( m_PainFinished < time )
+		{
+			m_nDrownDmgRate = MIN( m_nDrownDmgRate + 1, 5 );
+			HurtByWorld( m_nDrownDmgRate, DMG_DROWN );
+			m_PainFinished = time + 1;
+			m_idrowndmg += m_nDrownDmgRate;
+		}
+	}
+	if ( !level )
+	{
+		RemoveFlag( FL_INWATER );
+		return;
+	}
+	if ( !random->RandomInt( 0, 31 ) && random->RandomInt( 0, AIRTIME - 1 ) >= (int)( m_AirFinished - time ) )
+		GN_Sound( this, CHAN_BODY, UTIL_VarArgs( "player/pl_swim%d.wav", random->RandomInt( 1, 4 ) ), 0.8f );
+	const int liquid = GN_Contents( GetAbsOrigin() + Vector( 0, 0, 1 ) );	// pev->watertype, PM_CheckWater
+	if ( liquid == GN_LAVA )
+		HurtByWorld( 10 * level, DMG_BURN );
+	else if ( liquid == GN_SLIME )
+		HurtByWorld( 4 * level, DMG_ACID );
+	AddFlag( FL_INWATER );
+	if ( !( GetFlags() & FL_WATERJUMP ) )
+		SetAbsVelocity( GetAbsVelocity() - 0.8f * level * gpGlobals->frametime * GetAbsVelocity() );
+}
+
+void CGnPlayer::HurtByWorld( float damage, int type )
+{
+	CBaseEntity *world = GetContainingEntity( INDEXENT( 0 ) );
+	TakeDamage( CTakeDamageInfo( world, world, damage, type ) );
+}
+
+void CGnPlayer::CheckTimeBasedDamage()
+{
+	static const unsigned char durations[] = { 2, 2, 5, 2, 4, 2, 2, 2 };	// DMG_PARALYZE and the seven bits after it, in steps of 2 seconds
+	enum { ALL = 0xFF * DMG_PARALYZE, RECOVER = 4, POISON = 2 };
+	if ( !( m_bitsDamageType & ALL ) || gpGlobals->curtime - m_tbdPrev < 2 )
+		return;
+	m_tbdPrev = gpGlobals->curtime;
+	for ( int i = 0; i < ARRAYSIZE( durations ); i++ )
+	{
+		if ( !( m_bitsDamageType & ( DMG_PARALYZE << i ) ) )
+			continue;
+		if ( i == POISON )
+			TakeDamage( CTakeDamageInfo( this, this, 2, DMG_GENERIC ) );
+		else if ( i == RECOVER && m_idrowndmg > m_idrownrestored )
+		{
+			const int back = MIN( m_idrowndmg - m_idrownrestored, 10 );
+			TakeHealth( back, DMG_GENERIC );
+			m_idrownrestored += back;
+			GN_Sound( this, CHAN_VOICE, UTIL_VarArgs( "player/undrown%d.wav", random->RandomInt( 1, 3 ) ), clamp( 1.1f - (float)m_idrownrestored / m_idrowndmg, 0.0f, 1.0f ) );
+		}
+		if ( !m_rgbTimeBasedDamage[i] )
+			m_rgbTimeBasedDamage[i] = durations[i];
+		else if ( !--m_rgbTimeBasedDamage[i] )
+			m_bitsDamageType &= ~( DMG_PARALYZE << i );
+	}
+}
+
+// Nothing falls out of his hands and he does not become a ragdoll: CBasePlayer::Killed
+void CGnPlayer::Event_Killed( const CTakeDamageInfo &info )
+{
+	g_pGameRules->PlayerKilled( this, info );
+	ClearUseEntity();
+	CSound *sound = CSoundEnt::SoundPointerForIndex( CSoundEnt::ClientSoundIndex( edict() ) );
+	if ( sound )
+		sound->Reset();
+	SetAnimation( PLAYER_DIE );
+	m_lifeState = LIFE_DYING;
+	pl.deadflag = true;
+	SetMoveType( MOVETYPE_FLYGRAVITY );
+	Vector speed = GetAbsVelocity();
+	SetGroundEntity( NULL );
+	if ( speed.z < 10 )
+		speed.z += random->RandomFloat( 0, 300 );
+	SetAbsVelocity( speed );
+	SetSuitUpdate( NULL, false, 0 );
+	SetFOV( this, 0 );
+	m_flDeathTime = gpGlobals->curtime;
+	GN_ShowDeath( this );
+}
+
+void CGnPlayer::PlayerDeathThink()								// from PreThink alone, once for each command
+{
+	if ( GetFlags() & FL_ONGROUND )
+	{
+		Vector speed = GetAbsVelocity();
+		const float length = VectorNormalize( speed ) - 20;
+		SetAbsVelocity( length <= 0 ? vec3_origin : speed * length );
+	}
+	if ( HasWeapons() )											// PackDeadPlayerItems
+	{
+		if ( GetActiveWeapon() )
+			GetActiveWeapon()->Holster();
+		RemoveAllItems( false );
+		GN_ShowNoWeapon( this );
+	}
+	if ( GetModelIndex() && !IsSequenceFinished() && m_lifeState == LIFE_DYING )
+	{
+		StudioFrameAdvance();
+		if ( ++m_iRespawnFrames < 120 )
+			return;
+	}
+	if ( m_lifeState == LIFE_DYING )
+	{
+		m_lifeState = LIFE_DEAD;
+		m_flDeathAnimTime = gpGlobals->curtime;
+	}
+	StopAnimation();
+	const int score = 1 << 15;									// IN_SCORE of the original, which its client presses for the dead
+	const bool pressed = ( m_nButtons & ~( IN_SCORE | score ) ) != 0;
+	if ( m_lifeState == LIFE_DEAD )
+	{
+		if ( !pressed )											// wait for all buttons released
+			m_lifeState = LIFE_RESPAWNABLE;
+		return;
+	}
+	if ( !pressed )
+		return;
+	extern void respawn( CBaseEntity *player, bool corpse );
+	m_nButtons = 0;
+	m_iRespawnFrames = 0;
+	respawn( this, false );										// loads the last saved game
+}
 
 // "player" is one class on native maps and another on all others
 static CEntityFactory<CHL2_Player> s_factory( "gn_player_hl2" );
@@ -375,9 +665,9 @@ CON_COMMAND( gunman_native_where, "Position, speed and health of the player" )
 	CBasePlayer *player = UTIL_GetCommandClient();
 	if ( !player )
 		return;
-	Msg( "GN %.3f at %.2f %.2f %.2f speed %.2f %.2f %.2f view %.2f ground %d flags %x health %d ammo %d\n", gpGlobals->curtime, VectorExpand( player->GetAbsOrigin() ),
+	Msg( "GN %.3f at %.2f %.2f %.2f speed %.2f %.2f %.2f view %.2f ground %d flags %x health %d ammo %d water %d armor %d\n", gpGlobals->curtime, VectorExpand( player->GetAbsOrigin() ),
 			VectorExpand( player->GetAbsVelocity() ), player->GetViewOffset().z, player->GetGroundEntity() != NULL, player->GetFlags(), player->GetHealth(),
-			player->GetAmmoCount( "uranium" ) );
+			player->GetAmmoCount( "uranium" ), player->GetWaterLevel(), player->ArmorValue() );
 	const bool ducked = ( player->GetFlags() & FL_DUCKING ) != 0;
 	const Vector at = player->GetAbsOrigin(), maxs = ducked ? VEC_DUCK_HULL_MAX : VEC_HULL_MAX;
 	trace_t tr;

@@ -29,7 +29,7 @@ int C_GmProxy::DrawModel( int flags )
 {
 	const int drawn = BaseClass::DrawModel( flags );
 	if ( ( flags & STUDIO_RENDER ) && !( flags & STUDIO_SHADOWDEPTHTEXTURE ) )
-		GM_DrawWater( this );
+		GM_DrawWater( this, m_adds, m_flWave );
 	return drawn;
 }
 
