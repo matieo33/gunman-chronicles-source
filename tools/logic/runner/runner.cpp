@@ -1120,6 +1120,17 @@ static void Arsenal( const char *file )
 			s_view[0] = v[3];
 			s_view[1] = v[4];
 		}
+		else if ( !line.compare( 0, 4, "use " ) )				// the first entity of a class
+		{
+			for ( int i = 2; i < GM_EntityCount(); i++ )
+				if ( !GM_Entity( i )->free && line.substr( 4 ) == GM_String( GM_Entity( i )->v.classname ) )
+				{
+					sv.dll.pfnUse( GM_Entity( i ), GM_Entity( 1 ) );
+					break;
+				}
+		}
+		else
+			sscanf( line.c_str(), "view %f %f", &s_view[0], &s_view[1] );
 		if ( sscanf( line.c_str(), "keys %d %d", &ticks, &buttons ) != 2 )
 			continue;
 		for ( ; ticks > 0; ticks-- )
@@ -1143,6 +1154,9 @@ static void Arsenal( const char *file )
 					continue;
 				if ( i == 1 || !strncmp( name, "w_", 2 ) )
 					Log( "ARM %d health %s %.2f", s_tick, name, e->v.health );
+				else if ( !strncmp( GM_String( e->v.classname ), "vehicle_tank", 12 ) )
+					Log( "ARM %d tank %s %.2f %.2f %.2f %.2f %.2f %.2f %.2f %.2f %.2f %d", s_tick, GM_String( e->v.classname ), e->v.origin[0], e->v.origin[1], e->v.origin[2],
+						e->v.angles[0], e->v.angles[1], e->v.angles[2], e->v.velocity[0], e->v.velocity[1], e->v.velocity[2], e->v.sequence );
 				else if ( ( e->v.owner == GM_Entity( 1 ) || strstr( GM_String( e->v.classname ), "gren" ) ) && !( e->v.effects & EF_NODRAW ) )
 					Log( "ARM %d flies %s %d %.2f %.2f %.2f", s_tick, GM_String( e->v.classname ), i, e->v.origin[0], e->v.origin[1], e->v.origin[2] );
 			}

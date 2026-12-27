@@ -1,4 +1,5 @@
 // monster_raptor: CRaptor, raptor.cpp of the original, on Source's AI. With skin 1 it carries a saddle and is on the bandits' side.
+// At the end of the file: monster_microraptor, its small and simpler cousin.
 #include "cbase.h"
 #include "ai_hull.h"
 #include "ai_motor.h"
@@ -81,12 +82,7 @@ public:
 			return 100;
 		}
 	}
-	virtual void Think()
-	{
-		BaseClass::Think();
-		if ( m_lifeState != LIFE_DEAD )							// RunAI: it moves faster on harder settings
-			SetPlaybackRate( g_iSkillLevel == SKILL_MEDIUM ? 1.0f : g_iSkillLevel == SKILL_HARD ? 1.2f : 0.8f );
-	}
+	virtual float Rate() { return g_iSkillLevel == SKILL_MEDIUM ? 1.0f : g_iSkillLevel == SKILL_HARD ? 1.2f : 0.8f; }	// it moves faster on harder settings
 	virtual int MeleeAttack1Conditions( float dot, float distance )
 	{
 		return distance <= 45 && dot >= 0.7f && GetEnemy() && GetEnemy()->GetFlags() & FL_ONGROUND ? COND_CAN_MELEE_ATTACK1 : COND_NONE;
@@ -143,14 +139,23 @@ public:
 	}
 	virtual void AlertSound() { GN_Sound( this, CHAN_BODY, UTIL_VarArgs( "rheptor/seeplayer%d.wav", random->RandomInt( 1, 2 ) ), 1, 0.8f, m_pitch ); }
 
+protected:
+	enum { BITE = 1, CLAW, LEAP, LANDED };						// events
+	virtual int Flinches( bool ) { return 10; }					// how many times in a hundred when it is hurt; in combat or not
+	virtual void BiteSound() { GN_Sound( this, CHAN_WEAPON, UTIL_VarArgs( "rheptor/biteattack%d.wav", random->RandomInt( 1, 2 ) ), 0.8f, 0.8f, m_pitch ); }
+	virtual int Bites() { return SCHED_MELEE_ATTACK2; }
+	void CallForHelp( const char *name );
+	void LeapAtEnemy();
+	bool Leap( const Vector &to );
+	float m_nextJump;
+
 private:
 	enum { HEAD = 1, SADDLE = 2 };								// bodygroups
-	enum { BITE = 1, CLAW, LEAP, LANDED };						// events
 	bool Saddled() const { return m_nSkin == 1; }
 	static bool IsNest( CBaseEntity *entity ) { return entity && FClassnameIs( entity, "decore_nest" ); }
-	bool Leap( const Vector &to );
-	float m_nextJump, m_hurt;
+	float m_hurt;
 	int m_pitch;
+protected:
 	bool m_relaxed;												// no enemy since the last one died: it may go after food
 	bool m_leaps;												// whoever it touches now is hurt
 };
@@ -167,13 +172,18 @@ END_DATADESC()
 enum { TASK_GNR_LEAP_START = LAST_SHARED_TASK, TASK_GNR_LEAP_FLY, TASK_GNR_LEAP_LAND, TASK_GNR_LEAP_AWAY, TASK_GNR_EAT };
 enum { SCHED_GNR_LEAP = LAST_SHARED_SCHEDULE, SCHED_GNR_URGENT, SCHED_GNR_EAT, SCHED_GNR_PRETEND_EAT };
 
+void CGnRaptor::CallForHelp( const char *name )
+{
+	if ( GetEnemy() )
+		for ( CBaseEntity *it = NULL; ( it = gEntList.FindEntityByClassname( it, name ) ) != NULL; )
+			if ( it->MyNPCPointer() && it->IsAlive() && ( it->GetAbsOrigin() - GetAbsOrigin() ).Length() < 1024 )
+				it->MyNPCPointer()->UpdateEnemyMemory( GetEnemy(), GetEnemyLKP() );
+}
+
 // The others hear of its enemy. Raptors don't hurt each other, and the ourano hurts three times as much.
 int CGnRaptor::OnTakeDamage( const CTakeDamageInfo &info )
 {
-	if ( GetEnemy() )											// CallForHelp( "monster_raptor", 1024, ... )
-		for ( CBaseEntity *it = NULL; ( it = gEntList.FindEntityByClassname( it, "monster_raptor" ) ) != NULL; )
-			if ( it->MyNPCPointer() && it->IsAlive() && ( it->GetAbsOrigin() - GetAbsOrigin() ).Length() < 1024 )
-				it->MyNPCPointer()->UpdateEnemyMemory( GetEnemy(), GetEnemyLKP() );
+	CallForHelp( "monster_raptor" );
 	m_hurt = gpGlobals->curtime;
 	CBaseEntity *attacker = info.GetAttacker();
 	if ( attacker && ( FClassnameIs( attacker, "monster_raptor" ) || FClassnameIs( attacker, "monster_microraptor" ) ) )
@@ -202,15 +212,20 @@ void CGnRaptor::HandleAnimEvent( animevent_t *event )
 		}
 		break;
 	case LEAP:
-		m_nextJump = gpGlobals->curtime + random->RandomInt( 5, 7 );
-		if ( GetEnemy() )
-			Leap( GetEnemy()->GetAbsOrigin() + Vector( 0, 0, !GetEnemy()->IsPlayer() ? 0 : GetEnemy()->GetFlags() & FL_DUCKING ? 18 : 36 ) );
+		LeapAtEnemy();
 		break;
 	case LANDED:												// nobody does anything with it
 		break;
 	default:
 		BaseClass::HandleAnimEvent( event );
 	}
+}
+
+void CGnRaptor::LeapAtEnemy()
+{
+	m_nextJump = gpGlobals->curtime + random->RandomInt( 5, 7 );
+	if ( GetEnemy() )
+		Leap( GetEnemy()->GetAbsOrigin() + Vector( 0, 0, !GetEnemy()->IsPlayer() ? 0 : GetEnemy()->GetFlags() & FL_DUCKING ? 18 : 36 ) );
 }
 
 bool CGnRaptor::Leap( const Vector &to )						// VecCheckThrow, h_ai.cpp, at a speed of 600
@@ -289,7 +304,7 @@ void CGnRaptor::StartTask( const Task_t *task )
 		break;
 	case TASK_MELEE_ATTACK1:									// sic: this one makes the claw's sound too, but the bite's replaces it at once
 	case TASK_MELEE_ATTACK2:
-		GN_Sound( this, CHAN_WEAPON, UTIL_VarArgs( "rheptor/biteattack%d.wav", random->RandomInt( 1, 2 ) ), 0.8f, 0.8f, m_pitch );
+		BiteSound();
 		BaseClass::StartTask( task );
 		break;
 	default:
@@ -338,11 +353,11 @@ int CGnRaptor::SelectSchedule()									// GetSchedule
 			if ( hurt )
 			{
 				m_relaxed = false;
-				if ( random->RandomInt( 0, 99 ) < 10 )
+				if ( random->RandomInt( 0, 99 ) < Flinches( true ) )
 					return SCHED_SMALL_FLINCH;
 			}
 			if ( HasCondition( COND_CAN_MELEE_ATTACK1 ) )
-				return SCHED_MELEE_ATTACK2;
+				return Bites();
 			if ( HasCondition( COND_CAN_MELEE_ATTACK2 ) )
 				return SCHED_GNR_LEAP;
 			if ( hurt && !HasCondition( COND_NEW_ENEMY ) && !HasMemory( bits_MEMORY_FLINCHED ) )	// CBaseMonster::GetSchedule
@@ -364,7 +379,7 @@ int CGnRaptor::SelectSchedule()									// GetSchedule
 		if ( hurt )
 		{
 			m_relaxed = false;
-			return random->RandomInt( 0, 99 ) < 10 ? SCHED_SMALL_FLINCH : SCHED_TAKE_COVER_FROM_ORIGIN;
+			return random->RandomInt( 0, 99 ) < Flinches( false ) ? SCHED_SMALL_FLINCH : SCHED_TAKE_COVER_FROM_ORIGIN;
 		}
 		if ( HasCondition( COND_SMELL ) && m_relaxed )
 		{
@@ -427,3 +442,144 @@ AI_BEGIN_CUSTOM_NPC( monster_raptor, CGnRaptor )
 		"		COND_HEAR_COMBAT"
 		"		COND_HEAR_DANGER" )
 AI_END_CUSTOM_NPC()
+
+//-----------------------------------------------------------------------------
+// monster_microraptor: CMicroRaptor, microraptor.cpp. The original derives it from its squad monsters, but it is never in a squad.
+//-----------------------------------------------------------------------------
+class CGnMicroRaptor : public CGnRaptor
+{
+	DECLARE_CLASS( CGnMicroRaptor, CGnRaptor );
+public:
+	virtual void Precache()
+	{
+		static const char *const sounds[] = { "BigFlinch_F0", "BiteChunk_F0", "ChewChunk_F0", "DieFight", "DieSimple", "FootStep1", "FootStep2", "IdleChitter_F0",
+			"IdleNormal_F0", "IdleNormal_F02", "LeapStartMiddleEnd_F0", "RoarAngry_F0", "Run_F0", "SeePlayer", "SeePlayer2", "SmallFlinch_F0" };
+		for ( int i = 0; i < ARRAYSIZE( sounds ); i++ )
+			PrecacheSound( UTIL_VarArgs( "raptor/Raptor_%s.wav", sounds[i] ) );
+		PrecacheSound( "lg_scorp/lg_scorp_attackb.wav" );
+		PrecacheModel( "models/raptor.mdl" );
+		CGnMonster::Precache();
+	}
+	virtual void Spawn()
+	{
+		Precache();
+		Prepare( "models/raptor.mdl", HULL_HUMAN );				// as the raptor: the original's hull 1
+		m_iHealth = 12;
+		m_relaxed = true;
+		CapabilitiesAdd( bits_CAP_MOVE_GROUND | bits_CAP_INNATE_MELEE_ATTACK1 | bits_CAP_INNATE_MELEE_ATTACK2 );
+		NPCInit();
+		UTIL_SetSize( this, Vector( -12, -12, 0 ), Vector( 12, 12, 32 ) );
+		SetViewOffset( Vector( 0, 0, 24 ) );
+	}
+	virtual Vector EyeOffset( Activity ) { return Vector( 0, 0, 24 ); }
+	virtual Vector Core() { return WorldSpaceCenter(); }
+	virtual GnKind Kind() { return GN_ALIEN_PREDATOR; }
+	virtual int Species() { return 9; }
+	virtual int Relation( CBaseEntity *target ) { return GN_TableRelation( this, target ); }		// nests are nothing to it
+	virtual float MaxYawSpeed()
+	{
+		switch ( GetActivity() )
+		{
+		case ACT_IDLE:
+			return 40;
+		case ACT_WALK:
+			return 90;
+		case ACT_RUN:
+			return 120;
+		case ACT_TURN_LEFT:
+		case ACT_TURN_RIGHT:
+			return 160;
+		case ACT_LEAP:
+			return 0;
+		default:
+			return 100;
+		}
+	}
+	virtual float Rate()
+	{
+		const Activity now = GetActivity();
+		return now == ACT_RUN || now == ACT_WALK || now == ACT_FLY || now == ACT_HOP || now == ACT_LAND ? 1.6f : 1.0f;
+	}
+	virtual int MeleeAttack1Conditions( float dot, float distance )
+	{
+		return distance <= 64 && dot >= 0.7f && GetEnemy() && GetEnemy()->GetFlags() & FL_ONGROUND ? COND_CAN_MELEE_ATTACK1 : COND_NONE;
+	}
+	virtual int MeleeAttack2Conditions( float dot, float distance )
+	{
+		return m_nextJump <= gpGlobals->curtime && distance <= 256 && distance > 64 && dot > 0.9f ? COND_CAN_MELEE_ATTACK2 : COND_NONE;
+	}
+	virtual Activity NPC_TranslateActivity( Activity activity ) { return CGnMonster::NPC_TranslateActivity( activity ); }
+	virtual void GatherConditions() { CGnMonster::GatherConditions(); }		// nothing spoils its appetite
+	virtual NPC_STATE SelectIdealState() { return CGnMonster::SelectIdealState(); }
+	virtual int OnTakeDamage( const CTakeDamageInfo &info )
+	{
+		CBaseEntity *attacker = info.GetAttacker();
+		if ( attacker && ( FClassnameIs( attacker, "monster_raptor" ) || FClassnameIs( attacker, "monster_microraptor" ) ) )
+			return 0;
+		CallForHelp( "monster_microraptor" );
+		return CGnMonster::OnTakeDamage( info );
+	}
+	virtual void Event_Killed( const CTakeDamageInfo &info ) { CGnMonster::Event_Killed( info ); }
+	virtual Activity GetDeathActivity() { return random->RandomInt( 0, 3 ) ? ACT_DIESIMPLE : ACT_DIEVIOLENT; }
+	virtual void Touch( CBaseEntity *other )					// JumpTouch
+	{
+		CGnMonster::Touch( other );
+		if ( !m_leaps || other->IsSolidFlagSet( FSOLID_TRIGGER ) )
+			return;
+		if ( !( GetFlags() & FL_ONGROUND ) )
+		{
+			if ( other->m_takedamage == DAMAGE_NO || GN_KindOf( other ) == Kind() )		// sic: these two leave it as dangerous as before
+				return;
+			TaskComplete();
+			other->TakeDamage( CTakeDamageInfo( this, this, 3, DMG_SLASH ) );
+			if ( other->IsPlayer() || other->IsNPC() )
+			{
+				Bleed( other, 3 );
+				HitSound( other );
+			}
+		}
+		m_leaps = false;
+	}
+	virtual void HandleAnimEvent( animevent_t *event )
+	{
+		if ( event->event == BITE || event->event == CLAW )
+		{
+			CBaseEntity *hit = StrikeEnemy( 70, 5, 5, 0 );
+			if ( hit && ( hit->IsPlayer() || hit->IsNPC() ) )
+			{
+				Bleed( hit, 5 );
+				HitSound( hit );
+			}
+		}
+		else if ( event->event == LEAP )
+		{
+			GN_Sound( this, CHAN_WEAPON, "raptor/Raptor_LeapStartMiddleEnd_F0.wav" );
+			LeapAtEnemy();
+		}
+		else if ( event->event != LANDED )
+			CGnMonster::HandleAnimEvent( event );
+	}
+	virtual void StartTask( const Task_t *task )
+	{
+		if ( task->iTask == TASK_DIE )
+			AddSolidFlags( FSOLID_NOT_SOLID );
+		BaseClass::StartTask( task );
+	}
+	virtual void IdleSound()
+	{
+		static const char *const sounds[] = { "IdleChitter_F0", "IdleNormal_F0", "IdleNormal_F02" };
+		const int sound = random->RandomInt( 0, 4 );			// sic: two times in five it stays quiet
+		if ( sound < 3 )
+			GN_Sound( this, CHAN_VOICE, UTIL_VarArgs( "raptor/Raptor_%s.wav", sounds[sound] ) );
+	}
+	virtual void AlertSound() { GN_Sound( this, CHAN_VOICE, random->RandomInt( 0, 1 ) ? "raptor/Raptor_SeePlayer2.wav" : "raptor/Raptor_SeePlayer.wav" ); }
+
+protected:
+	virtual int Flinches( bool combat ) { return combat ? 5 : 30; }
+	virtual int Bites() { return SCHED_MELEE_ATTACK1; }
+	virtual void BiteSound() {}
+
+private:
+	static void HitSound( CBaseEntity *victim ) { GN_Sound( victim, CHAN_VOICE, "lg_scorp/lg_scorp_attackb.wav", 0.25f, 2, 60 ); }	// CBaseMonster::AttackHitSound
+};
+LINK_ENTITY_TO_CLASS( monster_microraptor, CGnMicroRaptor );

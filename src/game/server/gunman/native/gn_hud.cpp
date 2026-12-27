@@ -4,6 +4,7 @@
 #include "ammodef.h"
 #include "player.h"
 #include "gunman/gm_message.h"
+#include "gn_tank.h"
 #include "gn_weapon.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -75,9 +76,10 @@ static void SendState( CBasePlayer *player, int health )
 	GM_SendMessage( player, message );
 }
 
-void GN_UpdateHud( CBasePlayer *player, int hide )							// before Valve's own, which forgets that the HUD is new
+bool GN_UpdateHud( CBasePlayer *player, int hide )							// before Valve's own, which forgets that the HUD is new
 {
-	if ( player->HUDNeedsRestart() || !s_sent.known )
+	const bool fresh = player->HUDNeedsRestart() || !s_sent.known;	// it has forgotten everything
+	if ( fresh )
 	{
 		GN_ForgetHud();
 		s_sent.known = true;
@@ -111,7 +113,7 @@ void GN_UpdateHud( CBasePlayer *player, int hide )							// before Valve's own, 
 			GnMessage( player, "AmmoX" ).Byte( i ).Byte( s_sent.ammo[i] = count );
 	}
 	if ( !player->IsAlive() )										// GN_ShowDeath has said it
-		return;
+		return fresh;
 	CGnWeapon *weapon = dynamic_cast<CGnWeapon *>( player->GetActiveWeapon() );	// CBasePlayerWeapon::UpdateClientData
 	const int state = !weapon ? 0 : g_gnOnTarget ? 0x40 : 1, id = weapon ? weapon->Id() : 0;
 	const int clip = weapon ? weapon->m_iClip1.Get() : 0;
@@ -122,6 +124,7 @@ void GN_UpdateHud( CBasePlayer *player, int hide )							// before Valve's own, 
 		s_sent.clip = clip;
 		GnMessage( player, "CurWeapon" ).Byte( state ).Byte( id ).Byte( clip );
 	}
+	return fresh;
 }
 
 void GN_ShowDeath( CBasePlayer *player )							// CBasePlayer::Killed
@@ -133,6 +136,9 @@ void GN_ShowDeath( CBasePlayer *player )							// CBasePlayer::Killed
 }
 
 void GN_ShowNoWeapon( CBasePlayer *player ) { GnMessage( player, "CurWeapon" ).Byte( 0 ).Byte( 0 ).Byte( 0 ); }	// RemoveAllItems
+void GN_ShowTank( CBasePlayer *player, int state ) { GnMessage( player, "Tank" ).Short( state ); }
+void GN_ShowTankBody( CBasePlayer *player, int quarter ) { GnMessage( player, "TankBody" ).Short( quarter ); }
+void GN_ShowTurret( CBasePlayer *player, int position ) { GnMessage( player, "TurretPos" ).Short( position ); }
 void GN_ShowTitle( CBasePlayer *player ) { GnMessage( player, "ShowGameTitle" ).Byte( 0 ); }
 void GN_ShowLampSwitch( CBasePlayer *player, bool on, int battery ) { GnMessage( player, "Flashlight" ).Byte( on ).Byte( battery ); }
 void GN_ShowLampBattery( CBasePlayer *player, int battery ) { GnMessage( player, "FlashBat" ).Byte( battery ); }

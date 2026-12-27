@@ -41,7 +41,7 @@ extern void (*g_gnPlay)( CBasePlayer *player, CUserCmd *command );
 extern bool g_gnPlaying;											// a command of the test
 
 // The HUD: gn_hud.cpp
-void GN_UpdateHud( CBasePlayer *player, int hide );				// what has changed since the last time; hide: HIDEHUD_... of the original
+bool GN_UpdateHud( CBasePlayer *player, int hide );				// what has changed since the last time; hide: HIDEHUD_... of the original
 void GN_ShowText( const char *name );							// HudText: a message of titles.txt, or the text itself
 void GN_ShowTitle( CBasePlayer *player );						// ShowGameTitle
 void GN_ShowDeath( CBasePlayer *player );

@@ -152,6 +152,8 @@ Vector CGnBandit::GunPosition( int gun )					// sic: not where the guns are draw
 
 Vector GN_BodyOf( CBaseEntity *enemy )					// CBaseMonster::BodyTarget; that of the player goes a little about
 {
+	if ( CBaseEntity *tank = GN_TankOf( enemy ) )
+		return tank->GetAbsOrigin();
 	if ( enemy->IsPlayer() )								// CBasePlayer::BodyTarget: Center() + view_ofs * RANDOM_FLOAT( 0.5, 1.1 )
 	{
 		const bool ducked = ( enemy->GetFlags() & FL_DUCKING ) != 0;
@@ -170,9 +172,7 @@ Vector CGnBandit::Aim( const Vector &from )					// ShootAtEnemy
 		GetVectors( &dir, NULL, NULL );
 		return dir;
 	}
-	dir = GN_BodyOf( enemy ) - enemy->GetAbsOrigin() + GetEnemyLKP() - from;
-	VectorNormalize( dir );
-	return dir;
+	return GN_ShootAt( enemy, GetEnemyLKP(), from );
 }
 
 bool CGnBandit::NoFriendlyFire()							// CSquadMonster::NoFriendlyFire
@@ -271,7 +271,9 @@ void CGnBandit::ShootFast( int gun )						// ShootFastShot
 	QAngle angles;
 	GetAttachment( gun + 1, from, angles );
 	const Vector dir = Aim( from );
-	GN_FastShot( this, from, QAngle( dir.x, dir.y, dir.z ), GN_Skill( "sk_bandit_fast_d" ) );	// sic: the direction, not the angles
+	const QAngle turned( dir.x, dir.y, dir.z );				// sic: the direction, not the angles. Only the shot stands like that: it flies where he aims
+	VectorAngles( dir, angles );
+	GN_FastShot( this, from, angles, GN_Skill( "sk_bandit_fast_d" ), &turned );
 	GN_Sound( this, CHAN_WEAPON, "weapons/gauss_fire1.wav" );
 	m_ammo--;
 }
@@ -383,7 +385,6 @@ void CGnBandit::GatherConditions()
 void CGnBandit::PrescheduleThink()
 {
 	BaseClass::PrescheduleThink();
-	SetPlaybackRate( GetActivity() == ACT_ROLL_LEFT || GetActivity() == ACT_ROLL_RIGHT ? 1.5f : 1 );		// RunAI
 	if ( m_pSquad && GetEnemy() )
 	{
 		if ( HasCondition( COND_SEE_ENEMY ) )
@@ -537,6 +538,8 @@ int CGnBandit::TranslateSchedule( int schedule )			// GetScheduleOfType
 		return TranslateSchedule( SCHED_TAKE_COVER_FROM_ENEMY );
 	case SCHED_TAKE_COVER_FROM_ENEMY:
 		return SCHED_GNB_TAKE_COVER;
+	case SCHED_COWER:									// not from a player in a vehicle
+		return GN_TankOf( GetEnemy() ) ? TranslateSchedule( SCHED_RANGE_ATTACK1 ) : BaseClass::TranslateSchedule( schedule );
 	case SCHED_TAKE_COVER_FROM_BEST_SOUND:
 		return SCHED_GNB_TAKE_COVER_FROM_BEST_SOUND;
 	case SCHED_GNB_TAKECOVER_FAILED:

@@ -198,15 +198,34 @@ where the original comes by within 120 ticks and 130 units: the original itself 
 | Part | Original | Native |
 |---|---|---|
 | Player's outline for shots, 41 x 49 lines from the front, standing and crouched, looking four ways | 445 to 594 hit | The same but for 2 to 35 lines |
-| Raptor, three places | First hurt after 7.3, 8.2 and 6.6 s; a bite every 0.62 to 0.63 s, 5 points | After 6.8, 8.6 and 7.5 s; a bite every 0.63 s, 5 points |
-| Chopper's hits in a main burst of 12, mean of 12 places | 4.2 | 3.8 |
+| Raptor, three places | First hurt after 7.3, 8.2 and 6.6 s; a bite every 0.62 to 0.63 s, 5 points | After 7.3, 8.2 and 6.5 s; a bite every 0.62 to 0.63 s, 5 points |
+| Large scorpion, three places | After 7.4, 8.0 and 7.0 s; every 0.48 s, 5 or 7 points | After 7.3, 7.9 and 6.9 s; every 0.48 to 0.51 s, 5 or 7 points |
+| Microraptor, three places | After 6.9, 8.7 and 6.6 s; every 0.70 s, 3 or 5 points | After 7.2, 8.7 and 6.5 s; every 0.69 to 0.70 s, 3 or 5 points |
+| Cricket | Harmless | Harmless |
+| Sentry, three places | Dead at the first burst, after 2.0 to 2.5 s | The same, after 2.0 s |
+| Bandit, points in a fight of 14 s, mean of six places | 18 | 22 |
+| Chopper's hits in a main burst of 12, mean of 12 places | 4.2 | 4.3 |
 
-Aim and spread are random in both, so the number of hits of one place says little; the test allows 2 hits between the means. Before the repairs the chopper
-hit 6 to 7 times and the raptor bit every 0.53 seconds.
+Aim and spread are random in both, so the number of hits of one place says little; the test allows 2 hits of the chopper and 9 points of the bandit between the means.
+
+What it found, all repaired: raptors bit every 0.53 seconds; the bandit's fast shots flew in a wrong direction and never hit; shots hit beside the head,
+because the box around the player stopped them; monsters did not wake up at a new enemy, so the bandit shot before he dodged and others came too early;
+bandits found no way round a post and hid.
 
 Looked at in hidden windows in `west3b`: the scripted start of the chopper, its flight, smoke, fall, crash and pieces; the raptor's bite, wound and death; the
-first two raptors switch their two screens and beeps when shot; the crate's spawner makes its raptor. Not tried: a raptor that flees or eats, the choppers of `west6a` and
-`west6c`, sounds.
+first two raptors switch their two screens and beeps when shot; the crate's spawner makes its raptor. Not tried: a raptor that flees or eats, sounds.
+
+The rest of the West chapter:
+
+- **Tank:** driven with the same keys in the original (retail DLL) and natively. Its place is at most 0.03 units off, 3 where it scrapes along walls and when it fires.
+- **Level changes:** all eleven links between the twelve maps, both ways, on foot; `west5b` and `west6e` also in the tank. Saving and loading in the tank.
+- **Manta and target rocket** (`west3a`, `west3b`): the manta flies the same way (0.13 s behind); its bombs kill a player under its path at the same moment (16.6 s).
+  The rocket hits after 4.71 s (original 4.65 s) for 80 points, as in the original.
+- **Rotating brushes** (`west6b`): at the end 2.4 degrees off at most.
+- **Health charger** (`west6e`): gives its 50 points and is empty.
+- **Pictures** of the hosted and the native maps beside each other: the same scenery.
+
+Not tried: that a sentry is hurt by the tank's guns only, speakers and CD music, playing the chapter through.
 
 `tools/ingame/weapon_test.py` compares the weapons. The original code (in the runner) and the native code get the same buttons at the same ticks, in front of a wall, a
 man and a raptor, in 44 parts: every weapon with its settings, 14 mixtures of the chemical gun, tripmines, overheating, coolers, picking up.
@@ -223,7 +242,7 @@ man and a raptor, in 44 parts: every weapon with its settings, 14 mixtures of th
 | Shotgun and DML grenades, whose pellets and pieces are chance | Ammunition as above; the damage of the whole part within 60 points or 60 %; flight, heat and animations are not judged |
 | Ball lightning (`beam 413`) | Only that it flies and does damage, and that the player loses nothing but the 40 points of overheating |
 
-All 44 agree. The bouncing blob (`chemicals 1355`) has wider limits: it starts a tick later and so meets the floor elsewhere.
+All 44 agree. The clusters of a grenade live 0.8 to 4 seconds by chance; their parts of the test wait for them. The bouncing blob (`chemicals 1355`) has wider limits: it starts a tick later and so meets the floor elsewhere.
 
 What it found, all repaired: a hand grenade slid on over the floor instead of coming to rest; the damage of one's own fumes pushed the player; a weapon one already
 has gave its ammunition piece by piece; the chemical gun without chemicals used the settings of the last mixture.

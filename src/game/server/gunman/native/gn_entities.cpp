@@ -8,6 +8,8 @@
 #include "te_effect_dispatch.h"
 #include "engine/IEngineSound.h"
 #include "gunman/native/gn_native.h"
+#include "gn_tank.h"
+#include "model_types.h"
 #include "gn_level.h"
 #include "gn_weapon.h"
 
@@ -130,8 +132,12 @@ public:
 				to->SetRenderColorA( GetRenderColor().a );
 			if ( !HasSpawnFlags( MASK_MODE ) )
 				to->SetRenderMode( GetRenderMode() );
-			if ( !HasSpawnFlags( MASK_COLOR ) && to->GetSolid() != SOLID_VPHYSICS && to->GetSolid() != SOLID_BSP )
-				to->SetRenderColor( GetRenderColor().r, GetRenderColor().g, GetRenderColor().b );	// the original draws brushes without colour
+			if ( !HasSpawnFlags( MASK_COLOR ) && modelinfo->GetModelType( to->GetModel() ) == mod_sprite )
+			{														// the original draws nothing else with a colour, and black as white
+				const color32 c = GetRenderColor();
+				const bool none = !c.r && !c.g && !c.b;
+				to->SetRenderColor( none ? 255 : c.r, none ? 255 : c.g, none ? 255 : c.b );
+			}
 		}
 	}
 };
@@ -266,10 +272,9 @@ class CGnSpriteGod : public CPointEntity
 public:
 	virtual void Precache()
 	{
-		char name[MAX_PATH];
-		Q_strncpy( name, STRING( m_sprite ), sizeof( name ) );
-		Q_SetExtension( name, ".vmt", sizeof( name ) );
-		m_model = PrecacheModel( name );
+		Q_strncpy( m_name, STRING( m_sprite ), sizeof( m_name ) );
+		Q_SetExtension( m_name, ".vmt", sizeof( m_name ) );
+		PrecacheModel( m_name );
 	}
 	virtual void Spawn()
 	{
@@ -297,8 +302,7 @@ public:
 			return;
 		Vector dir = m_dir - GetAbsOrigin();
 		VectorNormalize( dir );
-		CPVSFilter filter( GetAbsOrigin() );
-		te->SpriteSpray( filter, 0, &GetAbsOrigin(), &dir, m_model, m_speed, m_noise, m_count );
+		GN_ShowSpray( GetAbsOrigin(), dir, m_name, m_count, ( m_speed & 255 ) * 2, m_noise / 100.0f );
 		Run( m_frequency / 10 );
 	}
 private:
@@ -308,7 +312,8 @@ private:
 		SetNextThink( gpGlobals->curtime + time );
 	}
 	string_t m_sprite;
-	int m_model, m_noise, m_speed, m_on, m_count, m_frequency;
+	char m_name[MAX_PATH];
+	int m_noise, m_speed, m_on, m_count, m_frequency;
 	Vector m_dir;
 };
 LINK_ENTITY_TO_CLASS( entity_spritegod, CGnSpriteGod );
@@ -573,6 +578,37 @@ public:
 	}
 };
 LINK_ENTITY_TO_CLASS( item_armor, CGnArmor );
+
+class CGnGasCan : public CGnItem									// the tank's
+{
+	DECLARE_CLASS( CGnGasCan, CGnItem );
+	DECLARE_DATADESC();
+public:
+	virtual void Precache()
+	{
+		PrecacheModel( "models/gastank.mdl" );
+		PrecacheSound( "tank/gaspickup.wav" );
+	}
+	virtual void Spawn()
+	{
+		Precache();
+		Place( "models/gastank.mdl" );
+	}
+	virtual bool MyTouch( CBasePlayer *player )
+	{
+		if ( !GN_TakeGas( player ) )
+			return false;
+		GN_ShowItemPickup( player, GetClassname() );
+		return Taken( player, m_quiet ? "common/null.wav" : "tank/gaspickup.wav" );
+	}
+private:
+	bool m_quiet;
+};
+BEGIN_DATADESC( CGnGasCan )
+	DEFINE_KEYFIELD( m_quiet, FIELD_BOOLEAN, "nopickupsound" ),
+END_DATADESC()
+LINK_ENTITY_TO_CLASS( item_gastank, CGnGasCan );
+LINK_ENTITY_TO_CLASS( item_gascan, CGnGasCan );
 
 class CGnAmmo : public CGnItem									// CBasePlayerAmmo; which ammunition, how much and the model: gn_tables.cpp
 {

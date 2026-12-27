@@ -30,6 +30,7 @@ public:
 	virtual int MeleeAttack1Conditions( float dot, float distance ) { return distance <= 64 && dot >= 0.7f ? COND_CAN_MELEE_ATTACK1 : COND_NONE; }
 	virtual void GatherConditions();
 	virtual void PrescheduleThink();
+	virtual float Rate() { return GetActivity() == ACT_ROLL_LEFT || GetActivity() == ACT_ROLL_RIGHT ? 1.5f : 1.0f; }
 	virtual int SelectSchedule();
 	virtual int TranslateSchedule( int schedule );
 	virtual void StartTask( const Task_t *task );

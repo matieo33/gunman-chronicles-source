@@ -71,7 +71,7 @@ def phases():
     out.append(phase("weapon_fists", "fists", "man", 45, [(200, FIRE), (60, 0)]))
     out.append(phase("weapon_fists", "knife", "man", 45, [(200, FIRE), (60, 0)], "12"))
     out.append(phase("weapon_gausspistol", "sniper", "wall", 400, [(300, FIRE), (200, 0), (100, SECOND), (100, FIRE), (300, 0)], "14"))
-    out += [phase("weapon_dmlGrenade", f"grenade detonate {a} payload {b}", "wall", 60 if a == 3 else 300, [(40, FIRE), (400, 0)], f"1{a}", f"2{b}", settle=250)
+    out += [phase("weapon_dmlGrenade", f"grenade detonate {a} payload {b}", "wall", 60 if a == 3 else 300, [(40, FIRE), (520 if b == 2 else 400, 0)], f"1{a}", f"2{b}", settle=250)      # a cluster lives up to 4 s
             for a in (1, 2, 3) for b in (1, 2)]
     out += [phase("weapon_beamgun", f"beam {a}{b}{c}", "wall", 80, [(250, FIRE), (250, 0)], f"1{a}", f"2{b}", f"3{c}") for a, b, c in
             ((1, 2, 1), (2, 1, 2), (3, 1, 1), (3, 2, 2), (3, 4, 1), (4, 3, 2), (4, 1, 3))]

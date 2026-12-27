@@ -11,6 +11,7 @@
 #include "utlbuffer.h"
 #include "gunman/native/gn_native.h"
 #include "gn_level.h"
+#include "gn_monster.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -179,6 +180,11 @@ void CGnMovement::PlayerMove()							// PM_PlayerMove
 	ReduceTimers();
 	AngleVectors( mv->m_vecAngles, &m_vecForward, &m_vecRight, &m_vecUp );		// with the kick of the shots, unlike Source
 
+	if ( GN_TankOf( player ) )								// the vehicle moves us
+	{
+		mv->SetAbsOrigin( mv->GetAbsOrigin() + mv->m_vecVelocity * gpGlobals->frametime );
+		return;
+	}
 	const int type = player->GetMoveType();
 	if ( type != MOVETYPE_NOCLIP && type != MOVETYPE_NONE && type != MOVETYPE_OBSERVER && CheckStuck() )
 		return;

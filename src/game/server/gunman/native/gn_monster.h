@@ -9,6 +9,8 @@
 CBaseEntity *GN_ThrowGib( CBaseCombatCharacter *from, const char *model, float speed, int body, bool smokes = false );	// CBaseMonster::SpawnGib
 void GN_ThrowHumanGibs( CBaseCombatCharacter *from );
 
+CBaseEntity *GN_BestInSight( CBaseEntity *who, float reach );	// Look and BestVisibleEnemy, for those without Source's AI
+
 // A new monster says its kind and its species; relations, blood, gibs and view follow from the tables (gn_tables.cpp).
 class CGnMonster : public CAI_BaseNPC
 {
@@ -29,9 +31,32 @@ public:
 	virtual void GatherConditions();
 	virtual CBaseEntity *BestEnemy() { return IsCalm() ? NULL : BaseClass::BestEnemy(); }
 	bool IsCalm() const { return m_calm > gpGlobals->curtime; }
+	virtual void StartTask( const Task_t *task );
 	virtual void RunTask( const Task_t *task );
+	virtual void SetTurnActivity();
+	virtual void RunAI()
+	{
+		BaseClass::RunAI();
+		if ( !m_flLastEventCheck )								// a new animation begins now: ResetSequenceInfo. Source would play the last 0.1 s of it at once
+			m_flAnimTime = gpGlobals->curtime;
+		if ( m_lifeState != LIFE_DEAD )							// before the animation goes on
+			SetPlaybackRate( Rate() );
+	}
+	virtual float Rate() { return GetPlaybackRate(); }		// what its RunAI sets pev->framerate to
+	virtual float GetIdealSpeed() const { return BaseClass::GetIdealSpeed() * m_flPlaybackRate; }		// MoveExecute: Source leaves the rate out
 	virtual bool EndsThoughtWithTask() { return true; }
-	virtual float GetLastVisibleCycle( CStudioHdr *model, int sequence ) { return 1; }
+	virtual int SelectSchedule()								// GetSchedule, schedule.cpp:1502: every new enemy wakes it. Source leaves that out for one it knows
+	{
+		if ( m_NPCState == NPC_STATE_COMBAT && GetEnemy() && HasCondition( COND_NEW_ENEMY ) && !HasCondition( COND_ENEMY_DEAD ) )
+			return SCHED_WAKE_ANGRY;
+		return BaseClass::SelectSchedule();
+	}
+	virtual float GetLastVisibleCycle( CStudioHdr *model, int sequence ) { return 1 - Ahead( model, sequence ); }
+	virtual bool IsActivityFinished()							// one that loops is so only before each new round
+	{
+		return BaseClass::IsActivityFinished() && ( !SequenceLoops() || GetCycle() + Ahead( GetModelPtr(), GetSequence() ) >= 1 );
+	}
+	virtual void DispatchAnimEvents( CBaseAnimating *handler );
 	virtual void Think();
 	virtual void Event_Killed( const CTakeDamageInfo &info );
 	virtual bool QuerySeeEntity( CBaseEntity *entity, bool onlyHateOrFear );
@@ -48,6 +73,7 @@ protected:
 	void Prepare( const char *model, Hull_t hull );			// what every Spawn begins with
 	void TakeSpecies();										// MonsterInit: blood and view of the table
 	void Bleed( CBaseEntity *victim, float damage );		// TraceBleed after a blow
+	CBaseEntity *BestInSight( float reach ) { return GN_BestInSight( this, reach ); }
 	CBaseEntity *StrikeEnemy( float reach, float damage, int punch, int knock );	// CheckEnemyMeleeHit: whom it met
 	CBaseEntity *ThrowGib( const char *model, float speed, int body, bool smokes = false ) { return GN_ThrowGib( this, model, speed, body, smokes ); }
 	bool ThrowsHead( const CTakeDamageInfo &info, int group, int headless );	// a head shot takes the head off
@@ -59,6 +85,8 @@ private:
 	int m_trigger;
 	COutputEvent m_onTrigger;
 	bool m_prisoner, m_hitclip;
+	float Ahead( CStudioHdr *model, int sequence );
+	float m_due;											// when it is to think, before Source rounds that to a tick
 	float m_fades;											// since when the body fades away
 	float m_calm;											// until when it wants no enemy
 	bool m_started;
@@ -66,6 +94,10 @@ public:
 	bool IsPrisoner() const { return m_prisoner; }
 	void SetHitClip() { m_hitclip = true; }
 };
+
+void GN_SetController( CBaseAnimating *model, int number, float value );	// SetController, animation.cpp: a pose parameter in 256 steps
+CBaseEntity *GN_TankOf( CBaseEntity *entity );				// what the player drives (gn_player.cpp)
+Vector GN_ShootAt( CBaseEntity *enemy, const Vector &seen, const Vector &from );	// ShootAtEnemy; seen: m_vecEnemyLKP
 
 float GN_RandomHealth( const char *skill );				// UTIL_RandomizeHealth
 bool GN_Fade( CBaseEntity *entity, float since );			// SUB_FadeOut: false when it is gone

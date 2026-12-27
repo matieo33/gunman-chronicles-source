@@ -89,6 +89,19 @@ void GN_Sound( CBaseEntity *entity, int channel, const char *file, float volume,
 	CBaseEntity::EmitSound( filter, entity->entindex(), sound );
 }
 
+void GN_Loop( CBaseEntity *entity, const char *file, float volume, float attenuation, int pitch )
+{
+	CReliableBroadcastRecipientFilter all;
+	EmitSound_t sound;
+	sound.m_nChannel = CHAN_STATIC;
+	sound.m_pSoundName = file;
+	sound.m_flVolume = volume;
+	sound.m_SoundLevel = ATTN_TO_SNDLVL( attenuation );
+	sound.m_nFlags = SND_CHANGE_PITCH | SND_CHANGE_VOL;
+	sound.m_nPitch = pitch;
+	CBaseEntity::EmitSound( all, entity->entindex(), sound );
+}
+
 void GN_StopSound( CBaseEntity *entity, int channel )				// the original plays common/null.wav
 {
 	GN_Sound( entity, channel, "common/null.wav" );
@@ -219,6 +232,82 @@ void GN_TracePlayer( const Vector &start, const Vector &end, int number, CBaseEn
 			&& ( hit.fraction < tr.fraction || ( hit.startsolid && !tr.startsolid ) ) )
 			tr = hit;
 	}
+}
+
+static CUtlVector<EHANDLE> &Brushes()
+{
+	static CUtlVector<EHANDLE> s_brushes;
+	static int s_tick = -1;
+	if ( s_tick != gpGlobals->tickcount )
+	{
+		s_tick = gpGlobals->tickcount;
+		s_brushes.RemoveAll();
+		for ( CBaseEntity *it = gEntList.FirstEnt(); it; it = gEntList.NextEnt( it ) )
+			if ( it->GetSolid() == SOLID_BSP && !it->IsWorld() && !it->IsSolidFlagSet( FSOLID_TRIGGER ) && *STRING( it->GetModelName() ) == '*' )
+				s_brushes.AddToTail( it );
+	}
+	return s_brushes;
+}
+
+static void TraceBrushes( const Vector &start, const Vector &end, int number, CBaseEntity *ignore, trace_t &tr )
+{
+	if ( !TraceWorld( start, end, number, tr ) )
+		UTIL_TraceLine( start, end, MASK_SOLID_BRUSHONLY, ignore, COLLISION_GROUP_NONE, &tr );
+	const float half = number == 2 ? 32 : 0;
+	Vector low, high, mins, maxs;
+	VectorMin( start, end, low );
+	VectorMax( start, end, high );
+	const CUtlVector<EHANDLE> &brushes = Brushes();
+	for ( int i = 0; i < brushes.Count(); i++ )
+	{
+		CBaseEntity *brush = brushes[i];
+		if ( !brush || !brush->IsSolid() || brush == ignore || ( ignore && ( brush->GetOwnerEntity() == ignore || ignore->GetOwnerEntity() == brush ) ) )
+			continue;
+		brush->CollisionProp()->WorldSpaceAABB( &mins, &maxs );
+		if ( !IsBoxIntersectingBox( mins, maxs, low - Vector( half, half, half ) * 1.1f, high + Vector( half, half, half ) * 1.1f ) )
+			continue;
+		trace_t hit;
+		const int model = atoi( STRING( brush->GetModelName() ) + 1 );
+		if ( brush->GetAbsAngles() == vec3_angle )
+		{
+			if ( !TraceHull( start, end, number, model, brush, hit ) )
+				continue;
+		}
+		else													// SV_ClipMoveToEntity turns the way instead of the model
+		{
+			const Vector at = brush->GetAbsOrigin();
+			const matrix3x4_t &turn = brush->EntityToWorldTransform();
+			Vector from, to;
+			VectorITransform( start, turn, from );
+			VectorITransform( end, turn, to );
+			if ( !TraceHull( from + at, to + at, number, model, brush, hit ) )
+				continue;
+			Vector normal;
+			VectorRotate( hit.plane.normal, turn, normal );
+			hit.plane.normal = normal;
+			hit.startpos = start;
+			hit.endpos = start + ( end - start ) * hit.fraction;
+		}
+		if ( hit.fraction < tr.fraction || ( hit.startsolid && !tr.startsolid ) )
+			tr = hit;
+	}
+}
+
+void GN_TraceBrushes( const Vector &start, const Vector &end, CBaseEntity *ignore, trace_t &tr ) { TraceBrushes( start, end, 0, ignore, tr ); }
+
+void GN_TraceBig( const Vector &start, const Vector &end, const Vector &mins, CBaseEntity *ignore, trace_t &tr )
+{
+	const Vector away = mins + Vector( 32, 32, 32 );
+	TraceBrushes( start + away, end + away, 2, ignore, tr );
+	tr.startpos = start;
+	tr.endpos -= away;
+}
+
+bool GN_InBrush( CBaseEntity *brush, const Vector &at, const Vector &mins )
+{
+	trace_t tr;
+	const Vector middle = at + mins + Vector( 32, 32, 32 );
+	return !TraceHull( middle, middle, 2, atoi( STRING( brush->GetModelName() ) + 1 ), brush, tr ) || tr.startsolid;
 }
 
 int GN_ModelContents( int model, const Vector &at )

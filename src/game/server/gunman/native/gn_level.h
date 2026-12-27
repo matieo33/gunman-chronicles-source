@@ -8,6 +8,7 @@ float GN_Skill( const char *name );
 // EMIT_SOUND_DYN: a sound file by its name, without a sound script
 void GN_Sound( CBaseEntity *entity, int channel, const char *file, float volume = 1, float attenuation = 0.8f, int pitch = 100 );
 extern void (*g_gnHeard)( CBaseEntity *entity, const char *file );	// for tests
+void GN_Loop( CBaseEntity *entity, const char *file, float volume, float attenuation, int pitch );	// changes the one on CHAN_STATIC, or starts it
 void GN_StopSound( CBaseEntity *entity, int channel );
 
 char GN_TextureType( const char *material );					// by sound/materials.txt: 'M' for metal and so on
@@ -29,6 +30,11 @@ void GN_ShowBlood( const Vector &at, int color, int size );		// TE_BLOODSPRITE
 void GN_ShowGunshot( const trace_t &tr );						// TE_GUNSHOTDECAL
 void GN_ShowShells( const Vector &from, const Vector &dir );	// EV_ChopperFire
 
+// What does not move by itself: the world and all solid brush models but those of an owner. For a point, or for what is wider than a player and
+// what the original's engine then moves as a cube of 64 (hull 2) at the low corner of its box
+void GN_TraceBrushes( const Vector &start, const Vector &end, CBaseEntity *ignore, trace_t &tr );
+void GN_TraceBig( const Vector &start, const Vector &end, const Vector &mins, CBaseEntity *ignore, trace_t &tr );
+bool GN_InBrush( CBaseEntity *brush, const Vector &at, const Vector &mins );	// is that cube in it?
 void GN_TracePlayer( const Vector &start, const Vector &end, int hull, CBaseEntity *player, trace_t &tr );	// against everything; hull: 1 standing, 3 ducked, 0 a point
 
 enum { GN_EMPTY = -1, GN_SOLID = -2, GN_WATER = -3, GN_SLIME = -4, GN_LAVA = -5 };	// CONTENTS_... of the original

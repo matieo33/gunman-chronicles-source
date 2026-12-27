@@ -297,6 +297,8 @@ static const GnTrailLook s_looks[] =						// GnTrail: dmlrocket.cpp, demoman's r
 	{ "firebeam", 0.8f, 5, 224, 224, 255, 1 },
 	{ "white2", 0.9f, 1, 255, 255, 255, 150 / 255.0f },
 	{ "smoke", 2, 5, 224, 224, 255, 1 },
+	{ "dmlsmoke", 0.3f, 5, 255, 255, 255, 1 },
+	{ "firebeam", 1.5f, 5, 224, 224, 255, 1 },
 };
 struct GnTrailPoint
 {
@@ -633,6 +635,22 @@ static void AddStreak( CTrailParticles *streaks, const Vector &at, const Vector 
 	streak->m_color = color;
 }
 
+static void TankBlast( const Vector &at, bool rocket )
+{
+	Fireball( at, rocket ? "sprites/explosion4.vmt" : "sprites/tank1.vmt", rocket ? 6 : 7.5f, rocket ? 15 : 20, false );
+	Explosion( at, 0, 0 );										// the sound
+	if ( !rocket )
+		return;
+	CSmartPtr<CTrailParticles> streaks = Streaks( "GnTankRocket", at, 0 );
+	const color32 color = { 255, 167, 17, 255 };
+	for ( int i = 0; i < 30; i++ )
+	{
+		const Vector velocity = RandomVector( -600, 600 );
+		if ( velocity.Length() >= 100 )
+			AddStreak( streaks.GetObject(), at, velocity, 1, 0.08f, color );
+	}
+}
+
 static void Tracer( const Vector &from, Vector way )			// hw.dll 10014890: TracerEffect
 {
 	const float length = VectorNormalize( way );
@@ -822,6 +840,25 @@ static void BallPop( const CEffectData &data )					// EV_BallLightning
 	AddFlip( BALLPOP, data.m_vOrigin, data.m_vNormal, ball ? 130 : 65, 3, 10, 11 );
 }
 
+static void Spray( const Vector &at, const Vector &dir, int sprite, int count, float speed, float noise )	// hw.dll 10015AC0. Source draws them half as large
+{
+	const model_t *model = modelinfo->GetModel( sprite );
+	if ( !model )
+		return;
+	const float up = MIN( noise * 1.5f, 1.0f );
+	const int frames = modelinfo->GetModelFrameCount( model );
+	for ( int i = 0; i < count; i++ )
+	{
+		Vector way( dir.x + random->RandomFloat( -noise, noise ), dir.y + random->RandomFloat( -noise, noise ), dir.z + random->RandomFloat( 0, up ) );
+		way *= random->RandomFloat( speed * 0.8f, speed * 1.2f );
+		C_LocalTempEntity *part = tempents->TempSprite( at, way, 1, sprite, kRenderTransAlpha, kRenderFxNoDissipation, 1, 0.35f, FTENT_FADEOUT | FTENT_SLOWGRAVITY );
+		if ( !part )
+			break;
+		part->fadeSpeed = 2;
+		part->m_flFrame = random->RandomInt( 0, frames - 1 );
+		part->m_flFrameRate = 0.5f;
+	}
+}
 static void BloodSprite( const Vector &at, int kind, float size )	// hw.dll 100169A0
 {
 	static const unsigned char colors[3][4][3] = { { { 35, 35, 0 }, { 43, 43, 7 }, { 47, 47, 7 }, { 55, 55, 7 } },		// palette 53, 247 and 195
@@ -876,6 +913,13 @@ static void GaussEffect( const CEffectData &data )
 	case GN_EXPLOSION:
 		Explosion( end, data.m_flScale, data.m_flMagnitude );
 		break;
+	case GN_SPHERE:
+		AddFlat( SPHERE, end, normal, data.m_flRadius, data.m_flMagnitude, data.m_nHitBox, data.m_flScale );
+		break;
+	case GN_TANKSHELL:
+	case GN_TANKROCKET:
+		TankBlast( end, data.m_nColor == GN_TANKROCKET );
+		break;
 	case GN_SPARKS:
 		SparkBurst( end );
 		break;
@@ -910,7 +954,7 @@ static void GaussEffect( const CEffectData &data )
 		Mark( data, "cg_yel" );
 		break;
 	case GN_SPRAY:
-		tempents->Sprite_Spray( data.m_vOrigin, data.m_vStart / 100, data.m_nHitBox, data.m_nDamageType, data.m_flMagnitude, data.m_flScale * 100 );
+		Spray( data.m_vOrigin, data.m_vStart / 100, data.m_nHitBox, data.m_nDamageType, data.m_flMagnitude, data.m_flScale );
 		break;
 	case GN_BLOODSPRITE:
 		BloodSprite( data.m_vOrigin, data.m_nHitBox, data.m_flScale );
@@ -981,6 +1025,33 @@ DECLARE_CLIENT_EFFECT( "GnGauss", GaussEffect );
 //-----------------------------------------------------------------------------
 // The weapon in the hand
 //-----------------------------------------------------------------------------
+// R_MuzzleFlash (hw.dll 10017200): the options are size and type, 31 is the second sprite at three tenths
+static void MuzzleFlash( C_BaseAnimating *model, int attachment, const char *options )
+{
+	Vector position;
+	QAngle turn;
+	model->GetAttachment( attachment, position, turn );
+	const int number = atoi( options ), kind = number % 10 % 3;
+	const int sprite = modelinfo->GetModelIndex( VarArgs( "sprites/muzzleflash%d.vmt", kind + 1 ) );
+	C_LocalTempEntity *flash = sprite < 0 ? NULL : tempents->DefaultSprite( position, sprite, 10 );
+	if ( !flash )
+		return;
+	flash->m_flSpriteScale = number / 10 ? number / 10 * 0.1f : 0.5f;
+	flash->m_flFrame = random->RandomInt( 0, MAX( modelinfo->GetModelFrameCount( modelinfo->GetModel( sprite ) ) - 1, 0 ) );
+	flash->SetRenderMode( kRenderTransAdd );
+	flash->SetRenderColor( 255, 255, 255, 255 );
+	flash->SetLocalAnglesDim( Z_INDEX, random->RandomInt( 0, kind ? 359 : 20 ) );
+	flash->die = gpGlobals->curtime + 0.01f;
+}
+
+bool GN_MuzzleEvent( C_BaseAnimating *model, int event, const char *options )	// from C_BaseAnimating::FireObsoleteEvent
+{
+	if ( !GN_Native() || event < 5001 || event > 5031 || event % 10 != 1 )
+		return false;
+	MuzzleFlash( model, ( event - 5001 ) / 10 + 1, options );
+	return true;
+}
+
 class C_GnWeapon : public C_BaseHLCombatWeapon
 {
 	DECLARE_CLASS( C_GnWeapon, C_BaseHLCombatWeapon );
@@ -1002,21 +1073,7 @@ public:
 	{
 		if ( event != 5001 && event != 5011 )
 			return BaseClass::OnFireEvent( model, origin, angles, event, options );
-		// R_MuzzleFlash (hw.dll 10017200): the options are size and type, 31 is the second sprite at three tenths
-		Vector position;
-		QAngle turn;
-		model->GetAttachment( event == 5001 ? 1 : 2, position, turn );
-		const int number = atoi( options ), kind = number % 10 % 3;
-		const int sprite = modelinfo->GetModelIndex( VarArgs( "sprites/muzzleflash%d.vmt", kind + 1 ) );
-		C_LocalTempEntity *flash = sprite < 0 ? NULL : tempents->DefaultSprite( position, sprite, 10 );
-		if ( !flash )
-			return true;
-		flash->m_flSpriteScale = number / 10 ? number / 10 * 0.1f : 0.5f;
-		flash->m_flFrame = random->RandomInt( 0, MAX( modelinfo->GetModelFrameCount( modelinfo->GetModel( sprite ) ) - 1, 0 ) );
-		flash->SetRenderMode( kRenderTransAdd );
-		flash->SetRenderColor( 255, 255, 255, 255 );
-		flash->SetLocalAnglesDim( Z_INDEX, random->RandomInt( 0, kind ? 359 : 20 ) );
-		flash->die = gpGlobals->curtime + 0.01f;
+		MuzzleFlash( model, event == 5001 ? 1 : 2, options );
 		return true;
 	}
 	virtual void ViewModelDrawn( C_BaseViewModel *model )	// kRenderFxGlowShell: see C_GmModel::DrawShell

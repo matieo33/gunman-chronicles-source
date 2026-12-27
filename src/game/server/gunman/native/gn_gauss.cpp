@@ -146,6 +146,8 @@ public:
 			Show( GN_BOLTSPARKS, tr );
 		}
 	}
+	virtual unsigned int PhysicsSolidMaskForEntity() const { return BaseClass::PhysicsSolidMaskForEntity() | GN_FlyingMask( this ); }
+	virtual bool ShouldCollide( int group, int mask ) const { return !GN_WalkedThrough( this, group ) && BaseClass::ShouldCollide( group, mask ); }
 	virtual void Touch( CBaseEntity *other )
 	{
 		CBaseEntity *owner = GetOwnerEntity();
@@ -205,13 +207,13 @@ BEGIN_DATADESC( CGnShot )
 	DEFINE_FUNCTION( Fly ),
 END_DATADESC()
 
-void GN_FastShot( CBaseEntity *owner, const Vector &from, const QAngle &angles, float damage )
+void GN_FastShot( CBaseEntity *owner, const Vector &from, const QAngle &angles, float damage, const QAngle *turned )	// turned: how the shot itself stands, if not as it flies
 {
 	Vector forward, right, up;
 	AngleVectors( angles, &forward, &right, &up );
 	CGnShot *shot = CREATE_ENTITY( CGnShot, "gauss_charged" );
 	shot->m_damage = damage;
-	shot->Launch( owner, from + right * 5, angles, GN_Spread( forward, right, up, 0.06105f ) * 2000, 0.25f );		// VECTOR_CONE_7DEGREES
+	shot->Launch( owner, from + right * 5, turned ? *turned : angles, GN_Spread( forward, right, up, 0.06105f ) * 2000, 0.25f );		// VECTOR_CONE_7DEGREES
 }
 
 void GN_BoltShot( CBaseEntity *owner, const Vector &from, const QAngle &angles )

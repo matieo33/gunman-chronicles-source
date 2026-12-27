@@ -6,7 +6,7 @@
 bool GN_Native();
 
 // What the server tells the client to show, as the effect "GnGauss". Sent by gn_gauss.cpp, gn_explosive.cpp, gn_bullet.cpp and gn_dml.cpp, shown by gn_effects.cpp.
-enum GnTrail { GN_TRAIL_FIRE, GN_TRAIL_FIRE_SHORT, GN_TRAIL_WHITE, GN_TRAIL_SMOKE };
+enum GnTrail { GN_TRAIL_FIRE, GN_TRAIL_FIRE_SHORT, GN_TRAIL_WHITE, GN_TRAIL_SMOKE, GN_TRAIL_SHELL, GN_TRAIL_TARGET };
 
 enum GnEffect
 {
@@ -34,6 +34,9 @@ enum GnEffect
 	GN_CHEMYELLOW,
 	GN_SPRAY,				// TE_SPRITE_SPRAY: m_nHitBox: the picture; m_vStart: the way times 100; m_nDamageType: how many; m_flMagnitude: speed; m_flScale: noise
 	GN_BLOODSPRITE,			// TE_BLOODSPRITE: m_nHitBox: a GnBlood; m_flScale: the size
+	GN_TANKSHELL,			// TE_EXPLOSION of the tank's shell and rocket; the rocket's has TE_USERTRACER as well
+	GN_TANKROCKET,
+	GN_SPHERE,				// EFFECT_SPHERE of a sphere_explosion; m_flMagnitude: how fast it grows; m_flScale: its light; m_nHitBox: how fast that fades
 	GN_HEAT,				// EV_MinigunHeat; m_nHitBox: 0 cold, 1 orange, 2 blue
 };
 enum { GN_HIT_BRUSH = 1, GN_HIT_DECAL = 2 };

@@ -1,6 +1,6 @@
 # How the native maps work
 
-Three maps in a row, `west3b`, `west4a` and `west4b`, on Source's own systems instead of the original game code in a GoldSrc layer. It began as a trial and is now the
+The twelve maps of the West chapter, `west1` to `west6e`, on Source's own systems instead of the original game code in a GoldSrc layer. It began as a trial and is now the
 start of the native port; what is done, missing and next is in [NATIVE_STATUS.md](NATIVE_STATUS.md). The normal port and its maps are not affected: a map without `"gunman_native"` in its
 `worldspawn` runs as before.
 
@@ -19,6 +19,10 @@ start of the native port; what is done, missing and next is in [NATIVE_STATUS.md
 | Demoman | On the bandit: homing rockets, grenades, mines, shotgun, kick | Built. Lays his mine in the scripted scene, then fights. Sometimes leaves a rocket behind |
 | Scorpions | `CAI_BaseNPC`, the original's schedules | Built. They charge, sting and are squashed underfoot |
 | Raptor | `CAI_BaseNPC`, the original's schedules: runs, leaps, bites, eats | Built |
+| Microraptor, large scorpion, cricket | `CAI_BaseNPC`, the original's schedules | Compared with the original in a fight |
+| Sentry | Its own turning and firing as in the original | Compared with the original |
+| Tank | The original's own driving, tracing and turning, on three parts with the original's hulls; its HUD through the original client | Compared with the retail DLL |
+| Manta, target rocket, eagle | Their own flight as in the original | Compared with the original, except the eagle |
 | Chopper | Its own flight as in the original, on path corners and around its enemy; fire in bursts, smoke, fall and crash | Built |
 | Player as a target | The original's pose and all its hit boxes, traced as the original does. HL2 takes a plain box | Checked against the original |
 | Unarmed man | Answers when used, never follows | Built. He says nothing while his own sentence is running, as in the original |
@@ -36,7 +40,7 @@ start of the native port; what is done, missing and next is in [NATIVE_STATUS.md
 
 - Whatever fires a target does so one to five ticks (15 to 75 ms) later than in the original: Source works through its outputs at the end of a tick. After
   loading it can be up to twelve, and once up to 14 for a trigger that fires again and again under the player. A chain of several adds up.
-- One starts with the pistol and 150 rounds. Level changes to maps that are not native are left out (`west3a`, `west5b`).
+- One starts with the pistol and 150 rounds. Level changes to maps that are not native are left out (`cinematic4`, `rebar0a`).
 - What is fired or thrown first moves one tick (15 ms) later: Source does not move a thing in the tick it is made in. A bouncing chemical blob therefore meets the floor elsewhere and can go off a bounce earlier or later.
 - The beam gun can overheat one heating step (0.1 s) earlier or later.
 - Health is whole numbers in Source: 13.5 points of damage take 13.
@@ -47,13 +51,15 @@ start of the native port; what is done, missing and next is in [NATIVE_STATUS.md
 - With `god`, damage does not flash on the HUD.
 - Blood of scorpions is a lighter yellow: Source has no colour 200.
 - Boxes are a unit smaller on each side when they touch something. The original counts the box around the model, Source the brushes.
-- Not the original's yet: the sounds of using things, bubbles in water, the tank's tracers.
+- Not the original's yet: the sounds of using things, bubbles in water.
 - Against brush entities other than `func_wall` the player meets the brushes, not their clipping hulls. At slanted sides he stands up to a unit higher or lower.
 - Nothing is predicted on the client. In a single-player game that makes no difference one can see.
 - Rapid fire stops at 0 rounds; the original goes to -1. Source cannot count that.
-- A raptor reaches the player up to a second earlier or later than in the original; from then on both keep the same rhythm.
-- Bandits have no machine gun or ropes: none in these maps uses them. `COND_ENEMY_FACING_ME`, the route finder and the search
-  for cover are Source's, so they do not go where the original's would.
+- Monsters reach the player up to 0.3 seconds earlier or later than in the original; from then on both keep the same rhythm.
+- When a map starts for the very first time, monsters begin a second late: Source makes its network of paths then.
+- What flies and is no monster thinks every 0.105 s and not every 0.1 s. A target rocket is 0.08 s later at a player 360 units away.
+- Bandits have no machine gun or ropes: none in these maps uses them. Near obstacles they go round as in the original, but the network of paths for longer
+  ways and the search for cover are Source's, so there they do not go where the original's would.
 - The texts for maps (`MaxRange` and the like) are not read.
 
 ## What it cost
@@ -62,14 +68,19 @@ start of the native port; what is done, missing and next is in [NATIVE_STATUS.md
 |---|---|
 | Movement | 998 |
 | The original's tables | 269 |
-| Base of the monsters | 502 |
-| Bandit | 966 |
+| Base of the monsters | 711 |
+| Bandit | 970 |
 | Demoman | 397 |
-| Scorpion | 161 |
-| Raptor | 429 |
+| Scorpions, small and large | 252 |
+| Raptor, microraptor | 585 |
+| Cricket | 158 |
+| Sentry | 426 |
+| Tank | 1479 |
+| Manta with bombs, target rocket, eagle | 565 |
+| Nests, furniture, puppets, rotating brushes, chargers, speakers | 556 |
 | Chopper, with its shots | 585 |
 | Unarmed man | 61 |
-| Grenades, mines, rockets, explosions | 625 |
+| Grenades, mines, rockets, explosions | 683 |
 | Base of the weapons, with aiming help | 291 |
 | Gauss pistol | 509 |
 | Shotgun, fists | 97, 168 |
@@ -78,15 +89,15 @@ start of the native port; what is done, missing and next is in [NATIVE_STATUS.md
 | DML grenades with tripmine | 678 |
 | Chemical gun with its blobs | 516 |
 | DML with rockets and clusters | 1077 |
-| Effects on the client, for shots and explosions | 1065 |
-| Map entities, boxes | 792 |
+| Effects on the client, for shots and explosions | 1122 |
+| Map entities, boxes | 828 |
 | Logic, triggers, camera, spawner | 812 |
 | Paths and trains | 612 |
 | Player, settings, sounds, collision | 1048 |
 | Water, server and client | 138 |
 | Messages, fades, subtitles | 209 |
 | What the original HUD is told | 190 |
-| Map converter | 555 |
+| Map converter | 600 |
 
 One monster is about as long as its original code, a weapon a quarter to half as long. A monster's code is only partly reusable: its schedules
 are its own, while movement, light, collision, sounds and shots are there for all. The second map needed about 1700 more lines, most of them for
@@ -97,11 +108,11 @@ three new monsters and their explosives.
 It needs an SDK copy and a mod folder of its own.
 
 1. `build_game.ps1 -Sdk <copy> -Out <mod>/bin -SkipLogic`. In a worktree without the reconstructed code, also `-Original <its folder>`.
-2. `python -I tools/convert/native_map.py <retail rewolf folder> <west3b, west4a or west4b> <mod> <SDK Base bin folder>` writes the map, its beam materials
+2. `python -I tools/convert/native_map.py <retail rewolf folder> <a map of the West chapter> <mod> <SDK Base bin folder>` writes the map, its beam materials
    and the scripts of the weapons.
 3. The mod's `gameinfo.txt` has the folder of the normal port as a second search path, for models, sounds and textures. Its `bin` also needs
    `vgui.dll` from there; the HUD reads `original/` from it.
 4. For broken wood, stone and metal in the original's pieces: `propdata.txt` with `models/woodgibs.mdl`, `rockgibs.mdl` and `metalgibs.mdl`
    as `WoodChunks`, `ConcreteChunks` and `MetalChunks`.
-5. Start the mod and enter `map west3b_native`, `map west4a_native` or `map west4b_native`. `gunman_native_where` prints position, speed and health of the player,
+5. Start the mod and enter `map west1_native` or any other of the twelve. `gunman_native_where` prints position, speed and health of the player,
    `gunman_native_who <class>` place, health, animation, schedule and enemy of the monsters.

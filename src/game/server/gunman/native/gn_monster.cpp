@@ -1,11 +1,14 @@
 // What all monsters of the original have in common: monsters.cpp, monsterstate.cpp and combat.cpp, as far as Source does it otherwise
 #include "cbase.h"
+#include "ai_moveprobe.h"
+#include "animation.h"
 #include "gib.h"
 #include "npcevent.h"
 #include "player.h"
 #include "soundent.h"
 #include "ai_hull.h"
 #include "te_effect_dispatch.h"
+#include "gn_bandit.h"
 #include "gn_monster.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -18,6 +21,7 @@ BEGIN_DATADESC( CGnMonster )
 	DEFINE_OUTPUT( m_onTrigger, "OnGunmanTrigger" ),
 	DEFINE_FIELD( m_fades, FIELD_TIME ),
 	DEFINE_FIELD( m_calm, FIELD_TIME ),
+	DEFINE_FIELD( m_due, FIELD_TIME ),
 	DEFINE_FIELD( m_started, FIELD_BOOLEAN ),
 END_DATADESC()
 
@@ -51,6 +55,91 @@ void CGnMonster::Prepare( const char *model, Hull_t hull )
 	SetMoveType( MOVETYPE_STEP );
 	TakeSpecies();
 	m_NPCState = NPC_STATE_NONE;
+}
+
+// Whom it dislikes most, then the nearest
+CBaseEntity *GN_BestInSight( CBaseEntity *who, float reach )
+{
+	CBaseEntity *best = NULL;
+	int relation = GN_INDIFFERENT, nearest = 8192;
+	const Vector here = who->GetAbsOrigin();
+	CGnMonster *self = dynamic_cast<CGnMonster *>( who );
+	CBaseEntity *all[128];
+	const Vector size( reach, reach, reach );
+	const int count = self && self->IsPrisoner() ? 0 : UTIL_EntitiesInBox( all, ARRAYSIZE( all ), here - size, here + size, FL_CLIENT | FL_NPC );
+	for ( int i = 0; i < count; i++ )
+	{
+		CBaseEntity *other = all[i];
+		CGnMonster *monster = dynamic_cast<CGnMonster *>( other );
+		const int now = GN_Relation( who, other );
+		if ( other == who || !other->IsAlive() || other->GetFlags() & FL_NOTARGET || ( monster && monster->IsPrisoner() ) || now < relation || now <= GN_INDIFFERENT
+			|| ( self && !self->FInViewCone( other ) ) || !who->FVisible( other ) )
+			continue;
+		const int distance = ( other->GetAbsOrigin() - here ).Length();
+		if ( now == relation && distance > nearest )
+			continue;
+		best = other;
+		relation = now;
+		nearest = distance;
+	}
+	return best;
+}
+
+void GN_SetController( CBaseAnimating *model, int number, float value )
+{
+	char name[16];
+	Q_snprintf( name, sizeof( name ), "controller%d", number );
+	const int parameter = model->LookupPoseParameter( name );
+	float start, end;
+	if ( parameter < 0 || !model->GetPoseParameterRange( parameter, start, end ) )
+		return;
+	if ( end < start )
+		value = -value;
+	if ( fabs( end - start ) >= 359 )							// it goes all the way round
+		value -= (int)( value / 360 ) * 360;
+	else
+	{
+		const float middle = ( start + end ) / 2;
+		if ( value > middle + 180 )
+			value -= 360;
+		if ( value < middle - 180 )
+			value += 360;
+	}
+	const int setting = clamp( (int)( 255 * ( value - start ) / ( end - start ) ), 0, 255 );
+	model->SetPoseParameter( parameter, start + setting * ( end - start ) / 255 );
+}
+
+// FTriangulate: a way around what stands before him, from his ai_pathfinder. Source tries two spots a little to either side
+bool GN_Triangulate( CAI_BaseNPC *npc, const Vector &start, const Vector &end, float blocked, const CBaseEntity *target, Vector *apex )
+{
+	const float size = clamp( npc->CollisionProp()->OBBSize().x, 24.0f, 48.0f );
+	Vector way = end - start;
+	VectorNormalize( way );
+	const Vector aside = CrossProduct( way, Vector( 0, 0, 1 ) ) * size;
+	CAI_MoveProbe *probe = npc->GetMoveProbe();
+	for ( int i = 0; i < 8; i++ )
+	{
+		for ( int side = 1; side >= -1; side -= 2 )				// the right one first
+		{
+			const Vector at = start + way * ( blocked + size ) + aside * ( side * ( 3 + 2 * i ) );
+			if ( !probe->MoveLimit( NAV_GROUND, start, at, MASK_NPCSOLID, target ) || !probe->MoveLimit( NAV_GROUND, at, end, MASK_NPCSOLID, target ) )
+				continue;
+			*apex = at;
+			return true;
+		}
+	}
+	return false;
+}
+
+Vector GN_ShootAt( CBaseEntity *enemy, const Vector &seen, const Vector &from )
+{
+	Vector dir = GN_BodyOf( enemy ) - from;
+	if ( GN_TankOf( enemy ) )									// aim somewhere around him
+		dir += Vector( random->RandomInt( -32, 32 ), random->RandomInt( -32, 32 ), random->RandomInt( 0, 64 ) );
+	else
+		dir += seen - enemy->GetAbsOrigin();
+	VectorNormalize( dir );
+	return dir;
 }
 
 void CGnMonster::TakeSpecies()
@@ -175,10 +264,61 @@ void CGnMonster::GatherConditions()
 			ClearCondition( i );
 }
 
-// The body of a spawner's monster goes away: SUB_StartFadeOut and SUB_FadeOut, combat.cpp
+static Activity AttackOf( int task )
+{
+	switch ( task )
+	{
+	case TASK_RANGE_ATTACK1:	return ACT_RANGE_ATTACK1;
+	case TASK_RANGE_ATTACK2:	return ACT_RANGE_ATTACK2;
+	case TASK_MELEE_ATTACK1:	return ACT_MELEE_ATTACK1;
+	case TASK_MELEE_ATTACK2:	return ACT_MELEE_ATTACK2;
+	case TASK_SPECIAL_ATTACK1:	return ACT_SPECIAL_ATTACK1;
+	case TASK_SPECIAL_ATTACK2:	return ACT_SPECIAL_ATTACK2;
+	case TASK_RELOAD:			return ACT_RELOAD;
+	}
+	return ACT_INVALID;
+}
+
+// An attack starts anew in the thought that finds the one before finished, not when the next task begins: schedule.cpp
+void CGnMonster::StartTask( const Task_t *task )
+{
+	const Activity attack = AttackOf( task->iTask ), now = GetIdealActivity();
+	if ( attack == ACT_INVALID )
+	{
+		const bool walks = now == ACT_WALK || now == ACT_RUN || now == GetNavigator()->GetMovementActivity();
+		BaseClass::StartTask( task );
+		if ( task->iTask == TASK_STOP_MOVING && !walks )		// only one that walks goes over to standing
+			SetIdealActivity( now );
+		return;
+	}
+	SetLastAttackTime( gpGlobals->curtime );
+	SetIdealActivity( attack );
+}
+
+// Small turns leave the animation as it is
+void CGnMonster::SetTurnActivity()
+{
+	const float turn = GetMotor()->DeltaIdealYaw();
+	if ( turn <= -45 && SelectWeightedSequence( ACT_TURN_RIGHT ) != ACTIVITY_NOT_AVAILABLE )
+		SetIdealActivity( ACT_TURN_RIGHT );
+	else if ( turn > 45 && SelectWeightedSequence( ACT_TURN_LEFT ) != ACTIVITY_NOT_AVAILABLE )
+		SetIdealActivity( ACT_TURN_LEFT );
+}
+
 void CGnMonster::RunTask( const Task_t *task )
 {
 	BaseClass::RunTask( task );
+	if ( AttackOf( task->iTask ) != ACT_INVALID && TaskIsComplete() )
+	{
+		ResetActivity();
+		if ( SequenceLoops() )									// Source does nothing for such a one. The original goes on from the same picture, from now
+		{
+			ResetSequenceInfo();
+			m_flLastEventCheck = GetCycle();
+			m_flAnimTime = gpGlobals->curtime;
+		}
+	}
+	// the body of a spawner's monster goes away: SUB_StartFadeOut and SUB_FadeOut, combat.cpp
 	if ( task->iTask != TASK_DIE || m_lifeState != LIFE_DEAD || m_fades )
 		return;
 	if ( !HasSpawnFlags( SF_NPC_FADE_CORPSE ) )
@@ -192,11 +332,44 @@ void CGnMonster::RunTask( const Task_t *task )
 	m_fades = gpGlobals->curtime;
 }
 
+// How much of an animation the next 0.1 s are
+float CGnMonster::Ahead( CStudioHdr *model, int sequence )
+{
+	return 0.1f * GetSequenceCycleRate( model, sequence ) * GetPlaybackRate();
+}
+
+// The original looks 0.1 s ahead for events, and for the end of an animation (GetLastVisibleCycle): animating.cpp
+void CGnMonster::DispatchAnimEvents( CBaseAnimating *handler )
+{
+	CStudioHdr *model = GetModelPtr();
+	if ( !model || !model->SequencesAvailable() )
+		return;
+	const float start = m_flLastEventCheck;
+	float end = GetCycle() + Ahead( model, GetSequence() );
+	if ( end >= 1 )
+		end = SequenceLoops() ? end - 1 : 1.01f;
+	m_flLastEventCheck = end;
+	if ( start == end )
+		return;
+	animevent_t event;
+	for ( int i = 0; ( i = GetAnimationEvent( model, GetSequence(), &event, start, end, i ) ) != 0 && GetModelPtr() == model; )
+	{
+		event.pSource = this;
+		handler->HandleAnimEvent( &event );
+	}
+}
+
 void CGnMonster::Think()
 {
 	if ( !m_fades )
 	{
+		// It thinks every 0.1 s sharp, and decides each time. Source counts from the tick it thinks in, which would make that 0.105,
+		// lets those far away think half as often, and decides nothing before 0.1 s are over
+		const float due = fabs( m_due - gpGlobals->curtime ) < TICK_INTERVAL ? m_due : gpGlobals->curtime, usual = gpGlobals->curtime + 0.1f;
+		ForceDecisionThink();
 		BaseClass::Think();
+		if ( fabs( GetNextThink() - usual ) < TICK_INTERVAL || fabs( GetNextThink() - usual - 0.1f ) < TICK_INTERVAL )
+			SetNextThink( m_due = due + 0.1f );
 		return;
 	}
 	GN_Fade( this, m_fades );

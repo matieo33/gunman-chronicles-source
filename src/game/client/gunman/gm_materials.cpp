@@ -113,6 +113,8 @@ private:
 };
 EXPOSE_INTERFACE( CGmFrames, IMaterialProxy, "GunmanFrames" IMATERIAL_PROXY_INTERFACE_VERSION );
 
+float GN_ConveyorSpeed( C_BaseEntity *entity );				// c_func_conveyor.cpp, for native maps
+
 // Textures named scroll... move with the speed of the conveyor they are on (hw.dll, 100311E0).
 class CGmScroll : public CGmMaterialProxy
 {
@@ -124,8 +126,10 @@ public:
 	}
 	virtual void OnBind( void *bound )
 	{
-		C_GmProxy *entity = dynamic_cast<C_GmProxy *>( Entity( bound ) );
-		float offset = entity ? fmod( gpGlobals->curtime * entity->m_flScroll / m_width, 1.0f ) : 0;
+		C_BaseEntity *entity = Entity( bound );
+		C_GmProxy *proxy = dynamic_cast<C_GmProxy *>( entity );
+		const float speed = proxy ? proxy->m_flScroll : entity ? -GN_ConveyorSpeed( entity ) : 0;
+		float offset = fmod( gpGlobals->curtime * speed / m_width, 1.0f );
 		VMatrix matrix;
 		MatrixBuildTranslation( matrix, offset, 0, 0 );
 		m_var->SetMatrixValue( matrix );

@@ -8,6 +8,7 @@
 #include "bone_setup.h"
 #include "vphysics_interface.h"
 #include "gunman/native/gn_native.h"
+#include "gn_tank.h"
 #include "gn_level.h"
 #include "gn_monster.h"
 #include "gn_weapon.h"
@@ -112,6 +113,8 @@ public:
 		// HL2's own HUD would come with the suit. The original's is not one of its elements.
 		m_Local.m_iHideHUD |= HIDEHUD_HEALTH | HIDEHUD_WEAPONSELECTION | HIDEHUD_CROSSHAIR;
 		BaseClass::PreThink();
+		if ( m_tank )
+			RemoveFlag( FL_DUCKING );							// which the key for the machine guns sets
 		m_nButtons = buttons;
 		SetMaxSpeed( 320 );									// HL2 sets its own walking and running speeds
 	}
@@ -247,6 +250,10 @@ public:
 		}
 		return true;										// also for a miss: false would make him a box
 	}
+	void Board( CBaseEntity *tank );
+	void Leave( const Vector &feet );
+	CBaseEntity *Tank() { return m_tank; }
+	bool m_gas, m_gasShown;										// m_bGasTank, m_bClientGasTank
 	virtual int FlashlightIsOn() { return m_lampOn; }
 	virtual void FlashlightTurnOn() { SwitchLamp( true ); }
 	virtual void FlashlightTurnOff() { SwitchLamp( false ); }
@@ -322,6 +329,8 @@ public:
 	}
 	virtual void ItemPostFrame()
 	{
+		if ( m_tank )
+			return;
 		for ( int i = 0; i < WeaponCount(); i++ )
 		{
 			CGnWeapon *weapon = dynamic_cast<CGnWeapon *>( GetWeapon( i ) );
@@ -333,7 +342,13 @@ public:
 	virtual void UpdateClientData()
 	{
 		CBaseEntity *used = m_hUseEntity;
-		GN_UpdateHud( this, m_hide | ( used && FClassnameIs( used, "func_tank" ) ? HIDE_WEAPONS : 0 ) );	// CFuncTank::StartControl
+		if ( GN_UpdateHud( this, m_hide | ( used && FClassnameIs( used, "func_tank" ) ? HIDE_WEAPONS : 0 ) ) )	// CFuncTank::StartControl
+			m_gasShown = false;
+		if ( m_gas && !m_gasShown )
+		{
+			m_gasShown = true;
+			GN_ShowTank( this, 3 );
+		}
 		if ( m_DmgTake || m_DmgSave || m_bitsHUDDamage != m_bitsDamageType )	// before HL2's, which forgets them
 			GN_ShowDamage( this, clamp( (int)m_DmgSave, 0, 255 ), clamp( (int)m_DmgTake, 0, 255 ),
 				m_bitsDamageType & g_pGameRules->Damage_GetShowOnHud(), m_damageFrom );
@@ -382,6 +397,8 @@ public:
 	}
 	virtual int OnTakeDamage( const CTakeDamageInfo &info )
 	{
+		if ( m_tank )
+			return 0;
 		if ( info.GetInflictor() )
 			m_damageFrom = info.GetInflictor()->WorldSpaceCenter();		// VecBModelOrigin
 		// The armour of the original is worth twice HL2's and wears off in parts of a point. HL2 is not to see it: see OnTakeDamage_Alive.
@@ -437,6 +454,7 @@ private:
 	}
 	void ShowLamp();
 	void HurtByWorld( float damage, int type );
+	EHANDLE m_tank;
 	Vector m_damageFrom;
 	bool m_choosing;
 	float m_armor;											// all of it, while he is being hurt
@@ -448,12 +466,106 @@ private:
 	float m_armorPart;										// of a point, on top of m_ArmorValue
 };
 BEGIN_DATADESC( CGnPlayer )
+	DEFINE_FIELD( m_tank, FIELD_EHANDLE ),
+	DEFINE_FIELD( m_gas, FIELD_BOOLEAN ),
 	DEFINE_FIELD( m_lampOn, FIELD_BOOLEAN ),
 	DEFINE_FIELD( m_lampBattery, FIELD_INTEGER ),
 	DEFINE_FIELD( m_lampTime, FIELD_TIME ),
 	DEFINE_FIELD( m_hide, FIELD_INTEGER ),
 	DEFINE_FIELD( m_armorPart, FIELD_FLOAT ),
 END_DATADESC()
+
+// Driving the tank: UseVehicle and EjectPlayer, vehicletank.cpp. He is where the original's middle of him would be, without any size
+void CGnPlayer::Board( CBaseEntity *tank )
+{
+	const bool again = m_tank == tank;
+	m_tank = tank;
+	const Vector middle( 0, 0, 36 );
+	UTIL_SetSize( this, middle, middle );
+	AddEFlags( EFL_USE_PARTITION_WHEN_NOT_SOLID );				// monsters still see him
+	AddSolidFlags( FSOLID_NOT_SOLID );
+	SetMoveType( MOVETYPE_NOCLIP );
+	m_takedamage = DAMAGE_NO;
+	if ( again )
+		return;
+	SetViewOffset( GetViewOffset() + Vector( 0, 0, GetFlags() & FL_DUCKING ? 18 : 0 ) );
+	RemoveFlag( FL_DUCKING );
+	SetGroundEntity( NULL );
+	SetAbsVelocity( vec3_origin );
+	ClearUseEntity();
+	AddEffects( EF_NODRAW );
+	m_hide |= HIDE_WEAPONS | HIDE_HEALTH;
+	CBaseCombatWeapon *weapon = GetActiveWeapon();
+	if ( weapon )
+	{
+		weapon->Holster();
+		Weapon_SetLast( weapon );
+		SetActiveWeapon( NULL );
+	}
+}
+
+void CGnPlayer::Leave( const Vector &feet )
+{
+	m_tank = NULL;
+	SetAbsOrigin( feet );
+	UTIL_SetSize( this, VEC_HULL_MIN, VEC_HULL_MAX );
+	RemoveEFlags( EFL_USE_PARTITION_WHEN_NOT_SOLID );
+	RemoveSolidFlags( FSOLID_NOT_SOLID );
+	SetMoveType( MOVETYPE_WALK );
+	m_takedamage = DAMAGE_YES;
+	SetViewOffset( VEC_VIEW );
+	SnapEyeAngles( QAngle( 0, EyeAngles().y, 0 ) );
+	m_Local.m_flFallVelocity = 0;
+	SetAbsVelocity( vec3_origin );
+	m_gasShown = false;
+	RemoveEffects( EF_NODRAW );
+	m_hide &= ~( HIDE_WEAPONS | HIDE_HEALTH );
+	if ( Weapon_GetLast() )
+	{
+		m_choosing = true;
+		Weapon_Switch( Weapon_GetLast() );
+		m_choosing = false;
+	}
+}
+
+void GN_BoardTank( CBasePlayer *player, CBaseEntity *tank )
+{
+	CGnPlayer *own = dynamic_cast<CGnPlayer *>( player );
+	if ( own )
+		own->Board( tank );
+}
+
+void GN_LeaveTank( CBasePlayer *player, const Vector &feet )
+{
+	CGnPlayer *own = dynamic_cast<CGnPlayer *>( player );
+	if ( own )
+		own->Leave( feet );
+}
+
+CBaseEntity *GN_TankOf( CBaseEntity *entity )
+{
+	CGnPlayer *own = entity && entity->IsPlayer() ? dynamic_cast<CGnPlayer *>( entity ) : NULL;
+	return own ? own->Tank() : NULL;
+}
+
+bool GN_TakeGas( CBasePlayer *player )							// CItemGasCan
+{
+	CGnPlayer *own = dynamic_cast<CGnPlayer *>( player );
+	if ( !own || own->m_gas )
+		return false;
+	own->m_gas = own->m_gasShown = true;
+	GN_ShowTank( player, 3 );
+	return true;
+}
+
+bool GN_UseGas( CBasePlayer *player )
+{
+	CGnPlayer *own = dynamic_cast<CGnPlayer *>( player );
+	if ( !own || !own->m_gas )
+		return false;
+	own->m_gas = own->m_gasShown = false;
+	return true;
+}
 
 void GN_ToggleHud( CBasePlayer *player )
 {

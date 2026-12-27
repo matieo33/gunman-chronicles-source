@@ -8,7 +8,7 @@ Read this first before working on native maps. How the native code is built and 
 | | Hosted port | Native port |
 |---|---|---|
 | How | The original game code runs in a GoldSrc layer, Source displays it | The game logic is written as Source classes |
-| Maps | All 72 | `west3b`, `west4a`, `west4b` |
+| Maps | All 72 | The West chapter: `west1`, `west2`, `west3a`, `west3b`, `west4a`, `west4b`, `west5b`, `west6a` to `west6e` |
 | Chosen by | Default | `"gunman_native" "1"` in the map's `worldspawn`; in code `GN_Native()` |
 | Role | The playable version, and the reference to compare with | Grows beside it until it covers the campaign |
 
@@ -30,7 +30,17 @@ Both are in the same DLLs. Every change to shared or Valve code has to leave map
 - A brush trigger has to forget its `angles` once it has read its direction, or its box turns with them.
 - A beam whose picture has no material in `materials/native` ends the game as soon as it is drawn. A new picture belongs in `BEAMS` of `native_map.py`.
 - The original ends a monster's thought with the task it ran; Source would go on at once. Native monsters wait (`EndsThoughtWithTask`), or every rhythm is too fast.
-- Source calls an animation finished when it starts to fade into the next. Native monsters play it to its end (`GetLastVisibleCycle`).
+- A monster of the original looks 0.1 s ahead: an event of its animation comes, and the animation counts as finished, one thought early (`DispatchAnimEvents`,
+  `GetLastVisibleCycle`). An attack that is finished starts anew in the same thought.
+- A monster of the original thinks every 0.1 s sharp. Source rounds that to 0.105 s and leaves out thoughts that come earlier or are far from the player (`CGnMonster::Think`).
+- In the original a faster animation (`pev->framerate`) also moves the monster faster; Source leaves that out (`GetIdealSpeed`). What RunAI sets it to belongs in `Rate()`.
+- `TASK_STOP_MOVING` and turning leave the animation of the original alone unless it walks. Source always asks for standing.
+- A new enemy wakes a monster (`SCHED_WAKE_ANGRY`), always. Source leaves that out for an enemy it knows of, and then the first decision differs (`CGnMonster::SelectSchedule`).
+- Around what stands in the way monsters go like in the original (`GN_Triangulate`): up to eight steps to either side. Source tries two and often none.
+- What has no size flies through a figure's box and hits only the parts of the body, and the player walks through it. Source does neither (`GN_FlyingMask`,
+  `GN_WalkedThrough` in `gn_explosive.h`). A new shot that is no `CGnExplosive` needs both.
+- When a map starts for the first time, Source needs a second for its network of paths, in which nobody thinks. A test of timing has to start the map twice.
+- The tank and its three parts move first and then the tank thinks (`Driven`). In Source's own order it drifts when it turns.
 - Source does not pose a monster nobody sees, so its muzzle is somewhere else. Native monsters are always posed (`BCF_NO_ANIMATION_SKIP`).
 - A monster with a name ignores enemies and noises for its first 5 seconds, as in the original, until it is hurt or a script takes it.
 - Source draws a sprite with holes (blood) as a black square in `kRenderNormal`. Such sprites need `kRenderTransTexture`.
@@ -59,9 +69,13 @@ Both are in the same DLLs. Every change to shared or Valve code has to leave map
 | DML launcher with all settings | Built, flight paths compared with the hosted game | `gn_dml.cpp` |
 | Explosions, grenades, mines, rockets | Built | `gn_explosive.cpp` |
 | Bandit, demoman, scorpion, unarmed man | Built, on `CAI_BaseNPC` | `gn_bandit.*`, `gn_demoman.cpp`, `gn_scorpion.cpp`, `gn_unarmed.cpp` |
-| Raptor | Built. Its attack compared with the original: rhythm, damage, landing | `gn_raptor.cpp` |
+| Raptor, microraptor, large scorpion, cricket | Built. Their attacks compared with the original: when it comes, rhythm, damage | `gn_raptor.cpp`, `gn_scorpion.cpp`, `gn_cricket.cpp` |
+| Sentry | Built. Its fire at the player compared with the original | `gn_sentry.cpp` |
+| Tank: driving, shell, rocket, guns, fuel, getting in and out, its HUD, `trigger_tank`, `trigger_tankshell`, `trigger_tankoutofgas` | Driving compared with the retail DLL, same keys: at most 0.03 units off, 3 at walls and when firing. Goes along through level changes and saved games | `gn_tank.cpp` |
+| Manta with its bombs, target rockets, eagle | Flight, bombs and rocket compared with the original | `gn_flyers.cpp` |
 | Chopper | Built. Its flight and its hits compared with the original; falls and crashes | `gn_chopper.cpp`, `gn_bullet.cpp` |
-| 98 entity classes, scripted scenes, boxes to push | Built | `native_map.py`, `gn_entities.cpp`, `gn_pushable.cpp` |
+| 125 entity classes, scripted scenes, boxes to push | Built | `native_map.py`, `gn_entities.cpp`, `gn_pushable.cpp` |
+| Scenery: nests, furniture, puppets, sprays, lasers, conveyors, rotating brushes, chargers, speakers | Looked at beside the hosted port; rotating brushes compared with the original, the health charger used | `gn_scenery.cpp`, `gn_entities.cpp`, `gn_effects.cpp` |
 | Paths and trains: `path_corner`, `func_train`, `path_track`, `func_tracktrain` | Compared tick by tick with the original code | `gn_train.cpp` |
 | Logic: `multi_manager`, `multisource`, `trigger_relay`, `trigger_auto`, `trigger_counter`, `trigger_changetarget`, `trigger_kill`, `env_global`; switching on, off or over as each user of a target does | The same | `gn_logic.cpp`, `native_map.py` |
 | Triggers one touches: `trigger_multiple`, `trigger_once`, `trigger_teleport`, `trigger_push`, `trigger_gravity`; also `trigger_gunmanteleport` | The same | `gn_logic.cpp` |
@@ -80,28 +94,27 @@ Both are in the same DLLs. Every change to shared or Valve code has to leave map
 | System | What is missing |
 |---|---|
 | Brush entities other than `func_wall` | The player meets their brushes, not the original's clipping hulls: up to a unit off at slanted sides |
-| `monstermaker` | In 40 maps some of them make a monster that has no native class yet; those are left out |
+| `monstermaker` | In 32 maps some of them make a monster that has no native class yet; those are left out |
 | Target of a `trigger_hurt` (only `end1` has one) | Translated, never tried |
 | Ammunition lying about | Does not glow every few seconds (`CBasePlayerAmmo::GlowThink`) |
 
 ## Not done
 
-Weapons: the AI core, which only the story uses. Also the tank.
+Weapons: the AI core, which only the story uses. From the West chapter two level changes lead out: `west1` to `cinematic4` and `west6e` to `rebar0a`; they are left out.
 
-Classes of the original's maps without a translation, with the number of maps that have them (94 of 192 classes):
+Classes of the original's maps without a translation, with the number of maps that have them (67 of 192 classes):
 
 | Kind | Classes |
 |---|---|
-| Other | `env_spark` 26, `targ_speaker` 20, `random_trigger` 13, `meteor_god` 11, `env_laser` 9, `target_cdaudio` 9, `env_bubbles` 7, `info_player_deathmatch` 5, `meteor_target` 5, `button_aiwallplug` 4, `sphere_explosion` 3, `cycler` 2, `env_funnel` 2, `lava_god` 2, `entity_clustergod` 1, `entity_digitgod` 1, `env_clusterExplosion` 1, `hologram_beak` 1, `hologram_damage` 1, `info_node_air` 1, `momentary_door` 1, `momentary_rot_button` 1 |
-| Weapons, ammunition, items | `item_gascan` 3, `weapon_aicore` 1 |
-| Brushes | `func_healthcharger` 38, `func_rotating` 31, `func_conveyor` 7, `func_tanklaserrust` 1 |
-| Monsters | `monster_furniture` 38, `monster_generic` 26, `monster_scientist` 24, `monster_beak` 16, `monster_rustbot` 14, `monster_rustbit` 11, `monster_tube` 10, `monster_human_scientist` 8, `monster_critter` 6, `monster_sentry` 6, `monster_targetrocket` 6, `monster_hatchetfish` 5, `monster_human_gunman` 5, `monster_largescorpion` 5, `monster_maggot` 5, `monster_cricket` 4, `monster_rustbit_friendly` 4, `monster_rustflier` 4, `monster_rustgunr` 4, `monster_xenome` 4, `monster_aigirl` 3, `monster_beakbirther` 3, `monster_dragonfly` 3, `monster_microraptor` 3, `monster_gunner_friendly` 2, `monster_rustbot_friendly` 2, `monster_trainingbot` 2, `monster_darttrap` 1, `monster_endboss` 1, `monster_flashlight` 1, `monster_gator` 1, `monster_ourano` 1, `monster_renesaur` 1, `monster_sentry_mini` 1, `monster_tank` 1, `monster_tube_embryo` 1, `monster_tubequeen` 1, `monster_xenome_embryo` 1 |
-| Triggers and logic | `trigger_tank` 4, `trigger_tankshell` 4, `trigger_tankoutofgas` 3 |
-| Decoration | `decore_cam` 11, `decore_pipes` 8, `decore_gutspile` 7, `decore_torch` 7, `decore_swampplants` 6, `decore_pteradon` 5, `decore_labstuff` 4, `decore_asteroid` 3, `decore_butterflyflock` 3, `decore_eagle` 3, `decore_explodable` 3, `decore_nest` 3, `decore_baboon` 2, `decore_bodygib` 2, `decore_hatgib` 2, `decore_foot` 1, `decore_ice` 1, `decore_mushroom` 1, `decore_mushroom2` 1, `decore_sittingtubemortar` 1, `decore_spacedebris` 1 |
-| Tank | `vehicle_tank_barrel` 8, `vehicle_tank_body` 8, `vehicle_tank_turret` 8, `vehicle_tank` 3 |
+| Monsters | `monster_scientist` 24, `monster_beak` 16, `monster_rustbot` 14, `monster_rustbit` 11, `monster_tube` 10, `monster_human_scientist` 8, `monster_critter` 6, `monster_hatchetfish` 5, `monster_human_gunman` 5, `monster_maggot` 5, `monster_rustbit_friendly` 4, `monster_rustflier` 4, `monster_rustgunr` 4, `monster_xenome` 4, `monster_aigirl` 3, `monster_beakbirther` 3, `monster_dragonfly` 3, `monster_gunner_friendly` 2, `monster_rustbot_friendly` 2, `monster_trainingbot` 2, `monster_darttrap` 1, `monster_endboss` 1, `monster_flashlight` 1, `monster_gator` 1, `monster_ourano` 1, `monster_renesaur` 1, `monster_sentry_mini` 1, `monster_tank` 1, `monster_tube_embryo` 1, `monster_tubequeen` 1, `monster_xenome_embryo` 1 |
+| Decoration | `decore_cam` 11, `decore_pipes` 8, `decore_gutspile` 7, `decore_torch` 7, `decore_swampplants` 6, `decore_pteradon` 5, `decore_labstuff` 4, `decore_asteroid` 3, `decore_butterflyflock` 3, `decore_explodable` 3, `decore_baboon` 2, `decore_bodygib` 2, `decore_hatgib` 2, `decore_foot` 1, `decore_ice` 1, `decore_mushroom` 1, `decore_mushroom2` 1, `decore_sittingtubemortar` 1, `decore_spacedebris` 1 |
+| Brushes | `func_tanklaserrust` 1, `momentary_door` 1, `momentary_rot_button` 1 |
+| Weapons | `weapon_aicore` 1 |
+| Other | `meteor_god` 11, `env_bubbles` 7, `info_player_deathmatch` 5, `meteor_target` 5, `button_aiwallplug` 4, `cycler` 2, `env_funnel` 2, `lava_god` 2, `entity_clustergod` 1, `entity_digitgod` 1, `env_clusterExplosion` 1, `hologram_beak` 1, `hologram_damage` 1 |
 
-Also not translated, and reported by the converter: using a `trigger_autosave` (3), a `player_giveitems` (1) or a bandit (1), a
-bandit's or demoman's own path (7 maps), some contents of breakable boxes, a spawner's monster that has no native class.
+Also not translated, and reported by the converter: using a `trigger_autosave` (3), a bandit (1), a microraptor (1) or a `monster_generic` (1), a
+`sphere_explosion` with more than the sphere (2), some contents of breakable boxes, a spawner's monster that has no native class. `decore_nest` is native, but the
+`monster_ourano` it calls is not.
 
 ## Roadmap
 
@@ -115,7 +128,7 @@ The order follows what depends on what. Each step ends with something that can b
 | N3 Third map | Raptor, chopper, `west3b` | **Done** |
 | N4 Arsenal | Shotgun, minigun, fists, sniper shot, then DML grenades, beam gun, chemical gun | **Done** |
 | N5 Player | Water, flashlight, death, messages | **Done** |
-| N6 West chapter | Large scorpion, cricket, microraptor, sentry, tank | `west1` to `west6e` connect |
+| N6 West chapter | Large scorpion, cricket, microraptor, sentry, tank | **Done** |
 | N7 Other chapters | The other monsters, by family | The campaign connects |
 | N8 Presentation | What is still different to see and hear | Side by side with the original |
 

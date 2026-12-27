@@ -27,7 +27,7 @@ import goldsrc
 from bsp_to_source import LINEAR, Converter, rgbexp
 
 C_PLAYERCLIP, C_MONSTERCLIP, C_LADDER = 0x10000, 0x20000, 0x20000000
-NATIVE = {"west3b", "west4a", "west4b"}                    # a level change to any other map is left out
+NATIVE = {"west1", "west2", "west3a", "west3b", "west4a", "west4b", "west5b", "west6a", "west6b", "west6c", "west6d", "west6e"}                    # a level change to any other map is left out
 HULL = (16.0, 16.0, 36.0)                       # half the size of hull 1
 NOT_NEEDED = (0, 4, 11)                         # entities, visibility, faces of the leaves: CGmCollision and CGmLight::Model read all others
 SKY = -6                                        # contents of a leaf
@@ -46,7 +46,10 @@ USE = {"ambient_generic": ("ToggleSound", "PlaySound", "StopSound"), "env_shoote
        "func_train": "Toggle", "func_tracktrain": SWITCH, "path_track": SWITCH, "monstermaker": SWITCH, "trigger_camera": SWITCH,
        "trigger_push": "Toggle", "trigger_counter": "Count", "trigger_kill": "Trigger", "trigger_gunmanteleport": "Trigger",
        "trigger_changetarget": "Trigger", "env_explosion": "Explode", "player_loadsaved": "Reload", "env_global": ("TurnOff", "TurnOn", "Remove", "Toggle"),
-       "env_message": "ShowMessage", "env_fade": "Fade", "player_togglehud": "Toggle", "player_weaponstrip": "Strip"}
+       "env_message": "ShowMessage", "env_fade": "Fade", "player_togglehud": "Toggle", "player_weaponstrip": "Strip",
+       "monster_sentry": SWITCH, "monster_manta": "DropBomb", "monster_targetrocket": "Launch", "player_giveitems": "Use", "env_laser": SWITCH,
+       "env_spark": "Toggle", "targ_speaker": "Speak", "random_trigger": "Toggle", "target_cdaudio": "Play", "sphere_explosion": "Explode",
+       "func_rotating": "Toggle", "func_conveyor": "ToggleDirection", "trigger_tankeject": "Trigger"}
 # Being used does nothing to these: they have no Use function in the original.
 UNUSED = {"trigger_multiple", "trigger_once", "trigger_teleport", "trigger_gravity", "path_corner", "info_target", "info_teleport_destination"}
 # Classes that keep their name and keys: Source has the same one, or it is one of ours.
@@ -54,7 +57,8 @@ SAME = {"func_wall", "func_wall_toggle", "trigger_autosave", "info_target", "inf
         "env_sound", "gunman_cycler", "func_pendulum", "env_render", "random_speaker", "player_speaker", "entity_spritegod",
         "func_tankcontrols", "info_landmark", "trigger_transition", "env_glow", "func_monsterclip", "decore_prickle", "demoman_mine",
         "item_armor", "player_giveitems", "ammo_buckshot", "ammo_chemical", "ammo_beamgunclip", "ammo_minigunClip",
-        "ammo_dmlclip", "ammo_dmlsingle", "ammo_gaussclip", "player_togglehud"}
+        "ammo_dmlclip", "ammo_dmlsingle", "ammo_gaussclip", "player_togglehud",
+        "info_node_air", "decore_nest", "targ_speaker", "item_gascan", "vehicle_tank_body", "vehicle_tank_turret", "vehicle_tank_barrel"}
 # The weapons lie about, come out of boxes and are given; the original has older names for some
 SAME |= {"weapon_dml", "weapon_beamgun", "weapon_polarisblade", "weapon_SPchemicalgun", "weapon_chemgun", "monster_tripmine", "weapon_dmlGrenade", "weapon_gausspistol", "weapon_fists", "weapon_shotgun", "weapon_minigun", "weapon_mechagun", "cust_2GaussPistolSniper", "customization_sniper",
          "cust_2MinigunCooled", "customization_coolers"}
@@ -63,15 +67,19 @@ CHECKED = {("west4a", "the target of a monster_human_bandit")}       # a gun, no
 # Classes of ours that take the original's keys but not its name, because Source's own class of that name is another one.
 OURS = {"func_train": "gn_train", "trigger_teleport": "gn_teleport", "trigger_push": "gn_push", "trigger_gravity": "gn_gravity",
         "env_explosion": "gn_explosion", "trigger_camera": "trigger_camera", "trigger_kill": "trigger_kill",
-        "trigger_gunmanteleport": "trigger_gunmanteleport", "player_loadsaved": "gn_loadsaved", "player_weaponstrip": "gn_strip"}
+        "trigger_gunmanteleport": "trigger_gunmanteleport", "player_loadsaved": "gn_loadsaved", "player_weaponstrip": "gn_strip",
+        "func_rotating": "gn_rotating", "env_spark": "gn_spark", "target_cdaudio": "gn_cdaudio", "func_healthcharger": "gn_healthcharger",
+        "monster_generic": "gn_generic", "monster_furniture": "gn_furniture", "decore_eagle": "decore_eagle", "trigger_tankeject": "trigger_tankeject",
+        "monster_targetrocket": "monster_targetrocket"}
 # Keys that the engine takes itself; a multi_manager's other keys are the names of its targets
 ENTVARS = {"classname", "origin", "angles", "targetname", "target", "killtarget", "spawnflags", "wait", "style", "model", "netname", "message",
            "rendermode", "renderamt", "rendercolor", "renderfx", "speed", "health", "skin", "body", "globalname"}
 BAKED = {"light", "light_spot", "light_environment"}
 LEFT_OUT = {"trigger_changelevel": "to maps that are not native"}
-MONSTERS = {"monster_human_bandit", "monster_human_demoman", "monster_scorpion", "monster_human_unarmed", "monster_raptor", "monster_human_chopper"}
-NO_SQUAD = {"monster_scorpion", "monster_raptor", "monster_human_chopper"}      # without bits_CAP_SQUAD in the original
-CHOPPERS = {"monster_human_chopper"}             # these fly to their target
+MONSTERS = {"monster_human_bandit", "monster_human_demoman", "monster_scorpion", "monster_human_unarmed", "monster_raptor", "monster_human_chopper",
+            "monster_largescorpion", "monster_cricket", "monster_microraptor", "monster_sentry", "monster_manta"}
+NO_SQUAD = {"monster_scorpion", "monster_raptor", "monster_human_chopper", "monster_largescorpion", "monster_cricket", "monster_microraptor", "monster_sentry", "monster_manta"}      # without bits_CAP_SQUAD in the original
+CHOPPERS = {"monster_human_chopper", "monster_manta"}             # these fly to their target
 # What else a monstermaker can make
 MADE = {"decore_cactus", "decore_prickle", "demoman_mine", "item_gunman_healthkit", "item_armor"} | {c for c in SAME if c.startswith(("ammo_", "weapon_", "cust"))}
 # What a broken box leaves behind: CBreakable::pSpawnObjects of the original, as far as we have it
@@ -266,8 +274,10 @@ class NativeConverter(Converter):
         if target and target.endswith("@target"):
             uses.append("Fire,")
         for e in self.original:
-            c = e["classname"]
-            if not target or e.get("targetname") != target or c in UNUSED:
+            c, name = e["classname"], e.get("targetname")
+            if c == "monstermaker" and target and name != target and e.get("netname") == target:     # what it makes gets that name
+                c, name = e["monstertype"], target
+            if not target or name != target or c in UNUSED:
                 continue
             if c == "multisource":                 # who is not registered, as what SUB_UseTargets leaves behind for a delay, has the last switch
                 switches = self.switches[target]
@@ -310,6 +320,10 @@ class NativeConverter(Converter):
             out = [kv for kv in out if kv[0] != "rendercolor"]
         elif mode != "0":
             out += [("rendermode", mode), ("renderamt", amount)]
+        # the original draws models without a colour, except a glowing shell, and black sprites white
+        if c not in ("env_render", "env_beam", "env_laser", "env_fade", "player_loadsaved") and (
+                e.get("rendercolor", "").split() == ["0"] * 3 or not c.startswith(("env_", "cycler_sprite"))) and e.get("renderfx") != "19":
+            out = [kv for kv in out if kv[0] != "rendercolor"]
         without = lambda *keys: [kv for kv in out if kv[0] not in keys]
         target, kill, delay = e.get("target"), e.get("killtarget"), float(e.get("delay", 0) or 0)
         if self.current in self.choices:
@@ -327,11 +341,16 @@ class NativeConverter(Converter):
             return [("classname", c), *out]
         if c == "trigger_changelevel":
             return [("classname", c), *without("map"), ("map", e["map"] + "_native")] if e["map"] in NATIVE else None
-        if c in MONSTERS - CHOPPERS and target:
+        walks = any(o.get("targetname") == target and o["classname"] in ("path_corner", "scripted_sequence") for o in self.original)     # MonsterInit
+        if c in MONSTERS - CHOPPERS - {"monster_sentry"} and target and not walks:
             self.lost.add(f"the target of a {c}")
+        if c == "monster_sentry" and target:       # used on, off and on again
+            for output, how in (("OnDeploy", ON), ("OnRetire", OFF), ("OnSentryDeath", ON)):
+                self.how = how
+                out += self.fire(output, target)
         if c in MONSTERS:                           # flags 4 and 16 mean other things in Source
             squad = [("squadname", e["netname"])] if e.get("netname") and c not in NO_SQUAD else []
-            squad += [("target", target)] if c in CHOPPERS and target else []
+            squad += [("target", target)] if c != "monster_sentry" and target and (walks or c in CHOPPERS) else []
             return [("classname", c), *without("netname", "rendercolor", "spawnflags", "TriggerTarget", "TriggerCondition"), *squad,
                     ("spawnflags", str(flags & ~20)), ("hitclip", str(flags >> 2 & 1)), ("prisoner", str(flags >> 4 & 1)),
                     ("gunman_trigger", e.get("TriggerCondition", "0")), *self.fire("OnGunmanTrigger", e.get("TriggerTarget"), once=True)]
@@ -398,6 +417,14 @@ class NativeConverter(Converter):
         if c in OURS:
             fired = self.fire("OnEnd", target) if c == "trigger_camera" else [("renderamt", amount)] if c == "player_loadsaved" else []
             return [("classname", OURS[c]), *out, *([("target", e["target"])] if target else []), *fired]
+        if c in ("vehicle_tank", "random_trigger", "trigger_tank", "trigger_tankshell", "trigger_tankoutofgas"):
+            return [("classname", c), *out, *self.fire("OnFirstUse" if c == "vehicle_tank" else "OnTrigger", target, *((delay, kill) if c.startswith("trigger") else ()))]
+        if c == "func_conveyor":
+            return [("classname", c), *without("angles"), ("movedir", e.get("angles", "0 0 0"))]
+        if c == "sphere_explosion":
+            if any(atof(e.get(k, "0")) for k in ("shockwave", "implosion", "numtracers")):
+                self.lost.add("a sphere_explosion with more than a sphere")
+            return [("classname", c), *out]
         if c == "env_message":
             return [("classname", "gn_message"), *out, *self.fire("OnShowMessage", target)]
         if c == "env_fade":                        # fades to and from "renderamt", whatever the render mode
@@ -451,13 +478,18 @@ class NativeConverter(Converter):
             return [("classname", c), *out]
         if c == "env_shake":
             return [("classname", c), *out]
+        if c == "env_laser":
+            texture = self.beam(e)
+            return [("classname", c), *without("width", "texture"), ("width", f'{float(e["width"]) / 5:g}'), ("texture", texture)]
         if c == "env_beam":                        # widths are tenths of a unit in the original, to either side
-            texture = e["texture"].split("/")[-1].rsplit(".", 1)[0].lower()
-            if texture not in BEAMS:
-                self.lost.add(f"a beam with the picture {texture}")
-            texture = f"materials/native/{texture}.vmt"
-            return [("classname", c), *without("BoltWidth", "texture"), ("BoltWidth", f'{float(e["BoltWidth"]) / 5:g}'), ("texture", texture[10:])]
+            return [("classname", c), *without("BoltWidth", "texture"), ("BoltWidth", f'{float(e["BoltWidth"]) / 5:g}'), ("texture", self.beam(e))]
         return None
+
+    def beam(self, e):
+        texture = e["texture"].split("/")[-1].rsplit(".", 1)[0].lower()
+        if texture not in BEAMS:
+            self.lost.add(f"a beam with the picture {texture}")
+        return f"native/{texture}.vmt"
 
     @staticmethod
     def type(e):
@@ -506,7 +538,7 @@ class NativeConverter(Converter):
 
 # Every picture that an env_beam of the 72 maps has, and those of the weapons and effects. A beam without one ends the game.
 BEAMS = {"laserbeam", "lgtning", "beamlight1", "beamlight2", "drips1", "drips2", "flambeam", "smoke", "flare1", "firebeam", "gaussbeam1", "gaussbeam2",
-         "muzzleflash3", "white2", "dustyred", "xbeam1", "zbeam5"}
+         "muzzleflash3", "dmlsmoke", "white2", "dustyred", "xbeam1", "zbeam5"}
 
 
 def materials(out):

@@ -498,6 +498,14 @@ void CGnArsenal::Step( CBasePlayer *player, CUserCmd *command )
 			player->SetGroundEntity( NULL );
 			m_view = QAngle( v[3], v[4], 0 );
 		}
+		else if ( !V_strncmp( line, "use ", 4 ) )
+		{
+			CBaseEntity *it = gEntList.FindEntityByClassname( NULL, line + 4 );
+			if ( it )
+				it->Use( player, player, USE_TOGGLE, 0 );
+		}
+		else if ( sscanf( line, "view %f %f", &v[0], &v[1] ) == 2 )
+			m_view = QAngle( v[0], v[1], 0 );
 		else
 			sscanf( line, "keys %d %d", &m_left, &m_buttons );
 	}
@@ -527,6 +535,14 @@ void CGnArsenal::FrameUpdatePostEntityThink()
 		const Vector &at = it->GetAbsOrigin();
 		if ( it == player || IsTarget( it ) )
 			filesystem->FPrintf( m_file, "ARM %d health %s %d\n", m_tick, it == player ? "player" : STRING( it->GetEntityName() ), it->GetHealth() );
+		else if ( !V_strncmp( it->GetClassname(), "vehicle_tank", 12 ) )
+		{
+			const bool model = it->GetBaseAnimating() != NULL;		// models have their pitch the other way round
+			const QAngle angles = it->GetAbsAngles();
+			const Vector speed = it->GetAbsVelocity();
+			filesystem->FPrintf( m_file, "ARM %d tank %s %.2f %.2f %.2f %.2f %.2f %.2f %.2f %.2f %.2f %d\n", m_tick, it->GetClassname(), VectorExpand( at ),
+				model ? -angles.x : angles.x, angles.y, angles.z, VectorExpand( speed ), model ? it->GetBaseAnimating()->GetSequence() : 0 );
+		}
 		else if ( ( it->GetOwnerEntity() == player || V_stristr( it->GetClassname(), "gren" ) ) && !it->IsEffectActive( EF_NODRAW ) && !it->IsBaseCombatWeapon() && it != player->GetViewModel() )
 			filesystem->FPrintf( m_file, "ARM %d flies %s %d %.2f %.2f %.2f\n", m_tick, it->GetClassname(), it->entindex(), VectorExpand( at ) );
 	}

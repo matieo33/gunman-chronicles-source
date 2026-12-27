@@ -6,6 +6,7 @@
 #include "player.h"
 #include "scripted.h"
 #include "gn_explosive.h"
+#include "gn_flight.h"
 #include "gn_gauss.h"
 #include "gn_monster.h"
 
@@ -165,9 +166,7 @@ private:
 	int m_wet;													// watertype
 	static const Vector MINS, MAXS;
 	void Hunt();
-	CBaseEntity *Look();
 	void Head( CBaseEntity *goal );
-	void Fly();
 	void Sound( const Vector &velocity );
 	bool Fire();
 	void Fall();
@@ -217,33 +216,6 @@ BEGIN_DATADESC( CGnChopper )
 	DEFINE_FIELD( m_wet, FIELD_INTEGER ),
 END_DATADESC()
 
-// Look( 4092 ) and BestVisibleEnemy: whom it dislikes most, then the nearest
-CBaseEntity *CGnChopper::Look()
-{
-	CBaseEntity *best = NULL;
-	int relation = GN_INDIFFERENT, nearest = 8192;
-	const Vector here = GetAbsOrigin();
-	CBaseEntity *all[128];
-	const Vector reach( 4092, 4092, 4092 );
-	const int count = IsPrisoner() ? 0 : UTIL_EntitiesInBox( all, ARRAYSIZE( all ), here - reach, here + reach, FL_CLIENT | FL_NPC );
-	for ( int i = 0; i < count; i++ )
-	{
-		CBaseEntity *other = all[i];
-		CGnMonster *monster = dynamic_cast<CGnMonster *>( other );
-		const int now = GN_Relation( this, other );
-		if ( other == this || !other->IsAlive() || other->GetFlags() & FL_NOTARGET || ( monster && monster->IsPrisoner() ) || now < relation || now <= GN_INDIFFERENT
-			|| !FInViewCone( other ) || !FVisible( other ) )
-			continue;
-		const int distance = ( other->GetAbsOrigin() - here ).Length();
-		if ( now == relation && distance > nearest )
-			continue;
-		best = other;
-		relation = now;
-		nearest = distance;
-	}
-	return best;
-}
-
 void CGnChopper::Head( CBaseEntity *goal )
 {
 	m_goal = goal;
@@ -283,7 +255,7 @@ void CGnChopper::Hunt()
 	if ( !m_goal && m_target != NULL_STRING )
 		Head( gEntList.FindEntityByName( NULL, m_target ) );
 
-	CBaseEntity *enemy = Look();
+	CBaseEntity *enemy = BestInSight( 4092 );
 	if ( m_speed < 600 )										// generic speed up
 		m_speed += 10;
 	if ( enemy )
@@ -310,7 +282,8 @@ void CGnChopper::Hunt()
 		m_desired = Way( here, m_aim );
 	else
 		m_desired = Way( here, m_place );
-	Fly();
+	GN_Fly( this, m_place, m_desired, m_force, m_speed, 0.98f );
+	Sound( GetAbsVelocity() );
 
 	if ( !m_rounds )
 		StartBurst();
@@ -318,36 +291,37 @@ void CGnChopper::Hunt()
 		m_speed = MIN( m_speed, 150 );							// slow down if we're firing
 }
 
-void CGnChopper::Fly()											// Flight
+float GN_Fly( CBaseEntity *who, const Vector &place, const Vector &desired, float &force, float goalSpeed, float turning )	// Flight
 {
-	QAngle angles = Other( GetLocalAngles() ), spin = Other( GetLocalAngularVelocity() );
+	QAngle angles = Other( who->GetLocalAngles() ), spin = Other( who->GetLocalAngularVelocity() );
 	angles.x = AngleNormalize( angles.x );
 	angles.z = AngleNormalize( angles.z );
-	Vector velocity = GetAbsVelocity(), forward, right, up;
+	Vector velocity = who->GetAbsVelocity(), forward, right, up;
 	const QAngle tilt( 8, 0, 0 );								// tilt model 8 degrees
 
 	// estimate where I'll be facing
 	Aim( angles + spin * 2 + tilt, NULL, &right );
-	if ( DotProduct( m_desired, right ) < 0 )
+	if ( DotProduct( desired, right ) < 0 )
 	{
 		if ( spin.y < 60 )
 			spin.y += 8;
 	}
 	else if ( spin.y > -60 )
 		spin.y -= 8;
-	spin.y *= 0.98f;
+	spin.y *= turning;
 
 	// estimate where I'll be in two seconds
 	Aim( angles + spin + tilt, NULL, NULL, &up );
-	const Vector later = GetAbsOrigin() + velocity * 2 + up * ( m_force * 20 ) - Vector( 0, 0, 384 * 2 );
+	const Vector later = who->GetAbsOrigin() + velocity * 2 + up * ( force * 20 ) - Vector( 0, 0, 384 * 2 );
 
 	Aim( angles + tilt, &forward, &right, &up );
-	velocity += up * m_force;									// add immediate force
+	velocity += up * force;									// add immediate force
 	velocity.z -= 38.4f;										// add gravity: 32ft/sec
-	float speed = velocity.Length();
+	const float before = velocity.Length();
+	float speed = before;
 	if ( forward.x * velocity.x + forward.y * velocity.y < 0 )
 		speed = -speed;
-	const float ahead = DotProduct( m_place - later, forward ), slip = -DotProduct( m_place - later, right );
+	const float ahead = DotProduct( place - later, forward ), slip = -DotProduct( place - later, right );
 
 	// fly sideways
 	if ( slip > 0 )
@@ -359,14 +333,14 @@ void CGnChopper::Fly()											// Flight
 		velocity[i] *= ( 1 - fabs( right[i] ) * 0.05f ) * 0.995f;
 
 	// apply power to stay correct height
-	if ( m_force < 80 && later.z < m_place.z )
-		m_force += 12;
-	else if ( m_force > 30 && later.z > m_place.z )
-		m_force -= 8;
+	if ( force < 80 && later.z < place.z )
+		force += 12;
+	else if ( force > 30 && later.z > place.z )
+		force -= 8;
 
 	// pitch forward or back to get to target
 	const float pitch = angles.x + spin.x;
-	if ( ahead > 0 && speed < m_speed && pitch > -40 )
+	if ( ahead > 0 && speed < goalSpeed && pitch > -40 )
 		spin.x -= 12;											// lean forward
 	else if ( ahead < 0 && speed > -50 && pitch < 20 )
 		spin.x += 12;											// lean backward
@@ -375,9 +349,9 @@ void CGnChopper::Fly()											// Flight
 	else if ( pitch < 0 )
 		spin.x += 4;
 
-	SetAbsVelocity( velocity );
-	SetLocalAngularVelocity( Other( spin ) );
-	Sound( velocity );
+	who->SetAbsVelocity( velocity );
+	who->SetLocalAngularVelocity( Other( spin ) );
+	return before;
 }
 
 void CGnChopper::Sound( const Vector &velocity )

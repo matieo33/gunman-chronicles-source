@@ -26,11 +26,15 @@ static void Effect( GnEffect what, const Vector &at, float scale, float framerat
 	DispatchEffect( "GnGauss", data );
 }
 
+void GN_ShowEffect( GnEffect what, const Vector &at, float scale, float framerate ) { Effect( what, at, scale, framerate ); }
+void GN_Sparks( const Vector &at ) { Effect( GN_SPARKS, at, 0, 0 ); }
 void GN_Smoke( const Vector &at, float scale, float framerate ) { Effect( GN_SMOKE, at, scale, framerate ); }
 
 // RadiusDamage, combat.cpp. Source's meets the box around somebody, not his body, and is stronger for that; and knows nothing of where it hit.
 Vector GN_BodyTarget( CBaseEntity *victim )
 {
+	if ( CBaseEntity *tank = GN_TankOf( victim ) )
+		return tank->GetAbsOrigin();
 	Vector to = victim->WorldSpaceCenter();
 	if ( victim->IsPlayer() )
 		return to + ( victim->GetViewOffset() - Vector( 0, 0, victim->GetFlags() & FL_DUCKING ? 18 : 36 ) ) * random->RandomFloat( 0.5f, 1.1f );
