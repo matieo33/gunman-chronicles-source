@@ -100,8 +100,8 @@ Done with it:
 
 This does not show sound, how the game feels, or whether the timing is that of the running original.
 
-The native trial ([NATIVE_TRIAL.md](NATIVE_TRIAL.md)) was started many times in a hidden window and checked by screenshots and
-console:
+The native maps ([NATIVE_STATUS.md](NATIVE_STATUS.md)) were started many times in a hidden window and checked by screenshots and
+console, before the regression test [below](#native-maps) existed:
 
 - `west4b`: running, jumping, a ladder, all three kinds of shot, a fight with both bandits, a head shot, the gun at the window. This map
   was also played once.
@@ -128,6 +128,30 @@ On maps with water the two references themselves differ: the original server slo
 client does not know. There the retail server DLL is the one to compare with.
 
 The original runs at up to 72 frames per second, Source at 66.7 ticks. Any effect of frame length is not measured.
+
+## Native maps
+
+`tools/ingame/native_test.py` ([BUILDING.md](BUILDING.md#testing-the-native-maps)) starts `west4a` and `west4b` unseen and checks:
+
+| Part | Result |
+|---|---|
+| Movement, 60 runs a map, the input of the movement test above | `west4b`: all 60 equal to the retail DLL within 0.01 units. `west4a`: 55 of 60 |
+| The pistol's single shot at every part of all four kinds of monster | Damage and ammunition as in `skill.cfg` and in the original code |
+| Saving and loading | Position, health and ammunition the same |
+| Level change through the real triggers, there and back | Same place against the landmark, health and ammunition the same |
+
+The five other runs of `west4a` are listed in the script (`ROUNDING`); a difference in any other run is a fault. In three of them the hosted port, which
+runs the original code, parts from the retail `client.dll` too. In the other two the paths part after a difference of less than 0.001 units. What follows the
+first difference in such a run says nothing.
+
+With the jump one unit too high (46 instead of 45) the test fails on both maps: only 4 of 120 runs still agree.
+
+The test leaves out moving brushes, monsters in the way and water. It does not cover fights, rockets, sounds or the look of anything.
+
+What it found when it was new, all repaired: no acceleration when ducked, when walking slowly and in many directions when running; the ducked jump
+without crouching ("double duck") was missing; steering in the air ignored the leaning view; the world stopped the player up to 3 units
+too early at slanted walls and held them in the air at some places; Source's physics pushed the player away from such walls; hits on the demoman's
+second head box did a third of the damage; the player started 36 units too high.
 
 ## Not measured yet
 

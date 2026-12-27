@@ -89,7 +89,7 @@ retail `hw.dll`, so every entity, trigger, monster, weapon and the tank run thei
 | Alternative | Why not |
 |---|---|
 | HL2's entities of the same name | Different order of firing, blocking, timing and flags; hundreds of small differences to find one by one |
-| Rewriting the code as Source classes | Well over 100,000 lines where every changed line can change behaviour, and no way to compare it with the retail DLL |
+| Rewriting the code as Source classes | Well over 100,000 lines where every changed line can change behaviour, and no way to compare it with the retail DLL. It is being done step by step beside this port, with this port as the reference: [NATIVE_STATUS.md](NATIVE_STATUS.md) |
 | Compiling it into `server.dll` | Hundreds of class names collide with HL2's; the 1998 code needs its own compiler settings |
 
 What it gives:

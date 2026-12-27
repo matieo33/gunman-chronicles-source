@@ -41,7 +41,7 @@ const void *CGmCollision::Lump( int number, int &size ) const
 	return m_data ? m_data + dir[0] : 0;
 }
 
-const void *GM_FindMap( const void *file, int size, int &mapSize )
+const void *GM_FindMap( const void *file, int size, int &mapSize, const char *name )
 {
 	struct GameLump
 	{
@@ -62,7 +62,7 @@ const void *GM_FindMap( const void *file, int size, int &mapSize )
 	const GameLump *entry = (const GameLump *)( data + lump[0] + 4 );
 	for ( int i = 0; i < count && ( i + 1 ) * (int)sizeof( GameLump ) + 4 <= lump[1]; i++, entry++ )
 	{
-		if ( !memcmp( entry->id, "LHMG", 4 ) && entry->offset > 0 && entry->length > 0 && entry->offset <= size - entry->length )
+		if ( !memcmp( entry->id, name, 4 ) && entry->offset > 0 && entry->length > 0 && entry->offset <= size - entry->length )
 		{
 			mapSize = entry->length;
 			return data + entry->offset;

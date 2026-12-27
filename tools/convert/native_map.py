@@ -1,16 +1,17 @@
-"""Convert a GoldSrc map for the native trial: Source's own entities, movement and AI instead of the original game code.
+"""Convert a GoldSrc map for the native port: Source's own entities, movement and AI instead of the original game code.
 
   python -I native_map.py <retail rewolf folder> <map name> <output mod folder> <SDK Base bin folder>
 
 Writes maps/<name>_native.bsp. Geometry, textures, light and visibility are those of bsp_to_source.py. Different here:
-  no GMHL lump     without it the DLLs run Source's own game code
+  no GMHL lump     without it the DLLs run Source's own game code. Instead a lump GNCL with the original's collision trees: the
+                   player's movement (gn_movement.cpp) meets the world in these, standing and ducked, as in the original
   entities         translated to Source's entities, inputs and outputs. What has no counterpart keeps its name and is a class
                    of ours in src/game/server/gunman/native
-  clipping hull    the original's hull for standing players and monsters, as player and monster clip brushes, because some
-                   walls exist only there
+  clipping hull    the original's hull for standing players and monsters, as clip brushes, because some walls exist only
+                   there. This is for the monsters
   ladders          brushes with Source's ladder contents
   model light      the original's formula, worked out beforehand at several places in every leaf
-See docs/NATIVE_TRIAL.md.
+See docs/NATIVE_TRIAL.md. Stops with a list if the map has anything that would be lost.
 """
 import math
 import struct
@@ -26,6 +27,7 @@ from bsp_to_source import LINEAR, Converter, rgbexp
 C_PLAYERCLIP, C_MONSTERCLIP, C_LADDER = 0x10000, 0x20000, 0x20000000
 NATIVE = {"west4a", "west4b"}                    # a level change to any other map is left out
 HULL = (16.0, 16.0, 36.0)                       # half the size of hull 1
+COLLISION = (1, 5, 9, 10, 14)                   # planes, nodes, clipnodes, leaves, models: what CGmCollision reads
 SKY = -6                                        # contents of a leaf
 RENDER_NONE = "10"
 # What "being used" does to an entity (its Use function in the original), as an input of Source's.
@@ -36,11 +38,15 @@ USE = {"ambient_generic": "ToggleSound", "env_shooter": "Shoot", "env_sprite": "
        "scripted_sequence": "GunmanUse", "aiscripted_sequence": "GunmanUse", "scripted_sentence": "BeginSentence",
        "func_button": "Press", "func_rot_button": "Press", "infodecal": "Activate",
        "func_tank": "Deactivate"}               # a toggle in the original; all tanks of the trial's maps start active
+# Being used does nothing to these: they have no Use function in the original.
+UNUSED = set()
 # Classes that keep their name and keys: Source has the same one, or it is one of ours.
-SAME = {"func_wall", "func_wall_toggle", "trigger_autosave", "info_player_start", "info_target", "info_node", "decore_cactus",
+SAME = {"func_wall", "func_wall_toggle", "trigger_autosave", "info_target", "info_node", "decore_cactus",
         "env_sound", "gunman_cycler", "func_pendulum", "env_render", "random_speaker", "player_speaker", "entity_spritegod",
         "func_tankcontrols", "info_landmark", "trigger_transition", "env_glow", "func_monsterclip", "decore_prickle", "demoman_mine",
         "item_armor", "ammo_dmlclip", "ammo_dmlsingle", "weapon_dml"}
+# Losses that were looked into and change nothing in this map.
+CHECKED = {("west4a", "the target of a monster_human_bandit")}       # a gun, not a path: he cannot get there and stays (runner, 1500 ticks)
 BAKED = {"light", "light_spot", "light_environment"}
 LEFT_OUT = {"trigger_changelevel": "to maps that are not native"}
 MONSTERS = {"monster_human_bandit", "monster_human_demoman", "monster_scorpion", "monster_human_unarmed"}
@@ -56,6 +62,7 @@ class NativeConverter(Converter):
         super().__init__(game, name, out, sdk_bin)
         self.original = [dict(e) for e in self.src.entities]
         self.name = name + "_native"
+        self.lost = set()                          # what the original does and the translation would not; the conversion stops then
         # A brush that is only ever hidden needs no second model; env_render of ours hides it as an entity.
         self.src.entities = [e for e in self.src.entities if not (dict(e).get("classname") == "env_render" and self.hides(dict(e)))]
         env = next((e for e in self.original if e["classname"] == "light_environment"), None)
@@ -72,8 +79,15 @@ class NativeConverter(Converter):
     def hides(e):
         return e.get("rendermode", "0") != "0" and float(e.get("renderamt", 0) or 0) == 0
 
+    GAME_LUMP = b"LCNG"
+
     def game_lump(self):
-        return b""
+        head, body = struct.pack("<i", 30), b""
+        for i in range(15):
+            at, size = struct.unpack_from("<ii", self.src.data, 4 + i * 8)
+            head += struct.pack("<ii", 124 + len(body), size if i in COLLISION else 0)
+            body += self.src.data[at:at + size] + bytes(-size % 4) if i in COLLISION else b""
+        return bytes(20) + head + body
 
     # --- brushes ------------------------------------------------------------------------------------
     def clip_cells(self):
@@ -205,6 +219,8 @@ class NativeConverter(Converter):
     def fire(self, output, target, delay=0, kill=None, once=False):
         """The outputs that do what SUB_UseTargets does with a target and a killtarget."""
         out, times = [], 1 if once else -1
+        for c in {e["classname"] for e in self.original if target and e.get("targetname") == target} - set(USE) - set(UNUSED):
+            self.lost.add(f"using a {c}")
         if kill:
             out.append((output, f"{kill},Kill,,{delay:g},{times}"))
         for use in sorted({USE[e["classname"]] for e in self.original if target and e.get("targetname") == target and e["classname"] in USE}):
@@ -233,10 +249,15 @@ class NativeConverter(Converter):
                     ("rendermode", RENDER_NONE if self.hides(e) else mode), ("renderamt", amount if self.hides(e) else "255")]
         if c == "func_tankcontrols":                # Source's guns name the box that one uses them from
             return [("classname", c), *without("targetname"), ("target", target), ("targetname", f"{target}_controls")]
+        if c == "info_player_start":                # the player's middle in the original, the feet in Source
+            x, y, z = (float(v) for v in e["origin"].split())
+            return [("classname", c), *without("origin"), ("origin", f"{x:g} {y:g} {z - HULL[2]:g}")]
         if c in SAME:
             return [("classname", c), *out]
         if c == "trigger_changelevel":
             return [("classname", c), *without("map"), ("map", e["map"] + "_native")] if e["map"] in NATIVE else None
+        if c in MONSTERS and target:
+            self.lost.add(f"the target of a {c}")
         if c in MONSTERS:                           # flags 4 and 16 mean other things in Source
             squad = [("squadname", e["netname"])] if e.get("netname") and c != "monster_scorpion" else []
             return [("classname", c), *without("netname", "rendercolor", "spawnflags", "TriggerTarget", "TriggerCondition"), *squad,
@@ -278,7 +299,10 @@ class NativeConverter(Converter):
             return [("classname", c), *without("spawnflags", "dmg", "damagetype"), ("damage", e["dmg"]), ("damagetype", e["damagetype"]),
                     ("spawnflags", "3"), ("StartDisabled", str(flags >> 1 & 1))]
         if c in ("func_breakable", "func_pushable"):
-            inside = INSIDE.get(int(e.get("spawnobject", 0) or 0))
+            number = int(e.get("spawnobject", 0) or 0)
+            inside = INSIDE.get(number)
+            if number and not inside:
+                self.lost.add(f"object {number} inside a {c}")
             speed = [("maxspeed", f'{400 - min(float(e.get("friction", 0) or 0), 399):g}')] if c == "func_pushable" else []
             return [("classname", "gn_pushable" if speed else c), *without("spawnobject", "friction", "buoyancy", "gibmodel"), *speed, *([("gunman_spawnobject", inside)] if inside else []),
                     *self.fire("OnBreak", target, delay, kill, True)]
@@ -318,6 +342,8 @@ class NativeConverter(Converter):
             c = e["classname"]
             if c in BAKED:
                 baked += 1
+                if e.get("targetname"):
+                    self.lost.add(f"switching a {c}")
                 continue
             if c == "func_ladder":                     # the movement needs the box, the brush is part of the world
                 m = self.src.models[int(e["model"][1:])]
@@ -328,9 +354,12 @@ class NativeConverter(Converter):
                 left[c] = left.get(c, 0) + 1
             else:
                 keep.append(new)
-        unknown = set(left) - set(LEFT_OUT)
-        if unknown:
-            raise ValueError(f"no translation for {', '.join(sorted(unknown))}")
+        self.lost = {l for l in self.lost if l.removeprefix("using a ") not in left and (self.name[:-7], l) not in CHECKED}      # said once is enough
+        self.lost |= set(left) - set(LEFT_OUT)
+        self.lost |= {f"{e['monstertype']} from a monstermaker" for e in self.original if e["classname"] == "monstermaker"
+                      and e.get("monstertype") and e["monstertype"] not in MONSTERS}
+        if self.lost:
+            raise ValueError(f"no translation for {', '.join(sorted(self.lost))}")
         self.stats["entities"] = f"{len(keep)} translated, {baked} lights in the light of the map, left out: " + ", ".join(
             f"{n} {c} ({LEFT_OUT[c]})" for c, n in sorted(left.items()))
         return "".join("{\n" + "".join(f'"{k}" "{v}"\n' for k, v in e) + "}\n" for e in keep).encode("latin-1") + b"\0"

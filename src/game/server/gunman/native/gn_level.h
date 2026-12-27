@@ -11,6 +11,8 @@ void GN_StopSound( CBaseEntity *entity, int channel );
 
 bool GN_IsMetal( const char *material );						// by sound/materials.txt
 
+void GN_TraceWorld( const Vector &start, const Vector &end, bool ducked, trace_t &tr );	// the player's box against the world
+
 struct GnLadder { Vector mins, maxs; };
 extern CUtlVector<GnLadder> g_gnLadders;
 

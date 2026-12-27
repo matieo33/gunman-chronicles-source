@@ -523,6 +523,8 @@ class Converter:
         self.stats["entities of the game"] = len(self.src.entities)
         return "".join("{\n" + "".join(f'"{k}" "{v}"\n' for k, v in e.items()) + "}\n" for e in keep).encode("latin-1") + b"\0"
 
+    GAME_LUMP = b"LHMG"                            # the number 'GMHL'
+
     def game_lump(self):
         return bytes(20) + goldsrc.without_pixels(self.src)
 
@@ -567,7 +569,7 @@ class Converter:
             body += bytes(-len(body) % 4)
             head += struct.pack("<iii4x", base + len(body) if data else 0, len(data), version)
             if i == 35 and data:                   # one entry: id, flags, version, place in the file, size
-                data = struct.pack("<i4sHHii", 1, b"LHMG", 0, 1, base + len(body) + 20, len(data) - 20) + data[20:]
+                data = struct.pack("<i4sHHii", 1, self.GAME_LUMP, 0, 1, base + len(body) + 20, len(data) - 20) + data[20:]
             body += data
         head += struct.pack("<i", 1)
         path = self.out / "maps" / (self.name.lower() + ".bsp")

@@ -241,3 +241,14 @@ python -I tools/movement/compare.py C:\Dev\gunman_test\city1a.mt build\city1a.lo
 
 **The game without a window.** `tools/ingame/hidden.py` lets a script play: it starts the game on a Windows desktop nobody
 sees, gives it console commands and reads the console. How to use it is described at its top.
+
+### Testing the native maps
+
+```
+python -I tools/ingame/native_test.py C:\Dev\gunman_native C:\Dev\gunman_native_t1 C:\Dev\gunman_native_t2
+```
+
+The first folder is the mod with the new build and maps, the others are copies of it that the test plays in, both at once. It takes about 35 seconds and shows no
+window. It needs `build\reference.exe` and `build\runner.exe` (above), `build\gunman_logic.dll` and `original-retail/`; `--main` names the checkout that has them,
+`--original` the installed original. Two console commands do the work: `gunman_native_move` and `gunman_native_shots`. `gunman_native_where` also
+says what the player is stuck in.

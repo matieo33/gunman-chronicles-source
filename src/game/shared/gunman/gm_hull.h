@@ -63,7 +63,8 @@ private:
 };
 
 // The original map inside a file: a converted map (the GMHL game lump), or an original map itself. Null if there is none.
-const void *GM_FindMap( const void *file, int size, int &mapSize );
+// "LCNG" instead: only the collision trees, which a native map has.
+const void *GM_FindMap( const void *file, int size, int &mapSize, const char *lump = "LHMG" );
 
 // A box as a hull, for entities without a brush model.
 struct GmBoxHull

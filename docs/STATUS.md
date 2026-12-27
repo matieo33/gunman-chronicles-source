@@ -9,7 +9,7 @@ The campaign is practically fully playable, but a complete playthrough hasn't be
 | **Built** | In the game, but not compared closely with the original |
 | **Checked** | Compared by a tool with the original's files, code or DLLs. The game on screen may still be wrong |
 
-This branch also holds a trial of two maps, `west4a` and `west4b`, on Source's own systems: [NATIVE_TRIAL.md](NATIVE_TRIAL.md).
+This file describes the hosted port. A native port on Source's own systems has begun with `west4a` and `west4b`: [NATIVE_STATUS.md](NATIVE_STATUS.md).
 
 ## Player and game rules
 

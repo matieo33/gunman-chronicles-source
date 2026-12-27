@@ -1,11 +1,13 @@
 // Which kind of map this is, the settings it needs, and what the native classes share.
 #include "cbase.h"
+#include <float.h>
 #include "igamesystem.h"
 #include "filesystem.h"
 #include "utlbuffer.h"
 #include "gamerules.h"
 #include "engine/IEngineSound.h"
 #include "utldict.h"
+#include "gunman/gm_hull.h"
 #include "gunman/native/gn_native.h"
 #include "gn_level.h"
 #include "gn_weapon.h"
@@ -88,6 +90,53 @@ void GN_StopSound( CBaseEntity *entity, int channel )				// the original plays c
 	GN_Sound( entity, channel, "common/null.wav" );
 }
 
+// The original's collision trees of this map, for the player (lump GNCL, native_map.py)
+static CGmCollision s_collision;
+
+static void LoadCollision()
+{
+	const char *path = UTIL_VarArgs( "maps/%s.bsp", STRING( gpGlobals->mapname ) );
+	CUtlBuffer file;
+	int size;
+	s_collision.Clear();
+	const void *map = filesystem->ReadFile( path, "GAME", file ) ? GM_FindMap( file.Base(), file.TellPut(), size, "LCNG" ) : NULL;
+	if ( !map || !s_collision.Load( map, size ) )
+		Warning( "%s has no collision trees of the original: convert it again. The player uses its brushes instead\n", path );
+}
+
+// The player's box against the world, as the original traces it: PM_PlayerTrace with hull 1 or 3. The places are those of the feet.
+void GN_TraceWorld( const Vector &start, const Vector &end, bool ducked, trace_t &tr )
+{
+	GmHull hull;
+	if ( !s_collision.IsLoaded() || !s_collision.GetHull( 0, ducked ? 3 : 1, hull ) )
+	{
+		Ray_t ray;
+		ray.Init( start, end, VEC_HULL_MIN, ducked ? VEC_DUCK_HULL_MAX : VEC_HULL_MAX );
+		CTraceFilterWorldOnly world;
+		enginetrace->TraceRay( ray, CONTENTS_PLAYERCLIP, &world, &tr );
+		return;
+	}
+	const Vector half( 0, 0, ducked ? 18 : 36 ), from = start + half, to = end + half;
+	GmTrace hit;
+	const unsigned int precision = _controlfp( 0, 0 );
+	_controlfp( _PC_53, _MCW_PC );									// as in the retail DLLs; see gm_pmhost.cpp
+	GM_TraceHull( hull, from.Base(), to.Base(), hit );
+	_controlfp( precision, _MCW_PC );
+	UTIL_ClearTrace( tr );
+	tr.startpos = start;
+	tr.endpos = hit.fraction == 1 ? end : Vector( hit.endpos[0], hit.endpos[1], hit.endpos[2] ) - half;
+	tr.fraction = hit.fraction;
+	tr.startsolid = hit.startsolid != 0;
+	tr.allsolid = hit.allsolid != 0;
+	tr.plane.normal.Init( hit.normal[0], hit.normal[1], hit.normal[2] );
+	tr.plane.dist = hit.dist;
+	if ( tr.fraction < 1 || tr.startsolid )
+	{
+		tr.contents = CONTENTS_SOLID;
+		tr.m_pEnt = GetContainingEntity( INDEXENT( 0 ) );
+	}
+}
+
 class CGnLevel : public CAutoGameSystem
 {
 public:
@@ -103,8 +152,12 @@ public:
 		const char *key = entities ? strstr( entities, "\"gunman_native\"" ) : NULL;
 		const bool native = key && key < end;
 		ConVarRef( "gn_native" ).SetValue( native );
+		s_collision.Clear();
 		if ( native )
+		{
 			Set();
+			LoadCollision();
+		}
 	}
 	virtual void LevelInitPostEntity()
 	{

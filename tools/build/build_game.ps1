@@ -138,7 +138,7 @@ $lists.server += "$t$t$t`$File$t`"gunman\gm_message.cpp`""
 $lists.client += "$t$t$t`$File$t`"gunman\goldsrc\gm_menu.cpp`"$plain"
 $lists.client += 'effects', 'mouth', 'hud', 'hud_draw', 'music', 'menu_panel', 'ragdoll', 'loading', 'subtitles' | ForEach-Object { "$t$t$t`$File$t`"gunman\gm_$_.cpp`"" }
 foreach ($side in 'server', 'client') { $lists.$side += "$shared\native\gn_native.cpp`"" }
-$lists.server += 'level', 'movement', 'player', 'entities', 'gauss', 'monster', 'bandit', 'demoman', 'scorpion', 'unarmed', 'pushable', 'explosive', 'weapon', 'hud', 'dml' | ForEach-Object { "$t$t$t`$File$t`"gunman\native\gn_$_.cpp`"" }
+$lists.server += 'level', 'movement', 'player', 'entities', 'gauss', 'monster', 'bandit', 'demoman', 'scorpion', 'unarmed', 'pushable', 'explosive', 'weapon', 'hud', 'dml', 'test' | ForEach-Object { "$t$t$t`$File$t`"gunman\native\gn_$_.cpp`"" }
 $lists.client += 'effects' | ForEach-Object { "$t$t$t`$File$t`"gunman\native\gn_$_.cpp`"" }
 $regenerate = $false
 foreach ($side in 'server', 'client') {

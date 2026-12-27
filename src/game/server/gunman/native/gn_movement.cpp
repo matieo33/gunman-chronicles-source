@@ -95,6 +95,13 @@ static class CGnSteps : public CAutoGameSystem
 } s_precacheSteps;
 
 //-----------------------------------------------------------------------------
+class COnlyEntities : public CTraceFilterSimple
+{
+public:
+	COnlyEntities( const IHandleEntity *player ) : CTraceFilterSimple( player, COLLISION_GROUP_PLAYER_MOVEMENT ) {}
+	virtual TraceType_t GetTraceType() const { return TRACE_ENTITIES_ONLY; }
+};
+
 class CGnMovement : public CHL2GameMovement
 {
 	typedef CHL2GameMovement BaseClass;
@@ -107,6 +114,8 @@ protected:
 	virtual void CategorizePosition();
 	virtual void FullWalkMove();
 	virtual void WalkMove();
+	virtual int TryPlayerMove( Vector *firstDest = NULL, trace_t *firstTrace = NULL );
+	virtual void StepMove( Vector &dest, trace_t &trace );
 	virtual void Duck();
 	virtual bool CheckJumpButton();
 	virtual void CheckFalling();
@@ -114,6 +123,8 @@ protected:
 private:
 	float Half() const { return player->GetFlags() & FL_DUCKING ? 18 : 36; }
 	void Box( const Vector &start, const Vector &end, bool ducked, trace_t &tr );
+	virtual void TracePlayerBBox( const Vector &start, const Vector &end, unsigned int mask, int group, trace_t &tr );
+	virtual CBaseHandle TestPlayerPosition( const Vector &at, int group, trace_t &tr );
 	const GnLadder *Ladder();
 	void LadderVelocity( const GnLadder &ladder );
 	void EdgeFriction();
@@ -130,7 +141,32 @@ EXPOSE_SINGLE_INTERFACE_GLOBALVAR( CGameMovement, IGameMovement, INTERFACENAME_G
 
 void CGnMovement::Box( const Vector &start, const Vector &end, bool ducked, trace_t &tr )
 {
-	UTIL_TraceHull( start, end, GetPlayerMins( ducked ), GetPlayerMaxs( ducked ), PlayerSolidMask(), player, COLLISION_GROUP_PLAYER_MOVEMENT, &tr );
+	// The world stops the player only where the clipping hull for this posture is solid, not where the walls one sees are: at slanted
+	// walls the box reaches into them. Everything else is met as usual.
+	Ray_t ray;
+	ray.Init( start, end, GetPlayerMins( ducked ), GetPlayerMaxs( ducked ) );
+	GN_TraceWorld( start, end, ducked, tr );
+	COnlyEntities others( player );
+	trace_t hit;
+	enginetrace->TraceRay( ray, PlayerSolidMask(), &others, &hit );
+	if ( hit.DidHit() && ( hit.fraction < tr.fraction || ( hit.startsolid && !tr.startsolid ) ) )
+		tr = hit;
+}
+
+void CGnMovement::TracePlayerBBox( const Vector &start, const Vector &end, unsigned int mask, int group, trace_t &tr )
+{
+	if ( GN_Native() && mask == PlayerSolidMask() )
+		Box( start, end, ( player->GetFlags() & FL_DUCKING ) != 0, tr );
+	else
+		BaseClass::TracePlayerBBox( start, end, mask, group, tr );
+}
+
+CBaseHandle CGnMovement::TestPlayerPosition( const Vector &at, int group, trace_t &tr )
+{
+	if ( !GN_Native() )
+		return BaseClass::TestPlayerPosition( at, group, tr );
+	Box( at, at, ( player->GetFlags() & FL_DUCKING ) != 0, tr );
+	return tr.startsolid && tr.m_pEnt ? tr.m_pEnt->GetRefEHandle() : CBaseHandle( INVALID_EHANDLE_INDEX );
 }
 
 void CGnMovement::PlayerMove()							// PM_PlayerMove
@@ -321,7 +357,12 @@ void CGnMovement::FullWalkMove()						// PM_PlayerMove, MOVETYPE_WALK
 	if ( player->GetGroundEntity() )
 		WalkMove();
 	else
+	{
+		const QAngle view = mv->m_vecViewAngles;		// Source steers by these in the air; the original by the ones with roll and kick
+		mv->m_vecViewAngles = mv->m_vecAngles;
 		AirMove();
+		mv->m_vecViewAngles = view;
+	}
 	CategorizePosition();
 	CheckVelocity();
 	if ( !CheckWater() )
@@ -368,7 +409,8 @@ void CGnMovement::WalkMove()							// PM_WalkMove: like Source's, but nothing ho
 	VectorNormalize( forward );
 	VectorNormalize( right );
 	Vector dir = forward * mv->m_flForwardMove + right * mv->m_flSideMove;
-	const float speed = MIN( VectorNormalize( dir ), mv->m_flMaxSpeed );
+	const float wanted = VectorNormalize( dir );		// not inside MIN: the macro would do it twice
+	const float speed = MIN( wanted, mv->m_flMaxSpeed );
 
 	const CBaseEntity *ground = player->GetGroundEntity();
 	mv->m_vecVelocity.z = 0;
@@ -390,6 +432,133 @@ void CGnMovement::WalkMove()							// PM_WalkMove: like Source's, but nothing ho
 	else if ( ground || player->GetWaterLevel() )		// Don't walk up stairs if not on ground.
 		StepMove( end, tr );
 	mv->m_vecVelocity -= player->GetBaseVelocity();
+}
+
+static void Clip( const Vector &in, const Vector &normal, Vector &out )		// PM_ClipVelocity; no bounce: the friction is always 1
+{
+	const float backoff = DotProduct( in, normal );
+	for ( int i = 0; i < 3; i++ )
+	{
+		out[i] = in[i] - normal[i] * backoff;
+		if ( out[i] > -0.1f && out[i] < 0.1f )			// STOP_EPSILON; Source has none
+			out[i] = 0;
+	}
+}
+
+int CGnMovement::TryPlayerMove( Vector *firstDest, trace_t *firstTrace )		// PM_FlyMove
+{
+	if ( !GN_Native() )
+		return BaseClass::TryPlayerMove( firstDest, firstTrace );
+	enum { MAX_PLANES = 5 };								// MAX_CLIP_PLANES
+	Vector planes[MAX_PLANES], original = mv->m_vecVelocity;
+	const Vector primal = original;
+	int count = 0, blocked = 0;
+	float left = gpGlobals->frametime, moved = 0;
+	for ( int bump = 0; bump < 4 && mv->m_vecVelocity != vec3_origin; bump++ )
+	{
+		trace_t tr;
+		TracePlayerBBox( mv->GetAbsOrigin(), mv->GetAbsOrigin() + mv->m_vecVelocity * left, PlayerSolidMask(), COLLISION_GROUP_PLAYER_MOVEMENT, tr );
+		moved += tr.fraction;
+		if ( tr.allsolid )
+		{
+			mv->m_vecVelocity.Init();
+			return 4;
+		}
+		if ( tr.fraction > 0 )
+		{
+			mv->SetAbsOrigin( tr.endpos );
+			original = mv->m_vecVelocity;
+			count = 0;
+		}
+		if ( tr.fraction == 1 )
+			break;
+		MoveHelper()->AddToTouched( tr, mv->m_vecVelocity );
+		blocked |= ( tr.plane.normal.z > 0.7f ? 1 : 0 ) | ( !tr.plane.normal.z ? 2 : 0 );
+		left -= left * tr.fraction;
+		if ( count >= MAX_PLANES )
+		{
+			mv->m_vecVelocity.Init();
+			break;
+		}
+		planes[count++] = tr.plane.normal;
+
+		if ( player->GetMoveType() == MOVETYPE_WALK && !player->GetGroundEntity() )
+		{
+			Vector clipped = original;
+			for ( int i = 0; i < count; i++ )
+			{
+				Clip( original, planes[i], clipped );
+				if ( planes[i].z > 0.7f )				// sic: only a floor counts for the next plane
+					original = clipped;
+			}
+			mv->m_vecVelocity = original = clipped;
+			continue;
+		}
+		int i = 0;
+		for ( ; i < count; i++ )
+		{
+			Clip( original, planes[i], mv->m_vecVelocity );
+			int j = 0;
+			while ( j < count && ( j == i || DotProduct( mv->m_vecVelocity, planes[j] ) >= 0 ) )
+				j++;
+			if ( j == count )
+				break;
+		}
+		if ( i == count )								// along the crease
+		{
+			if ( count != 2 )
+			{
+				mv->m_vecVelocity.Init();
+				break;
+			}
+			const Vector dir = CrossProduct( planes[0], planes[1] );		// sic: its length is not 1
+			mv->m_vecVelocity = dir * DotProduct( dir, mv->m_vecVelocity );
+		}
+		if ( DotProduct( mv->m_vecVelocity, primal ) <= 0 )
+		{
+			mv->m_vecVelocity.Init();
+			break;
+		}
+	}
+	if ( moved == 0 )
+		mv->m_vecVelocity.Init();
+	return blocked;
+}
+
+void CGnMovement::StepMove( Vector &dest, trace_t &trace )		// the second half of PM_WalkMove
+{
+	if ( !GN_Native() )
+	{
+		BaseClass::StepMove( dest, trace );
+		return;
+	}
+	const Vector start = mv->GetAbsOrigin(), velocity = mv->m_vecVelocity, step( 0, 0, sv_stepsize.GetFloat() );
+	TryPlayerMove();
+	const Vector down = mv->GetAbsOrigin(), downVelocity = mv->m_vecVelocity;
+
+	mv->SetAbsOrigin( start );
+	mv->m_vecVelocity = velocity;
+	trace_t tr;
+	TracePlayerBBox( start, start + step, PlayerSolidMask(), COLLISION_GROUP_PLAYER_MOVEMENT, tr );
+	if ( !tr.startsolid && !tr.allsolid )
+		mv->SetAbsOrigin( tr.endpos );
+	TryPlayerMove();
+	TracePlayerBBox( mv->GetAbsOrigin(), mv->GetAbsOrigin() - step, PlayerSolidMask(), COLLISION_GROUP_PLAYER_MOVEMENT, tr );
+	bool up = tr.plane.normal.z >= 0.7f;
+	if ( up )
+	{
+		if ( !tr.startsolid && !tr.allsolid )
+			mv->SetAbsOrigin( tr.endpos );
+		up = ( down - start ).Length2DSqr() <= ( mv->GetAbsOrigin() - start ).Length2DSqr();
+	}
+	if ( up )
+		mv->m_vecVelocity.z = downVelocity.z;			// from the move below
+	else
+	{
+		mv->SetAbsOrigin( down );
+		mv->m_vecVelocity = downVelocity;
+	}
+	mv->m_outStepHeight += MAX( mv->GetAbsOrigin().z - start.z, 0.0f );
 }
 
 void CGnMovement::Duck()								// PM_Duck
@@ -444,6 +613,8 @@ void CGnMovement::Duck()								// PM_Duck
 	Vector origin = mv->GetAbsOrigin();
 	if ( !ground && player->GetFlags() & FL_DUCKING )
 		origin.z -= 18;
+	else if ( ground && !( player->GetFlags() & FL_DUCKING ) )		// sic: let go before he is down, and he is put 18 units above the floor
+		origin.z += 18;
 	trace_t tr;
 	Box( origin, origin, false, tr );
 	if ( tr.startsolid )

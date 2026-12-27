@@ -154,7 +154,10 @@ void CGnMonster::Spray( const char *sprite, const Vector &at, const Vector &way,
 
 void CGnMonster::TraceAttack( const CTakeDamageInfo &info, const Vector &dir, trace_t *tr, CDmgAccumulator *sum )
 {
-	BaseClass::TraceAttack( info, dir, tr, sum );
+	CTakeDamageInfo scaled = info;
+	if ( tr->hitgroup == 11 )								// a head too (CBaseBandit::TraceAttack), but Source only scales 1 to 7
+		scaled.ScaleDamage( GetHitgroupDamageMultiplier( tr->hitgroup, info ) );
+	BaseClass::TraceAttack( scaled, dir, tr, sum );
 	const float damage = info.GetDamage() * GetHitgroupDamageMultiplier( tr->hitgroup, info );
 	if ( m_takedamage != DAMAGE_NO && damage >= 1 )
 		Spray( GoreSprite(), tr->endpos, dir, MIN( damage / 2, 50 ) );

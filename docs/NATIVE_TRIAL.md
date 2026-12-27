@@ -1,14 +1,14 @@
-# The native trial
+# How the native maps work
 
-Two maps in a row, `west4a` and `west4b`, on Source's own systems instead of the original game code in a GoldSrc layer. It exists on this branch only, to
-see how that plays and what it costs. `west4b` was played once and works. The normal port and its maps are not affected: a map without `"gunman_native"` in its
+Two maps in a row, `west4a` and `west4b`, on Source's own systems instead of the original game code in a GoldSrc layer. It began as a trial and is now the
+start of the native port; what is done, missing and next is in [NATIVE_STATUS.md](NATIVE_STATUS.md). The normal port and its maps are not affected: a map without `"gunman_native"` in its
 `worldspawn` runs as before.
 
 ## What is native
 
 | Part | How | State |
 |---|---|---|
-| Movement | `CGnMovement`, on HL2's movement: `pm_shared.c` rewritten for Source's origin at the feet | Built. 320 units a second, a jump of 45 units with the same speed and arc as in the hosted map |
+| Movement | `CGnMovement`, on HL2's movement: `pm_shared.c` rewritten for Source's origin at the feet | Checked against the retail DLL, tick by tick ([TESTING.md](TESTING.md#native-maps)). Water is HL2's |
 | Player | HL2's, with the original's speed, damage in whole points and strengths from `skill.cfg` | Built |
 | Gauss pistol | A Source weapon: single, bolt and rapid fire | Built. No sniper shot: the map has no case for it |
 | DML rocket launcher | A Source weapon with all settings of the original: two ways to launch, guided, homing and spiral flight, four ways to detonate, explosive or clusters | Built. Each flight path was compared with the hosted game: the same places within a few units |
@@ -21,7 +21,7 @@ see how that plays and what it costs. `west4b` was played once and works. The no
 | Level change | Source's own, between native maps only | Built. Health, ammunition, weapons and their settings go along in both directions |
 | Map entities | Source's own with inputs and outputs; our own classes for what Source lacks | Built. Scripted scenes, sentences, triggers, health kit, armour, ammunition, a button and the gun at the window were tried, the rest only loads |
 | Shots, rings, marks | Source's beams, sprites and decals; the rings, flames, trails and the shock wave of a cluster are drawn by us as the original does | Built |
-| Collision | Brushes, plus the original's clipping hull as clip brushes | Built |
+| Collision | Brushes for shots, sight and monsters. The player meets the world only in the original's clipping hulls, standing and ducked: the map holds the original collision trees and they are traced with the original's method. At slanted walls that lets the player's box reach into the wall. The standing hull is there a second time as clip brushes, for the monsters | Checked for the player. Source's physics would push the player out again, so it is off for the player |
 | Light on models | Source's ambient cubes, computed with the original's formula. Source's slow blending (`r_lightinterp`) is off | Built |
 | Saving and loading | Source's own | Tried in fights in both maps |
 | HUD and menus | The original's own client DLL, as in the normal port. The native code sends it the original's messages (`gn_hud.cpp`) and takes its commands | Numbers, weapon selection, pickups, damage flashes and the customization menus of pistol and launcher were tried |
@@ -37,7 +37,7 @@ see how that plays and what it costs. `west4b` was played once and works. The no
 - Boxes are a unit smaller on each side when they touch something. The original counts the box around the model, Source the brushes.
 - Not the original's yet: messages on the screen, subtitles, flashlight, view when dead, movement in water, the sounds of using things,
   the tank's tracers.
-- Ducked players against walls that exist only in the clipping hull are inexact. Only the standing hull was converted.
+- Against brush entities the player meets the brushes, not their clipping hulls. This only matters at slanted sides.
 - Nothing is predicted on the client. In a single-player game that makes no difference one can see.
 - Rapid fire stops at 0 rounds; the original goes to -1. Source cannot count that.
 - Bandits have no machine gun or ropes: none in these maps uses them. `COND_ENEMY_FACING_ME`, the route finder and the search
@@ -48,7 +48,7 @@ see how that plays and what it costs. `west4b` was played once and works. The no
 
 | | Lines |
 |---|---|
-| Movement | 630 |
+| Movement | 803 |
 | Base of the monsters | 272 |
 | Bandit | 967 |
 | Demoman | 396 |
@@ -60,9 +60,9 @@ see how that plays and what it costs. `west4b` was played once and works. The no
 | DML with rockets and clusters | 1079 |
 | Effects on the client, for shots and explosions | 670 |
 | Map entities, boxes | 717 |
-| Player, settings, sounds | 291 |
+| Player, settings, sounds, collision | 407 |
 | What the original HUD is told | 173 |
-| Map converter | 385 |
+| Map converter | 414 |
 
 One monster is about as long as its original code, a weapon a quarter (pistol) to less than half (launcher) as long. A monster's code is only partly reusable: its schedules
 are its own, while movement, light, collision, sounds and shots are there for all. The second map needed about 1700 more lines, most of them for

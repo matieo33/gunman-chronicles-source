@@ -20,6 +20,13 @@ public:
 		UTIL_PrecacheOther( "weapon_dml" );
 		PrecacheSound( "items/gunpickup2.wav" );
 	}
+	// Source's physics would push the player out of walls that the original lets the box reach into (see CGnMovement::Box). Nothing in
+	// these maps needs it: boxes, doors and trains are not physics objects.
+	virtual void VPhysicsShadowUpdate( IPhysicsObject *physics )
+	{
+		if ( !GN_Native() )
+			BaseClass::VPhysicsShadowUpdate( physics );
+	}
 	virtual void Spawn()
 	{
 		BaseClass::Spawn();
@@ -130,10 +137,29 @@ static CGnPlayerFactory s_player;
 CON_COMMAND( gunman_native_where, "Position, speed and health of the player" )
 {
 	CBasePlayer *player = UTIL_GetCommandClient();
-	if ( player )
-		Msg( "GN %.3f at %.2f %.2f %.2f speed %.2f %.2f %.2f view %.2f ground %d flags %x health %d ammo %d\n", gpGlobals->curtime, VectorExpand( player->GetAbsOrigin() ),
+	if ( !player )
+		return;
+	Msg( "GN %.3f at %.2f %.2f %.2f speed %.2f %.2f %.2f view %.2f ground %d flags %x health %d ammo %d\n", gpGlobals->curtime, VectorExpand( player->GetAbsOrigin() ),
 			VectorExpand( player->GetAbsVelocity() ), player->GetViewOffset().z, player->GetGroundEntity() != NULL, player->GetFlags(), player->GetHealth(),
 			player->GetAmmoCount( "uranium" ) );
+	const bool ducked = ( player->GetFlags() & FL_DUCKING ) != 0;
+	const Vector at = player->GetAbsOrigin(), maxs = ducked ? VEC_DUCK_HULL_MAX : VEC_HULL_MAX;
+	trace_t tr;
+	Ray_t ray;
+	ray.Init( at, at, VEC_HULL_MIN, maxs );
+	GN_TraceWorld( at, at, ducked, tr );
+	if ( tr.startsolid )
+		Msg( "GN stuck in the world\n" );
+	CBaseEntity *near_[64];
+	const int count = UTIL_EntitiesInBox( near_, ARRAYSIZE( near_ ), at + VEC_HULL_MIN, at + maxs, 0 );
+	for ( int i = 0; i < count; i++ )
+	{
+		if ( near_[i] == player || !near_[i]->IsSolid() )
+			continue;
+		enginetrace->ClipRayToEntity( ray, MASK_PLAYERSOLID, near_[i], &tr );
+		if ( tr.startsolid )
+			Msg( "GN stuck in %s '%s'\n", near_[i]->GetClassname(), STRING( near_[i]->GetEntityName() ) );
+	}
 }
 
 CON_COMMAND( gunman_native_who, "What entities of a class (* at its end for any that begin so) are doing" )

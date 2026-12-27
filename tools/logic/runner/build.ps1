@@ -1,8 +1,9 @@
-# Builds build\runner.exe (32-bit, like the DLLs it loads).
+# Builds build\runner.exe (32-bit, like the DLLs it loads). -Original: the reconstructed game code, if it is not in this checkout.
+param([string]$Original)
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path "$PSScriptRoot\..\..\..").Path
 $work = "$root\build\runner"
-$sdk = "$root\sdk-decomps-gunman-chronicles"
+$sdk = if ($Original) { $Original } else { "$root\sdk-decomps-gunman-chronicles" }
 New-Item -ItemType Directory -Force "$work\gunman\original", "$work\original\engine", "$work\original\common" | Out-Null
 Copy-Item "$root\src\game\shared\gunman\gm_hull.*", "$root\src\game\shared\gunman\gm_link.h", "$root\src\game\shared\gunman\gm_pmhost.*" "$work\gunman"
 Copy-Item "$sdk\pm_shared\*", "$sdk\common\*" "$work\gunman\original"
