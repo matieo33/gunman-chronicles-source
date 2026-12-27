@@ -29,7 +29,7 @@ protected:
 	bool m_exploded;
 	float m_damage;
 	float m_time;												// when it goes off
-	bool m_warned;
+	bool m_warned, m_grounded;
 	float m_nextHit;											// when bumping into something hurts it again
 	float m_slip;												// pev->friction, for MOVECOLLIDE_FLY_CUSTOM
 };

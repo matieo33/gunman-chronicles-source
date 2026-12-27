@@ -469,7 +469,9 @@ void CGnArsenal::Step( CBasePlayer *player, CUserCmd *command )
 		{
 			CCommand args;
 			args.Tokenize( line + 4 );
+			g_gnPlaying = true;
 			player->ClientCommand( args );
+			g_gnPlaying = false;
 		}
 		else if ( sscanf( line, "impulse %d", &impulse ) == 1 )
 			command->impulse = impulse;

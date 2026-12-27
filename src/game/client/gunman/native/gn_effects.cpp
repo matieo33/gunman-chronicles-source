@@ -832,7 +832,8 @@ static void BloodSprite( const Vector &at, int kind, float size )	// hw.dll 1001
 	for ( int i = random->RandomInt( 1, 8 ) + random->RandomInt( 1, 8 ) + (int)size; i > 0; i-- )
 	{
 		const Vector velocity( random->RandomFloat( -96, 95 ), random->RandomFloat( -96, 95 ), random->RandomFloat( -32, 95 ) );
-		C_LocalTempEntity *part = tempents->TempSprite( at, velocity, random->RandomFloat( size / 25, size / 15 ), drop, kRenderNormal, kRenderFxClampMinScale, 250 / 255.0f,
+		C_LocalTempEntity *part = tempents->TempSprite( at, velocity, random->RandomFloat( size / 25, size / 15 ), drop, kRenderTransTexture, kRenderFxClampMinScale, 1,	// as kRenderNormal Source's shader draws no holes
+			
 			random->RandomFloat( 1, 2 ), FTENT_ROTATE | FTENT_SLOWGRAVITY | FTENT_COLLIDEWORLD );
 		if ( !part )
 			break;

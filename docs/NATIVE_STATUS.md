@@ -33,7 +33,10 @@ Both are in the same DLLs. Every change to shared or Valve code has to leave map
 - Source calls an animation finished when it starts to fade into the next. Native monsters play it to its end (`GetLastVisibleCycle`).
 - Source does not pose a monster nobody sees, so its muzzle is somewhere else. Native monsters are always posed (`BCF_NO_ANIMATION_SKIP`).
 - A monster with a name ignores enemies and noises for its first 5 seconds, as in the original, until it is hurt or a script takes it.
-- After any change to native code, the converter or the build script's changes: `tools/ingame/native_test.py`, `logic_test.py` and `fight_test.py` ([TESTING.md](TESTING.md#native-maps)).
+- Source draws a sprite with holes (blood) as a black square in `kRenderNormal`. Such sprites need `kRenderTransTexture`.
+- Source sends the noise of a beam in 8 bits; the build script gives it 16, for beams that swing far.
+- A thing that slides on the floor must not get `FL_ONGROUND`, or Source stops it. `CGnExplosive` keeps its own note (`m_grounded`).
+- After any change to native code, the converter or the build script's changes: `tools/ingame/native_test.py`, `logic_test.py`, `fight_test.py` and `weapon_test.py` ([TESTING.md](TESTING.md#native-maps)).
 
 ## Done
 
@@ -45,15 +48,16 @@ Both are in the same DLLs. Every change to shared or Valve code has to leave map
 | Player's pose and the parts of the body that shots hit | His outline for shots compared with the original in eight poses | `gn_player.cpp` |
 | Who is whose enemy | The original's table, all 441 pairs compared with the retail DLL. As in the original, nobody attacks those whom he only fears | `gn_tables.cpp` |
 | Values of each kind of monster: blood, view, gibs | The original's table, compared with the retail DLL; bursting tested for the four classes of `west4a` and `west4b` | `gn_tables.cpp`, `gn_monster.cpp` |
-| Weapons, settings and ammunition as the HUD hears of them; ammunition to pick up; `player_giveitems` | One table for all 29 items, compared with the original's messages. Missing weapons are left out | `gn_tables.cpp`, `gn_ammo.h`, `gn_hud.cpp`, `gn_entities.cpp` |
+| Weapons, settings and ammunition as the HUD hears of them; ammunition to pick up; `player_giveitems` | One table for all 29 items, compared with the original's messages. A weapon one has already gives its ammunition, and all of it is gone, as in the original. The AI core is left out | `gn_tables.cpp`, `gn_ammo.h`, `gn_hud.cpp`, `gn_entities.cpp` |
 | Suit | Worn from the start, for its voice. HL2's sprinting, zoom, light and HUD that come with it are off | `gn_player.cpp` |
-| Gauss pistol: single, bolt, rapid | Built; damage of the single shot tested on every part of the body. No sniper shot | `gn_gauss.cpp` |
+| Gauss pistol: single, bolt, rapid, sniper | Built; damage of the single shot tested on every part of the body, the sniper shot compared with the original code | `gn_gauss.cpp` |
+| Shotgun, minigun with coolers, fists and knife, beam gun, DML grenades with tripmine, chemical gun | Damage, rhythm, ammunition, heat and animations compared with the original code; looked at in hidden windows | `gn_shotgun.cpp`, `gn_minigun.cpp`, `gn_fists.cpp`, `gn_beamgun.cpp`, `gn_dmlgrenade.cpp`, `gn_chemgun.cpp` |
 | DML launcher with all settings | Built, flight paths compared with the hosted game | `gn_dml.cpp` |
 | Explosions, grenades, mines, rockets | Built | `gn_explosive.cpp` |
 | Bandit, demoman, scorpion, unarmed man | Built, on `CAI_BaseNPC` | `gn_bandit.*`, `gn_demoman.cpp`, `gn_scorpion.cpp`, `gn_unarmed.cpp` |
 | Raptor | Built. Its attack compared with the original: rhythm, damage, landing | `gn_raptor.cpp` |
 | Chopper | Built. Its flight and its hits compared with the original; falls and crashes | `gn_chopper.cpp`, `gn_bullet.cpp` |
-| 86 entity classes, scripted scenes, boxes to push | Built | `native_map.py`, `gn_entities.cpp`, `gn_pushable.cpp` |
+| 93 entity classes, scripted scenes, boxes to push | Built | `native_map.py`, `gn_entities.cpp`, `gn_pushable.cpp` |
 | Paths and trains: `path_corner`, `func_train`, `path_track`, `func_tracktrain` | Compared tick by tick with the original code | `gn_train.cpp` |
 | Logic: `multi_manager`, `multisource`, `trigger_relay`, `trigger_auto`, `trigger_counter`, `trigger_changetarget`, `trigger_kill`, `env_global`; switching on, off or over as each user of a target does | The same | `gn_logic.cpp`, `native_map.py` |
 | Triggers one touches: `trigger_multiple`, `trigger_once`, `trigger_teleport`, `trigger_push`, `trigger_gravity`; also `trigger_gunmanteleport` | The same | `gn_logic.cpp` |
@@ -65,7 +69,7 @@ Both are in the same DLLs. Every change to shared or Valve code has to leave map
 | `func_wall` that changes its picture when used; `player_loadsaved` | The first tried in `west3b`; the second only built | `build_game.ps1`, `gn_entities.cpp` |
 | Saving, level change between native maps | Tested | Source's own |
 | HUD and menus | The original client DLL | `gn_hud.cpp` |
-| Tests, strict converter | Done: the converter stops and lists everything it would lose; `--incomplete` converts such a map anyway, for tests | `native_test.py`, `logic_test.py`, `fight_test.py`, `native_map.py` |
+| Tests, strict converter | Done: the converter stops and lists everything it would lose; `--incomplete` converts such a map anyway, for tests | `native_test.py`, `logic_test.py`, `fight_test.py`, `weapon_test.py`, `native_map.py` |
 
 ## Partly done
 
@@ -80,14 +84,14 @@ Both are in the same DLLs. Every change to shared or Valve code has to leave map
 
 ## Not done
 
-Weapons: fists and knife, shotgun, minigun, beam gun, DML grenades, chemical gun, sniper shot of the pistol, AI core. Also the tank.
+Weapons: the AI core, which only the story uses. Also the tank.
 
-Classes of the original's maps without a translation, with the number of maps that have them (106 of 192 classes):
+Classes of the original's maps without a translation, with the number of maps that have them (99 of 192 classes):
 
 | Kind | Classes |
 |---|---|
 | Other | `env_spark` 26, `targ_speaker` 20, `env_fade` 19, `random_trigger` 13, `meteor_god` 11, `player_togglehud` 11, `env_laser` 9, `target_cdaudio` 9, `env_message` 8, `env_bubbles` 7, `info_player_deathmatch` 5, `meteor_target` 5, `button_aiwallplug` 4, `player_weaponstrip` 3, `sphere_explosion` 3, `cycler` 2, `env_funnel` 2, `lava_god` 2, `entity_clustergod` 1, `entity_digitgod` 1, `env_clusterExplosion` 1, `hologram_beak` 1, `hologram_damage` 1, `info_node_air` 1, `momentary_door` 1, `momentary_rot_button` 1 |
-| Weapons, ammunition, items | `weapon_minigun` 18, `weapon_shotgun` 18, `weapon_beamgun` 10, `cust_2GaussPistolSniper` 8, `weapon_SPchemicalgun` 5, `cust_2MinigunCooled` 4, `item_gascan` 3, `weapon_aicore` 1, `weapon_fists` 1 |
+| Weapons, ammunition, items | `item_gascan` 3, `weapon_aicore` 1 |
 | Brushes | `func_healthcharger` 38, `func_rotating` 31, `func_water` 22, `func_conveyor` 7, `func_tanklaserrust` 1 |
 | Monsters | `monster_furniture` 38, `monster_generic` 26, `monster_scientist` 24, `monster_beak` 16, `monster_rustbot` 14, `monster_rustbit` 11, `monster_tube` 10, `monster_human_scientist` 8, `monster_critter` 6, `monster_sentry` 6, `monster_targetrocket` 6, `monster_hatchetfish` 5, `monster_human_gunman` 5, `monster_largescorpion` 5, `monster_maggot` 5, `monster_cricket` 4, `monster_rustbit_friendly` 4, `monster_rustflier` 4, `monster_rustgunr` 4, `monster_xenome` 4, `monster_aigirl` 3, `monster_beakbirther` 3, `monster_dragonfly` 3, `monster_microraptor` 3, `monster_gunner_friendly` 2, `monster_rustbot_friendly` 2, `monster_trainingbot` 2, `monster_darttrap` 1, `monster_endboss` 1, `monster_flashlight` 1, `monster_gator` 1, `monster_ourano` 1, `monster_renesaur` 1, `monster_sentry_mini` 1, `monster_tank` 1, `monster_tube_embryo` 1, `monster_tubequeen` 1, `monster_xenome_embryo` 1 |
 | Triggers and logic | `trigger_tank` 4, `trigger_tankshell` 4, `trigger_tankoutofgas` 3 |
@@ -107,7 +111,7 @@ The order follows what depends on what. Each step ends with something that can b
 | N1 Combat core | One table each for relations, monsters, items and ammunition; suit and `sv_maxvelocity` | **Done** |
 | N2 World logic | Paths, trains, spawners, explosions, `trigger_multiple`, `trigger_changetarget`, switched lights | **Done** |
 | N3 Third map | Raptor, chopper, `west3b` | **Done** |
-| N4 Arsenal (**in progress**: all seven written, comparison not finished) | Shotgun, minigun, fists, sniper shot, then DML grenades, beam gun, chemical gun | Damage and timing agree with the hosted port |
+| N4 Arsenal | Shotgun, minigun, fists, sniper shot, then DML grenades, beam gun, chemical gun | **Done** |
 | N5 Player | Water, flashlight, death, messages | The movement test passes on a map with water |
 | N6 West chapter | Large scorpion, cricket, microraptor, sentry, tank | `west1` to `west6e` connect |
 | N7 Other chapters | The other monsters, by family | The campaign connects |

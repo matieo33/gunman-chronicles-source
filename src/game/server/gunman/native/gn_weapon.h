@@ -38,6 +38,7 @@ protected:
 
 // Tests: instead of what comes from the keyboard
 extern void (*g_gnPlay)( CBasePlayer *player, CUserCmd *command );
+extern bool g_gnPlaying;											// a command of the test
 
 // The HUD: gn_hud.cpp
 void GN_UpdateHud( CBasePlayer *player );							// what has changed since the last time

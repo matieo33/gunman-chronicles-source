@@ -192,8 +192,8 @@ class Test:
         real = {float(d) for name in MAPS for d in re.findall(r"SHOT \S+ \d+ at group \d+: (\S+)", (self.work / f"{name}.shoot").read_text())}
         cfg = dict(re.findall(r'^\s*(sk_\w+)\s+"([^"]+)"', (self.main / "original-retail/rewolf/skill.cfg").read_text("latin-1"), re.M))
         skill = lambda key: float(cfg[f"{key}{SKILL}"])
-        self.game.do("notarget 1; use weapon_gausspistol")
-        time.sleep(1)
+        self.game.do("notarget 1; cmd weapon_gausspistol")              # the HUD has chosen one of those just given
+        time.sleep(1.5)
         said = self.game.do("gunman_native_shots", 30)
         got = re.findall(r"GNTEST shot (\S+) group (\d+) health (\S+) multiplier \S+ ammo (\S+)", said)
         bad = []

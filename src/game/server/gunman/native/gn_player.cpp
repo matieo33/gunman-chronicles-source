@@ -15,6 +15,7 @@
 #include "tier0/memdbgon.h"
 
 void (*g_gnPlay)( CBasePlayer *player, CUserCmd *command );
+bool g_gnPlaying;
 
 class CGnPlayer : public CHL2_Player
 {
@@ -28,6 +29,7 @@ public:
 		for ( int i = 0; i < ARRAYSIZE( weapons ); i++ )
 			UTIL_PrecacheOther( weapons[i] );
 		PrecacheSound( "items/gunpickup2.wav" );
+		PrecacheSound( "items/9mmclip1.wav" );
 	}
 	// Source's physics would push the player out of walls that the original lets the box reach into (see CGnMovement::Box). Nothing in
 	// these maps needs it: boxes, doors and trains are not physics objects.
@@ -44,6 +46,9 @@ public:
 		EquipSuit( false );										// CHalfLifeRules::PlayerSpawn
 		// Only for the trial, whose map one normally reaches with weapons from earlier ones
 		GiveNamedItem( "weapon_gausspistol" );
+		m_choosing = true;										// what one starts with is in the hand
+		Weapon_Switch( Weapon_OwnsThisType( "weapon_gausspistol" ) );
+		m_choosing = false;
 		CBasePlayer::GiveAmmo( 115, "uranium", true );
 	}
 	virtual void PlayerRunCommand( CUserCmd *command, IMoveHelper *helper )
@@ -60,8 +65,26 @@ public:
 			return BaseClass::CheatImpulseCommands( impulse );
 		g_gnGiving = true;
 		for ( int i = 0; i < ARRAYSIZE( all ); i++ )
-			GiveNamedItem( all[i] );
+		{
+			CBaseEntity *item = GiveNamedItem( all[i] );
+			if ( item && !item->IsMarkedForDeletion() && !item->GetOwnerEntity() )
+				UTIL_Remove( item );								// what he cannot take does not stay
+		}
 		g_gnGiving = false;
+	}
+	virtual CBaseEntity *GiveNamedItem( const char *name, int type = 0 )	// also what he has already: he takes its ammunition
+	{
+		if ( !GN_Native() || !Weapon_OwnsThisType( name, type ) )
+			return BaseClass::GiveNamedItem( name, type );
+		CBaseEntity *item = CreateEntityByName( name );
+		if ( !item )
+			return NULL;
+		item->SetLocalOrigin( GetLocalOrigin() );
+		item->AddSpawnFlags( SF_NORESPAWN );
+		DispatchSpawn( item );
+		if ( !item->IsMarkedForDeletion() )
+			item->Touch( this );
+		return item;
 	}
 	virtual void PreThink()
 	{
@@ -220,9 +243,26 @@ public:
 	}
 	virtual bool BumpWeapon( CBaseCombatWeapon *weapon )
 	{
+		const bool known = GN_Native() && Weapon_OwnsThisType( weapon->GetClassname(), weapon->GetSubType() );
 		if ( !BaseClass::BumpWeapon( weapon ) )
 			return false;
+		if ( known )
+		{
+			GN_Sound( this, CHAN_ITEM, "items/9mmclip1.wav" );	// AddPrimaryAmmo
+			return true;
+		}
 		GN_Sound( this, CHAN_ITEM, "items/gunpickup2.wav" );	// weapons.cpp: CBasePlayerItem::DefaultTouch
+		return true;
+	}
+	virtual bool Weapon_EquipAmmoOnly( CBaseCombatWeapon *weapon )	// AddDuplicate: if he has room for one round, all of it is gone
+	{
+		if ( !BaseClass::Weapon_EquipAmmoOnly( weapon ) )
+			return false;
+		if ( GN_Native() )
+		{
+			weapon->m_iClip1 = weapon->UsesClipsForAmmo1() ? 0 : weapon->m_iClip1.Get();
+			weapon->SetPrimaryAmmoCount( 0 );
+		}
 		return true;
 	}
 	virtual int GiveAmmo( int count, int type, bool quiet )
@@ -254,6 +294,8 @@ public:
 	{
 		CGnWeapon *weapon = dynamic_cast<CGnWeapon *>( GetActiveWeapon() );
 		const char *name = !Q_stricmp( args[0], "use" ) ? args[1] : args[0];
+		if ( g_gnPlay && !g_gnPlaying && ( !Q_strncmp( name, "cust", 4 ) || !Q_strncmp( name, "weapon_", 7 ) ) )
+			return true;											// a test: the client is not to choose by itself what it has picked up
 		if ( !Q_strncmp( name, "custupdate", 10 ) )
 		{
 			if ( weapon )
@@ -280,7 +322,11 @@ public:
 	{
 		if ( info.GetInflictor() )
 			m_damageFrom = info.GetInflictor()->WorldSpaceCenter();		// VecBModelOrigin
-		return BaseClass::OnTakeDamage( info );
+		const Vector speed = GetAbsVelocity();
+		const int taken = BaseClass::OnTakeDamage( info );
+		if ( GN_Native() && info.GetInflictor() && info.GetInflictor()->IsWorld() )
+			SetAbsVelocity( speed );								// the world hurts, but does not push: FNullEnt( pevInflictor )
+		return taken;
 	}
 	virtual int OnTakeDamage_Alive( const CTakeDamageInfo &info )
 	{

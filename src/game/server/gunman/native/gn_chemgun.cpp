@@ -40,6 +40,12 @@ END_DATADESC()
 
 void GnMixture::CalcViscosity()
 {
+	if ( IsEmpty() )
+	{
+		viscosity = 0;
+		type = BOUNCY;
+		return;
+	}
 	viscosity = IsSingle() || !acid || !base ? 100 : 69 - abs( acid - base ) * 13;
 	if ( !IsSingle() )
 		viscosity -= neutral * 13;
@@ -312,7 +318,7 @@ void CGnBlob::HitBouncy( CBaseEntity *other )
 		m_rests = true;
 		return GoOff();
 	}
-	if ( GetFlags() & FL_ONGROUND )
+	if ( m_grounded )
 		SetAbsVelocity( velocity * 0.8f );
 	else
 	{

@@ -156,6 +156,7 @@ BEGIN_DATADESC( CGnExplosive )
 	DEFINE_FIELD( m_warned, FIELD_BOOLEAN ),
 	DEFINE_FIELD( m_nextHit, FIELD_TIME ),
 	DEFINE_FIELD( m_slip, FIELD_FLOAT ),
+	DEFINE_FIELD( m_grounded, FIELD_BOOLEAN ),
 	DEFINE_FUNCTION( Detonate ),
 	DEFINE_ENTITYFUNC( Bounce ),
 	DEFINE_FUNCTION( Smoke ),
@@ -244,7 +245,7 @@ void CGnExplosive::Bounce( CBaseEntity *other )
 		CSoundEnt::InsertSound( SOUND_DANGER, GetAbsOrigin(), GetDamage() / 0.4f, 0.3f, this );
 		m_warned = true;
 	}
-	if ( GetFlags() & FL_ONGROUND )
+	if ( m_grounded )
 		SetAbsVelocity( velocity * 0.8f );
 	else if ( velocity.Length() > 24 )
 		GN_Sound( this, CHAN_VOICE, UTIL_VarArgs( "weapons/grenade_hit%d.wav", random->RandomInt( 1, 3 ) ), 0.25f );
@@ -263,6 +264,7 @@ void CGnExplosive::ResolveFlyCollisionCustom( trace_t &trace, Vector & )
 	const float speed = velocity.LengthSqr();
 	if ( normal.z > 0.7f && velocity.z < sv_gravity.GetFloat() * gpGlobals->frametime )
 		velocity.z = 0;
+	m_grounded = normal.z > 0.7f && velocity.z == 0;				// FL_ONGROUND, which Source would stop it with
 	SetAbsVelocity( velocity );
 	if ( normal.z <= 0.7f )
 		return;
@@ -307,12 +309,11 @@ public:
 		Precache();
 		SetModel( "models/w_grenade.mdl" );
 		SetSolid( SOLID_BBOX );
-		SetMoveType( MOVETYPE_FLYGRAVITY, MOVECOLLIDE_FLY_BOUNCE );
+		SetMoveType( MOVETYPE_FLYGRAVITY, MOVECOLLIDE_FLY_CUSTOM );	// MOVETYPE_BOUNCE
 		UTIL_SetSize( this, vec3_origin, vec3_origin );
 		SetCollisionGroup( COLLISION_GROUP_PROJECTILE );
 		SetGravity( 0.5f );
-		SetFriction( 0.8f );
-		SetElasticity( 0.2f );									// MOVETYPE_BOUNCE: 2 - friction as overbounce
+		m_slip = 0.8f;
 		SetDamage( 100 );
 		m_takedamage = DAMAGE_NO;
 		ResetSequence( 0 );										// it asks for 3 to 6, but the model has only this one

@@ -190,6 +190,29 @@ Looked at in hidden windows in `west3b`: the scripted start of the chopper, its 
 first two raptors switch their two screens and beeps when shot; the crate's spawner makes its raptor. Not tried: a raptor that flees or eats, the choppers of `west6a` and
 `west6c`, sounds.
 
+`tools/ingame/weapon_test.py` compares the weapons. The original code (in the runner) and the native code get the same buttons at the same ticks, in front of a wall, a
+man and a raptor, in 44 parts: every weapon with its settings, 14 mixtures of the chemical gun, tripmines, overheating, coolers, picking up.
+
+| Compared | Allowed difference |
+|---|---|
+| Ammunition, each time and its amount | 2 ticks (30 ms) |
+| Animation of the weapon, except the idle ones and the sniper shot, which chance can replace | 4 ticks |
+| Damage to wall, man and raptor, each time and its amount | 2 ticks, 1 point (2 for up to three hits); of long series of fumes the first five hits and the number, within 4 % |
+| Damage to the player | 2 ticks, 6 points; from an overheated beam gun 8 ticks |
+| Heat of minigun and beam gun | 1; beam gun 6, as it heats in steps |
+| Flight of blobs: start and end | 2 and 4 ticks, 16 units; 40 where the pressure spreads them |
+| Speed the player gets from his own shots and explosions | 25 units/s |
+| Shotgun and DML grenades, whose pellets and pieces are chance | Ammunition as above; the damage of the whole part within 60 points or 60 %; flight, heat and animations are not judged |
+| Ball lightning (`beam 413`) | Only that it flies and does damage, and that the player loses nothing but the 40 points of overheating |
+
+All 44 agree. The bouncing blob (`chemicals 1355`) has wider limits: it starts a tick later and so meets the floor elsewhere.
+
+What it found, all repaired: a hand grenade slid on over the floor instead of coming to rest; the damage of one's own fumes pushed the player; a weapon one already
+has gave its ammunition piece by piece; the chemical gun without chemicals used the settings of the last mixture.
+
+Looked at in hidden windows: every weapon in the hand and firing, the sniper's zoom, bullet holes, grenade explosions, the three kinds of beam with ball lightning, blobs, splashes and
+stains. Not judged: sounds, and how the weapons feel.
+
 Not in these tests: the target of a `trigger_hurt`, sounds, how lightning, camera view and lights look. Seen in hidden windows: `rust2a`, `rebar2e`, `rust3a`,
 `rust4a`, `rust6b`, `mayan8` and `city1a`, converted with `--incomplete`, start, run for 20 seconds and end without a fault; the three cameras of `mayan8` show their view and
 give it back; a named light in `rust2a` and one in `rebar2e` goes out on the wall and on a man beside it. The hosted `city1a`, `rust2a` and `west4a` start with the same DLLs.

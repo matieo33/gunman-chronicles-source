@@ -265,7 +265,14 @@ it: `pwsh -File tools/logic/runner/build.ps1 -Original <its folder>`.
 python -I tools/ingame/fight_test.py C:\Dev\gunman_native C:\Dev\gunman_native_t1 C:\Dev\gunman_native_t2
 ```
 
-compares fights the same way: where shots meet the player, a raptor's attack and a chopper's hits. It takes about 90 seconds. Tests that use the same
+compares fights the same way: where shots meet the player, a raptor's attack and a chopper's hits. It takes about 90 seconds.
+
+```
+python -I tools/ingame/weapon_test.py C:\Dev\gunman_native C:\Dev\gunman_native_t1 C:\Dev\gunman_native_t2 C:\Dev\gunman_native_t3 C:\Dev\gunman_native_t4
+```
+
+compares the weapons: the runner (mode `arsenal`) and the game (`gunman_native_play`) press the same buttons at the same ticks. It shares its 44 parts among the copies, which takes
+about 70 seconds with four. `--only <part>` plays some of them, `--show` prints both sides, `--judge` looks at the last run again. Tests that use the same
 copy cannot run at once.
 
 To try a map that is not complete yet, convert it with `native_map.py ... --incomplete`; it then lists as `LOST` what is missing.

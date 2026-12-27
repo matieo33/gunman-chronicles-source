@@ -10,7 +10,8 @@ start of the native port; what is done, missing and next is in [NATIVE_STATUS.md
 |---|---|---|
 | Movement | `CGnMovement`, on HL2's movement: `pm_shared.c` rewritten for Source's origin at the feet | Checked against the retail DLL, tick by tick ([TESTING.md](TESTING.md#native-maps)). Water is HL2's |
 | Player | HL2's, with the original's speed, damage in whole points and strengths from `skill.cfg` | Built |
-| Gauss pistol | A Source weapon: single, bolt and rapid fire | Built. No sniper shot: the map has no case for it |
+| Gauss pistol | A Source weapon: single, bolt, rapid and sniper fire | Built |
+| Shotgun, minigun, fists, beam gun, DML grenades, chemical gun | Source weapons with all settings of the original | Compared with the original code, shot by shot ([TESTING.md](TESTING.md#native-maps)) |
 | DML rocket launcher | A Source weapon with all settings of the original: two ways to launch, guided, homing and spiral flight, four ways to detonate, explosive or clusters | Built. Each flight path was compared with the hosted game: the same places within a few units |
 | Bandits | `CAI_BaseNPC` with the original's schedules, tasks and conditions, on Source's paths, senses and squads | Built. They see, shoot, reload, flinch, die, drop their guns and lose their heads. In `west4a` they climb out of the pits and attack |
 | Demoman | On the bandit: homing rockets, grenades, mines, shotgun, kick | Built. Lays his mine in the scripted scene, then fights. Sometimes leaves a rocket behind |
@@ -34,7 +35,10 @@ start of the native port; what is done, missing and next is in [NATIVE_STATUS.md
 - Whatever fires a target does so one to five ticks (15 to 75 ms) later than in the original: Source works through its outputs at the end of a tick. After
   loading it can be up to twelve. A chain of several adds up.
 - One starts with the pistol and 150 rounds. Level changes to maps that are not native are left out (`west3a`, `west5b`).
-- Rockets on the ground do not bring the grenade launcher along, which is not native yet.
+- What is fired or thrown first moves one tick (15 ms) later: Source does not move a thing in the tick it is made in. A bouncing chemical blob therefore meets the floor elsewhere and can go off a bounce earlier or later.
+- The beam gun can overheat one heating step (0.1 s) earlier or later.
+- Health is whole numbers in Source: 13.5 points of damage take 13.
+- Blood is drawn with soft edges, the original cuts them hard.
 - Ammunition lying about does not glow every few seconds.
 - The laser spot disappears behind a rocket that sticks to the wall in front of it. The original draws it over everything near it.
 - The fire of a rocket is always drawn in front of its smoke. The original sorts them by distance, which gives the same from where one fires.
@@ -64,19 +68,24 @@ start of the native port; what is done, missing and next is in [NATIVE_STATUS.md
 | Raptor | 429 |
 | Chopper, with its shots | 585 |
 | Unarmed man | 61 |
-| Grenades, mines, rockets, explosions | 650 |
+| Grenades, mines, rockets, explosions | 625 |
 | Base of the weapons, with aiming help | 291 |
-| Gauss pistol | 340 |
+| Gauss pistol | 509 |
+| Shotgun, fists | 97, 168 |
+| Minigun | 287 |
+| Beam gun | 861 |
+| DML grenades with tripmine | 678 |
+| Chemical gun with its blobs | 516 |
 | DML with rockets and clusters | 1077 |
-| Effects on the client, for shots and explosions | 785 |
+| Effects on the client, for shots and explosions | 1065 |
 | Map entities, boxes | 790 |
 | Logic, triggers, camera, spawner | 812 |
 | Paths and trains | 612 |
 | Player, settings, sounds, collision | 624 |
 | What the original HUD is told | 157 |
-| Map converter | 543 |
+| Map converter | 555 |
 
-One monster is about as long as its original code, a weapon a quarter (pistol) to less than half (launcher) as long. A monster's code is only partly reusable: its schedules
+One monster is about as long as its original code, a weapon a quarter to half as long. A monster's code is only partly reusable: its schedules
 are its own, while movement, light, collision, sounds and shots are there for all. The second map needed about 1700 more lines, most of them for
 three new monsters and their explosives.
 
