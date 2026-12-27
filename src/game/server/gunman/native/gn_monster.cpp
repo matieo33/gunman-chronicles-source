@@ -18,17 +18,24 @@ END_DATADESC()
 
 void CGnMonster::Precache()
 {
+	const GnSpecies &species = g_gnSpecies[Species()];
 	PrecacheModel( "models/humanskull.mdl" );
 	PrecacheModel( "models/hgibs.mdl" );
 	PrecacheSound( "common/bodysplat.wav" );
-	if ( GoreSprite() )
-		PrecacheModel( GoreSprite() );
-	if ( GibSprite() )
-		PrecacheModel( GibSprite() );
+	if ( GN_GoreSprite( Species() ) )
+		PrecacheModel( GN_GoreSprite( Species() ) );
+	if ( GN_BurstSprite( Species() ) )
+		PrecacheModel( GN_BurstSprite( Species() ) );
+	if ( g_gnGibs[species.gibs].model )
+		PrecacheModel( g_gnGibs[species.gibs].model );
+	if ( g_gnGibs[species.moreGibs].model )
+		PrecacheModel( g_gnGibs[species.moreGibs].model );
+	if ( GN_BloodDecal( Species() ) )
+		engine->PrecacheDecal( UTIL_VarArgs( "decals/gunman/%s", GN_BloodDecal( Species() ) ) );
 	BaseClass::Precache();
 }
 
-void CGnMonster::Prepare( const char *model, Hull_t hull, int blood )
+void CGnMonster::Prepare( const char *model, Hull_t hull )
 {
 	SetModel( model );
 	SetHullType( hull );
@@ -36,8 +43,22 @@ void CGnMonster::Prepare( const char *model, Hull_t hull, int blood )
 	SetSolid( SOLID_BBOX );
 	AddSolidFlags( FSOLID_NOT_STANDABLE );
 	SetMoveType( MOVETYPE_STEP );
-	SetBloodColor( blood );
+	TakeSpecies();
 	m_NPCState = NPC_STATE_NONE;
+}
+
+void CGnMonster::TakeSpecies()
+{
+	if ( !Species() )
+		return;
+	SetBloodColor( g_gnSpecies[Species()].Blood() );
+	m_flFieldOfView = g_gnSpecies[Species()].view;
+}
+
+// Source also takes whom it fears for an enemy. In the original nobody does (BestVisibleEnemy, monsters.cpp: above R_NO only).
+bool CGnMonster::IsValidEnemy( CBaseEntity *enemy )
+{
+	return GN_Relation( this, enemy ) > GN_INDIFFERENT && BaseClass::IsValidEnemy( enemy );
 }
 
 // func_monsterclip only holds monsters that ask for it
@@ -160,7 +181,7 @@ void CGnMonster::TraceAttack( const CTakeDamageInfo &info, const Vector &dir, tr
 	BaseClass::TraceAttack( scaled, dir, tr, sum );
 	const float damage = info.GetDamage() * GetHitgroupDamageMultiplier( tr->hitgroup, info );
 	if ( m_takedamage != DAMAGE_NO && damage >= 1 )
-		Spray( GoreSprite(), tr->endpos, dir, MIN( damage / 2, 50 ) );
+		Spray( GN_GoreSprite( Species() ), tr->endpos, dir, MIN( damage / 2, 50 ) );
 }
 
 bool CGnMonster::ShouldGib( const CTakeDamageInfo &info )		// ShouldGibMonster
@@ -168,17 +189,46 @@ bool CGnMonster::ShouldGib( const CTakeDamageInfo &info )		// ShouldGibMonster
 	return info.GetDamageType() & DMG_ALWAYSGIB || ( !( info.GetDamageType() & DMG_NEVERGIB ) && m_iHealth < -30 );
 }
 
+static void ShowBlood( const trace_t &tr, const char *name )		// UTIL_DecalTrace
+{
+	if ( tr.fraction == 1 || !tr.m_pEnt )
+		return;
+	CPVSFilter all( tr.endpos );
+	te->Decal( all, 0, &tr.endpos, &tr.startpos, tr.m_pEnt->entindex(), 0, engine->PrecacheDecal( UTIL_VarArgs( "decals/gunman/%s", name ), true ) );
+}
+
 bool CGnMonster::CorpseGib( const CTakeDamageInfo & )			// GibMonster
 {
 	GibSound();
-	Spray( GibSprite(), GetAbsOrigin(), Vector( 0, 0, 1 ), 25 );
-	if ( HasGibs() )
+	const GnSpecies &species = g_gnSpecies[Species()];
+	const GnKind kind = Kind();
+	const bool human = kind == GN_HUMAN_MILITARY || kind == GN_PLAYER_ALLY || kind == GN_HUMAN_PASSIVE;	// HasHumanGibs
+	Spray( GN_BurstSprite( Species() ), GetAbsOrigin(), Vector( 0, 0, 1 ), 25 );
+	if ( Species() ? species.gibs == 1 : human )				// models/hgibs.mdl
 	{
 		ThrowGib( "models/hgibs.mdl", 1.6f, 0 );
 		for ( int i = random->RandomInt( 2, 3 ); i < 12; i += 2 )
 			ThrowGib( "models/hgibs.mdl", random->RandomFloat( 1, 2 ), i );
 	}
+	if ( Species() )
+	{
+		ThrowParts( g_gnGibs[species.gibs] );
+		ThrowParts( g_gnGibs[species.moreGibs] );
+	}
+	if ( GN_BloodDecal( Species() ) )
+	{
+		trace_t tr;
+		UTIL_TraceLine( GetAbsOrigin() + Vector( 0, 0, 16 ), GetAbsOrigin() - Vector( 0, 0, 1024 ), MASK_SOLID_BRUSHONLY, this, COLLISION_GROUP_NONE, &tr );
+		ShowBlood( tr, GN_BloodDecal( Species() ) );
+	}
 	return true;
+}
+
+void CGnMonster::ThrowParts( const GnGibs &gibs )
+{
+	for ( int i = 0; i < 3; i++ )								// sic: three of the four
+		for ( int n = gibs.parts[i]; n > 0; n-- )
+			ThrowGib( gibs.model, 1, i );
 }
 
 void CGnMonster::ThrowGib( const char *model, float speed, int body )

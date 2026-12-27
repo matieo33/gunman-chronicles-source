@@ -91,7 +91,8 @@ $changes = @(
     , @('game\server\hl2\hl2_player.cpp', "LINK_ENTITY_TO_CLASS( player, CHL2_Player );", "")
     , @('game\server\hl2\hl2_player.cpp', "$t${t}EmitSound( `"HL2Player.PickupWeapon`" );`n", "")
     , @('game\client\c_basecombatweapon.cpp', "$t$t$t${t}pPlayer->EmitSound( `"Player.PickupWeapon`" );`n", "$t$t$t${t}; // HL2's sound and caption`n")
-    , @('game\shared\hl2\hl2_gamerules.cpp', "$t${t}def.AddAmmoType(`"AR2`",", "$t${t}def.AddAmmoType(`"uranium`", DMG_ENERGYBEAM, TRACER_NONE, 0, 0, 150, 0, 0 );`n$t${t}def.AddAmmoType(`"missiles`", DMG_BLAST, TRACER_NONE, 0, 0, 6, 0, 0 );`n$t${t}def.AddAmmoType(`"AR2`",")
+    , @('game\shared\hl2\hl2_gamerules.cpp', "$t${t}def.AddAmmoType(`"AR2`",", "$t${t}for ( int gm = 1; gm < GN_AMMO; gm++ )`n$t$t${t}def.AddAmmoType( g_gnAmmo[gm].name, g_gnAmmo[gm].damage, TRACER_NONE, 0, 0, g_gnAmmo[gm].max, 0, 0 );`n$t${t}def.AddAmmoType(`"AR2`",")
+    , @('game\shared\hl2\hl2_gamerules.cpp', "#include `"hl2_shareddefs.h`"`n", "#include `"hl2_shareddefs.h`"`n#include `"gunman/native/gn_ammo.h`"`n")
     # its scripts: being used once makes the monster take its place, being used again starts the sequence (CCineMonster::Use and PossessEntity, scripted.cpp)
     , @('game\server\scripted.h', "${t}void InputMoveToPosition( inputdata_t &inputdata );", "${t}void InputMoveToPosition( inputdata_t &inputdata );`n${t}void InputGunmanUse( inputdata_t &inputdata );")
     , @('game\server\scripted.cpp', "${t}DEFINE_INPUTFUNC( FIELD_VOID, `"BeginSequence`", InputBeginSequence ),", "${t}DEFINE_INPUTFUNC( FIELD_VOID, `"BeginSequence`", InputBeginSequence ),`n${t}DEFINE_INPUTFUNC( FIELD_VOID, `"GunmanUse`", InputGunmanUse ),")
@@ -138,7 +139,7 @@ $lists.server += "$t$t$t`$File$t`"gunman\gm_message.cpp`""
 $lists.client += "$t$t$t`$File$t`"gunman\goldsrc\gm_menu.cpp`"$plain"
 $lists.client += 'effects', 'mouth', 'hud', 'hud_draw', 'music', 'menu_panel', 'ragdoll', 'loading', 'subtitles' | ForEach-Object { "$t$t$t`$File$t`"gunman\gm_$_.cpp`"" }
 foreach ($side in 'server', 'client') { $lists.$side += "$shared\native\gn_native.cpp`"" }
-$lists.server += 'level', 'movement', 'player', 'entities', 'gauss', 'monster', 'bandit', 'demoman', 'scorpion', 'unarmed', 'pushable', 'explosive', 'weapon', 'hud', 'dml', 'test' | ForEach-Object { "$t$t$t`$File$t`"gunman\native\gn_$_.cpp`"" }
+$lists.server += 'tables', 'level', 'movement', 'player', 'entities', 'gauss', 'monster', 'bandit', 'demoman', 'scorpion', 'unarmed', 'pushable', 'explosive', 'weapon', 'hud', 'dml', 'test' | ForEach-Object { "$t$t$t`$File$t`"gunman\native\gn_$_.cpp`"" }
 $lists.client += 'effects' | ForEach-Object { "$t$t$t`$File$t`"gunman\native\gn_$_.cpp`"" }
 $regenerate = $false
 foreach ($side in 'server', 'client') {

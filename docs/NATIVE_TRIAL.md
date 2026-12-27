@@ -30,6 +30,7 @@ start of the native port; what is done, missing and next is in [NATIVE_STATUS.md
 
 - One starts with the pistol and 150 rounds. Level changes to maps that are not native are left out (`west3b`, `west5b`).
 - Rockets on the ground do not bring the grenade launcher along, which is not native yet.
+- Ammunition lying about does not glow every few seconds.
 - The laser spot disappears behind a rocket that sticks to the wall in front of it. The original draws it over everything near it.
 - The fire of a rocket is always drawn in front of its smoke. The original sorts them by distance, which gives the same from where one fires.
 - With `god`, damage does not flash on the HUD.
@@ -49,20 +50,21 @@ start of the native port; what is done, missing and next is in [NATIVE_STATUS.md
 | | Lines |
 |---|---|
 | Movement | 803 |
-| Base of the monsters | 272 |
-| Bandit | 967 |
-| Demoman | 396 |
-| Scorpion | 184 |
-| Unarmed man | 60 |
-| Grenades, mines, rockets, explosions | 544 |
-| Base of the weapons, with aiming help | 270 |
+| The original's tables | 269 |
+| Base of the monsters | 332 |
+| Bandit | 966 |
+| Demoman | 397 |
+| Scorpion | 183 |
+| Unarmed man | 61 |
+| Grenades, mines, rockets, explosions | 552 |
+| Base of the weapons, with aiming help | 291 |
 | Gauss pistol | 340 |
-| DML with rockets and clusters | 1079 |
+| DML with rockets and clusters | 1077 |
 | Effects on the client, for shots and explosions | 670 |
-| Map entities, boxes | 717 |
-| Player, settings, sounds, collision | 407 |
-| What the original HUD is told | 173 |
-| Map converter | 414 |
+| Map entities, boxes | 746 |
+| Player, settings, sounds, collision | 439 |
+| What the original HUD is told | 157 |
+| Map converter | 416 |
 
 One monster is about as long as its original code, a weapon a quarter (pistol) to less than half (launcher) as long. A monster's code is only partly reusable: its schedules
 are its own, while movement, light, collision, sounds and shots are there for all. The second map needed about 1700 more lines, most of them for

@@ -3,6 +3,7 @@
 #define GN_WEAPON_H
 
 #include "basehlcombatweapon.h"
+#include "gn_tables.h"
 
 class CGnWeapon : public CBaseHLCombatWeapon						// CBasePlayerWeapon, weapons.cpp
 {
@@ -17,6 +18,7 @@ public:
 
 	virtual bool WeaponShouldBeLowered() { return false; }
 	virtual bool HasAnyAmmo() { return true; }						// an empty one can be chosen as well
+	virtual void Spawn();
 	virtual void Equip( CBaseCombatCharacter *owner );
 	virtual void ItemPostFrame();
 
@@ -34,6 +36,7 @@ protected:
 
 // The HUD: gn_hud.cpp
 void GN_UpdateHud( CBasePlayer *player );							// what has changed since the last time
+extern bool g_gnGiving;											// gEvilImpulse101: things are being given, not found
 void GN_ForgetHud();												// a new client: send it all again
 bool GN_HudKnown();
 void GN_ShowDamage( CBasePlayer *player, int save, int take, int bits, const Vector &from );
@@ -45,7 +48,6 @@ void GN_ShowLock( CBasePlayer *player, int state );				// DmlCross: 0 no sight, 
 
 // The original's help in aiming. Here it only moves the sight, except for the launcher's homing rockets.
 enum GnFound { GN_FOUND_NOTHING, GN_FOUND_AHEAD, GN_FOUND_NEAR };
-int GN_Relation( CBaseEntity *target );							// IRelationship of the player: above 0 an enemy, below a friend
 void GN_Autoaim( CBasePlayer *player, float delta );				// CBasePlayer::GetAutoaimVector
 Vector GN_StickyAutoaim( CBasePlayer *player, float delta, GnFound &found );	// CDml::GetAutoaimVector
 void GN_ForgetAutoaim();											// what CBasePlayer's does when it is not asked for any

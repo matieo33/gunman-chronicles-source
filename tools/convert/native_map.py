@@ -44,14 +44,16 @@ UNUSED = set()
 SAME = {"func_wall", "func_wall_toggle", "trigger_autosave", "info_target", "info_node", "decore_cactus",
         "env_sound", "gunman_cycler", "func_pendulum", "env_render", "random_speaker", "player_speaker", "entity_spritegod",
         "func_tankcontrols", "info_landmark", "trigger_transition", "env_glow", "func_monsterclip", "decore_prickle", "demoman_mine",
-        "item_armor", "ammo_dmlclip", "ammo_dmlsingle", "weapon_dml"}
+        "item_armor", "weapon_dml", "player_giveitems", "ammo_buckshot", "ammo_chemical", "ammo_beamgunclip", "ammo_minigunClip",
+        "ammo_dmlclip", "ammo_dmlsingle", "ammo_gaussclip"}
 # Losses that were looked into and change nothing in this map.
 CHECKED = {("west4a", "the target of a monster_human_bandit")}       # a gun, not a path: he cannot get there and stays (runner, 1500 ticks)
 BAKED = {"light", "light_spot", "light_environment"}
 LEFT_OUT = {"trigger_changelevel": "to maps that are not native"}
 MONSTERS = {"monster_human_bandit", "monster_human_demoman", "monster_scorpion", "monster_human_unarmed"}
 # What a broken box leaves behind: CBreakable::pSpawnObjects of the original, as far as we have it
-INSIDE = {2: "item_gunman_healthkit", 8: "weapon_dml", 14: "ammo_dmlclip", 9: "weapon_gausspistol", 15: "ammo_gaussclip", 16: "weapon_gausspistol", 20: "item_armor"}
+INSIDE = {2: "item_gunman_healthkit", 8: "weapon_dml", 10: "ammo_buckshot", 11: "ammo_chemical", 12: "ammo_beamgunclip",
+          13: "ammo_minigunClip", 14: "ammo_dmlclip", 9: "weapon_gausspistol", 15: "ammo_gaussclip", 16: "weapon_gausspistol", 20: "item_armor"}
 DOOR_USE_ONLY, DOOR_TOUCH, DOOR_SILENT, DOOR_IGNORE_USE = 256, 1024, 4096, 32768
 # Attenuation 2, 1.25 and 0.8 as the radius that gives the same sound level in Source (50 + 20 / attenuation)
 RADIUS = {2: 360, 4: 718, 8: 2024}

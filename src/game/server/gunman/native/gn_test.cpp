@@ -5,11 +5,15 @@
 #include "bone_setup.h"
 #include "filesystem.h"
 #include "igamemovement.h"
+#include "in_buttons.h"
 #include "movehelper_server.h"
 #include "player.h"
 #include "utlbuffer.h"
 #include "gunman/native/gn_native.h"
 #include "gn_weapon.h"
+#include "gn_monster.h"
+#include "ammodef.h"
+#include "hl2_player.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -181,4 +185,140 @@ CON_COMMAND_F( gunman_native_shots, "Shoots at every part of one monster of each
 		}
 	}
 	Msg( "GNTEST shots done\n" );
+}
+
+extern const int g_gnRelations[GN_KINDS][GN_KINDS];
+
+CON_COMMAND( gunman_native_tables, "Prints the original's tables as the native code uses them" )
+{
+	for ( int i = 0; i < GN_KINDS; i++ )
+	{
+		Msg( "GNTEST relation" );
+		for ( int j = 0; j < GN_KINDS; j++ )
+			Msg( " %d", g_gnRelations[i][j] );
+		Msg( "\n" );
+	}
+	for ( int i = 0; i < ARRAYSIZE( g_gnSpecies ); i++ )
+	{
+		const GnSpecies &s = g_gnSpecies[i];
+		Msg( "GNTEST species %d %d %d %d %d %d %d %d %g\n", s.gibs, s.blood, s.decal, s.moreGibs, s.gore, s.burst, s.abilities, s.movetype, s.view );
+	}
+	for ( int i = 0; i < ARRAYSIZE( g_gnGibs ); i++ )
+		Msg( "GNTEST gibs %s %d %d %d %d\n", g_gnGibs[i].model ? g_gnGibs[i].model : "-", g_gnGibs[i].parts[0], g_gnGibs[i].parts[1], g_gnGibs[i].parts[2], g_gnGibs[i].parts[3] );
+	for ( int i = 0; i < ARRAYSIZE( g_gnItems ); i++ )
+	{
+		const GnItem &item = g_gnItems[i];
+		Msg( "GNTEST item %s %d %d %d %d %d %s %d %d\n", item.name, item.ammo ? item.ammo : -1, item.max, item.slot, item.position, item.id, item.customizes ? item.customizes : "Empty", item.settings, item.standard );
+	}
+	for ( int i = 1; i < GN_AMMO; i++ )								// as Source has taken them over
+		Msg( "GNTEST ammo %s %d\n", g_gnAmmo[i].name, GetAmmoDef()->Index( g_gnAmmo[i].name ) > 0 ? GetAmmoDef()->MaxCarry( GetAmmoDef()->Index( g_gnAmmo[i].name ) ) : -1 );
+}
+
+// Everybody and everything on the map that has a kind: what each thinks of the others through Source's own functions
+CON_COMMAND_F( gunman_native_relations, "Prints who is at odds with whom on this map", FCVAR_CHEAT )
+{
+	CUtlVector<CBaseEntity *> all;
+	for ( CBaseEntity *it = gEntList.FirstEnt(); it; it = gEntList.NextEnt( it ) )
+	{
+		bool known = GN_KindOf( it ) == GN_NONE;
+		for ( int i = 0; i < all.Count() && !known; i++ )
+			known = all[i]->m_iClassname == it->m_iClassname;
+		if ( !known )
+			all.AddToTail( it );
+	}
+	for ( int i = 0; i < all.Count(); i++ )
+	{
+		CAI_BaseNPC *npc = all[i]->MyNPCPointer();
+		for ( int j = 0; npc && j < all.Count(); j++ )
+			if ( j != i )
+				Msg( "GNTEST thinks %s %d %s %d relation %d priority %d enemy %d\n", npc->GetClassname(), GN_KindOf( npc ), all[j]->GetClassname(), GN_KindOf( all[j] ),
+					npc->IRelationType( all[j] ), npc->IRelationPriority( all[j] ), npc->IsValidEnemy( all[j] ) );
+	}
+	Msg( "GNTEST relations done\n" );
+}
+
+CON_COMMAND_F( gunman_native_pickups, "Gives the player each kind of ammunition, empty, almost full and full, then what player_giveitems gives", FCVAR_CHEAT )
+{
+	CBasePlayer *player = UTIL_GetCommandClient();
+	if ( !player || !GN_Native() )
+		return;
+	static const char *const names[] = { "ammo_buckshot", "ammo_chemical", "ammo_beamgunclip", "ammo_minigunClip", "ammo_dmlsingle", "ammo_dmlclip", "ammo_gaussclip" };
+	for ( int i = 0; i < ARRAYSIZE( names ); i++ )
+	{
+		const int type = GetAmmoDef()->Index( g_gnAmmo[GN_FindPickup( names[i] )->ammo].name ), most = GetAmmoDef()->MaxCarry( type ), before = player->GetAmmoCount( type );
+		int after[3];
+		bool left = false;
+		for ( int k = 0; k < 3; k++ )
+		{
+			player->SetAmmoCount( k == 0 ? 0 : most - ( k == 1 ), type );
+			CBaseEntity *item = player->GiveNamedItem( names[i] );
+			left = item && !item->IsMarkedForDeletion();
+			after[k] = player->GetAmmoCount( type );
+			if ( left )
+				UTIL_Remove( item );
+		}
+		player->SetAmmoCount( before, type );
+		Msg( "GNTEST pickup %s %d %d %d left %d\n", names[i], after[0], after[1], after[2], left );
+	}
+	const int health = player->GetHealth(), armor = player->ArmorValue();
+	player->SetHealth( 50 );
+	player->SetArmorValue( 0 );
+	CBaseEntity *giver = CBaseEntity::CreateNoSpawn( "player_giveitems", player->GetAbsOrigin(), vec3_angle );
+	giver->AddSpawnFlags( 0x7FFF );
+	DispatchSpawn( giver );
+	giver->Use( player, player, USE_TOGGLE, 0 );
+	Msg( "GNTEST given health %d armor %d pistol %d dml %d\n", player->GetHealth(), player->ArmorValue(), player->Weapon_OwnsThisType( "weapon_gausspistol" ) != NULL,
+		player->Weapon_OwnsThisType( "weapon_dml" ) != NULL );
+	UTIL_Remove( giver );
+	player->SetHealth( health );
+	player->SetArmorValue( armor );
+}
+
+static int CountGibs()
+{
+	int count = 0;
+	for ( CBaseEntity *it = NULL; ( it = gEntList.FindEntityByClassname( it, "gib" ) ) != NULL; )
+		count++;
+	return count;
+}
+
+CON_COMMAND_F( gunman_native_bursts, "Bursts one monster of each class and counts the pieces", FCVAR_CHEAT )
+{
+	CUtlVector<string_t> done;
+	CUtlVector<CGnMonster *> all;
+	for ( int i = 0; i < g_AI_Manager.NumAIs(); i++ )
+	{
+		CGnMonster *monster = dynamic_cast<CGnMonster *>( g_AI_Manager.AccessAIs()[i] );
+		if ( monster && monster->IsAlive() && monster->m_takedamage != DAMAGE_NO && !done.HasElement( monster->m_iClassname ) )
+		{
+			done.AddToTail( monster->m_iClassname );
+			all.AddToTail( monster );
+		}
+	}
+	for ( int i = 0; i < all.Count(); i++ )
+	{
+		const int before = CountGibs(), species = all[i]->Species(), blood = all[i]->BloodColor(), kind = all[i]->Kind();
+		CBaseEntity *world = GetContainingEntity( INDEXENT( 0 ) );
+		all[i]->TakeDamage( CTakeDamageInfo( world, world, 1000, DMG_BLAST | DMG_ALWAYSGIB ) );
+		Msg( "GNTEST burst %s kind %d species %d pieces %d blood %d\n", STRING( done[i] ), kind, species, CountGibs() - before, blood );
+	}
+	Msg( "GNTEST bursts done\n" );
+}
+
+// A hidden window gets no keys, so they are pressed here
+CON_COMMAND_F( gunman_native_suit, "Prints what the suit does while the keys for sprinting, zoom and light are held", FCVAR_CHEAT )
+{
+	CHL2_Player *player = dynamic_cast<CHL2_Player *>( UTIL_GetCommandClient() );
+	if ( !player )
+		return;
+	const int keys = IN_SPEED | IN_ZOOM, before = player->m_nButtons;
+	player->ToggleZoom();
+	player->FlashlightTurnOn();
+	player->m_nButtons |= keys;
+	player->m_afButtonPressed |= keys;
+	static_cast<CBasePlayer *>( player )->PreThink();
+	Msg( "GNTEST suit %d sprint %d zoom %d light %d hud %d maxspeed %g maxvelocity %g voice %d\n", player->IsSuitEquipped(), player->IsSprinting(), player->IsZooming(),
+		player->FlashlightIsOn(), player->m_Local.m_iHideHUD & ( HIDEHUD_HEALTH | HIDEHUD_WEAPONSELECTION | HIDEHUD_CROSSHAIR ), player->MaxSpeed(),
+		ConVarRef( "sv_maxvelocity" ).GetFloat(), SENTENCEG_Lookup( "!HEV_DMG4" ) >= 0 && SENTENCEG_GetIndex( "HEV_DEAD" ) >= 0 );
+	player->m_nButtons = before;
 }

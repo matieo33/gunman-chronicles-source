@@ -2,11 +2,14 @@
 #ifndef GN_EXPLOSIVE_H
 #define GN_EXPLOSIVE_H
 
+#include "gn_tables.h"
+
 class CGnExplosive : public CBaseAnimating
 {
 	DECLARE_CLASS( CGnExplosive, CBaseAnimating );
 	DECLARE_DATADESC();
 public:
+	virtual GnKind Kind() { return GN_NONE; }						// Classify of the original
 	virtual void Precache();
 	virtual int OnTakeDamage( const CTakeDamageInfo &info );	// a hit that kills it sets it off
 	virtual void Event_Killed( const CTakeDamageInfo &info );

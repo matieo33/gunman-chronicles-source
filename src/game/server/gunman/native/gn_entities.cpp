@@ -574,46 +574,75 @@ public:
 };
 LINK_ENTITY_TO_CLASS( item_armor, CGnArmor );
 
-class CGnGaussClip : public CGnItem								// CGaussAmmo, gausspistol.cpp
+class CGnAmmo : public CGnItem									// CBasePlayerAmmo; which ammunition, how much and the model: gn_tables.cpp
 {
-	DECLARE_CLASS( CGnGaussClip, CGnItem );
+	DECLARE_CLASS( CGnAmmo, CGnItem );
+	DECLARE_DATADESC();
 public:
 	virtual void Precache()
 	{
-		PrecacheModel( "models/guassammo.mdl" );
+		PrecacheModel( GN_FindPickup( GetClassname() )->model );
 		PrecacheSound( "items/9mmclip1.wav" );
 	}
 	virtual void Spawn()
 	{
 		Precache();
-		Place( "models/guassammo.mdl" );
+		Place( GN_FindPickup( GetClassname() )->model, true );
 	}
-	virtual bool MyTouch( CBasePlayer *player )
+	virtual bool MyTouch( CBasePlayer *player )					// the rockets bring the grenade launcher along, which is not native yet
 	{
-		return player->CBasePlayer::GiveAmmo( 25, "uranium", true ) && Taken( player, "items/9mmclip1.wav" );
+		const GnPickup *what = GN_FindPickup( GetClassname() );
+		if ( player->CBasePlayer::GiveAmmo( what->count, g_gnAmmo[what->ammo].name, true ) <= 0 )
+			return false;
+		if ( !m_quiet )
+			GN_Sound( player, CHAN_ITEM, "items/9mmclip1.wav" );
+		UTIL_Remove( this );
+		return true;
 	}
+private:
+	bool m_quiet;
 };
-LINK_ENTITY_TO_CLASS( ammo_gaussclip, CGnGaussClip );
+BEGIN_DATADESC( CGnAmmo )
+	DEFINE_KEYFIELD( m_quiet, FIELD_BOOLEAN, "nopickupsound" ),
+END_DATADESC()
+LINK_ENTITY_TO_CLASS( ammo_buckshot, CGnAmmo );
+LINK_ENTITY_TO_CLASS( ammo_chemical, CGnAmmo );
+LINK_ENTITY_TO_CLASS( ammo_beamgunclip, CGnAmmo );
+LINK_ENTITY_TO_CLASS( ammo_minigunClip, CGnAmmo );
+LINK_ENTITY_TO_CLASS( ammo_dmlsingle, CGnAmmo );
+LINK_ENTITY_TO_CLASS( ammo_dmlclip, CGnAmmo );
+LINK_ENTITY_TO_CLASS( ammo_gaussclip, CGnAmmo );
 
-class CGnMissiles : public CGnItem								// CDmlSingleAmmo and CDmlAmmo, dml.cpp
+//-----------------------------------------------------------------------------
+// player_giveitems: what its spawnflags say (CGiveItems, player.cpp)
+//-----------------------------------------------------------------------------
+class CGnGiveItems : public CPointEntity
 {
-	DECLARE_CLASS( CGnMissiles, CGnItem );
+	DECLARE_CLASS( CGnGiveItems, CPointEntity );
 public:
-	bool Single() { return FClassnameIs( this, "ammo_dmlsingle" ); }
-	virtual void Precache()
+	virtual void Use( CBaseEntity *activator, CBaseEntity *, USE_TYPE, float )
 	{
-		PrecacheModel( Single() ? "models/singlerocket.mdl" : "models/dmlammo.mdl" );
-		PrecacheSound( "items/9mmclip1.wav" );
-	}
-	virtual void Spawn()
-	{
-		Precache();
-		Place( Single() ? "models/singlerocket.mdl" : "models/dmlammo.mdl", true );
-	}
-	virtual bool MyTouch( CBasePlayer *player )					// they bring the grenade launcher along, which is not native yet
-	{
-		return player->CBasePlayer::GiveAmmo( Single() ? 1 : 6, "missiles", true ) && Taken( player, "items/9mmclip1.wav" );
+		static const char *const items[] = { "weapon_fists", "weapon_gausspistol", "cust_2GaussPistolSniper", "weapon_shotgun", "weapon_minigun",
+			"cust_2MinigunCooled", "weapon_beamgun", "weapon_dml", "weapon_SPchemicalgun", "weapon_aicore", "item_armor", "item_gunman_healthkit",
+			"item_gunman_healthkit", "item_gunman_healthkit", "item_gunman_healthkit" };
+		CBasePlayer *player = activator && activator->IsPlayer() ? ToBasePlayer( activator ) : UTIL_GetLocalPlayer();
+		if ( !player )
+			return;
+		g_gnGiving = true;
+		for ( int i = 0; i < ARRAYSIZE( items ); i++ )
+		{
+			if ( !HasSpawnFlags( 1 << i ) )
+				continue;
+			if ( !EntityFactoryDictionary()->FindFactory( items[i] ) )
+				DevWarning( "player_giveitems: %s is not native yet\n", items[i] );
+			else if ( !player->Weapon_OwnsThisType( items[i] ) )
+			{
+				CBaseEntity *item = player->GiveNamedItem( items[i] );
+				if ( item && !item->IsMarkedForDeletion() && !item->GetOwnerEntity() )
+					UTIL_Remove( item );								// what he cannot take does not stay
+			}
+		}
+		g_gnGiving = false;
 	}
 };
-LINK_ENTITY_TO_CLASS( ammo_dmlsingle, CGnMissiles );
-LINK_ENTITY_TO_CLASS( ammo_dmlclip, CGnMissiles );
+LINK_ENTITY_TO_CLASS( player_giveitems, CGnGiveItems );

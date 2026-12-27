@@ -2,6 +2,7 @@
 #include "cbase.h"
 #include "hl2_player.h"
 #include "ai_basenpc.h"
+#include "in_buttons.h"
 #include "gunman/native/gn_native.h"
 #include "gn_level.h"
 #include "gn_weapon.h"
@@ -32,15 +33,27 @@ public:
 		BaseClass::Spawn();
 		SetMaxSpeed( 320 );
 		SetDefaultFOV( 90 );
+		EquipSuit( false );										// CHalfLifeRules::PlayerSpawn
 		// Only for the trial, whose map one normally reaches with weapons from earlier ones
 		GiveNamedItem( "weapon_gausspistol" );
 		CBasePlayer::GiveAmmo( 115, "uranium", true );
 	}
 	virtual void PreThink()
 	{
+		// The suit of the original has a voice and nothing else: no sprinting, no zoom, no walking key
+		const int hl2 = IN_SPEED | IN_ZOOM | IN_WALK, buttons = m_nButtons;
+		m_nButtons &= ~hl2;
+		m_afButtonPressed &= ~hl2;
+		m_afButtonReleased &= ~hl2;
+		if ( IsZooming() )
+			StopZooming();											// "toggle_zoom"
+		// HL2's own HUD would come with the suit. The original's is not one of its elements.
+		m_Local.m_iHideHUD |= HIDEHUD_HEALTH | HIDEHUD_WEAPONSELECTION | HIDEHUD_CROSSHAIR;
 		BaseClass::PreThink();
+		m_nButtons = buttons;
 		SetMaxSpeed( 320 );									// HL2 sets its own walking and running speeds
 	}
+	virtual void FlashlightTurnOn() {}							// HL2's; the original's is still to come
 	virtual bool BumpWeapon( CBaseCombatWeapon *weapon )
 	{
 		if ( !BaseClass::BumpWeapon( weapon ) )

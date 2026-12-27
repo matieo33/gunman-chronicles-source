@@ -20,7 +20,8 @@ public:
 	virtual void Spawn()
 	{
 		Precache();
-		Prepare( "models/gunmantrooper_ng.mdl", HULL_HUMAN, BLOOD_COLOR_RED );
+		Prepare( "models/gunmantrooper_ng.mdl", HULL_HUMAN );
+		SetBloodColor( BLOOD_COLOR_RED );
 		m_iHealth = 80;
 		m_flFieldOfView = VIEW_FIELD_WIDE;
 		CapabilitiesAdd( bits_CAP_MOVE_GROUND | bits_CAP_DOORS_GROUP );
@@ -31,7 +32,7 @@ public:
 		SetBodygroup( 2, 0 );
 	}
 	virtual Vector EyeOffset( Activity ) { return Vector( 0, 0, 50 ); }
-	virtual Class_T Classify() { return CLASS_PLAYER_ALLY; }
+	virtual GnKind Kind() { return GN_PLAYER_ALLY; }
 	virtual float MaxYawSpeed() { return GetActivity() == ACT_RUN ? 90 : 70; }
 	virtual int ObjectCaps() { return BaseClass::ObjectCaps() | FCAP_IMPULSE_USE; }
 	virtual int PlayScriptedSentence( const char *sentence, float delay, float volume, soundlevel_t level, bool concurrent, CBaseEntity *listener )

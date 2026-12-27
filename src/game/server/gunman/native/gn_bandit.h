@@ -19,7 +19,8 @@ public:
 
 	virtual void Precache();
 	virtual void Spawn();
-	virtual Class_T Classify() { return CLASS_METROPOLICE; }	// at odds with the player and with nobody else here
+	virtual GnKind Kind() { return GN_HUMAN_MILITARY; }
+	virtual int Species() { return 3; }
 	virtual float MaxYawSpeed();
 	virtual Vector EyeOffset( Activity ) { return Vector( 0, 0, m_standing ? 60 : 32 ); }
 	virtual int GetSoundInterests() { return SOUND_WORLD | SOUND_COMBAT | SOUND_PLAYER | SOUND_DANGER; }
@@ -46,8 +47,6 @@ protected:
 	enum { SHOOT_LEFT = 1, SHOOT_RIGHT, DRAW_, HOLSTER, FAST_LEFT, FAST_RIGHT, PUNCH = 11 };
 	enum Sentence { SAY_NONE = -1, SAY_GREN, SAY_ALERT, SAY_MONSTER, SAY_COVER, SAY_THROW, SAY_CHARGE, SAY_TAUNT };
 
-	virtual const char *GoreSprite() { return "sprites/gorehuman.vmt"; }	// row 3 (the demoman's, 1, is the same)
-	virtual const char *GibSprite() { return "sprites/gibhuman.vmt"; }
 	virtual bool HasGrenades() { return false; }			// the demoman
 	void SpawnBandit();										// CBaseBandit::Spawn
 	Vector GunPosition( int gun );

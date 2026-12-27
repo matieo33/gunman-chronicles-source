@@ -320,7 +320,7 @@ public:
 		SetThink( &CGnMine::Wait );
 		SetNextThink( gpGlobals->curtime + 0.1f );
 	}
-	virtual Class_T Classify() { return CLASS_METROPOLICE; }	// the demoman's side, see CGnBandit
+	virtual GnKind Kind() { return GN_HUMAN_MILITARY; }
 	virtual void Stop()
 	{
 		if ( m_led )
@@ -365,8 +365,7 @@ private:
 		{
 			if ( entity->m_takedamage == DAMAGE_NO || !entity->IsAlive() )
 				continue;
-			const Class_T kind = entity->Classify();			// IRelationship: whom CLASS_HUMAN_MILITARY does not leave alone
-			if ( kind != CLASS_PLAYER && kind != CLASS_PLAYER_ALLY && kind != CLASS_ANTLION )
+			if ( GN_Relation( this, entity ) <= GN_INDIFFERENT )
 				continue;
 			trace_t tr;
 			UTIL_TraceLine( from, entity->WorldSpaceCenter(), MASK_SHOT, this, COLLISION_GROUP_NONE, &tr );

@@ -114,7 +114,8 @@ console, before the regression test [below](#native-maps) existed:
   loading and goes off when one walks through its beam. The settings survive saving and the level change.
 - The original's HUD and its menus for pistol and launcher, the flash of a hit, weapon selection. A dead demoman left a rocket in 3 of 14 cases.
 - The hosted `west4a` with this branch's DLLs: launcher, menu, saving and loading as before.
-- Not tried: bodies blown to pieces, the prisoner whose death sets something off, `func_monsterclip`. Nobody has played `west4a` through.
+- With the tables: a fight with two bandits, bursting monsters and the HUD in `west4a`; the hosted `west4a` and `west3b` start as before.
+- Not tried: how the suit's voice sounds, the prisoner whose death sets something off, `func_monsterclip`. Nobody has played `west4a` through.
 
 `west4a`, `west4b` and `city1a` for the normal port convert to the same bytes as before.
 
@@ -136,6 +137,11 @@ The original runs at up to 72 frames per second, Source at 66.7 ticks. Any effec
 | Part | Result |
 |---|---|
 | Movement, 60 runs a map, the input of the movement test above | `west4b`: all 60 equal to the retail DLL within 0.01 units. `west4a`: 55 of 60 |
+| Tables: who is at odds with whom, values of the kinds of monster, items | All 441 pairs and all 27 kinds as in the bytes of the retail `gunman.dll`; the 29 items as in the messages of the original code |
+| What the monsters of the map think of each other, through Source's functions | All 21 pairs as in the table |
+| Ammunition picked up when empty, almost full and full; `player_giveitems` | Amounts and limits of the original |
+| Suit, at the start, after loading and after level changes | Worn, with its voice; no sprinting, zoom, light or HUD of HL2; `sv_maxvelocity` 2000 |
+| Bursting of a monster of each class | Number of pieces and blood as the original's tables say |
 | The pistol's single shot at every part of all four kinds of monster | Damage and ammunition as in `skill.cfg` and in the original code |
 | Saving and loading | Position, health and ammunition the same |
 | Level change through the real triggers, there and back | Same place against the landmark, health and ammunition the same |
@@ -144,7 +150,8 @@ The five other runs of `west4a` are listed in the script (`ROUNDING`); a differe
 runs the original code, parts from the retail `client.dll` too. In the other two the paths part after a difference of less than 0.001 units. What follows the
 first difference in such a run says nothing.
 
-With the jump one unit too high (46 instead of 45) the test fails on both maps: only 4 of 120 runs still agree.
+With the jump one unit too high (46 instead of 45) the test fails on both maps: only 4 of 120 runs still agree. With one changed relation (bandits
+and the player), and with HL2's sprinting, zoom and light let through, it fails too.
 
 The test leaves out moving brushes, monsters in the way and water. It does not cover fights, rockets, sounds or the look of anything.
 

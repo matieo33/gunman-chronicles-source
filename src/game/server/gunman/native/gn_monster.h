@@ -4,12 +4,21 @@
 
 #include "ai_basenpc.h"
 #include "gn_level.h"
+#include "gn_tables.h"
 
+// A new monster says its kind and its species; relations, blood, gibs and view follow from the tables (gn_tables.cpp).
 class CGnMonster : public CAI_BaseNPC
 {
 	DECLARE_CLASS( CGnMonster, CAI_BaseNPC );
 	DECLARE_DATADESC();
 public:
+	virtual GnKind Kind() { return GN_NONE; }				// Classify of the original
+	virtual int Relation( CBaseEntity *target ) { return GN_TableRelation( this, target ); }	// IRelationship, for those with a mind of their own
+	virtual int Species() { return 0; }						// MonsterType: 0 has no row, its Spawn sets blood and view itself
+	virtual Class_T Classify() { return CLASS_NONE; }		// HL2's rules for its own classes are not for us
+	virtual Disposition_t IRelationType( CBaseEntity *target ) { return GN_Disposition( GN_Relation( this, target ) ); }
+	virtual int IRelationPriority( CBaseEntity *target ) { return GN_Priority( GN_Relation( this, target ) ); }
+	virtual bool IsValidEnemy( CBaseEntity *enemy );
 	virtual void Precache();
 	virtual void Activate();
 	virtual float GetHitgroupDamageMultiplier( int group, const CTakeDamageInfo &info );
@@ -24,18 +33,16 @@ public:
 	virtual bool ShouldGib( const CTakeDamageInfo &info );
 	virtual bool CorpseGib( const CTakeDamageInfo &info );
 protected:
-	// Its row in gMonsterTypes, gunman_pending.cpp: the sprites that fly when it is hit and when it bursts
-	virtual const char *GoreSprite() { return NULL; }
-	virtual const char *GibSprite() { return NULL; }
-	virtual bool HasGibs() { return true; }					// a human's: a head and pieces
 	virtual void GibSound() { GN_Sound( this, CHAN_WEAPON, "common/bodysplat.wav" ); }
 	enum { SOUND_ = 1004 };									// MONSTER_EVENT_SOUND, animation.h
-	void Prepare( const char *model, Hull_t hull, int blood );	// what every Spawn begins with
+	void Prepare( const char *model, Hull_t hull );			// what every Spawn begins with
+	void TakeSpecies();										// MonsterInit: blood and view of the table
 	void Bleed( CBaseEntity *victim, float damage );		// TraceBleed after a blow
 	bool ThrowsHead( const CTakeDamageInfo &info, int group, int headless );	// a head shot takes the head off
 
 private:
 	void ThrowGib( const char *model, float speed, int body );	// CBaseMonster::SpawnGib
+	void ThrowParts( const GnGibs &gibs );
 	void Spray( const char *sprite, const Vector &at, const Vector &way, int count );
 	void CheckTrigger();
 	int m_trigger;

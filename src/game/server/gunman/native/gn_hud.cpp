@@ -38,26 +38,10 @@ private:
 	int m_size;
 };
 
-//-----------------------------------------------------------------------------
-// GetItemInfo of the weapons and of what customizes them
-//-----------------------------------------------------------------------------
-struct GnItem { const char *name; int ammo, max, slot, position, id; const char *customizes; int settings; };
-static const struct { const char *name; int index; } s_ammo[] = { { "missiles", 5 }, { "uranium", 6 } };	// in the order of W_Precache
-static const GnItem s_items[] =
-{
-	{ "weapon_gausspistol", 6, 150, 1, 0, 30, NULL, 0 },
-	{ "cust_1GaussPistolFireType", -1, -1, 9, 13, 31, "weapon_gausspistol", 4 },
-	{ "weapon_dml", 5, 6, 5, 0, 16, NULL, 0 },
-	{ "cust_1DMLLaunch", -1, -1, 9, 15, 9, "weapon_dml", 2 },
-	{ "cust_2DMLFlightpath", -1, -1, 9, 16, 10, "weapon_dml", 3 },
-	{ "cust_3DMLDetonate", -1, -1, 9, 17, 11, "weapon_dml", 4 },
-	{ "cust_4DMLPayload", -1, -1, 9, 18, 12, "weapon_dml", 2 },
-};
-
 static struct
 {
 	bool known;
-	int health, armor, ammo[ARRAYSIZE( s_ammo )], state, id, clip;
+	int health, armor, ammo[GN_AMMO], state, id, clip;
 	int weapons, waterlevel, shown;
 	char model[64];
 } s_sent;
@@ -67,13 +51,13 @@ bool GN_HudKnown() { return s_sent.known; }
 
 static void SendState( CBasePlayer *player, int health )
 {
-	int weapons = 0;
+	int weapons = player->IsSuitEquipped() ? 1 : 0;					// WEAPON_SUIT
 	for ( int i = 0; i < player->WeaponCount(); i++ )
 	{
 		CBaseCombatWeapon *weapon = player->GetWeapon( i );
-		for ( int j = 0; weapon && j < ARRAYSIZE( s_items ); j++ )
-			if ( !Q_stricmp( weapon->GetClassname(), s_items[j].customizes ? s_items[j].customizes : s_items[j].name ) )
-				weapons |= 1 << s_items[j].id;
+		for ( int j = 0; weapon && j < ARRAYSIZE( g_gnItems ); j++ )
+			if ( !g_gnItems[j].IsFound() && !Q_stricmp( weapon->GetClassname(), g_gnItems[j].customizes ? g_gnItems[j].customizes : g_gnItems[j].name ) )
+				weapons |= 1 << ( g_gnItems[j].id & 31 );				// sic: cust_2ShotgunShells is number 32
 	}
 	CBaseCombatWeapon *active = player->GetActiveWeapon();
 	const char *model = active ? active->GetViewModel() : "";
@@ -97,18 +81,18 @@ void GN_UpdateHud( CBasePlayer *player )							// before Valve's own, which forg
 		GN_ForgetHud();
 		s_sent.known = true;
 		s_sent.health = s_sent.armor = s_sent.shown = s_sent.state = -1;
-		for ( int i = 0; i < ARRAYSIZE( s_ammo ); i++ )
+		for ( int i = 1; i < GN_AMMO; i++ )
 			s_sent.ammo[i] = -1;
 		GnMessage( player, "ResetHUD" ).Byte( 0 );
 		GnMessage( player, "InitHUD" );
 		GnMessage( player, "HideWeapon" ).Byte( 0 );
 		GnMessage( player, "SetFOV" ).Byte( 0 );
-		for ( int i = 0; i < ARRAYSIZE( s_items ); i++ )
+		for ( int i = 0; i < ARRAYSIZE( g_gnItems ); i++ )
 		{
-			const GnItem &item = s_items[i];
-			GnMessage( player, "WeaponList" ).String( item.name ).Byte( item.ammo ).Byte( item.max ).Byte( -1 ).Byte( -1 ).Byte( item.slot )
+			const GnItem &item = g_gnItems[i];
+			GnMessage( player, "WeaponList" ).String( item.name ).Byte( item.ammo ? item.ammo : -1 ).Byte( item.max ).Byte( -1 ).Byte( -1 ).Byte( item.slot )
 				.Byte( item.position ).Byte( item.id ).Byte( 0 ).String( item.customizes ? item.customizes : "Empty" ).Byte( item.customizes != NULL )
-				.Byte( item.settings ).Byte( item.customizes ? 1 : 0 );
+				.Byte( item.settings ).Byte( item.standard );
 		}
 	}
 	const int health = MAX( player->GetHealth(), 0 );
@@ -117,11 +101,11 @@ void GN_UpdateHud( CBasePlayer *player )							// before Valve's own, which forg
 		GnMessage( player, "Health" ).Byte( s_sent.health = health );
 	if ( player->ArmorValue() != s_sent.armor )
 		GnMessage( player, "Battery" ).Short( s_sent.armor = player->ArmorValue() );
-	for ( int i = 0; i < ARRAYSIZE( s_ammo ); i++ )					// SendAmmoUpdate
+	for ( int i = 1; i < GN_AMMO; i++ )								// SendAmmoUpdate
 	{
-		const int count = clamp( player->GetAmmoCount( GetAmmoDef()->Index( s_ammo[i].name ) ), 0, 254 );
+		const int count = clamp( player->GetAmmoCount( GetAmmoDef()->Index( g_gnAmmo[i].name ) ), 0, 254 );
 		if ( count != s_sent.ammo[i] )
-			GnMessage( player, "AmmoX" ).Byte( s_ammo[i].index ).Byte( s_sent.ammo[i] = count );
+			GnMessage( player, "AmmoX" ).Byte( i ).Byte( s_sent.ammo[i] = count );
 	}
 	CGnWeapon *weapon = dynamic_cast<CGnWeapon *>( player->GetActiveWeapon() );	// CBasePlayerWeapon::UpdateClientData
 	const int state = !weapon ? 0 : g_gnOnTarget ? 0x40 : 1, id = weapon ? weapon->Id() : player->IsAlive() ? 0 : 0xFF;
@@ -150,10 +134,10 @@ void GN_ShowWeaponPickup( CBasePlayer *player, int id )			// the client then cho
 
 void GN_ShowAmmoPickup( CBasePlayer *player, int type, int count )
 {
-	if ( s_sent.known )
-		for ( int i = 0; i < ARRAYSIZE( s_ammo ); i++ )
-			if ( GetAmmoDef()->Index( s_ammo[i].name ) == type )
-				GnMessage( player, "AmmoPickup" ).Byte( s_ammo[i].index ).Byte( count );
+	if ( s_sent.known && !g_gnGiving )
+		for ( int i = 1; i < GN_AMMO; i++ )
+			if ( GetAmmoDef()->Index( g_gnAmmo[i].name ) == type )
+				GnMessage( player, "AmmoPickup" ).Byte( i ).Byte( count );
 }
 
 void GN_ShowItemPickup( CBasePlayer *player, const char *name )
@@ -165,9 +149,9 @@ void GN_ShowItemPickup( CBasePlayer *player, const char *name )
 void GN_TellSettings( CBasePlayer *player, CGnWeapon *weapon )
 {
 	int option = 0;
-	for ( int i = 0; i < ARRAYSIZE( s_items ); i++ )
-		if ( s_items[i].customizes && !Q_stricmp( s_items[i].customizes, weapon->GetClassname() ) )
-			GnMessage( player, "SliderX" ).Byte( s_items[i].id ).Byte( weapon->Setting( ++option ) );
+	for ( int i = 0; i < ARRAYSIZE( g_gnItems ); i++ )
+		if ( g_gnItems[i].customizes && !g_gnItems[i].IsFound() && !Q_stricmp( g_gnItems[i].customizes, weapon->GetClassname() ) )
+			GnMessage( player, "SliderX" ).Byte( g_gnItems[i].id ).Byte( weapon->Setting( ++option ) );
 }
 
 void GN_ShowLock( CBasePlayer *player, int state ) { GnMessage( player, "DmlCross" ).Short( state ); }

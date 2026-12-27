@@ -22,6 +22,7 @@ class CGnDemoman : public CGnBandit
 public:
 	virtual void Precache();
 	virtual void Spawn();
+	virtual int Species() { return 1; }
 	virtual float MaxYawSpeed();
 	virtual Vector EyeOffset( Activity ) { return Vector( 0, 0, 68 ); }
 	virtual bool FVisible( CBaseEntity *entity, int mask, CBaseEntity **blocker );
@@ -120,7 +121,7 @@ void CGnDemoman::Precache()
 void CGnDemoman::Spawn()
 {
 	Precache();
-	Prepare( "models/demolitionman.mdl", HULL_HUMAN, BLOOD_COLOR_RED );
+	Prepare( "models/demolitionman.mdl", HULL_HUMAN );
 	m_iHealth = GN_Skill( "sk_demoman_h" );
 	const int skill = g_pGameRules->GetSkillLevel();
 	m_clip = skill == SKILL_HARD ? 6 : skill == SKILL_MEDIUM ? 4 : 3;

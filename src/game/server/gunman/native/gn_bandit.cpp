@@ -58,7 +58,7 @@ void CGnBandit::Precache()
 
 void CGnBandit::SpawnBandit()								// CBaseBandit::Spawn
 {
-	m_flFieldOfView = 0.2f;									// the demoman's; a bandit's is set after this, by his species
+	m_flFieldOfView = 0.2f;									// the demoman's: MonsterInit comes before this, and after it for a bandit
 	CapabilitiesAdd( bits_CAP_SQUAD | bits_CAP_DOORS_GROUP | bits_CAP_MOVE_GROUND | bits_CAP_INNATE_RANGE_ATTACK1 | bits_CAP_INNATE_MELEE_ATTACK1 );
 	m_standing = m_armed = m_firstEncounter = true;
 	m_close = m_eluded = false;
@@ -77,10 +77,10 @@ void CGnBandit::Spawn()
 {
 	const int body = m_nBody;
 	Precache();
-	Prepare( "models/bandit.mdl", HULL_HUMAN, BLOOD_COLOR_RED );
+	Prepare( "models/bandit.mdl", HULL_HUMAN );
 	m_iHealth = GN_Skill( "sk_bandit_h" );
 	SpawnBandit();
-	m_flFieldOfView = VIEW_FIELD_WIDE;						// MonsterInit: gMonsterTypes[3]
+	TakeSpecies();											// MonsterInit comes after CBaseBandit::Spawn here
 	m_nBody = 0;
 	SetBodygroup( HEAD, body == 0 ? random->RandomInt( 0, 2 ) : body - 1 );
 	SetBodygroup( GUNS, m_drawn != 1 ? HOLSTERED : DRAWN );
@@ -186,7 +186,7 @@ bool CGnBandit::NoFriendlyFire()							// CSquadMonster::NoFriendlyFire
 	CAI_BaseNPC **npcs = g_AI_Manager.AccessAIs();
 	for ( int i = 0; i < g_AI_Manager.NumAIs(); i++ )
 	{
-		if ( npcs[i] == this || !npcs[i]->IsAlive() || npcs[i]->Classify() != Classify() )
+		if ( npcs[i] == this || !npcs[i]->IsAlive() || GN_KindOf( npcs[i] ) != Kind() )
 			continue;
 		const Vector to = npcs[i]->GetAbsOrigin() - GetAbsOrigin();
 		if ( DotProduct( to, forward ) > 0 && fabs( DotProduct( to, right ) ) < 32 )

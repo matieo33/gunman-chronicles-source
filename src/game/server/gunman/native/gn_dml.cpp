@@ -186,6 +186,7 @@ public:
 	int m_which;													// of the two of a spiral: 1 the little brother, 2 the big one
 	QAngle m_ownerAngles;
 
+	virtual GnKind Kind() { return GN_PLAYER_BIOWEAPON; }
 	virtual void Precache()
 	{
 		static const char *const models[] = { "models/dmlrocket.mdl", "sprites/flame.vmt", "sprites/part1.vmt",
@@ -335,12 +336,9 @@ CBaseEntity *CGnDmlRocket::Look()
 	for ( int i = 0; i < count; i++ )
 	{
 		CBaseEntity *entity = list[i];
-		// Row CLASS_PLAYER_BIOWEAPON of the table in monsters.cpp: scorpions (CLASS_ANTLION here) are its nemesis, everybody else, the player
-		// too, it dislikes
-		const Class_T kind = entity->Classify();
-		const int relation = kind == CLASS_NONE ? 0 : kind == CLASS_ANTLION ? 3 : 1;
+		const int relation = GN_Relation( this, entity );			// it dislikes the player too
 		const CGnMonster *monster = dynamic_cast<CGnMonster *>( entity );
-		if ( ( monster && monster->IsPrisoner() ) || !relation || relation < hatred || entity->GetHealth() <= 0 || !entity->IsAlive() || entity->GetFlags() & FL_NOTARGET )
+		if ( ( monster && monster->IsPrisoner() ) || relation <= GN_INDIFFERENT || relation < hatred || entity->GetHealth() <= 0 || !entity->IsAlive() || entity->GetFlags() & FL_NOTARGET )
 			continue;
 		Vector2D to = ( entity->GetAbsOrigin() - at ).AsVector2D();	// FInViewCone
 		to.NormalizeInPlace();
@@ -364,7 +362,7 @@ void CGnDmlRocket::Track()
 	if ( Set( DETONATE ) == DETONATE_PROXIMITY )
 	{
 		CBaseEntity *enemy = Look();
-		if ( enemy && GN_Relation( enemy ) > 0 )
+		if ( enemy && GN_Relation( UTIL_GetLocalPlayer(), enemy ) > GN_INDIFFERENT )
 			return Hit( NULL );
 	}
 	if ( TimeIsUp() )
@@ -899,7 +897,7 @@ CBaseEntity *CWeaponDml::FindTarget( bool homing )
 	trace_t tr;
 	UTIL_TraceLine( from, from + dir * 8192, MASK_SHOT, player, COLLISION_GROUP_NONE, &tr );
 	CBaseEntity *hit = tr.allsolid ? NULL : tr.m_pEnt;
-	return hit && hit->m_takedamage != DAMAGE_NO && hit->IsAlive() && hit->GetHealth() > 0 && GN_Relation( hit ) > 0 ? hit : NULL;
+	return hit && hit->m_takedamage != DAMAGE_NO && hit->IsAlive() && hit->GetHealth() > 0 && GN_Relation( player, hit ) > GN_INDIFFERENT ? hit : NULL;
 }
 
 CGnDmlRocket *CWeaponDml::CreateRocket( int side )					// with OffsetRocket: to the left or right barrel, or neither

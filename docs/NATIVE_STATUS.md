@@ -24,6 +24,7 @@ Both are in the same DLLs. Every change to shared or Valve code has to leave map
 - The world stops the player only through the original's clipping hulls (`CGnMovement::Box`, `GN_TraceWorld`), not through Source's brushes.
 - Source allows 8192 brushes in a map. The converter's count for a large map (`west2`) is close to that, so nothing else should become a brush.
 - Brush entities report 0 0 0 as their origin.
+- A hidden window gets no keys. A test that needs one presses it on the server (`gunman_native_suit`).
 - After any change to native code, the converter or the build script's changes: `tools/ingame/native_test.py` ([TESTING.md](TESTING.md#native-maps)).
 
 ## Done
@@ -33,11 +34,15 @@ Both are in the same DLLs. Every change to shared or Valve code has to leave map
 | Player movement on land and ladders | Compared tick by tick with the retail DLL: 115 of 120 runs equal, the rest is rounding | `gn_movement.cpp` |
 | Collision of the player with the world | The original's own collision trees, stored in the map (lump `GNCL`), and its own trace | `native_map.py`, `gm_hull.cpp`, `GN_TraceWorld` in `gn_level.cpp` |
 | Player: speed, damage, armour | Built | `gn_player.cpp` |
+| Who is whose enemy | The original's table, all 441 pairs compared with the retail DLL. As in the original, nobody attacks those whom he only fears | `gn_tables.cpp` |
+| Values of each kind of monster: blood, view, gibs | The original's table, compared with the retail DLL; bursting tested for all four native classes | `gn_tables.cpp`, `gn_monster.cpp` |
+| Weapons, settings and ammunition as the HUD hears of them; ammunition to pick up; `player_giveitems` | One table for all 29 items, compared with the original's messages. Missing weapons are left out | `gn_tables.cpp`, `gn_ammo.h`, `gn_hud.cpp`, `gn_entities.cpp` |
+| Suit | Worn from the start, for its voice. HL2's sprinting, zoom, light and HUD that come with it are off | `gn_player.cpp` |
 | Gauss pistol: single, bolt, rapid | Built; damage of the single shot tested on every part of the body. No sniper shot | `gn_gauss.cpp` |
 | DML launcher with all settings | Built, flight paths compared with the hosted game | `gn_dml.cpp` |
 | Explosions, grenades, mines, rockets | Built | `gn_explosive.cpp` |
 | Bandit, demoman, scorpion, unarmed man | Built, on `CAI_BaseNPC` | `gn_bandit.*`, `gn_demoman.cpp`, `gn_scorpion.cpp`, `gn_unarmed.cpp` |
-| 58 entity classes, scripted scenes, boxes to push | Built | `native_map.py`, `gn_entities.cpp`, `gn_pushable.cpp` |
+| 64 entity classes, scripted scenes, boxes to push | Built | `native_map.py`, `gn_entities.cpp`, `gn_pushable.cpp` |
 | Saving, level change between native maps | Tested | Source's own |
 | HUD and menus | The original client DLL | `gn_hud.cpp` |
 | Regression test, strict converter | Done: the converter stops and lists everything it would lose | `native_test.py`, `native_map.py` |
@@ -47,22 +52,19 @@ Both are in the same DLLs. Every change to shared or Valve code has to leave map
 | System | What is missing |
 |---|---|
 | Water | Movement in water is HL2's. 22 maps have `func_water` |
-| Who is whose enemy | The original has a table of 21 by 21 classes (`IRelationship`, `monsters.cpp`). Here four HL2 classes stand in, and the rules are repeated in `gn_weapon.cpp`, `gn_dml.cpp` and `gn_explosive.cpp` |
-| Values of each monster | `gMonsterTypes` (`gunman_pending.cpp`) is copied into each class |
-| Items and ammunition | `s_items` and `s_ammo` in `gn_hud.cpp` know two weapons and two kinds of ammunition |
-| Player | No flashlight, view when dead, screen messages, subtitles. Never gets the suit, so the voice for empty weapons is silent |
-| `sv_maxvelocity` | Source's 3500 instead of the original's 2000 |
+| Player | No flashlight, view when dead, screen messages, subtitles |
+| Ammunition lying about | Does not glow every few seconds (`CBasePlayerAmmo::GlowThink`) |
 
 ## Not done
 
 Weapons: fists and knife, shotgun, minigun, beam gun, DML grenades, chemical gun, sniper shot of the pistol, AI core. Also the tank.
 
-Classes of the original's maps without a translation, with the number of maps that have them (134 of 192 classes):
+Classes of the original's maps without a translation, with the number of maps that have them (128 of 192 classes):
 
 | Kind | Classes |
 |---|---|
-| Other | `path_corner` 51, `monstermaker` 43, `env_explosion` 33, `env_spark` 26, `targ_speaker` 20, `env_fade` 19, `multisource` 18, `random_trigger` 13, `info_teleport_destination` 12, `meteor_god` 11, `player_loadsaved` 11, `player_togglehud` 11, `env_laser` 9, `target_cdaudio` 9, `env_message` 8, `env_bubbles` 7, `env_global` 6, `info_player_deathmatch` 5, `meteor_target` 5, `path_track` 5, `button_aiwallplug` 4, `player_weaponstrip` 3, `sphere_explosion` 3, `cycler` 2, `env_funnel` 2, `lava_god` 2, `entity_clustergod` 1, `entity_digitgod` 1, `env_clusterExplosion` 1, `hologram_beak` 1, `hologram_damage` 1, `info_node_air` 1, `momentary_door` 1, `momentary_rot_button` 1, `player_giveitems` 1 |
-| Weapons, ammunition, items | `ammo_buckshot` 42, `ammo_minigunClip` 38, `ammo_gaussclip` 32, `ammo_beamgunclip` 19, `weapon_minigun` 18, `weapon_shotgun` 18, `ammo_chemical` 15, `weapon_beamgun` 10, `cust_2GaussPistolSniper` 8, `weapon_SPchemicalgun` 5, `cust_2MinigunCooled` 4, `item_gascan` 3, `weapon_gausspistol` 2, `weapon_aicore` 1, `weapon_fists` 1 |
+| Other | `path_corner` 51, `monstermaker` 43, `env_explosion` 33, `env_spark` 26, `targ_speaker` 20, `env_fade` 19, `multisource` 18, `random_trigger` 13, `info_teleport_destination` 12, `meteor_god` 11, `player_loadsaved` 11, `player_togglehud` 11, `env_laser` 9, `target_cdaudio` 9, `env_message` 8, `env_bubbles` 7, `env_global` 6, `info_player_deathmatch` 5, `meteor_target` 5, `path_track` 5, `button_aiwallplug` 4, `player_weaponstrip` 3, `sphere_explosion` 3, `cycler` 2, `env_funnel` 2, `lava_god` 2, `entity_clustergod` 1, `entity_digitgod` 1, `env_clusterExplosion` 1, `hologram_beak` 1, `hologram_damage` 1, `info_node_air` 1, `momentary_door` 1, `momentary_rot_button` 1 |
+| Weapons, ammunition, items | `weapon_minigun` 18, `weapon_shotgun` 18, `weapon_beamgun` 10, `cust_2GaussPistolSniper` 8, `weapon_SPchemicalgun` 5, `cust_2MinigunCooled` 4, `item_gascan` 3, `weapon_gausspistol` 2, `weapon_aicore` 1, `weapon_fists` 1 |
 | Brushes | `func_healthcharger` 38, `func_rotating` 31, `func_train` 31, `func_water` 22, `func_conveyor` 7, `func_tracktrain` 3, `func_tanklaserrust` 1 |
 | Monsters | `monster_furniture` 38, `monster_generic` 26, `monster_scientist` 24, `monster_beak` 16, `monster_rustbot` 14, `monster_rustbit` 11, `monster_tube` 10, `monster_human_scientist` 8, `monster_critter` 6, `monster_raptor` 6, `monster_sentry` 6, `monster_targetrocket` 6, `monster_hatchetfish` 5, `monster_human_gunman` 5, `monster_largescorpion` 5, `monster_maggot` 5, `monster_cricket` 4, `monster_rustbit_friendly` 4, `monster_rustflier` 4, `monster_rustgunr` 4, `monster_xenome` 4, `monster_aigirl` 3, `monster_beakbirther` 3, `monster_dragonfly` 3, `monster_microraptor` 3, `monster_gunner_friendly` 2, `monster_human_chopper` 2, `monster_rustbot_friendly` 2, `monster_trainingbot` 2, `monster_darttrap` 1, `monster_endboss` 1, `monster_flashlight` 1, `monster_gator` 1, `monster_ourano` 1, `monster_renesaur` 1, `monster_sentry_mini` 1, `monster_tank` 1, `monster_tube_embryo` 1, `monster_tubequeen` 1, `monster_xenome_embryo` 1 |
 | Triggers and logic | `trigger_multiple` 35, `trigger_changetarget` 33, `trigger_teleport` 13, `trigger_camera` 9, `trigger_push` 6, `trigger_gunmanteleport` 5, `trigger_counter` 4, `trigger_tank` 4, `trigger_tankshell` 4, `trigger_tankoutofgas` 3, `trigger_kill` 2, `trigger_gravity` 1 |
@@ -79,7 +81,7 @@ The order follows what depends on what. Each step ends with something that can b
 | Step | Content | Done when |
 |---|---|---|
 | N0 Safety net | Regression test, strict converter | **Done** |
-| N1 Combat core | One table each for relations, monsters, items and ammunition; suit and `sv_maxvelocity` | All 441 pairs of relations agree with the original's table, the regression test passes, a new monster or weapon needs no change elsewhere |
+| N1 Combat core | One table each for relations, monsters, items and ammunition; suit and `sv_maxvelocity` | **Done** |
 | N2 World logic | Paths, trains, spawners, explosions, `trigger_multiple`, `trigger_changetarget`, switched lights | One test case for each |
 | N3 Third map | Raptor, chopper, `west3b` | `west3b`, `west4a` and `west4b` connect both ways |
 | N4 Arsenal | Shotgun, minigun, fists, sniper shot, then DML grenades, beam gun, chemical gun | Damage and timing agree with the hosted port |
@@ -88,11 +90,12 @@ The order follows what depends on what. Each step ends with something that can b
 | N7 Other chapters | The other monsters, by family | The campaign connects |
 | N8 Presentation | What is still different to see and hear | Side by side with the original |
 
-### N1 in detail
+### Adding a monster or a weapon
 
-1. Relations: a class number like the original's in `CGnMonster` and `CGnPlayer`, one function with the original's table, and
-   `IRelationType` built on it. Replaces `GN_Relation`, `CGnDmlRocket::Look` and `CGnMine::Look`. Test: a console command prints all pairs,
-   compared with `iEnemy` in `monsters.cpp`.
-2. Monsters: `gMonsterTypes` as one table that `CGnMonster` reads by class name.
-3. Items: one row for each weapon, ammunition and pickup, used by the HUD, the pickups and `player_giveitems`.
-4. The suit at the start (`singleplay_gamerules.cpp`, `PlayerSpawn`) and `sv_maxvelocity` in `s_settings` (`gn_level.cpp`).
+The original's tables are complete in `gn_tables.cpp`, also for what is not native yet, so nothing in there has to change:
+
+- Monster: a class on `CGnMonster` that names its `Kind()` (the original's `Classify`) and its `Species()` (`MonsterType`). Relations, blood, view and
+  gibs follow; one that overrides `IRelationship` in the original overrides `Relation()`. One without a species, such as the unarmed man, sets blood and view in its `Spawn`.
+- Weapon: a class on `CGnWeapon` with its `Id()`. Its place in the HUD, its settings and their first values, and its ammunition are there.
+- Either also needs its file in the list of `build_game.ps1` and its class in the lists of `native_map.py` (`MONSTERS` or `SAME`, `WEAPONS`, `INSIDE`).
+- A class with think or touch functions cannot have a second base class: Source's function tables do not compile then.

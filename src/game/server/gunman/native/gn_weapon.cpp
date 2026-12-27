@@ -25,11 +25,21 @@ CGnWeapon::CGnWeapon()
 	m_emptySound = true;
 }
 
+void CGnWeapon::Spawn()
+{
+	BaseClass::Spawn();
+	int option = 0;
+	for ( int i = 0; i < ARRAYSIZE( g_gnItems ); i++ )
+		if ( g_gnItems[i].customizes && !g_gnItems[i].IsFound() && FClassnameIs( this, g_gnItems[i].customizes ) && option < SETTINGS )
+			m_setting[option++] = MAX( g_gnItems[i].standard, 1 );
+}
+
+bool g_gnGiving;
 void CGnWeapon::Equip( CBaseCombatCharacter *owner )				// AddToPlayer
 {
 	BaseClass::Equip( owner );
 	CBasePlayer *player = ToBasePlayer( owner );
-	if ( player )
+	if ( player && !( g_gnGiving && ( Id() == 7 || Id() == 17 || Id() == 30 ) ) )	// the others tell it even then
 		GN_ShowWeaponPickup( player, Id() );
 }
 
@@ -114,18 +124,6 @@ static QAngle s_aim;												// m_vecAutoAim
 static float s_lastx, s_lasty;										// what the client was told
 bool g_gnOnTarget;													// m_fOnTarget: the sight is on something that lives
 
-int GN_Relation( CBaseEntity *target )								// row CLASS_PLAYER of the table in monsters.cpp
-{
-	switch ( target->Classify() )
-	{
-	case CLASS_METROPOLICE:	return 3;								// CLASS_HUMAN_MILITARY, see CGnBandit: R_NM
-	case CLASS_ANTLION:		return 3;								// CLASS_ALIEN_PREDATOR, see CGnScorpion: R_NM
-	case CLASS_PLAYER:		return -2;								// R_AL
-	case CLASS_PLAYER_ALLY:	return -1;								// CLASS_HUMAN_PASSIVE: R_FR
-	default:				return 0;
-	}
-}
-
 static bool AcrossWater( CBasePlayer *player, CBaseEntity *entity )
 {
 	return player->GetWaterLevel() != 3 ? entity->GetWaterLevel() == 3 : entity->GetWaterLevel() == 0;
@@ -182,7 +180,7 @@ static QAngle Deflection( CBasePlayer *player, float delta, GnFound &found )	// 
 		if ( off > best )
 			continue;
 		UTIL_TraceLine( from, center, MASK_SHOT, player, COLLISION_GROUP_NONE, &tr );
-		if ( ( tr.fraction != 1 && tr.m_pEnt != npc ) || GN_Relation( npc ) < 0 )
+		if ( ( tr.fraction != 1 && tr.m_pEnt != npc ) || GN_Relation( player, npc ) < 0 )
 			continue;
 		best = off;
 		dir = to;

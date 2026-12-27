@@ -29,18 +29,18 @@ public:
 	virtual void Spawn()
 	{
 		Precache();
-		Prepare( "models/scorpion_small.mdl", HULL_TINY, BLOOD_COLOR_YELLOW );	// 24 x 24 x 24. The original's yellow is darker (colour 200)
+		Prepare( "models/scorpion_small.mdl", HULL_TINY );				// 24 x 24 x 24. The original's yellow is darker (colour 200)
 		const float health = GN_Skill( "sk_smlscorp_h" );
 		m_iHealth = health + random->RandomFloat( 0, health ) * GN_Skill( "sk_percent_random_h" ) * 0.01f;	// UTIL_RandomizeHealth
 		if ( !m_nSkin )
 			m_nSkin = m_skin;
 		CapabilitiesAdd( bits_CAP_MOVE_GROUND | bits_CAP_INNATE_RANGE_ATTACK1 | bits_CAP_INNATE_MELEE_ATTACK2 );
 		NPCInit();
-		m_flFieldOfView = VIEW_FIELD_WIDE;						// MonsterInit: gMonsterTypes[10] overrides the .5 of Spawn
 		SetViewOffset( Vector( 0, 0, 20 ) );
 	}
 	virtual Vector EyeOffset( Activity ) { return Vector( 0, 0, 20 ); }
-	virtual Class_T Classify() { return CLASS_ANTLION; }		// CLASS_ALIEN_PREDATOR: at odds with the player, his friends and the bandits
+	virtual GnKind Kind() { return GN_ALIEN_PREDATOR; }
+	virtual int Species() { return 10; }
 	virtual Vector BodyTarget( const Vector &, bool ) { return Middle( this ); }
 	virtual int GetSoundInterests() { return SOUND_WORLD | SOUND_COMBAT | SOUND_PLAYER; }
 	virtual bool InnateWeaponLOSCondition( const Vector &, const Vector &, bool ) { return true; }
@@ -101,7 +101,6 @@ public:
 	}
 
 protected:
-	virtual bool HasGibs() { return false; }
 	virtual void GibSound() { GN_Sound( this, CHAN_WEAPON, "common/smallsplat.wav", 0.3f ); }
 
 private:
