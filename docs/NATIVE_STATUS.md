@@ -169,6 +169,17 @@ Later repairs, built and checked outside the game, but not seen in it yet:
 | Crash after a wall or crate broke, with ragdolls on | The ragdolls' physics kept the body of a wall whose entity was gone, and Source's physics called it | Crash dump: the call in `CPhysicsSystem::PhysicsSimulate` to a deleted entity. Bodies of walls and ragdolls now go together with their entity |
 | Bodies burst too easily | A body has half the monster's health and only blasts, blows, falls and crushing wear it down (combat.cpp:1293) | Code |
 | Monsters glide while they stand | **Likely cause, not proven:** Source let one that stops run on along what was left of an older way, and a walk began a step before its animation. If it still happens, the console says `GN GLIDES` with the monster and what it is doing, while `sv_cheats` is on | Code |
+| General and mainframe's gunner in `end1` stand still, no duel | Their body for Source's paths was a centred one, and Source looks for the floor right under a path point: no point fitted, so they knew only straight ways. The gunner stopped at the second of his places, far from the General | Computed with the map's graph: the gunner's real box now fits every link, the General loses 2 of the 34 points in his area. The retail DLL's duel was measured (TESTING.md) |
+| General's kata gun shoots the wrong way | Source's sprites turn to angle 0 when they are made, so the ball always flew along the map's X axis. The beam gun's balls and bugs lost their direction in the same way | Code (endboss.cpp:95) |
+| Mounted guns (`rebar3b`) cannot be used | Source wants the player inside the gun's own box. The original takes the use key from anywhere in reach and lets go beyond 30 units (func_tank.cpp:341); it also aims where he looks, not at what he looks at (func_tank.cpp:521) | Code |
+| Flooded doors of `rebar3d` stay shut, and other things that share a name | The wheel sent `Toggle` for the wall and `Use` for the bubbles; the wall understands both and went twice. Each kind now hears only its own input (`GunmanInput`) | All 67 maps: 2127 outputs, each still has one that hears it |
+| Webs of `rebar3b` with a black background | An `env_render` makes them additive, which in Source is a matter of the material. It now shows the brush with the other materials (`gunman_ways`), with the original's strength | Nine maps have such brushes; each second brush has the same shape and the other materials |
+| Healing station heard for ever | On that channel Source does not let a silent sound replace another, so it never stopped. The same for rotating brushes, holograms, the manta and the beam gun | Code |
+| Large creature of `rebar0a` does not move | The original's client moves its idle animation on, ours waited for the server | Code (`decore_explodable`) |
+| Flashlight shines from inside the tank | The engine skips whoever is not drawn before it gives him his light | Machine code: `hw.dll` 10009956 |
+| Monsters could be switched off after loading a map without path points | Source takes that for a missing graph | Code |
+
+The wiring is part of the map and of its saves: a save made before in one of these maps keeps the old one.
 
 ## Not done
 

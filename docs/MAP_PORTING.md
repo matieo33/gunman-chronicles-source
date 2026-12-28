@@ -42,7 +42,7 @@ invisible clip brushes, which route B loses or re-creates. The converter is our 
   animated and switched, `scroll` textures move with their conveyor, as in the original renderer.
 - **Brushes that change:** an `env_render` can give a brush another render mode in play. The way of drawing is fixed in a Source material, so
   such a brush gets a second model with other materials, after the original ones. The worldspawn key `gunman_ways` lists them (`36l58`: *58 is *36, lit),
-  and `gm_proxy.cpp` shows the one that fits. A map converted before this still runs, with the old look.
+  and `gm_proxy.cpp` shows the one that fits (`env_render` itself in the native maps, `gn_entities.cpp`). A map converted before this still runs, with the old look.
 - **Solid brushes** are built from the visible tree, for what Source traces itself: shots, sight and physics.
 - **Light:** `min(1023, light * 264 * 338 / 16384) / 1023`, read from the retail `hw.dll` at default settings. Textures
   are unmodified: in the original, `texgamma` makes no measurable difference (OpenGL, windowed).

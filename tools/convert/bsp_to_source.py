@@ -37,7 +37,7 @@ GOLDSRC_LIGHT = [min(1023, i * 264 * 338 >> 14) / 1023 for i in range(256)]
 LIT, BLEND, ADD, COLOR = "", "@blend", "@add", "@color"
 HIDDEN = "@hidden"                                 # liquids, which move: the client draws them (CGmLight::Water)
 # An env_render can change the mode in play (a crate's door that is invisible until it closes). Such a brush gets a second model
-# with the other materials, behind the original ones. The key "gunman_ways" of the worldspawn lists them for gm_proxy.cpp.
+# with the other materials, behind the original ones. The key "gunman_ways" of the worldspawn lists them for gm_proxy.cpp and gn_entities.cpp.
 WAY_LETTERS = {LIT: "l", BLEND: "b", ADD: "a", COLOR: "c"}
 MODES = {"0": LIT, "1": COLOR, "2": BLEND, "3": BLEND, "4": LIT, "5": ADD}
 
@@ -512,6 +512,9 @@ class Converter:
         return b"".join(out) + struct.pack("<4i", -1, -1, 0, 0)
 
     # --- entities -----------------------------------------------------------------------------------
+    def ways(self):
+        return " ".join(f"{m}{WAY_LETTERS[way]}{len(self.src.models) + i}" for i, (m, way, _, _) in enumerate(self.others))
+
     def entities(self):
         """What Source itself needs. All entities of the game stay in the original text inside the GMHL lump."""
         world = dict(self.src.entities[0])
@@ -519,7 +522,7 @@ class Converter:
         keep = [{"classname": "worldspawn", **{k: world[k] for k in ("skyname", "message") if world.get(k)}},
                 {"classname": "info_player_start", "origin": start["origin"]}]
         if self.others:
-            keep[0]["gunman_ways"] = " ".join(f"{m}{WAY_LETTERS[way]}{len(self.src.models) + i}" for i, (m, way, _, _) in enumerate(self.others))
+            keep[0]["gunman_ways"] = self.ways()
         self.stats["brushes in a second way"] = len(self.others)
         self.stats["entities of the game"] = len(self.src.entities)
         return "".join("{\n" + "".join(f'"{k}" "{v}"\n' for k, v in e.items()) + "}\n" for e in keep).encode("latin-1") + b"\0"

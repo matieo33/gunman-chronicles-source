@@ -257,6 +257,16 @@ The rest of the West chapter:
 - **Health charger** (`west6e`): gives its 50 points and is empty.
 - **Pictures** of the hosted and the native maps beside each other: the same scenery.
 
+**The duel in `end1`.** The retail DLL in the runner, with a player who is moved from place to place to lead the General on (three runs):
+
+- The General only follows while he sees the player, otherwise he stands. Led west he goes from 320 -1759 by 225 -885 to -226 -417, or by 113 -389 to -21 -180.
+- The mainframe's gunner sets out when he is called, waits about 20 s at the gate until it has risen, and stands at -1344 -193 about a minute after setting out.
+- Once they see each other the gunner stays where he is and fires one volley after another. Undisturbed he lost no health in the whole duel. When xenomes attack him he turns to them,
+  walks about and loses health: from 75 to 30 in one run, to 59 in another.
+- The hit boxes, bones and attachments of the converted `endboss.mdl` (64 boxes) and `aigunner.mdl` (11) are the original's, and the kata gun's boxes stay when it is shot off, as in the original.
+
+Natively only the ways were computed, with the graph and the collision of the map: the places above can be reached by both. The fight itself has not been run.
+
 **Weapons on the tables of `city3a`.** The retail DLL in the runner, with the map's own managers fired: minigun and shotgun end at -540.97, the gauss pistol at -539.97, the DML launcher at -363.97.
 The native rule, computed outside the game with the collision trees of the converted map, gives the same four heights. The holograms of the same map play at random with the retail DLL too:
 the beaks seven animations, the tubes four.

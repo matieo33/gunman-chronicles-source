@@ -104,7 +104,7 @@ public:
 		SetLocalAngularVelocity( m_axis * MAX( now, 0 ) );
 		if ( now > 0 )
 			return Ramp();
-		GN_StopSound( this, CHAN_STATIC );
+		GN_StopSound( this, CHAN_STATIC, STRING( m_noise ) );
 		SetThink( NULL );
 	}
 
@@ -339,7 +339,7 @@ public:
 		CBasePlayer *player = ToBasePlayer( activator );
 		if ( !player )
 			return;
-		const bool mayan = Q_stristr( STRING( gpGlobals->mapname ), "mayan" ) != NULL;
+		const bool mayan = Mayan();
 		if ( m_juice <= 0 )
 		{
 			SetTextureFrameIndex( 1 );
@@ -367,7 +367,7 @@ public:
 		if ( m_on == 1 && m_soundTime <= gpGlobals->curtime )
 		{
 			m_on = 2;
-			GN_Sound( this, CHAN_STATIC, mayan ? "items/mayancharger_loop.wav" : "items/medcharge4.wav" );
+			GN_Sound( this, CHAN_STATIC, Hum() );
 		}
 		if ( player->TakeHealth( 1, DMG_GENERIC ) )
 			m_juice--;
@@ -376,11 +376,13 @@ public:
 	void Off()
 	{
 		if ( m_on > 1 )
-			GN_StopSound( this, CHAN_STATIC );
+			GN_StopSound( this, CHAN_STATIC, Hum() );
 		m_on = 0;
 		SetThink( NULL );
 	}
 private:
+	static bool Mayan() { return Q_stristr( STRING( gpGlobals->mapname ), "mayan" ) != NULL; }
+	static const char *Hum() { return Mayan() ? "items/mayancharger_loop.wav" : "items/medcharge4.wav"; }
 	int m_juice, m_on;
 	float m_soundTime, m_nextCharge;
 };

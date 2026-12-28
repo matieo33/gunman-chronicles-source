@@ -652,9 +652,10 @@ void GN_ToggleHud( CBasePlayer *player )
 void CGnPlayer::ShowLamp()
 {
 	static bool s_shown;
-	if ( !m_lampOn && !s_shown )
+	const bool on = m_lampOn && !m_tank;						// the engine skips who isn't drawn before it gives him his light: hw.dll 10009956
+	if ( !on && !s_shown )
 		return;
-	s_shown = m_lampOn;
+	s_shown = on;
 	trace_t tr;
 	Vector forward;
 	AngleVectors( pl.v_angle, &forward );
@@ -665,7 +666,7 @@ void CGnPlayer::ShowLamp()
 	UserMessageBegin( filter, "Gunman" );
 		WRITE_BYTE( GM_MESSAGE_LAMP );
 		WRITE_STRING( "" );
-		WRITE_BYTE( m_lampOn ? (int)( weaker * weaker * 255 ) : 0 );
+		WRITE_BYTE( on ? (int)( weaker * weaker * 255 ) : 0 );
 		WRITE_FLOAT( 80 );
 		for ( int i = 0; i < 3; i++ )
 			WRITE_FLOAT( at[i] );

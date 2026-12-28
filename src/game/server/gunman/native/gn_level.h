@@ -10,7 +10,7 @@ void GN_SightLine( const Vector &from, const Vector &to, int mask, CBaseEntity *
 void GN_Sound( CBaseEntity *entity, int channel, const char *file, float volume = 1, float attenuation = 0.8f, int pitch = 100 );
 extern void (*g_gnHeard)( CBaseEntity *entity, const char *file );	// for tests
 void GN_Loop( CBaseEntity *entity, const char *file, float volume, float attenuation, int pitch );	// changes the one on CHAN_STATIC, or starts it
-void GN_StopSound( CBaseEntity *entity, int channel );
+void GN_StopSound( CBaseEntity *entity, int channel, const char *file = NULL );
 
 char GN_TextureType( const char *material );					// by sound/materials.txt: 'M' for metal and so on
 bool GN_IsMetal( const char *material );

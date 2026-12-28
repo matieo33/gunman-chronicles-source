@@ -115,9 +115,28 @@ void GN_Loop( CBaseEntity *entity, const char *file, float volume, float attenua
 	CBaseEntity::EmitSound( all, entity->entindex(), sound );
 }
 
-void GN_StopSound( CBaseEntity *entity, int channel )				// the original plays common/null.wav
+// The original plays common/null.wav, which takes the channel's place. On CHAN_STATIC Source lets both play, so there the sound itself must be named.
+void GN_StopSound( CBaseEntity *entity, int channel, const char *file )
 {
-	GN_Sound( entity, channel, "common/null.wav" );
+	if ( channel != CHAN_STATIC )
+		GN_Sound( entity, channel, "common/null.wav" );
+	else if ( file && *file )
+		CBaseEntity::StopSound( entity->entindex(), channel, file );
+}
+
+// "<input> <class> <class> ...": that input, unless this is one of those classes. The original's one "use" means a different input for each kind of
+// entity, and Source would give every one of a name all of them: a wall that goes at "Toggle" also takes the "Use" that is meant for a door (native_map.py)
+void CBaseEntity::InputGunman( inputdata_t &data )
+{
+	char words[256];
+	Q_strncpy( words, data.value.String(), sizeof( words ) );
+	const char *input = strtok( words, " " );
+	for ( const char *other = strtok( NULL, " " ); other; other = strtok( NULL, " " ) )
+		if ( FClassnameIs( this, other ) )
+			return;
+	variant_t nothing;
+	if ( input )
+		AcceptInput( input, data.pActivator, data.pCaller, nothing, data.nOutputID );
 }
 
 // The original's collision trees of this map, for the player (lump GNCL, native_map.py)

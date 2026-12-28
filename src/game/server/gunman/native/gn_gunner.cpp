@@ -312,7 +312,7 @@ END_DATADESC()
 
 void CGnGunner::Appear( const char *model, const char *eye, float scale )
 {
-	Prepare( model, HULL_LARGE_CENTERED );
+	Prepare( model, HULL_WIDE_SHORT );						// as with the end boss
 	m_iHealth = GN_Skill( "sk_rustgunner_h" );
 	m_pitch = random->RandomInt( 75, 90 );
 	m_lastVolley = m_nextShot = gpGlobals->curtime;

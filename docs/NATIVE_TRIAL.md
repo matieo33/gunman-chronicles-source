@@ -52,6 +52,8 @@ native port; what is done, missing and next is in [NATIVE_STATUS.md](NATIVE_STAT
 - Boxes are a unit smaller on each side when they touch something. The original counts the box around the model, Source the brushes.
 - Against brush entities other than `func_wall` the player meets the brushes, not their clipping hulls. At slanted sides he stands up to a unit higher or lower.
 - Nothing is predicted on the client. In a single-player game that makes no difference one can see.
+- For the ways of the General and the mainframe's gunner Source counts them as 70 units wide and deep and 32 high, the nearest of its sizes to the original's cube of 64. The General therefore goes a little
+  closer to walls than Source would like for his real size, as he does in the original, where his body reaches into them too.
 - Rapid fire stops at 0 rounds; the original goes to -1. Source cannot count that.
 - Monsters reach the player up to 0.4 seconds earlier than in the original, mostly 0.1 to 0.2, now and then a little later; from then on both keep the same rhythm.
 - When a map starts for the very first time, monsters begin a second late: Source makes its network of paths then. The files could be made ahead of time, right after converting; that is not done yet.

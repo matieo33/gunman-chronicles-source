@@ -334,7 +334,7 @@ public:
 	}
 	virtual void UpdateOnRemove()
 	{
-		GN_StopSound( this, CHAN_STATIC );
+		GN_StopSound( this, CHAN_STATIC, "manta/manta_idle2.wav" );
 		BaseClass::UpdateOnRemove();
 	}
 	void InputDropBomb( inputdata_t & )

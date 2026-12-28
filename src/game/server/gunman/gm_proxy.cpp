@@ -89,7 +89,7 @@ void GM_SetVisible( CBaseEntity *shown, bool visible )
 
 // The kind of blending is in the materials of a converted map, but an env_render can change it. The converter then adds the same
 // brush with other materials and lists it in the worldspawn: "36l57" means that *57 is *36 when it is lit.
-static int InThisWay( int submodel, int rendermode )
+int GM_InThisWay( int submodel, int rendermode )
 {
 	static CUtlVector<int> list;							// submodel, letter, other
 	static char map[MAX_PATH];
@@ -117,7 +117,7 @@ static int InThisWay( int submodel, int rendermode )
 
 void CGmProxy::Update( const GmEntityInfo &info, bool isView )
 {
-	const int submodel = info.submodel ? InThisWay( info.submodel, info.rendermode ) : 0;
+	const int submodel = info.submodel ? GM_InThisWay( info.submodel, info.rendermode ) : 0;
 	if ( submodel && submodel != m_submodel )
 	{
 		m_submodel = submodel;
@@ -137,7 +137,7 @@ void CGmProxy::Update( const GmEntityInfo &info, bool isView )
 	GM_Place( this, info, false );
 
 	// As hw.dll draws brush entities (10031B30): modes 0 and 4 are opaque, 1 is a plain colour, 5 adds, the others blend.
-	// The materials of the converted map take care of the kind of blending, see InThisWay.
+	// The materials of the converted map take care of the kind of blending, see GM_InThisWay.
 	bool shown = info.submodel > 0 && !info.nodraw;
 	int amount = clamp( info.renderamt, 0, 255 );
 	RenderMode_t mode = kRenderTransTexture;

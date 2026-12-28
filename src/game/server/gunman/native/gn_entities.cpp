@@ -117,12 +117,30 @@ END_DATADESC()
 //-----------------------------------------------------------------------------
 // env_render: CRenderFxManager, effects.cpp
 //-----------------------------------------------------------------------------
+int GM_InThisWay( int submodel, int rendermode );				// gm_proxy.cpp
 class CGnRender : public CPointEntity
 {
 	DECLARE_CLASS( CGnRender, CPointEntity );
 	DECLARE_DATADESC();
 public:
 	enum { MASK_FX = 1, MASK_AMOUNT = 2, MASK_MODE = 4, MASK_COLOR = 8 };
+	// How a brush blends is in its materials, so the map has it a second time for each other way (GM_InThisWay). It keeps its name: the collision goes by that
+	static void Dress( CBaseEntity *to )
+	{
+		const char *name = STRING( to->GetModelName() );
+		const bool brush = *name == '*';
+		if ( brush )
+			to->SetModelIndex( modelinfo->GetModelIndex( UTIL_VarArgs( "*%d", GM_InThisWay( atoi( name + 1 ), to->GetRenderMode() ) ) ) );
+		if ( to->GetRenderMode() == kRenderNormal || ( brush && to->GetRenderMode() == kRenderTransAlpha ) )
+			to->SetRenderColorA( 255 );								// the original doesn't look at the amount then
+	}
+	virtual void Activate()										// also after loading, which goes by the name
+	{
+		BaseClass::Activate();
+		for ( CBaseEntity *to = NULL; ( to = gEntList.FindEntityByName( to, m_target ) ) != NULL; )
+			if ( *STRING( to->GetModelName() ) == '*' && to->GetRenderMode() != kRenderNone )
+				Dress( to );
+	}
 	void InputTrigger( inputdata_t &data )
 	{
 		for ( CBaseEntity *to = NULL; ( to = gEntList.FindEntityByName( to, m_target ) ) != NULL; )
@@ -139,6 +157,7 @@ public:
 				const bool none = !c.r && !c.g && !c.b;
 				to->SetRenderColor( none ? 255 : c.r, none ? 255 : c.g, none ? 255 : c.b );
 			}
+			Dress( to );
 		}
 	}
 };

@@ -40,8 +40,10 @@ static void Pop( const Vector &at, Vector way, CBaseEntity *entity, bool ball )	
 
 static void GlowSprite( CSprite *sprite, const char *model )
 {
+	const QAngle angles = sprite->GetAbsAngles();				// CSprite::Spawn turns it to yaw 0
 	sprite->SetModelName( AllocPooledString( model ) );
 	sprite->CSprite::Spawn();
+	sprite->SetAbsAngles( angles );
 	sprite->SetTransparency( kRenderGlow, 255, 255, 255, 255, kRenderFxNoDissipation );
 	sprite->SetScale( 1 );
 	sprite->SetMoveType( MOVETYPE_FLY );
@@ -662,7 +664,7 @@ void CWeaponBeamGun::Fire( const Beam &beam, const Vector &from, const QAngle &a
 				Sound( "overheat" );
 				m_jolt = now + 0.8f;
 			}
-			GN_StopSound( player, CHAN_STATIC );
+			GN_StopSound( player, CHAN_STATIC, "weapons/egon_run3.wav" );
 		}
 		else if ( !beam.burst || !m_jolt )
 		{
@@ -811,7 +813,7 @@ void CWeaponBeamGun::ChainLightning( Vector from, float damage )		// from where 
 void CWeaponBeamGun::EndAttack()
 {
 	const float now = gpGlobals->curtime;
-	GN_StopSound( Player(), CHAN_STATIC );
+	GN_StopSound( Player(), CHAN_STATIC, "weapons/egon_run3.wav" );
 	if ( now > m_jolt )
 		Sound( "egon_off1" );
 	m_fires = false;

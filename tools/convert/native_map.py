@@ -300,16 +300,21 @@ class NativeConverter(Converter):
     # --- entities -----------------------------------------------------------------------------------
     def fire(self, output, target, delay=0, kill=None, once=False):
         """The outputs that do what SUB_UseTargets does with a target and a killtarget."""
-        out, times, uses = [], 1 if once else -1, []
+        out, times, uses, kinds = [], 1 if once else -1, {}, []       # uses: which of the kinds each input is meant for
         if kill:
             out.append((output, f"{kill},Kill,,{delay:g},{times}"))
         if target and target.endswith("@target"):
-            uses.append("Fire,")
-        for e in self.original:
+            uses["Fire,"] = []
+        for i, e in enumerate(self.original):
             c, name = e["classname"], e.get("targetname")
+            kind = f"@{i}"                         # the class that it becomes: entities() knows it in the end
             if c == "monstermaker" and target and name != target and e.get("netname") == target:     # what it makes gets that name
-                c, name = e["monstertype"], target
-            if not target or name != target or c in UNUSED:
+                kind = c = e["monstertype"]
+                name = target
+            if not target or name != target:
+                continue
+            kinds.append(kind)
+            if c in UNUSED:
                 continue
             if c == "multisource":                 # who is not registered, as what SUB_UseTargets leaves behind for a delay, has the last switch
                 switches = self.switches[target]
@@ -322,9 +327,27 @@ class NativeConverter(Converter):
                 use = USE[c]
                 how = self.how if c != "env_global" else min(int(e.get("triggermode", 0) or 0), 3)
                 use = (use if isinstance(use, str) else use[how]) + ","
-            if use not in uses:                    # one output for each kind: Source ignores an input that an entity of that name does not have
-                uses.append(use)
-        return out + [(output, f"{target},{use},{delay:g},{times}") for use in uses]
+            uses.setdefault(use, []).append(kind)
+        # One output for each input. An entity of another kind may know that input too, so it says who must not listen (CBaseEntity::InputGunman)
+        for use, own in uses.items():
+            others = [k for k in dict.fromkeys(kinds) if k not in own] if use.endswith(",") and own else []
+            if others:
+                use = f"GunmanInput,{use[:-1]} <{' '.join(others)}><{' '.join(dict.fromkeys(own))}>"
+            out.append((output, f"{target},{use},{delay:g},{times}"))
+        return out
+
+    def listeners(self, value):
+        """Puts the names of the classes into what fire() wrote, now that they are known."""
+        m = re.search(r"GunmanInput,(\S+) <(.*?)><(.*?)>", value)
+        if not m:
+            return value
+        others, own = ({self.became.get(k, k) for k in m[g].split()} for g in (2, 3))
+        others = sorted(others - own - {None})
+        new = f"GunmanInput,{m[1]} {' '.join(others)}" if others else f"{m[1]},"
+        self.stats["inputs for one kind only"] = self.stats.get("inputs for one kind only", 0) + bool(others)
+        if len(new) > 250:
+            raise ValueError(f"too many kinds share a name: {value}")
+        return value[:m.start()] + new + value[m.end():]
 
     def choice(self, i):
         """What an entity fires whose target can change."""
@@ -366,7 +389,7 @@ class NativeConverter(Converter):
 
         if c == "env_render":
             return [("classname", c), *without("rendermode", "renderamt"), ("target", target),
-                    ("rendermode", RENDER_NONE if self.hides(e) else mode), ("renderamt", amount if self.hides(e) else "255")]
+                    ("rendermode", RENDER_NONE if self.hides(e) else mode), ("renderamt", amount)]       # CGnRender knows when the amount doesn't count
         if c == "func_tankcontrols":                # Source's guns name the box that one uses them from
             return [("classname", c), *without("targetname"), ("target", target), ("targetname", f"{target}_controls")]
         if c == "info_player_start":                # the player's middle in the original, the feet in Source
@@ -551,11 +574,12 @@ class NativeConverter(Converter):
     def entities(self):
         world = self.original[0]
         sun = [("gunman_sun", " ".join(f"{v:g}" for v in (*self.sun[0], *self.sun[1])))] if self.sun else []
-        keep = [[("classname", "worldspawn"), ("gunman_native", "1"), *sun, *((k, world[k]) for k in ("skyname", "message") if world.get(k))]]
+        ways = [("gunman_ways", self.ways())] if self.others else []
+        keep = [[("classname", "worldspawn"), ("gunman_native", "1"), *sun, *ways, *((k, world[k]) for k in ("skyname", "message") if world.get(k))]]
         opening = [(k, world[k]) for k in ("gametitle", "startdark", "chaptertitle") if world.get(k, "0") not in ("", "0")]
         if opening:                                # CWorld::KeyValue
             keep.append([("classname", "gn_opening"), *opening])
-        left, baked = {}, 0
+        left, baked, self.became = {}, 0, {}
         for i, e in enumerate(self.original[1:], 1):
             c = e["classname"]
             if c in BAKED:
@@ -569,6 +593,7 @@ class NativeConverter(Converter):
                 continue
             self.current, self.how = i, TOGGLE
             new = self.translate(e)
+            self.became[f"@{i}"] = new and new[0][1]
             if new is None:
                 left[c] = left.get(c, 0) + 1
                 continue
@@ -585,7 +610,7 @@ class NativeConverter(Converter):
             raise ValueError(f"no translation for {', '.join(sorted(self.lost))}")
         self.stats["entities"] = f"{len(keep)} translated, {baked} lights in the light of the map, left out: " + ", ".join(
             f"{n} {c} ({LEFT_OUT.get(c, 'no translation')})" for c, n in sorted(left.items()))
-        return "".join("{\n" + "".join(f'"{k}" "{v}"\n' for k, v in e) + "}\n" for e in keep).encode("latin-1") + b"\0"
+        return "".join("{\n" + "".join(f'"{k}" "{self.listeners(v)}"\n' for k, v in e) + "}\n" for e in keep).encode("latin-1") + b"\0"
 
 
 # Every picture that an env_beam of the 72 maps has, and those of the weapons and effects. A beam without one ends the game.

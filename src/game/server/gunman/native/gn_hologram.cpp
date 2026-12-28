@@ -163,7 +163,7 @@ public:
 			CGnDigits *digits = m_wants ? NULL : Digits();
 			if ( digits && m_count < digits->m_goal && !digits->m_reached )
 				m_onFail.FireOutput( this, this );
-			GN_StopSound( this, CHAN_STATIC );
+			GN_StopSound( this, CHAN_STATIC, "ambience/holodisplay.wav" );
 			GN_PlaySequence( this, random->RandomInt( 0, 1 ) ? "diesimple" : m_creature == BEAK ? "dietwitch" : m_creature == TUBE ? "dieback" : "diefight" );
 			SetCycle( 0 );
 			m_state = FADING;

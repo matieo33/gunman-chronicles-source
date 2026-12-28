@@ -1233,8 +1233,9 @@ public:
 		m_iHealth = 8;
 		if ( m_idle != NULL_STRING )
 			GN_PlaySequence( this, STRING( m_idle ) );
-		SetNextThink( TICK_NEVER_THINK );						// sic: nothing moves it on
+		SetNextThink( TICK_NEVER_THINK );						// nothing moves it on but the client, by the frame rate
 		SetPlaybackRate( 1 );
+		UseClientSideAnimation();
 	}
 	virtual void Use( CBaseEntity *, CBaseEntity *, USE_TYPE, float )
 	{
@@ -1243,6 +1244,7 @@ public:
 		if ( m_action != NULL_STRING && !FStrEq( STRING( m_action ), "none" ) )
 		{
 			GN_PlaySequence( this, STRING( m_action ) );
+			ResetClientsideFrame();
 			m_action = NULL_STRING;
 			return;
 		}

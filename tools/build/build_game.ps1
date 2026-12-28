@@ -231,6 +231,18 @@ $changes = @(
     , @('game\server\scripted.cpp', "${t}m_TempAttenuation = 0;`n", "${t}extern bool GN_Native();`n${t}static const soundlevel_t gmlevels[] = { SNDLVL_60dB, (soundlevel_t)66, SNDLVL_75dB, SNDLVL_NONE };`n${t}if ( GN_Native() )`n$t${t}m_iSoundLevel = gmlevels[clamp( m_TempAttenuation, 0, 3 )];`n${t}m_TempAttenuation = 0;`n")
     , @('game\server\buttons.cpp', "string_t MakeButtonSound( int sound )`n{ `n", "string_t MakeButtonSound( int sound )`n{ `n${t}extern bool GN_Native();`n${t}extern const char *GN_ButtonSound( int );`n${t}if ( GN_Native() )`n$t${t}return MAKE_STRING( GN_ButtonSound( sound ) );`n")
     , @('game\server\func_break.cpp', "${t}else if (FStrEq(szKeyName, `"spawnobject`") )`n", "${t}else if (FStrEq(szKeyName, `"gunman_spawnobject`") )`n$t${t}m_iszSpawnObject = AllocPooledString( szValue );`n${t}else if (FStrEq(szKeyName, `"spawnobject`") )`n")
+    # its mounted guns: the use key within reach is enough to take one, and he keeps it while he stays within 30 units of where he took it
+    # (func_tank.cpp:341 to 445 of the original). They turn as he looks, not to what he looks at (func_tank.cpp:521), and make no sound when taken
+    , @('game\server\hl2\func_tank.cpp', "${t}if ( m_hControlVolume->IsTouching( pTest ) )`n$t${t}return true;", "${t}extern bool GN_Native();`n${t}if ( GN_Native() ? ( m_vecControllerUsePos - pTest->GetLocalOrigin() ).Length() < 30 : m_hControlVolume->IsTouching( pTest ) )`n$t${t}return true;")
+    , @('game\server\hl2\func_tank.cpp', "$t${t}if ( !m_hControlVolume->IsTouching( pPlayer ) )`n$t$t${t}return;", "$t${t}extern bool GN_Native();`n$t${t}if ( !GN_Native() && !m_hControlVolume->IsTouching( pPlayer ) )`n$t$t${t}return;")
+    , @('game\server\hl2\func_tank.cpp', "${t}Vector vecTarget;`n${t}CalcPlayerCrosshairTarget( &vecTarget );`n", "${t}extern bool GN_Native();`n${t}if ( GN_Native() && ToBasePlayer( GetController() ) )`n${t}{`n$t${t}*pAngles = ToBasePlayer( GetController() )->pl.v_angle;`n$t${t}return;`n${t}}`n${t}Vector vecTarget;`n${t}CalcPlayerCrosshairTarget( &vecTarget );`n")
+    , @('game\server\hl2\func_tank.cpp', "${t}EmitSound( `"Func_Tank.BeginUse`" );", "${t}extern bool GN_Native();`n${t}if ( !GN_Native() )`n$t${t}EmitSound( `"Func_Tank.BeginUse`" );")
+    # a map without path points needs no graph: Source would switch all monsters off after a level change into one
+    , @('game\server\ai_saverestore.cpp', "g_pBigAINet->NumNodes() == 0 && !g_pAINetworkManager->NetworksLoaded() )", "g_pBigAINet->NumNodes() == 0 && !g_pAINetworkManager->NetworksLoaded() && !( GN_Native() && !Q_strstr( engine->GetMapEntitiesString(), `"\`"info_node`" ) ) )")
+    , @('game\server\ai_saverestore.cpp', "// memdbgon must be the last include file in a .cpp file!!!", "extern bool GN_Native();`n// memdbgon must be the last include file in a .cpp file!!!")
+    # a name that entities of different kinds share: each kind gets only its own input (gn_level.cpp, native_map.py)
+    , @('game\server\baseentity.h', "${t}void InputUse( inputdata_t &inputdata );", "${t}void InputUse( inputdata_t &inputdata );`n${t}void InputGunman( inputdata_t &inputdata );${t}// gn_level.cpp")
+    , @('game\server\baseentity.cpp', "${t}DEFINE_INPUTFUNC( FIELD_VOID, `"Use`", InputUse ),", "${t}DEFINE_INPUTFUNC( FIELD_VOID, `"Use`", InputUse ),`n${t}DEFINE_INPUTFUNC( FIELD_STRING, `"GunmanInput`", InputGunman ),")
     # studio_render.cpp: rotations between two frames and between two poses; Source's shortcut is up to 1.7 units off (MODEL_PORTING.md)
     , @('public\bone_setup.cpp', 'QuaternionBlend( q1, q2, s, q );', 'QuaternionSlerp( q1, q2, s, q );')
     , @('public\bone_setup.cpp', 'QuaternionBlend( q2[i], q1[i], s1, q3 );', 'QuaternionSlerp( q2[i], q1[i], s1, q3 );')

@@ -37,6 +37,8 @@ public:
 	virtual void Spawn()
 	{
 		Precache();
+		Vector forward;
+		GetVectors( &forward, NULL, NULL );						// before CSprite::Spawn, which turns it to angle 0
 		SetModelName( AllocPooledString( "sprites/kata.vmt" ) );
 		CSprite::Spawn();
 		SetTransparency( kRenderTransAdd, 255, 255, 255, 255, kRenderFxNone );
@@ -46,8 +48,6 @@ public:
 		SetCollisionGroup( COLLISION_GROUP_PROJECTILE );
 		UTIL_SetSize( this, vec3_origin, vec3_origin );
 		m_takedamage = DAMAGE_NO;
-		Vector forward;
-		GetVectors( &forward, NULL, NULL );
 		SetAbsVelocity( forward * 400 );
 		SetThink( &CGnKataball::Ignite );
 		SetNextThink( gpGlobals->curtime + 0.1f );
@@ -249,7 +249,7 @@ public:
 	virtual void Spawn()
 	{
 		Precache();
-		Prepare( "models/endboss.mdl", HULL_LARGE_CENTERED );
+		Prepare( "models/endboss.mdl", HULL_WIDE_SHORT );		// for the ways: it stands on its feet. A centred one fits no node (CanFitAtNode)
 		m_iHealth = 200;
 		m_nextRocket = m_nextKata = m_nextGuns = m_nextSpeak = gpGlobals->curtime;
 		m_katagun = true;
