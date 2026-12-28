@@ -94,6 +94,8 @@ Vector GN_ShowBullet( CBaseEntity *shooter, const Vector &from, const Vector &to
 {
 	trace_t tr;
 	UTIL_TraceLine( from, to, MASK_SHOT, shooter, COLLISION_GROUP_NONE, &tr );
+	if ( !shooter->IsPlayer() )									// his own come from GN_FireBullets
+		UTIL_BubbleTrail( from, tr.endpos, ( tr.endpos - from ).Length() / 64 );
 	if ( tracer )												// then nothing else
 	{
 		Send( GN_TRACER, from, tr.endpos - from, 0, NULL );
@@ -213,6 +215,48 @@ void GN_ShowBlood( const Vector &at, int color, int size )
 	data.m_flScale = size;
 	CDisablePredictionFiltering all;
 	DispatchEffect( "GnGauss", data );
+}
+
+// UTIL_Bubbles and UTIL_BubbleTrail of util.cpp ask here first. False: not a native map
+bool GN_ShowBubbles( const Vector &from, const Vector &to, int count, bool trail )
+{
+	if ( !GN_Native() )
+		return false;
+	CEffectData data;
+	data.m_nColor = GN_BUBBLES;
+	data.m_vOrigin = from;
+	data.m_vStart = to;
+	data.m_nHitBox = modelinfo->GetModelIndex( "sprites/bubble.vmt" );
+	data.m_nDamageType = MIN( count, 255 );
+	float height;
+	if ( trail )
+	{
+		data.m_fFlags = GN_BUBBLE_TRAIL;
+		height = UTIL_WaterLevel( from, from.z, from.z + 256 ) - from.z;
+		if ( height < 8 )
+		{
+			height = UTIL_WaterLevel( to, to.z, to.z + 256 ) - to.z;
+			if ( height < 8 )
+				return true;
+			data.m_fFlags |= GN_BUBBLE_END;
+		}
+	}
+	else
+	{
+		const Vector middle = ( from + to ) * 0.5f;
+		height = UTIL_WaterLevel( middle, middle.z, middle.z + 1024 ) - from.z;
+	}
+	data.m_flMagnitude = MIN( height, 1023.0f );				// more cannot be sent
+	CDisablePredictionFiltering all;
+	if ( trail )
+	{
+		CBroadcastRecipientFilter everyone;
+		te->DispatchEffect( everyone, 0, from, "GnGauss", data );
+		return true;
+	}
+	CPASFilter filter( ( from + to ) * 0.5f );
+	te->DispatchEffect( filter, 0, from, "GnGauss", data );
+	return true;
 }
 
 void GN_ShowHeat( CBasePlayer *player, int color )

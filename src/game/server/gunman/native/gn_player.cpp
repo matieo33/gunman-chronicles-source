@@ -3,6 +3,7 @@
 #include "hl2_player.h"
 #include "ai_basenpc.h"
 #include "in_buttons.h"
+#include "items.h"
 #include "usercmd.h"
 #include "npcevent.h"
 #include "bone_setup.h"
@@ -38,6 +39,8 @@ public:
 		for ( int i = 0; i < ARRAYSIZE( weapons ); i++ )
 			UTIL_PrecacheOther( weapons[i] );
 		PrecacheSound( "items/gunpickup2.wav" );
+		PrecacheSound( "common/wpn_select.wav" );
+		PrecacheSound( "common/wpn_denyselect.wav" );
 		PrecacheSound( "items/9mmclip1.wav" );
 		PrecacheSound( "items/flashlight1.wav" );
 		PrecacheSound( "common/bodysplat.wav" );
@@ -288,6 +291,8 @@ public:
 		SetLocalAngles( QAngle( 0, GetLocalAngles().y, 0 ) );
 	}
 	virtual void PlayerDeathThink();
+	virtual void PlayerUse();
+	virtual CBaseEntity *FindUseEntity();
 	virtual void DamageEffect( float, int ) {}					// HL2's colours, blood and sounds for what hits him
 	virtual void OnDamagedByExplosion( const CTakeDamageInfo & ) {}	// and its ringing in the ears
 	// The player chooses his weapon himself: AddPlayerItem has the switch commented out. SelectItem does not ask for ammunition.
@@ -402,6 +407,18 @@ public:
 			return 0;
 		if ( info.GetInflictor() )
 			m_damageFrom = info.GetInflictor()->WorldSpaceCenter();		// VecBModelOrigin
+		if ( GetFlags() & FL_GODMODE && IsAlive() )				// CBaseMonster::TakeDamage: it shows, and the armour is used up
+		{
+			float damage = info.GetDamage();
+			m_armor = m_ArmorValue + m_armorPart;
+			UseArmor( damage, info.GetDamageType() );
+			m_ArmorValue = (int)m_armor;
+			m_armorPart = m_armor - m_ArmorValue;
+			m_DmgTake += (int)damage;
+			m_bitsDamageType |= info.GetDamageType();
+			m_bitsHUDDamage = -1;
+			return 0;
+		}
 		// The armour of the original is worth twice HL2's and wears off in parts of a point. HL2 is not to see it: see OnTakeDamage_Alive.
 		const float before = m_DmgTake;
 		m_armor = m_ArmorValue + m_armorPart;
@@ -421,12 +438,7 @@ public:
 	{
 		CTakeDamageInfo whole = info;
 		float damage = info.GetDamage();
-		if ( m_armor && !( info.GetDamageType() & ( DMG_FALL | DMG_DROWN ) ) )
-		{
-			const float rest = damage * 0.2f, armor = ( damage - rest ) * 0.5f;	// ARMOR_RATIO, ARMOR_BONUS
-			damage = armor > m_armor ? damage - m_armor * 2 : rest;
-			m_armor = MAX( m_armor - armor, 0.0f );
-		}
+		UseArmor( damage, info.GetDamageType() );
 		whole.SetDamage( m_taken = (int)damage );				// CBaseMonster::TakeDamage takes whole points, after the armour
 		const Vector speed = GetAbsVelocity();
 		const int taken = CBasePlayer::OnTakeDamage_Alive( whole );	// not HL2's own, which only adds sounds
@@ -435,6 +447,14 @@ public:
 		return taken;
 	}
 private:
+	void UseArmor( float &damage, int type )
+	{
+		if ( !m_armor || type & ( DMG_FALL | DMG_DROWN ) )
+			return;
+		const float rest = damage * 0.2f, armor = ( damage - rest ) * 0.5f;		// ARMOR_RATIO, ARMOR_BONUS
+		damage = armor > m_armor ? damage - m_armor * 2 : rest;
+		m_armor = MAX( m_armor - armor, 0.0f );
+	}
 	void Pose( int sequence, bool again )
 	{
 		if ( sequence < 0 )
@@ -566,6 +586,62 @@ bool GN_UseGas( CBasePlayer *player )
 		return false;
 	own->m_gas = own->m_gasShown = false;
 	return true;
+}
+
+// What the key for using reaches: whatever is within 64 units of his middle and lies best in his view, walls or not. player.cpp: CBasePlayer::PlayerUse
+CBaseEntity *CGnPlayer::FindUseEntity()
+{
+	if ( !GN_Native() )
+		return BaseClass::FindUseEntity();
+	const Vector middle = GetAbsOrigin() + Vector( 0, 0, GetFlags() & FL_DUCKING ? 18 : 36 ), eyes = EyePosition();
+	Vector forward;
+	AngleVectors( pl.v_angle, &forward );
+	CBaseEntity *best = NULL;
+	float most = 0.7f;											// VIEW_FIELD_NARROW
+	for ( CBaseEntity *entity = NULL; ( entity = gEntList.FindEntityInSphere( entity, middle, 64 ) ) != NULL; )
+	{
+		if ( !( entity->ObjectCaps() & ( FCAP_IMPULSE_USE | FCAP_CONTINUOUS_USE | FCAP_ONOFF_USE ) ) || entity->MyCombatWeaponPointer() || dynamic_cast<CItem *>( entity ) )
+			continue;											// Source's things to pick up can be used, the original's cannot
+		const Vector half = entity->CollisionProp()->OBBSize() * 0.5f;
+		Vector way = entity->WorldSpaceCenter() - eyes;
+		for ( int i = 0; i < 3; i++ )							// UTIL_ClampVectorToBox
+			way[i] = way[i] > half[i] ? way[i] - half[i] : way[i] < -half[i] ? way[i] + half[i] : 0;
+		VectorNormalize( way );
+		const float dot = DotProduct( way, forward );
+		if ( dot > most )
+		{
+			best = entity;
+			most = dot;
+		}
+	}
+	return best;
+}
+
+void CGnPlayer::PlayerUse()
+{
+	const bool pressed = ( m_afButtonPressed & IN_USE ) != 0, released = ( m_afButtonReleased & IN_USE ) != 0;
+	CBaseEntity *ground = GetGroundEntity();
+	if ( !GN_Native() || ( pressed && ( m_afPhysicsFlags & PFLAG_DIROVERRIDE || ( ground && ground->ObjectCaps() & FCAP_DIRECTIONAL_USE ) ) ) )
+		return BaseClass::PlayerUse();							// trains that one drives
+	if ( !( m_nButtons & IN_USE ) && !pressed && !released )
+		return;
+	if ( pressed && ClearUseEntity() )							// lets go of the gun
+		return;
+	CBaseEntity *entity = FindUseEntity();
+	if ( pressed )
+		GN_Sound( this, CHAN_ITEM, entity ? "common/wpn_select.wav" : "common/wpn_denyselect.wav", 0.4f );
+	if ( !entity )
+		return;
+	const int caps = entity->ObjectCaps();
+	const bool on = ( m_nButtons & IN_USE && caps & FCAP_CONTINUOUS_USE ) || ( pressed && caps & ( FCAP_IMPULSE_USE | FCAP_ONOFF_USE ) );
+	if ( !on && !( released && caps & FCAP_ONOFF_USE ) )
+		return;
+	if ( on && caps & FCAP_CONTINUOUS_USE )
+		m_afPhysicsFlags |= PFLAG_USING;
+	variant_t nothing;
+	entity->AcceptInput( "Use", this, this, nothing, USE_TOGGLE );
+	m_Local.m_nOldButtons |= IN_USE;							// as HL2 does
+	m_afButtonPressed &= ~IN_USE;
 }
 
 void GN_ToggleHud( CBasePlayer *player )

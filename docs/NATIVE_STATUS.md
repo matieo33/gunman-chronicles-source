@@ -52,6 +52,12 @@ Both are in the same DLLs. Every change to shared or Valve code has to leave map
 - Source draws a sprite with holes (blood) as a black square in `kRenderNormal`. Such sprites need `kRenderTransTexture`.
 - Source sends the noise of a beam in 8 bits; the build script gives it 16, for beams that swing far.
 - A thing that slides on the floor must not get `FL_ONGROUND`, or Source stops it. `CGnExplosive` keeps its own note (`m_grounded`).
+- When a monster stands around, its next idle animation has to be noted as its "ideal" one, or Source chooses another in the next thought: fidgets were cut short and heard twice.
+  The original changes it after the end of a round and leaves the picture where it is (`CGnMonster::PickIdle`).
+- What is made under water has not crossed the surface: without its own note Source lets every rocket fired there splash (`GN_FirstWater`).
+- While a map begins, all entities are there before the first one is solid. A list of solid brushes made then is out of date at once (`Brushes` in `gn_level.cpp`).
+- After our own movement of a thing Source looks at its box once more and stops it when that touches a wall. A weapon falls as a point, so that is off (`PhysicsCustom`).
+- The client chooses a weapon by itself when it gets one and has none in the hand. The test runner has no client, so there nothing is drawn.
 - After any change to native code, the converter or the build script's changes: `tools/ingame/native_test.py`, `logic_test.py`, `fight_test.py` and `weapon_test.py` ([TESTING.md](TESTING.md#native-maps)).
 
 ## Done
@@ -102,6 +108,10 @@ Both are in the same DLLs. Every change to shared or Valve code has to leave map
 | `func_wall` that changes its picture when used; `player_loadsaved` | The first tried in `west3b`; the second only built | `build_game.ps1`, `gn_entities.cpp` |
 | Saving, level change between native maps | Tested | Source's own |
 | HUD and menus | The original client DLL | `gn_hud.cpp` |
+| Glow of sprites and of the laser spot: how far, how large, in front of what | The engine's own rules (`hw.dll`), looked at beside the hosted port | `GN_GlowBlend` in `gn_effects.cpp` |
+| Rocket fire and its smoke, bubbles of shots in water | Beside the hosted port, the bubbles only natively | `gn_effects.cpp`, `gn_bullet.cpp` |
+| Using things: what is in reach, and its two sounds | The original's `PlayerUse`; heard with a button and with nothing in reach | `gn_player.cpp` |
+| Things to pick up: how they fall, lie and are taken, their glow | Resting place of all 789 compared with the original; saved and loaded while lying and falling | `gn_entities.cpp`, `gn_level.cpp` |
 | Tests, strict converter | Done: the converter stops and lists everything it would lose; `--incomplete` converts such a map anyway, for tests | `native_test.py`, `logic_test.py`, `fight_test.py`, `weapon_test.py`, `native_map.py` |
 
 ## Partly done
@@ -109,9 +119,7 @@ Both are in the same DLLs. Every change to shared or Valve code has to leave map
 | System | What is missing |
 |---|---|
 | Brush entities other than `func_wall` | The player meets their brushes, not the original's clipping hulls: up to a unit off at slanted sides |
-| Glow around a figure | The purple shell of the AI girl when hit and the shield of the rust flier are not drawn |
 | Target of a `trigger_hurt` (only `end1` has one) | Translated, never tried |
-| Ammunition lying about | Does not glow every few seconds (`CBasePlayerAmmo::GlowThink`) |
 
 ## Not done
 
@@ -134,7 +142,7 @@ The order follows what depends on what. Each step ends with something that can b
 | N5 Player | Water, flashlight, death, messages | **Done** |
 | N6 West chapter | Large scorpion, cricket, microraptor, sentry, tank | **Done** |
 | N7 Other chapters | The other monsters, by family | **Done** |
-| N8 Presentation | **In progress.** What is still different to see and hear. Written, but not yet through all tests: sounds of maps and monsters, breakables, shells of light, blood, how things to pick up fall and lie, reach of bites, sight through fences. Open: pictures of all maps, laser spot, rocket fire, bubbles, sounds of using things, the full test run | Side by side with the original |
+| N8 Presentation | What was still different to see and hear: sounds, breakables, shells of light, blood, glow, rocket fire, bubbles, things to pick up, reach of bites, sight through fences, sounds of using things | **Done** |
 
 ### Adding a monster or a weapon
 

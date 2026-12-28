@@ -24,6 +24,8 @@ public:
 		BaseClass::Precache();
 		PrecacheSound( "player/pl_wade1.wav" );
 		PrecacheSound( "player/pl_wade2.wav" );
+		PrecacheSound( "player/pl_wade3.wav" );
+		PrecacheSound( "player/pl_wade4.wav" );
 	}
 	virtual void Spawn()
 	{
@@ -77,10 +79,23 @@ int GN_PointContents( const Vector &at )						// for UTIL_PointContents: Source 
 	return liquid == GN_EMPTY ? 0 : liquid == GN_WATER ? CONTENTS_WATER : CONTENTS_SLIME;
 }
 
+// What is made under water was not outside before: SV_CheckWaterTransition only notes where it is the first time. Monsters go through
+// SV_CheckWater before that, so theirs is not the first.
+bool GN_FirstWater( CBaseEntity *entity )
+{
+	const int known = 1 << 16;									// no EFL_ of Source's
+	if ( !GN_Native() || entity->IsEFlagSet( known ) )
+		return false;
+	entity->AddEFlags( known );
+	return entity->GetMoveType() != MOVETYPE_STEP;
+}
+
 bool GN_CrossWater( CBaseEntity *entity, bool in )			// SV_CheckWaterTransition: two sounds and no splash
 {
 	if ( !GN_Native() )
 		return false;
 	GN_Sound( entity, CHAN_AUTO, in ? "player/pl_wade1.wav" : "player/pl_wade2.wav", 1, 1 );
+	if ( entity->GetMoveType() == MOVETYPE_STEP && entity->GetHealth() >= 0 && ( !in || ( entity->GetWaterType() & CONTENTS_WATER ) ) )
+		GN_Sound( entity, CHAN_BODY, UTIL_VarArgs( "player/pl_wade%d.wav", random->RandomInt( 1, 4 ) ) );	// SV_WaterMove, hw.dll 1008B010
 	return true;
 }

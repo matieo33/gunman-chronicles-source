@@ -240,7 +240,7 @@ static CUtlVector<EHANDLE> &Brushes()
 {
 	static CUtlVector<EHANDLE> s_brushes;
 	static int s_tick = -1, s_count;
-	if ( s_tick != gpGlobals->tickcount || s_count != gEntList.NumberOfEntities() )
+	if ( CBaseEntity::IsPrecacheAllowed() || s_tick != gpGlobals->tickcount || s_count != gEntList.NumberOfEntities() )	// while a map begins, all are there before they are solid
 	{
 		s_tick = gpGlobals->tickcount;
 		s_count = gEntList.NumberOfEntities();

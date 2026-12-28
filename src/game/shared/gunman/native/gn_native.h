@@ -49,10 +49,12 @@ enum GnEffect
 	GN_PARTICLES,			// UTIL_ParticleEffect: m_vStart: the way; m_nHitBox: the colour; m_nDamageType: how many
 	GN_KATAIMPACT,			// EV_KataImpact
 	GN_RICOCHET,			// TE_ARMOR_RICOCHET, with a scale
+	GN_BUBBLES,				// TE_BUBBLES and TE_BUBBLETRAIL: m_vOrigin, m_vStart: the box or the two ends; m_nHitBox: the picture; m_nDamageType: how many; m_flMagnitude: the water's height
 };
 enum GnPicture { GN_PIC_SMOKE, GN_PIC_LASERBEAM, GN_PIC_FIREBEAM, GN_PIC_WHITE2, GN_PIC_DMLSMOKE, GN_PIC_XBEAM1, GN_PIC_LGTNING, GN_PICTURES };
 enum { GN_NOADDITIVE = 1, GN_NOLIGHT = 2, GN_NOSOUND = 4, GN_NOPARTICLES = 8 };	// TE_EXPLFLAG_...
 enum { GN_TRACERS = 1, GN_SHOCKWAVE = 2, GN_IMPLODES = 4 };						// m_fFlags of GN_SPHERE
+enum { GN_BUBBLE_TRAIL = 1, GN_BUBBLE_END = 2 };									// m_fFlags of GN_BUBBLES: a trail; the height counts from its other end
 enum { GN_HIT_BRUSH = 1, GN_HIT_DECAL = 2 };
 enum { GN_BULLET_DOTS = 1, GN_BULLET_FLAME = 2, GN_BULLET_SPARKS = 4, GN_BULLET_SOUND = 8, GN_BULLET_MARK = 16, GN_BULLET_CHIPS = 32, GN_BULLET_PUFF = 64 };
 

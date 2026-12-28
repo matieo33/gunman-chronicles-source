@@ -19,6 +19,7 @@
 #include "tier0/memdbgon.h"
 
 BEGIN_DATADESC( CGnMonster )
+	DEFINE_FIELD( m_over, FIELD_BOOLEAN ),
 	DEFINE_KEYFIELD( m_trigger, FIELD_INTEGER, "gunman_trigger" ),
 	DEFINE_KEYFIELD( m_prisoner, FIELD_BOOLEAN, "prisoner" ),		// SF_MONSTER_PRISONER, which is another flag in Source
 	DEFINE_KEYFIELD( m_hitclip, FIELD_BOOLEAN, "hitclip" ),			// SF_MONSTER_HITMONSTERCLIP, likewise
@@ -409,6 +410,7 @@ void CGnMonster::DispatchAnimEvents( CBaseAnimating *handler )
 		return;
 	const float start = m_flLastEventCheck;
 	float end = GetCycle() + Ahead( model, GetSequence() );
+	m_over = end >= 1;
 	if ( end >= 1 )
 		end = SequenceLoops() ? end - 1 : 1.01f;
 	m_flLastEventCheck = end;
@@ -420,6 +422,34 @@ void CGnMonster::DispatchAnimEvents( CBaseAnimating *handler )
 		event.pSource = this;
 		handler->HandleAnimEvent( &event );
 	}
+}
+
+// MonsterThink, monsters.cpp:611: comes after StudioFrameAdvance. The frame stays where it is, so what an animation lets hear in its first
+// frame is heard at the end of its round, not at its start. Source would choose again in the next thought, because the choice is not its
+// "ideal" sequence.
+void CGnMonster::PickIdle( Activity activity, int &ideal )
+{
+	if ( m_NPCState == NPC_STATE_SCRIPT || m_NPCState == NPC_STATE_DEAD || GetActivity() != ACT_IDLE || !m_over )
+		return;
+	const int sequence = SequenceLoops() ? SelectWeightedSequence( activity ) : SelectHeaviestSequence( activity );
+	if ( sequence == ACTIVITY_NOT_AVAILABLE )
+		return;
+	const float cycle = MIN( GetCycle(), 255 / 256.0f );
+	SetSequence( sequence );
+	ResetSequenceInfo();
+	SetCycle( cycle );
+	m_flLastEventCheck = cycle;
+	m_flAnimTime = gpGlobals->curtime;
+	ideal = sequence;
+	m_over = false;
+}
+
+bool GN_PickIdle( CAI_BaseNPC *npc, Activity activity, int &ideal )
+{
+	CGnMonster *monster = GN_Native() ? dynamic_cast<CGnMonster *>( npc ) : NULL;
+	if ( monster )
+		monster->PickIdle( activity, ideal );
+	return monster != NULL;
 }
 
 // One that lies here dead from the start: FL_SPAWNDEADPOSE, MonsterInitDead and BecomeDead

@@ -67,7 +67,7 @@ struct GnFlat
 };
 static CUtlVector<GnFlat> s_flats;
 
-enum { FLAME, RING, SPHERE, CYLINDER, FIRE, BULLET_FLAME, HOOP, FLIP, BOTRING };
+enum { FLAME, RING, SPHERE, CYLINDER, FIRE, BULLET_FLAME, HOOP, FLIP, BOTRING, FIRE_SMOKE };
 
 static GnFlat &AddFlat( int kind, const Vector &origin, const Vector &normal, float end, float speed, float fade, float light = 255 )
 {
@@ -420,11 +420,17 @@ static bool DrawTrail( GnTrailLine &trail )					// false: it has faded
 extern void DrawSpriteModel( IClientEntity *entity, CEngineSprite *sprite, const Vector &origin, float scale, float frame, int mode, int r, int g, int b, int a,
 	const Vector &forward, const Vector &right, const Vector &up, float hdr );		// c_sprite.cpp
 
-// The rocket's fireball: what CTempEnts::DefaultSprite and Sprite_Explode make, but drawn after its smoke, which is behind it. Source
-// would draw the smoke over it.
+// The rocket's fireball and its smoke: what CTempEnts::DefaultSprite with Sprite_Explode or Sprite_Smoke makes. Drawn here because Source would
+// draw the smoke over the fire always; the original draws whichever is further away first.
+static Vector FirePlace( const GnFlat &flat )
+{
+	const float passed = gpGlobals->curtime - flat.start;
+	return flat.origin + Vector( 0, 0, flat.kind == FIRE ? 10 + 8 * passed : 20 + 30 * passed );
+}
 static bool DrawFire( const GnFlat &flat )
 {
-	const model_t *model = modelinfo->GetModel( modelinfo->GetModelIndex( "sprites/part1.vmt" ) );
+	const bool fire = flat.kind == FIRE;
+	const model_t *model = modelinfo->GetModel( modelinfo->GetModelIndex( fire ? "sprites/part1.vmt" : "sprites/steam1.vmt" ) );
 	if ( !model || modelinfo->GetModelType( model ) != mod_sprite )
 		return false;
 	CEngineSprite *sprite = (CEngineSprite *)modelinfo->GetModelExtraData( model );
@@ -432,11 +438,43 @@ static bool DrawFire( const GnFlat &flat )
 	const int frame = passed * flat.speed;
 	if ( !sprite || passed < 0 || frame >= sprite->GetNumFrames() )
 		return false;
-	const Vector at = flat.origin + Vector( 0, 0, 10 + 8 * passed );
+	const Vector at = FirePlace( flat );
+	const int light = fire ? 255 : flat.light;
 	Vector forward( 0, 0, 0 ), right( 0, 0, 0 ), up( 0, 0, 0 );
 	C_SpriteRenderer::GetSpriteAxes( (C_SpriteRenderer::SPRITETYPE)sprite->GetOrientation(), at, vec3_angle, forward, right, up );
 	render->SetBlend( 1 );
-	DrawSpriteModel( NULL, sprite, at, flat.end, frame, kRenderTransAdd, 255, 255, 255, 180, forward, right, up, 1 );
+	DrawSpriteModel( NULL, sprite, at, flat.end, frame, fire ? kRenderTransAdd : kRenderTransAlpha, light, light, light, fire ? 180 : 255, forward, right, up, 1 );
+	return true;
+}
+
+// R_GlowSightDistance and GlowBlend (hw.dll 100749E0): Source's StandardGlowBlend asks here first. The sight may end up to 8 units before the
+// sprite; what is no wall does not hide it. See C_GmSprite.
+class CGnGlowFilter : public CTraceFilter
+{
+public:
+	virtual bool ShouldHitEntity( IHandleEntity *handle, int )
+	{
+		C_BaseEntity *entity = EntityFromEntityHandle( handle );
+		return !entity || entity->IsWorld() || ( entity->IsBSPModel() && entity->GetRenderMode() == kRenderNormal && entity->IsSolid() );
+	}
+};
+bool GN_GlowBlend( const Vector &at, int effect, int alpha, float *scale, float *blend )
+{
+	if ( !GN_Native() )
+		return false;
+	const float distance = ( at - CurrentViewOrigin() ).Length();
+	trace_t tr;
+	CGnGlowFilter walls;
+	UTIL_TraceLine( CurrentViewOrigin(), at, MASK_SOLID, &walls, &tr );
+	if ( ( 1 - tr.fraction ) * distance > 8 )
+		*blend = 0;
+	else if ( effect == kRenderFxNoDissipation )
+		*blend = alpha / 255.0f;
+	else
+	{
+		*blend = clamp( 19000 / MAX( distance * distance, 1.0f ), 0.05f, 1.0f );
+		*scale = distance * 0.005f;								// always as large on the screen, whatever its own scale says
+	}
 	return true;
 }
 
@@ -452,12 +490,33 @@ void GN_DrawEffects()
 			delete s_trails[i];
 			s_trails.Remove( i );
 		}
+	struct { int index; float distance; } fires[32];
+	int burning = 0;
+	for ( int i = 0; i < s_flats.Count() && burning < ARRAYSIZE( fires ); i++ )
+		if ( s_flats[i].kind == FIRE || s_flats[i].kind == FIRE_SMOKE )
+		{
+			const float distance = ( FirePlace( s_flats[i] ) - CurrentViewOrigin() ).LengthSqr();
+			int at = burning++;
+			for ( ; at > 0 && fires[at - 1].distance < distance; at-- )
+				fires[at] = fires[at - 1];
+			fires[at].index = i;
+			fires[at].distance = distance;
+		}
+	for ( int i = 0; i < burning; i++ )
+		if ( !DrawFire( s_flats[fires[i].index] ) )
+			s_flats[fires[i].index].end = 0;					// it is over
 	for ( int i = s_flats.Count() - 1; i >= 0; i-- )
 	{
 		const GnFlat &flat = s_flats[i];
-		if ( flat.kind == FIRE || flat.kind == FLIP )
+		if ( flat.kind == FIRE || flat.kind == FIRE_SMOKE )
 		{
-			if ( !( flat.kind == FIRE ? DrawFire( flat ) : DrawFlip( flat ) ) )
+			if ( !flat.end )
+				s_flats.Remove( i );
+			continue;
+		}
+		if ( flat.kind == FLIP )
+		{
+			if ( !DrawFlip( flat ) )
 				s_flats.Remove( i );
 			continue;
 		}
@@ -1001,20 +1060,41 @@ static void Funnel( const Vector &at, int sprite, bool reverse )	// hw.dll 10016
 			}
 }
 
+static bool Bubble( const Vector &at, float top, const model_t *model, int sprite, float speed, float angle )	// gm_clienteffects.cpp: Bubble
+{
+	const float up = random->RandomInt( 80, 140 );
+	C_LocalTempEntity *part = tempents->TempSprite( at, Vector( cosf( angle ) * speed, sinf( angle ) * speed, up ), 1 / random->RandomFloat( 2, 5 ), sprite,
+		kRenderTransAlpha, kRenderFxNone, 1, ( top - at.z ) / up - 0.1f, FTENT_SINEWAVE );
+	if ( !part )
+		return false;
+	part->x = at.x;
+	part->y = at.y;
+	part->m_flFrame = random->RandomInt( 0, MAX( modelinfo->GetModelFrameCount( model ) - 1, 0 ) );
+	return true;
+}
+
+static void Bubbles( const CEffectData &data )					// hw.dll 10014BE0 and 10014DB0
+{
+	const model_t *model = modelinfo->GetModel( data.m_nHitBox );
+	const Vector &from = data.m_vOrigin, &to = data.m_vStart;
+	const float top = data.m_flMagnitude + ( data.m_fFlags & GN_BUBBLE_END ? to.z : from.z );
+	for ( int i = 0; model && i < data.m_nDamageType; i++ )
+	{
+		const Vector at = data.m_fFlags & GN_BUBBLE_TRAIL ? from + ( to - from ) * random->RandomFloat( 0, 1 ) :
+			Vector( random->RandomInt( from.x, to.x ), random->RandomInt( from.y, to.y ), random->RandomInt( from.z, to.z ) );
+		if ( top - at.z > 8 && !Bubble( at, top, model, data.m_nHitBox, 8, random->RandomInt( -3, 3 ) ) )	// above the water they are gone at once
+			return;
+	}
+}
+
 static void Fizz( const Vector &mins, const Vector &maxs, int sprite, int count, float speed, float yaw )	// hw.dll 10014990
 {
 	const model_t *model = modelinfo->GetModel( sprite );
 	for ( int i = 0; model && i <= count; i++ )
 	{
 		const Vector at( random->RandomFloat( mins.x, maxs.x ), random->RandomFloat( mins.y, maxs.y ), mins.z );
-		const float up = random->RandomInt( 80, 140 );
-		C_LocalTempEntity *part = tempents->TempSprite( at, Vector( cosf( DEG2RAD( yaw ) ) * speed, sinf( DEG2RAD( yaw ) ) * speed, up ), 1 / random->RandomFloat( 2, 5 ), sprite,
-			kRenderTransAlpha, kRenderFxNone, 1, ( maxs.z - mins.z ) / up - 0.1f, FTENT_SINEWAVE );
-		if ( !part )
+		if ( !Bubble( at, maxs.z, model, sprite, speed, DEG2RAD( yaw ) ) )
 			return;
-		part->x = at.x;
-		part->y = at.y;
-		part->m_flFrame = random->RandomInt( 0, MAX( modelinfo->GetModelFrameCount( model ) - 1, 0 ) );
 	}
 }
 
@@ -1103,6 +1183,9 @@ static void GaussEffect( const CEffectData &data )
 	case GN_FIZZ:
 		Fizz( end, data.m_vStart, data.m_nHitBox, data.m_nDamageType, data.m_flMagnitude, data.m_vAngles.y );
 		break;
+	case GN_BUBBLES:
+		Bubbles( data );
+		break;
 	case GN_BOTRING:
 		AddFlat( BOTRING, end, Vector( 0, 0, -1 ), 4, 0, 6, 240 ).entity = data.entindex();
 		break;
@@ -1172,7 +1255,15 @@ static void GaussEffect( const CEffectData &data )
 		s_heat = data.m_nHitBox;
 		break;
 	case GN_SMOKE:
-		Smoke( end, data.m_flScale, data.m_flMagnitude );
+		{
+			int i = s_flats.Count() - 1;						// of a rocket whose fire still burns?
+			while ( i >= 0 && ( s_flats[i].kind != FIRE || ( s_flats[i].origin - end ).LengthSqr() > 64 * 64 ) )
+				i--;
+			if ( i >= 0 )
+				AddFlat( FIRE_SMOKE, end, normal, data.m_flScale, data.m_flMagnitude, 0, random->RandomInt( 20, 35 ) );
+			else
+				Smoke( end, data.m_flScale, data.m_flMagnitude );
+		}
 		break;
 	case GN_SINGLESHOT:										// EV_FireGauss
 		{

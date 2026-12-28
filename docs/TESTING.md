@@ -198,13 +198,16 @@ where the original comes by within 120 ticks and 130 units: the original itself 
 | Part | Original | Native |
 |---|---|---|
 | Player's outline for shots, 41 x 49 lines from the front, standing and crouched, looking four ways | 445 to 594 hit | The same but for 2 to 35 lines |
-| Raptor, three places | First hurt after 7.3, 8.2 and 6.6 s; a bite every 0.62 to 0.63 s, 5 points | After 7.1, 8.0 and 6.6 s; a bite every 0.63 to 0.64 s, 5 points |
-| Large scorpion, three places | After 7.4, 8.0 and 7.0 s; every 0.48 s, 5 or 7 points | After 7.1, 7.7 and 6.7 s; every 0.48 s, 5 or 7 points |
-| Microraptor, three places | After 6.9, 8.7 and 6.6 s; every 0.70 s, 3 or 5 points | After 7.0, 8.6 and 6.6 s; every 0.70 to 0.71 s, 3 or 5 points |
+| Raptor, three places | First hurt after 7.3, 8.2 and 6.6 s; a bite every 0.62 to 0.63 s, 5 points | After 7.0, 7.9 and 6.6 s; a bite every 0.63 to 0.66 s, 5 points |
+| Large scorpion, three places | After 7.4, 8.0 and 7.0 s; every 0.48 s, 5 or 7 points | After 7.3, 7.7 and 6.9 s; every 0.45 to 0.51 s, 5 or 7 points, see below |
+| Microraptor, three places | After 6.9, 8.7 and 6.6 s; every 0.70 s, 3 or 5 points | After 6.9, 8.5 and 6.6 s; every 0.69 to 0.70 s, 3 or 5 points |
 | Cricket | Harmless | Harmless |
 | Sentry, three places | Dead at the first burst, after 2.0 to 2.5 s | The same, after 2.0 to 2.4 s |
-| Bandit, points in a fight of 14 s, mean of six places | 18 | 25 |
-| Chopper's hits in a main burst of 12, mean of 12 places | 4.2 | 5.2 |
+| Bandit, points in a fight of 14 s, mean of six places | 18 | 24 |
+| Chopper's hits in a main burst of 12, mean of 12 places | 4.2 | 4.7 |
+
+The large scorpion does not always sting for 7 points. When it comes to stand 64 to 80 units away it could charge and strike, charges, and has lost the blow. The original
+does that too: at 4 of 16 starting places, 4 units apart. The test therefore only asks for no other damage than the original's.
 
 Aim and spread are random in both, so the number of hits of one place says little; the test allows 2 hits of the chopper and 9 points of the bandit between the means.
 
@@ -213,26 +216,26 @@ because the box around the player stopped them; monsters did not wake up at a ne
 bandits found no way round a post and hid.
 
 Looked at in hidden windows in `west3b`: the scripted start of the chopper, its flight, smoke, fall, crash and pieces; the raptor's bite, wound and death; the
-first two raptors switch their two screens and beeps when shot; the crate's spawner makes its raptor. Not tried: a raptor that flees or eats, sounds.
+first two raptors switch their two screens and beeps when shot; the crate's spawner makes its raptor. Not tried: a raptor that flees or eats.
 
 The monsters of the other chapters, four fights each (the endboss eight, at his place in `end1`), harm to a player who stands still, 100 at most:
 
 | Part | Original | Native |
 |---|---|---|
-| Beak | 56, first after 6.6 to 8.6 s | 57, after 6.5 to 8.5 s |
-| Xenome | 22 | 22 |
-| Critter | 35 | 30 |
+| Beak | 56, first after 6.6 to 8.6 s | 59, after 6.5 to 8.7 s |
+| Xenome | 22 | 24 |
+| Critter | 35 | 33 |
 | Gator | 40 | 42 |
-| Alien tube | 25 | 33 |
-| Rustbit | 24 | 41 |
+| Alien tube | 25 | 25 to 48 in four runs |
+| Rustbit | 24 | 35 |
 | Rustbot | 66 | 66 |
-| Rust gunner | 74 (85 over 40 fights) | 78 |
+| Rust gunner | 74 (85 over 40 fights) | 82 |
 | Hostile scientist | 95 | 100 |
-| Maggot | 9 | 11 |
+| Maggot | 9 | 10 |
 | Ourano | 0 | 0 |
-| Endboss | 88; stomp after 7.3 s, first rocket after 10.3 to 15 s | 88; after 7.1 s, 9.8 to 14.7 s |
+| Endboss | 88; stomp after 7.3 s, first rocket after 10.3 to 15 s | 92; after 7.1 s, 9.8 to 14.7 s |
 | Rust flier in `rust2b` and `cinematic3`, place along its path | | At most 26 and 2 units off |
-| Hatchetfish in the water of `rebar3b`, 8 places | 65 units a second, 8 bites | 69 units a second, 8 bites |
+| Hatchetfish in the water of `rebar3b`, 8 places | 65 units a second, 8 bites | 67 to 68 units a second, 3 to 8 bites in four runs |
 
 The test allows 30 points between the means, 40 units for the flier and 10 units a second for the fish. Chance decides much in these fights, so it finds a wrong attack,
 damage or rhythm, but not a small shift in how often something hits.
@@ -253,6 +256,19 @@ The rest of the West chapter:
 - **Rotating brushes** (`west6b`): at the end 2.4 degrees off at most.
 - **Health charger** (`west6e`): gives its 50 points and is empty.
 - **Pictures** of the hosted and the native maps beside each other: the same scenery.
+
+**Sounds, all 67 maps.** For the first seconds of each map the sounds of the native code were compared with those of the original code in the runner: file, channel, volume, reach and pitch.
+What is left is chance (which of several sounds, who sees whom first, where a meteor falls) and what the runner lacks, the client. Two sounds without `.wav` in their name are
+missing, see [NATIVE_TRIAL.md](NATIVE_TRIAL.md#known-differences). Repaired: the gators' wading, idle sounds heard twice, a rocket fired under water that splashed. How it sounds was not judged by ear.
+
+**Things to pick up, all 67 maps.** 787 of 789 lie where they do in the original. The other two are an ammunition clip in `rebar3b`, which sinks in the original and lies on a
+brush here, and a chemical clip in `rebar3d`. Things that begin inside something solid sink slowly in both. Repaired: a clip fell through the crate it lies on in `west1`,
+and weapons that fall past a wall hung in the air (`rust4a`, `rebar3d`). Saved and loaded in `west1`, `mayan6`, `rust4a` and `rebar3b`: all are there again, a clip saved in the
+middle of its fall falls on at the same speed, and what lies there can be taken.
+
+**Looked at in hidden windows:** four views of each of the 67 maps beside the hosted port (in `west4a`, `west4b` and `end1` some of the hosted ones could not be used); laser spot and rocket at a near wall; bubbles in `mayan6`; the flash with `god`;
+the fade at the start of `rust1`, `west1` and `rust4a`; the white shell of the AI girl and the purple one of the rust flier when hit; blood of a bandit. Heard: both sounds of "use".
+Not seen: blood of a scorpion on a wall, the pieces of breakables and ricochets beside the original.
 
 Not tried: that a sentry is hurt by the tank's guns only, speakers and CD music, playing the chapter through.
 
@@ -277,7 +293,7 @@ What it found, all repaired: a hand grenade slid on over the floor instead of co
 has gave its ammunition piece by piece; the chemical gun without chemicals used the settings of the last mixture.
 
 Looked at in hidden windows: every weapon in the hand and firing, the sniper's zoom, bullet holes, grenade explosions, the three kinds of beam with ball lightning, blobs, splashes and
-stains. Not judged: sounds, and how the weapons feel.
+stains. Not judged: how the weapons sound and feel.
 
 Not in these tests: the target of a `trigger_hurt`, sounds, how lightning, camera view and lights look. Seen in hidden windows: the three cameras of `mayan8` show their view and
 give it back; a named light in `rust2a` and one in `rebar2e` goes out on the wall and on a man beside it. The hosted `city1a`, `rust2a` and `west4a` start with the same DLLs.

@@ -59,7 +59,10 @@ public:
 			IdleSound();										// sic: the original means the spawnflag "gag" and looks at pev->flags
 		BaseClass::RunAI();
 		if ( !m_flLastEventCheck )								// a new animation begins now: ResetSequenceInfo. Source would play the last 0.1 s of it at once
+		{
 			m_flAnimTime = gpGlobals->curtime;
+			m_over = false;
+		}
 		if ( m_lifeState != LIFE_DEAD )							// before the animation goes on
 			SetPlaybackRate( Rate() );
 	}
@@ -83,6 +86,7 @@ public:
 		return BaseClass::IsActivityFinished() && ( !SequenceLoops() || GetCycle() + Ahead( GetModelPtr(), GetSequence() ) >= 1 );
 	}
 	virtual void DispatchAnimEvents( CBaseAnimating *handler );
+	void PickIdle( Activity activity, int &ideal );										// MonsterThink: the next animation of one that stands around
 	virtual void Think();
 	virtual void Event_Killed( const CTakeDamageInfo &info );
 	virtual bool QuerySeeEntity( CBaseEntity *entity, bool onlyHateOrFear );
@@ -123,6 +127,7 @@ private:
 	COutputEvent m_onTrigger;
 	bool m_prisoner, m_hitclip;
 	float Ahead( CStudioHdr *model, int sequence );
+	bool m_over;											// m_fSequenceFinished as DispatchAnimEvents sets it
 	float m_due;											// when it is to think, before Source rounds that to a tick
 	float m_fades;											// since when the body fades away
 	float m_calm;											// until when it wants no enemy

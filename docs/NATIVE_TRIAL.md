@@ -42,28 +42,21 @@ native port; what is done, missing and next is in [NATIVE_STATUS.md](NATIVE_STAT
 - Whatever fires a target does so one to five ticks (15 to 75 ms) later than in the original: Source works through its outputs at the end of a tick. After
   loading it can be up to twelve, and once up to 14 for a trigger that fires again and again under the player. A chain of several adds up.
 - A map started from the console gives the pistol and 150 rounds.
-- The shells of light around the AI girl when she is hit and around a rust flier with its shield are written, but nobody has looked at them yet.
 - The pieces of `func_breakable` are the original's now, but have only been compared by their sounds.
 - What is fired or thrown first moves one tick (15 ms) later: Source does not move a thing in the tick it is made in. A bouncing chemical blob therefore meets the floor elsewhere and can go off a bounce earlier or later.
 - The beam gun can overheat one heating step (0.1 s) earlier or later.
 - Health is whole numbers in Source: 13.5 points of damage take 13.
-- Blood is drawn with hard edges now, which nobody has looked at yet.
 - Of the 789 things to pick up in the campaign, two do not come to lie where they do in the original (`rebar3b`, `rebar3d`).
-- The laser spot disappears behind a rocket that sticks to the wall in front of it. The original draws it over everything near it.
-- The fire of a rocket is always drawn in front of its smoke. The original sorts them by distance, which gives the same from where one fires.
-- With `god`, damage does not flash on the HUD.
-- Blood of scorpions is a lighter yellow: Source has no colour 200.
+- Two sounds that begin with their maps, `ambience/rebar_lowthrum` (`rebar2l`) and `ambience/shipoutside` (`city3b`), do not play. The maps name them without `.wav`; whether the original finds them is open.
 - Boxes are a unit smaller on each side when they touch something. The original counts the box around the model, Source the brushes.
-- Not the original's yet: the sounds of using things, bubbles in water.
 - Against brush entities other than `func_wall` the player meets the brushes, not their clipping hulls. At slanted sides he stands up to a unit higher or lower.
 - Nothing is predicted on the client. In a single-player game that makes no difference one can see.
 - Rapid fire stops at 0 rounds; the original goes to -1. Source cannot count that.
 - Monsters reach the player up to 0.4 seconds earlier than in the original, mostly 0.1 to 0.2, now and then a little later; from then on both keep the same rhythm.
-- When a map starts for the very first time, monsters begin a second late: Source makes its network of paths then.
+- When a map starts for the very first time, monsters begin a second late: Source makes its network of paths then. The files could be made ahead of time, right after converting; that is not done yet.
 - What flies and is no monster thinks every 0.105 s and not every 0.1 s. A target rocket is 0.08 s later at a player 360 units away.
 - Bandits have no machine gun or ropes: none in the campaign uses them. Near obstacles monsters go round as in the original, but the network of paths for longer
   ways and the search for cover are Source's, so there they do not go where the original's would.
-- The texts for maps (`MaxRange` and the like) are not read.
 
 ## What it cost
 
