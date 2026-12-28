@@ -52,7 +52,6 @@ protected:
 	void SpawnBandit();										// CBaseBandit::Spawn
 	Vector GunPosition( int gun );
 	Vector Aim( const Vector &from );
-	bool NoFriendlyFire();
 	bool Clear( const Vector &from, int gun );
 	void Shoot( int gun );
 	void ShootFast( int gun );

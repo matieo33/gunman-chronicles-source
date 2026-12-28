@@ -29,6 +29,8 @@ void GN_PrecacheGauss()
 		CBaseEntity::PrecacheModel( models[i] );
 	for ( int i = 0; i < ARRAYSIZE( sounds ); i++ )
 		CBaseEntity::PrecacheSound( sounds[i] );
+	for ( int i = 1; i <= 6; i++ )								// for GN_DoSpark
+		CBaseEntity::PrecacheSound( UTIL_VarArgs( "buttons/spark%d.wav", i ) );
 	engine->PrecacheDecal( "decals/gunman/pulse2" );
 	engine->PrecacheDecal( "decals/gunman/shot5" );
 	engine->PrecacheDecal( "decals/gunman/charge" );
@@ -125,6 +127,8 @@ public:
 		SetAbsVelocity( velocity );
 		AngleVectors( angles, &m_forward );
 		m_bolt = scale == 1;
+		if ( m_bolt )
+			SetClassname( "gauss_bolt" );
 		CReliableBroadcastRecipientFilter filter;
 		const int trail = modelinfo->GetModelIndex( m_bolt ? "native/gaussbeam2.vmt" : "native/muzzleflash3.vmt" );
 		const float life = m_bolt ? 0.4f : 0.2f, width = m_bolt ? 10 : 4;	// the original draws its beams that wide to either side
@@ -199,6 +203,7 @@ private:
 	bool m_bolt, m_done;
 };
 LINK_ENTITY_TO_CLASS( gauss_charged, CGnShot );
+LINK_ENTITY_TO_CLASS( gauss_bolt, CGnShot );
 BEGIN_DATADESC( CGnShot )
 	DEFINE_FIELD( m_damage, FIELD_FLOAT ),
 	DEFINE_FIELD( m_forward, FIELD_VECTOR ),

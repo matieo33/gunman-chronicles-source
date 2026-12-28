@@ -394,6 +394,24 @@ void CGnBlob::Splatter()
 
 //-----------------------------------------------------------------------------
 // weapon_SPchemicalgun: CSPChemicalGun
+void GN_ThrowChemical( CBaseEntity *owner, const Vector &from, const Vector &velocity, int kind, float volatility )
+{
+	static const struct { int explosion, viscosity, type; float stability; } kinds[] =
+	{ { ACID_AND_BASE, 4, BOUNCY, 80 }, { ACID_AND_BASE, 43, BOUNCY, 30 }, { ACID, 100, SPLATTER, 0 }, { ACID_AND_BASE, 69, BOUNCY, 20 } };
+	GnMixture mixture;
+	Q_memset( &mixture, 0, sizeof( mixture ) );
+	mixture.explosion = kinds[kind].explosion;
+	mixture.viscosity = kinds[kind].viscosity;
+	mixture.type = kinds[kind].type;
+	mixture.stability = kinds[kind].stability;
+	mixture.volatility = volatility;
+	CGnBlob *blob = static_cast<CGnBlob *>( CBaseEntity::Create( "chem_grenade", from, vec3_angle, owner ) );
+	if ( !blob )
+		return;
+	blob->Launch( velocity, mixture );
+	blob->SetGravity( 1.5f );
+}
+
 //-----------------------------------------------------------------------------
 class CWeaponChemicalGun : public CGnWeapon
 {

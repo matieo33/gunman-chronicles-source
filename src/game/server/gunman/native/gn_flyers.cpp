@@ -1,14 +1,17 @@
 // What flies along a path without much of a mind: decore_eagle (bird.cpp of the original), monster_manta with its bombs (chopper.cpp) and
-// target_rocket with its launcher (darttrap.cpp). Angles are reckoned as in gn_chopper.cpp.
+// target_rocket with its launcher and the darts with theirs (darttrap.cpp), monster_rustflier (rustflier.cpp). Angles are reckoned as in gn_chopper.cpp.
 #include "cbase.h"
 #include "ai_hull.h"
 #include "scripted.h"
 #include "soundent.h"
 #include "Sprite.h"
+#include "IEffects.h"
+#include "gn_decore.h"
 #include "gn_explosive.h"
 #include "gn_flight.h"
 #include "gn_gauss.h"
 #include "gn_monster.h"
+#include "gn_rust.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -83,8 +86,8 @@ class CGnBird : public CGnFlyer
 public:
 	virtual void Precache()
 	{
-		PrecacheModel( "models/eagle.mdl" );
-		for ( int i = 1; i <= 3; i++ )
+		PrecacheModel( Model() );
+		for ( int i = 1; i <= 3 && !Silent(); i++ )
 		{
 			PrecacheSound( UTIL_VarArgs( "eagle/eagle_cry%d.wav", i ) );
 			PrecacheSound( UTIL_VarArgs( "eagle/eagle_flap%d.wav", i ) );
@@ -94,7 +97,7 @@ public:
 	virtual void Spawn()
 	{
 		// 64 x 64 x 32, which the original's engine moves through the world as a cube of 64 (hull 2)
-		Start( "models/eagle.mdl", Vector( -32, -32, -16 ), Vector( 32, 32, 48 ) );
+		Start( Model(), Vector( -32, -32, -16 ), Vector( 32, 32, 48 ) );
 		m_takedamage = DAMAGE_YES;
 		m_iHealth = m_iMaxHealth = 10;
 		m_nextFlap = m_nextCry = gpGlobals->curtime;
@@ -158,7 +161,8 @@ protected:
 		if ( m_nextCry < gpGlobals->curtime )
 		{
 			m_nextCry = gpGlobals->curtime + random->RandomInt( 20, 30 );
-			GN_Sound( this, CHAN_VOICE, UTIL_VarArgs( "eagle/eagle_cry%d.wav", random->RandomInt( 1, 3 ) ), 1, 0.3f );
+			if ( !Silent() )
+				GN_Sound( this, CHAN_VOICE, UTIL_VarArgs( "eagle/eagle_cry%d.wav", random->RandomInt( 1, 3 ) ), 1, 0.3f );
 		}
 		if ( IsSequenceFinished() )
 		{
@@ -193,6 +197,8 @@ protected:
 	}
 
 private:
+	bool Silent() { return FClassnameIs( this, "decore_pteradon" ); }
+	const char *Model() { return Silent() ? "models/pteradon2.mdl" : "models/eagle.mdl"; }
 	void Play( const char *name )								// SetSequenceByName
 	{
 		const int sequence = LookupSequence( name );
@@ -207,12 +213,14 @@ private:
 	{
 		m_nextFlap = gpGlobals->curtime + random->RandomInt( 3, 4 );
 		Play( "glideflap" );
-		GN_Sound( this, CHAN_VOICE, UTIL_VarArgs( "eagle/eagle_flap%d.wav", random->RandomInt( 1, 3 ) ), 1, 0.3f );
+		if ( !Silent() )
+			GN_Sound( this, CHAN_VOICE, UTIL_VarArgs( "eagle/eagle_flap%d.wav", random->RandomInt( 1, 3 ) ), 1, 0.3f );
 	}
 	Vector m_aim;												// m_posTarget
 	float m_force, m_speed, m_nextFlap, m_nextCry;
 };
 LINK_ENTITY_TO_CLASS( decore_eagle, CGnBird );
+LINK_ENTITY_TO_CLASS( decore_pteradon, CGnBird );
 BEGIN_DATADESC( CGnBird )
 	DEFINE_FIELD( m_aim, FIELD_POSITION_VECTOR ),
 	DEFINE_FIELD( m_force, FIELD_FLOAT ),
@@ -554,3 +562,403 @@ BEGIN_DATADESC( CGnRocketLauncher )
 	DEFINE_FUNCTION( Launch ),
 	DEFINE_INPUTFUNC( FIELD_VOID, "Launch", InputLaunch ),
 END_DATADESC()
+
+//-----------------------------------------------------------------------------
+// monster_dart: CDart
+//-----------------------------------------------------------------------------
+class CGnTrapDart : public CGnExplosive								// for how it meets figures: it doesn't explode
+{
+	DECLARE_CLASS( CGnTrapDart, CGnExplosive );
+	DECLARE_DATADESC();
+public:
+	virtual void Precache()
+	{
+		PrecacheModel( "models/dart.mdl" );
+		for ( int i = 1; i <= 3; i++ )
+			PrecacheSound( UTIL_VarArgs( "darts/blowdartimpact%d.wav", i ) );
+		PrecacheSound( "darts/blowdart2.wav" );
+		PrecacheSound( "darts/blowdart3.wav" );
+		PrecacheSound( "debris/flesh1.wav" );
+	}
+	virtual void Spawn()
+	{
+		Precache();
+		SetModel( "models/dart.mdl" );
+		SetSolid( SOLID_BBOX );
+		SetMoveType( MOVETYPE_FLY );
+		SetCollisionGroup( COLLISION_GROUP_PROJECTILE );
+		UTIL_SetSize( this, vec3_origin, vec3_origin );
+		m_takedamage = DAMAGE_NO;
+		SetLocalAngularVelocity( QAngle( 0, 0, random->RandomInt( -200, 200 ) ) );
+		SetTouch( &CGnTrapDart::Hit );
+		GN_Sound( this, CHAN_VOICE, random->RandomInt( 0, 99 ) < 85 ? "darts/blowdart3.wav" : "darts/blowdart2.wav" );
+	}
+	void Hit( CBaseEntity *other )								// ShotTouch
+	{
+		if ( other == GetOwnerEntity() || ( other->IsSolidFlagSet( FSOLID_TRIGGER | FSOLID_VOLUME_CONTENTS ) && other->IsSolidFlagSet( FSOLID_NOT_SOLID ) ) )
+			return;
+		SetTouch( NULL );
+		SetLocalAngularVelocity( vec3_angle );
+		SetThink( &CBaseEntity::SUB_Remove );
+		SetNextThink( gpGlobals->curtime );
+		if ( other->m_takedamage != DAMAGE_NO )
+		{
+			other->TakeDamage( CTakeDamageInfo( this, this, 8, DMG_BULLET ) );
+			if ( other->IsPlayer() )
+				GN_Sound( this, CHAN_VOICE, "debris/flesh1.wav", 1, 0.8f, 110 );
+			return;
+		}
+		if ( !other->IsWorld() )
+			return;
+		Vector way = GetAbsVelocity();							// stick in the wall
+		VectorNormalize( way );
+		SetAbsOrigin( GetAbsOrigin() - way * 12 );
+		AddSolidFlags( FSOLID_NOT_SOLID );
+		SetAbsVelocity( vec3_origin );
+		SetNextThink( gpGlobals->curtime + 10 );
+		GN_Sound( this, CHAN_VOICE, UTIL_VarArgs( "darts/blowdartimpact%d.wav", random->RandomInt( 1, 3 ) ), 0.7f );
+	}
+};
+LINK_ENTITY_TO_CLASS( monster_dart, CGnTrapDart );
+BEGIN_DATADESC( CGnTrapDart )
+	DEFINE_ENTITYFUNC( Hit ),
+END_DATADESC()
+
+//-----------------------------------------------------------------------------
+// monster_darttrap: CDartTrap, a dart after another from the first use on
+//-----------------------------------------------------------------------------
+class CGnDartTrap : public CPointEntity
+{
+	DECLARE_CLASS( CGnDartTrap, CPointEntity );
+	DECLARE_DATADESC();
+public:
+	virtual void Precache() { UTIL_PrecacheOther( "monster_dart" ); }
+	virtual void Spawn() { Precache(); }
+	virtual void Use( CBaseEntity *, CBaseEntity *, USE_TYPE, float )
+	{
+		SetThink( &CGnDartTrap::Shoot );
+		SetNextThink( gpGlobals->curtime + m_pause );
+	}
+private:
+	void Shoot()												// DartShootThink
+	{
+		if ( m_darts != -1 && m_darts-- == 0 )
+		{
+			UTIL_Remove( this );
+			return;
+		}
+		Vector forward, right, up;
+		GetVectors( &forward, &right, &up );
+		Vector way = GN_Spread( forward, right, up, m_spread * 0.00873f );	// VECTOR_CONE_1DEGREES
+		VectorNormalize( way );
+		QAngle angles;
+		VectorAngles( way, angles );
+		CBaseEntity *dart = CBaseEntity::Create( "monster_dart", GetAbsOrigin(), angles, this );
+		if ( dart )
+			dart->SetAbsVelocity( way * 800 );
+		SetNextThink( gpGlobals->curtime + m_pause );
+	}
+	int m_darts, m_spread;
+	float m_pause;
+};
+LINK_ENTITY_TO_CLASS( monster_darttrap, CGnDartTrap );
+BEGIN_DATADESC( CGnDartTrap )
+	DEFINE_KEYFIELD( m_darts, FIELD_INTEGER, "dartcount" ),
+	DEFINE_KEYFIELD( m_spread, FIELD_INTEGER, "spread" ),
+	DEFINE_KEYFIELD( m_pause, FIELD_FLOAT, "timebetweenshots" ),
+	DEFINE_FUNCTION( Shoot ),
+END_DATADESC()
+
+//-----------------------------------------------------------------------------
+// monster_rustflier: CRustFlier. Only a single blow above its target damage brings it down, along its death path
+//-----------------------------------------------------------------------------
+class CGnRustFlier : public CGnFlyer
+{
+	DECLARE_CLASS( CGnRustFlier, CGnFlyer );
+	DECLARE_DATADESC();
+public:
+	CGnRustFlier()
+	{
+		m_shield = true;
+		m_targetDamage = 10000;
+		m_crashTime = 10;
+	}
+	virtual GnKind Kind() { return GN_ROBOT_GUNNER; }
+	virtual void Precache()
+	{
+		PrecacheModel( "models/rustflyer.mdl" );
+		PrecacheModel( "sprites/flyball.vmt" );
+		PrecacheSound( ROTOR );
+		PrecacheSound( WHINE );
+		PrecacheSound( SICK );
+		for ( int i = 1; i <= 3; i++ )
+			PrecacheSound( UTIL_VarArgs( "flier/field_impact%d.wav", i ) );
+		UTIL_PrecacheOther( "ball_lightning" );
+		UTIL_PrecacheOther( "rustbitshot" );
+		GN_PrecacheExplosion();
+		BaseClass::Precache();
+	}
+	virtual void Spawn()
+	{
+		// 128 x 128 x 64: the original's engine moves it through the world as a cube of 64, which lies to one side of it (see CGnChopper::MINS)
+		Start( "models/rustflyer.mdl", Vector( -64, -64, 0 ), Vector( 0, 0, 64 ) );
+		const Vector mins( -600, -600, -32 ), maxs( 600, 600, 32 );
+		CollisionProp()->SetSurroundingBoundsType( USE_SPECIFIED_BOUNDS, &mins, &maxs );
+		m_takedamage = DAMAGE_YES;
+		m_iHealth = m_iMaxHealth = GN_Skill( "sk_chopper_h" );
+		Reload();
+	}
+	virtual void Touch( CBaseEntity *other )					// FlyTouch
+	{
+		if ( other->IsBSPModel() && !other->IsSolidFlagSet( FSOLID_TRIGGER ) )
+			SetAbsVelocity( GetAbsVelocity() + GetTouchTrace().plane.normal * ( GetAbsVelocity().Length() + 200 ) );
+	}
+	virtual void Use( CBaseEntity *, CBaseEntity *, USE_TYPE, float )	// FlierUse: the first one takes the shield down, the next removes the flier
+	{
+		if ( m_shield )
+			m_shield = false;
+		else
+			UTIL_Remove( this );
+	}
+	virtual int OnTakeDamage( const CTakeDamageInfo &info )
+	{
+		if ( info.GetAttacker() != this )
+			Struck( info );
+		return 0;
+	}
+	virtual void TraceAttack( const CTakeDamageInfo &info, const Vector &, trace_t *tr, CDmgAccumulator * )
+	{
+		if ( Struck( info ) )
+			return;
+		if ( m_shield )
+			g_pEffects->Ricochet( tr->endpos, tr->plane.normal );
+	}
+	virtual void UpdateOnRemove()
+	{
+		if ( !HasSpawnFlags( SF_NPC_GAG ) )
+		{
+			StopSound( entindex(), CHAN_STATIC, ROTOR );
+			StopSound( entindex(), CHAN_STATIC, WHINE );
+			StopSound( entindex(), CHAN_STATIC, SICK );
+		}
+		if ( m_ball )
+			UTIL_Remove( m_ball );
+		BaseClass::UpdateOnRemove();
+	}
+protected:
+	virtual void Fly()
+	{
+		if ( m_iHealth < 0 )
+			Crash();
+		else
+			Hunt();
+	}
+private:
+	static const char *const ROTOR, *const WHINE, *const SICK;
+	static Vector Way( const Vector &from, const Vector &to )
+	{
+		Vector way = to - from;
+		VectorNormalize( way );
+		return way;
+	}
+	bool Struck( const CTakeDamageInfo &info )					// true: that was the end of it
+	{
+		if ( info.GetDamage() > m_targetDamage && m_iHealth > 0 )
+		{
+			StartCrash();
+			return true;
+		}
+		if ( m_shield )											// it glows as well: Source has no such glow
+			UTIL_EmitAmbientSound( entindex(), GetAbsOrigin(), UTIL_VarArgs( "flier/field_impact%d.wav", random->RandomInt( 1, 3 ) ), 1, ATTN_TO_SNDLVL( 0.8f ), 0,
+				80 + random->RandomInt( 0, 40 ) );
+		return false;
+	}
+	void Reload()												// ResetStrafe: a new burst of 30 shots, two seconds from now
+	{
+		m_nextShot = gpGlobals->curtime + 0.3f;
+		m_nextBurst = gpGlobals->curtime + 2;
+		m_rounds = 30;
+	}
+	void Hunt();
+	void Engine();
+	bool FireGun();
+	bool FireBall();
+	void StartCrash();
+	void Crash();
+	void Hum( const char *file, float volume, float attenuation, int pitch )
+	{
+		CReliableBroadcastRecipientFilter all;
+		EmitSound_t sound;
+		sound.m_nChannel = CHAN_STATIC;
+		sound.m_pSoundName = file;
+		sound.m_flVolume = volume;
+		sound.m_SoundLevel = ATTN_TO_SNDLVL( attenuation );
+		sound.m_nFlags = SND_CHANGE_PITCH | SND_CHANGE_VOL;		// this also starts it where it is not heard yet
+		sound.m_nPitch = pitch;
+		EmitSound( all, entindex(), sound );
+	}
+	EHANDLE m_foe, m_ball;										// m_pFlyball: the glow it carries
+	Vector m_aim;												// m_posTarget
+	float m_force, m_speed, m_lastSeen, m_firstSeen, m_nextBurst, m_nextShot, m_nextBall;
+	int m_rounds;
+	bool m_shield;
+	float m_targetDamage, m_crashTime;
+	string_t m_deathPath;
+	QAngle m_deathAngles;
+	COutputEvent m_onCorner, m_onCrash;							// the message of its first corner, and triggerondeath
+};
+const char *const CGnRustFlier::ROTOR = "flier/ap_rotor2.wav", *const CGnRustFlier::WHINE = "flier/ap_whine1.wav", *const CGnRustFlier::SICK = "flier/flyer_sick.wav";
+LINK_ENTITY_TO_CLASS( monster_rustflier, CGnRustFlier );
+BEGIN_DATADESC( CGnRustFlier )
+	DEFINE_FIELD( m_foe, FIELD_EHANDLE ),
+	DEFINE_FIELD( m_ball, FIELD_EHANDLE ),
+	DEFINE_FIELD( m_aim, FIELD_POSITION_VECTOR ),
+	DEFINE_FIELD( m_force, FIELD_FLOAT ),
+	DEFINE_FIELD( m_speed, FIELD_FLOAT ),
+	DEFINE_FIELD( m_lastSeen, FIELD_TIME ),
+	DEFINE_FIELD( m_firstSeen, FIELD_TIME ),
+	DEFINE_FIELD( m_nextBurst, FIELD_TIME ),
+	DEFINE_FIELD( m_nextShot, FIELD_TIME ),
+	DEFINE_FIELD( m_nextBall, FIELD_TIME ),
+	DEFINE_FIELD( m_rounds, FIELD_INTEGER ),
+	DEFINE_KEYFIELD( m_shield, FIELD_BOOLEAN, "startshieldstate" ),
+	DEFINE_KEYFIELD( m_targetDamage, FIELD_FLOAT, "targetdamage" ),
+	DEFINE_KEYFIELD( m_crashTime, FIELD_FLOAT, "timetillcrash" ),
+	DEFINE_KEYFIELD( m_deathPath, FIELD_STRING, "deathpath" ),
+	DEFINE_KEYFIELD( m_deathAngles, FIELD_VECTOR, "deathangle" ),
+	DEFINE_OUTPUT( m_onCorner, "OnFirstCorner" ),
+	DEFINE_OUTPUT( m_onCrash, "OnCrash" ),
+END_DATADESC()
+
+void CGnRustFlier::Hunt()										// HuntThink
+{
+	StudioFrameAdvance();
+	if ( IsSequenceFinished() )
+		GN_PlaySequence( this, "idle" );
+	if ( !m_ball )
+	{
+		CSprite *ball = GN_AttachSprite( this, 2, "sprites/flyball.vmt", 2, 9, kRenderTransAdd, kRenderFxNone );
+		m_ball = ball;
+	}
+	Again( 0.1f );
+	const Vector here = GetAbsOrigin();
+	if ( !m_goal && m_target != NULL_STRING && Head( Next( m_target ) ) )
+		m_onCorner.FireOutput( this, this );
+	m_foe = BestInSight( 4092 );
+	if ( m_speed < 600 )										// generic speed up
+		m_speed += 10;
+	if ( m_foe )
+	{
+		if ( m_lastSeen < gpGlobals->curtime - 5 )
+			m_firstSeen = gpGlobals->curtime;
+		m_lastSeen = gpGlobals->curtime;
+		CGnMonster *monster = dynamic_cast<CGnMonster *>( m_foe.Get() );
+		m_aim = monster ? monster->Core() : m_foe->WorldSpaceCenter();
+	}
+	float length = ( here - m_place ).Length();
+	if ( !m_goal )
+		m_place = here;
+	else if ( length < 128 && Head( Next( m_goal->m_target ) ) )
+		length = ( here - m_place ).Length();
+	Vector desired = m_goalWay;
+	if ( length > 250 )
+		desired = Way( here, m_lastSeen + 90 > gpGlobals->curtime && DotProduct( Way( here, m_aim ), Way( here, m_place ) ) > 0.25f ? m_aim : m_place );
+	GN_Fly( this, m_place, desired, m_force, m_speed, 0.98f );
+	if ( HasSpawnFlags( SF_NPC_GAG ) )							// a gagged flier holds its fire
+		return;
+	Engine();
+	if ( !m_rounds )
+	{
+		Reload();
+		return;
+	}
+	if ( m_nextBall < gpGlobals->curtime && FireBall() )
+		m_nextBall = gpGlobals->curtime + 2.85f;
+	if ( m_nextBurst <= gpGlobals->curtime && m_nextShot <= gpGlobals->curtime && m_lastSeen + 1 > gpGlobals->curtime && m_firstSeen + 2 < gpGlobals->curtime && FireGun() )
+	{
+		m_speed = MIN( m_speed, 75 );							// slow down if we're firing
+		m_rounds--;
+		m_nextShot = gpGlobals->curtime + 0.1f;
+	}
+}
+
+void CGnRustFlier::Engine()										// the end of Flight
+{
+	CBasePlayer *player = UTIL_GetLocalPlayer();
+	int pitch = 110;
+	if ( player )
+	{
+		pitch = 100 + DotProduct( GetAbsVelocity() - player->GetAbsVelocity(), Way( GetAbsOrigin(), GN_PevOrigin( player ) ) ) / 50;
+		pitch = clamp( pitch == 100 ? 101 : pitch, 50, 250 );
+	}
+	Hum( ROTOR, 1, 0.3f, pitch );
+	Hum( WHINE, MIN( m_force / 100 + 0.1f, 1.0f ), 0.2f, pitch );
+}
+
+bool CGnRustFlier::FireGun()									// a rustbit shot, when it faces its enemy
+{
+	if ( !m_foe || !m_foe->IsAlive() )
+		return false;
+	Vector gun, forward;
+	QAngle angles;
+	GetAttachment( 1, gun, angles );
+	const Vector way = Way( gun, m_aim );
+	GetVectors( &forward, NULL, NULL );
+	if ( DotProduct( forward, way ) <= 0.9f )
+		return false;
+	GN_ShootRustBolt( this, gun, way, 0.02618f, 1000 );			// VECTOR_CONE_3DEGREES
+	return true;
+}
+
+bool CGnRustFlier::FireBall()									// ball lightning at an enemy under the flier
+{
+	if ( !m_foe || !m_foe->IsAlive() )
+		return false;
+	Vector gun, up;
+	QAngle angles;
+	GetAttachment( 2, gun, angles );
+	const Vector way = Way( gun, m_aim );
+	GetVectors( NULL, NULL, &up );
+	if ( DotProduct( up, way ) >= -0.8f )
+		return false;
+	VectorAngles( way, angles );
+	CBaseEntity *ball = CBaseEntity::Create( "ball_lightning", gun, angles, this );
+	if ( ball )
+		ball->SetAbsVelocity( way * 600 );
+	GN_PlaySequence( this, "attack" );
+	return true;
+}
+
+void CGnRustFlier::StartCrash()
+{
+	GN_ShowSphere( GetAbsOrigin(), 200, 8, 255, 5, GN_TRACERS, 2.5f, 1, 0.5f );
+	if ( m_ball )
+		UTIL_Remove( m_ball );
+	m_ball = NULL;
+	m_iHealth = -1;
+	m_shield = false;
+	m_onCrash.FireOutput( this, this );
+	m_due = gpGlobals->curtime;
+	Again( 0.1f );
+	CBaseEntity *end = Next( m_deathPath );
+	m_goal = end;
+	if ( !end )
+		return;
+	SetAbsVelocity( ( end->GetAbsOrigin() - GetAbsOrigin() ) / m_crashTime );
+	const QAngle now = Other( GetLocalAngles() );
+	QAngle spin;
+	for ( int i = 0; i < 3; i++ )
+		spin[i] = AngleNormalize( m_deathAngles[i] - (int)now[i] % 360 ) / m_crashTime;
+	SetLocalAngularVelocity( Other( spin ) );
+	m_place = end->GetAbsOrigin();
+}
+
+void CGnRustFlier::Crash()										// CrashingThink: smoke all along the falling flier
+{
+	StudioFrameAdvance();
+	Again( 0.1f );
+	Vector forward, right;
+	AngleVectors( Other( GetLocalAngles() ), &forward, &right, NULL );
+	for ( int i = random->RandomInt( 2, 4 ); i > 0; i-- )
+		GN_Smoke( GetAbsOrigin() - forward * random->RandomInt( 0, 200 ) - right * random->RandomInt( 0, 128 ), ( random->RandomInt( 0, 9 ) + 20 ) * 0.1f, random->RandomInt( 8, 16 ) );
+}

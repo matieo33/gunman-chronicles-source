@@ -7,6 +7,7 @@
 #include "func_break.h"
 #include "in_buttons.h"
 #include "player.h"
+#include "npcevent.h"
 #include "soundent.h"
 #include "Sprite.h"
 #include "triggers.h"
@@ -119,12 +120,12 @@ protected:
 		UTIL_TraceLine( from, from + way * 64, MASK_SOLID_BRUSHONLY, this, COLLISION_GROUP_NONE, &tr );
 	}
 	bool InSky( const trace_t &tr ) { return GN_Contents( GetAbsOrigin() ) == -6 || tr.surface.flags & SURF_SKY; }
-	void Hurt( const Vector &at )
+	void Hurt( const Vector &at, float reach = 2.5f )
 	{
 		CSoundEnt::InsertSound( SOUND_COMBAT, at, 1024, 3 );
 		CBaseEntity *owner = GetOwnerEntity();
 		SetOwnerEntity( NULL );									// can't traceline attack owner if this is set
-		GN_RadiusDamage( CTakeDamageInfo( this, owner ? owner : this, GetDamage(), DMG_BLAST ), at, GetDamage() * 2.5f );
+		GN_RadiusDamage( CTakeDamageInfo( this, owner ? owner : this, GetDamage(), DMG_BLAST ), at, GetDamage() * reach );
 	}
 	void Rest()
 	{
@@ -231,12 +232,12 @@ BEGIN_DATADESC( CGnTankShell )
 	DEFINE_FUNCTION( Later ),
 END_DATADESC()
 
-class CGnTankRocket : public CGnTankShot						// CVehicleTankRocket
+class CGnTankRocket : public CGnTankShot						// CVehicleTankRocket, and CMonsterTankRocket (monstertank.cpp), its copy for the tank of the scripts
 {
 	DECLARE_CLASS( CGnTankRocket, CGnTankShot );
 	DECLARE_DATADESC();
 public:
-	virtual GnKind Kind() { return GN_PLAYER_ALLY; }
+	virtual GnKind Kind() { return Scripted() ? GN_ALIEN_BIOWEAPON : GN_PLAYER_ALLY; }
 	virtual void Precache()
 	{
 		PrecacheModel( "models/dmlrocket.mdl" );
@@ -244,6 +245,7 @@ public:
 		PrecacheModel( "sprites/flame.vmt" );
 		PrecacheModel( "sprites/part2.vmt" );
 		PrecacheSound( "tank/firering.wav" );
+		PrecacheSound( "ambience/flameburst1.wav" );
 		BaseClass::Precache();
 	}
 	virtual void Spawn()
@@ -254,10 +256,12 @@ public:
 		GN_Sound( this, CHAN_WEAPON, "tank/firering.wav" );
 		Vector forward, up;
 		GetVectors( &forward, NULL, &up );
-		SetAbsVelocity( forward * 1000 + up * 50 );
+		SetAbsVelocity( forward * ( Scripted() ? 2000 : 1000 ) + up * 50 );
 		SetThink( &CGnTankRocket::Seek );
-		SetNextThink( gpGlobals->curtime + 0.45f );
+		SetNextThink( gpGlobals->curtime + ( Scripted() ? 0.1f : 0.45f ) );
 		SetDamage( 200 );
+		if ( Scripted() )
+			GN_Sound( this, CHAN_VOICE, "ambience/flameburst1.wav", 1, 0.5f );
 		GN_ShowTrail( this, GN_TRAIL_FIRE );
 		GN_ShowTrail( this, GN_TRAIL_WHITE );
 		CSprite *flame = CSprite::SpriteCreate( "sprites/flame.vmt", GetAbsOrigin(), true );
@@ -320,7 +324,7 @@ public:
 			SetAbsOrigin( GetAbsOrigin() + tr.plane.normal * 20 );
 		GN_ShowEffect( GN_TANKROCKET, GetAbsOrigin() );
 		GN_ShowScorch( tr );
-		Hurt( GetAbsOrigin() );
+		Hurt( GetAbsOrigin(), Scripted() ? 1.8f : 2.5f );
 		Rest();
 		PuffOfSmoke( GetAbsOrigin(), 10 );
 		SetThink( &CGnTankRocket::Ring );
@@ -341,11 +345,14 @@ public:
 		if ( m_scale > 3 )
 			UTIL_Remove( this );
 	}
+	EHANDLE m_enemy;
 private:
-	EHANDLE m_enemy, m_flame, m_ring;
+	bool Scripted() { return FClassnameIs( this, "monster_tank_rocket" ); }
+	EHANDLE m_flame, m_ring;
 	float m_scale;
 };
 LINK_ENTITY_TO_CLASS( vehicle_tank_rocket, CGnTankRocket );
+LINK_ENTITY_TO_CLASS( monster_tank_rocket, CGnTankRocket );
 PRECACHE_REGISTER( vehicle_tank_rocket );
 BEGIN_DATADESC( CGnTankRocket )
 	DEFINE_FIELD( m_enemy, FIELD_EHANDLE ),
@@ -355,6 +362,74 @@ BEGIN_DATADESC( CGnTankRocket )
 	DEFINE_FUNCTION( Seek ),
 	DEFINE_FUNCTION( Ring ),
 END_DATADESC()
+
+CBaseEntity *GN_TankRocketEnemy( CBaseEntity *rocket )
+{
+	CGnTankRocket *shot = dynamic_cast<CGnTankRocket *>( rocket );
+	return shot ? shot->m_enemy.Get() : NULL;
+}
+
+void GN_AimTankRocket( CBaseEntity *rocket, CBaseEntity *enemy )
+{
+	CGnTankRocket *shot = dynamic_cast<CGnTankRocket *>( rocket );
+	if ( shot )
+		shot->m_enemy = enemy;
+}
+
+//-----------------------------------------------------------------------------
+// monster_tank: CMonsterTank, monstertank.cpp: a figure for the scripts whose sequences fire rockets at its target
+//-----------------------------------------------------------------------------
+class CGnScriptTank : public CGnMonster
+{
+	DECLARE_CLASS( CGnScriptTank, CGnMonster );
+public:
+	enum { FLAG_NOTSOLID = 4, FLAG_POINT = 32 };
+	enum { ROCKET = 1, ROCKET_FOR_SHOW };						// events
+	virtual void Precache()
+	{
+		PrecacheModel( "models/script_tank.mdl" );
+		UTIL_PrecacheOther( "monster_tank_rocket" );
+		BaseClass::Precache();
+	}
+	virtual void Spawn()
+	{
+		Precache();
+		const bool point = HasSpawnFlags( FLAG_POINT ), solid = !point && !HasSpawnFlags( FLAG_NOTSOLID );
+		RemoveSpawnFlags( ~3 );									// the others mean something else in Source
+		CGnMonster::Prepare( "models/script_tank.mdl", HULL_HUMAN );
+		SetBloodColor( BLOOD_COLOR_RED );
+		m_iHealth = 8;
+		m_flFieldOfView = 0.5f;
+		CapabilitiesAdd( bits_CAP_MOVE_GROUND );
+		NPCInit();
+		if ( point )
+			SetMoveType( MOVETYPE_FLY );
+		UTIL_SetSize( this, point ? vec3_origin : Vector( -16, -16, 0 ), point ? vec3_origin : Vector( 16, 16, 72 ) );
+		if ( !solid )
+			AddSolidFlags( FSOLID_NOT_SOLID );
+		m_takedamage = DAMAGE_NO;
+	}
+	virtual int GetSoundInterests() { return SOUND_NONE; }
+	virtual float MaxYawSpeed() { return 45; }
+	virtual void HandleAnimEvent( animevent_t *event )
+	{
+		if ( event->event != ROCKET && event->event != ROCKET_FOR_SHOW )
+		{
+			BaseClass::HandleAnimEvent( event );
+			return;
+		}
+		Vector from;											// FireRocket
+		QAngle angles;
+		UTIL_ScreenShake( GetAbsOrigin(), 25, 150, 0.75f, 2000, SHAKE_START );
+		GetAttachment( 2, from, angles );
+		CGnTankRocket *rocket = dynamic_cast<CGnTankRocket *>( CBaseEntity::Create( "monster_tank_rocket", from, GetAbsAngles(), this ) );
+		if ( !rocket )
+			return;
+		rocket->m_enemy = m_target == NULL_STRING ? NULL : gEntList.FindEntityByName( NULL, m_target );
+		rocket->SetDamage( event->event == ROCKET ? 300 : 0 );
+	}
+};
+LINK_ENTITY_TO_CLASS( monster_tank, CGnScriptTank );
 
 //-----------------------------------------------------------------------------
 // vehicle_tank_barrel, vehicle_tank_turret, vehicle_tank_body: CVehicleTankBSP. Invisible, but what one meets, uses and shoots at
@@ -1396,6 +1471,19 @@ void CGnTank::FireGuns()										// FireMachineGuns and EV_TankMGuns
 	ClearMultiDamage();
 	tr.m_pEnt->DispatchTraceAttack( info, dir, &tr );
 	ApplyMultiDamage();
+}
+
+int GN_TankHit( CBaseEntity *part )								// CEndBossKataball::KataTouch
+{
+	CGnTankPart *piece = dynamic_cast<CGnTankPart *>( part );
+	CGnTank *whole = dynamic_cast<CGnTank *>( part );
+	if ( !piece && !whole )
+		return 0;
+	const int id = piece ? piece->m_id : whole->m_id;
+	for ( CBaseEntity *it = NULL; ( it = gEntList.FindEntityByClassname( it, "vehicle_tank" ) ) != NULL; )
+		if ( ( (CGnTank *)it )->m_id == id )
+			return ( (CGnTank *)it )->Driver() ? 2 : 1;
+	return 0;
 }
 
 //-----------------------------------------------------------------------------

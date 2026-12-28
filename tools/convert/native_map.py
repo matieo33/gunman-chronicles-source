@@ -27,7 +27,11 @@ import goldsrc
 from bsp_to_source import LINEAR, Converter, rgbexp
 
 C_PLAYERCLIP, C_MONSTERCLIP, C_LADDER = 0x10000, 0x20000, 0x20000000
-NATIVE = {"west1", "west2", "west3a", "west3b", "west4a", "west4b", "west5b", "west6a", "west6b", "west6c", "west6d", "west6e"}                    # a level change to any other map is left out
+# The campaign: every map but the five of multiplayer. A level change to any other map would be left out
+NATIVE = set("""cinematic1 cinematic2 cinematic3 cinematic4 city1a city1b city2a city2b city3a city3b end1 end2 mayan0a mayan0b mayan1 mayan3a mayan4 mayan6 mayan8
+    rebar0a rebar0b rebar2a rebar2b rebar2c rebar2d rebar2e rebar2f rebar2g rebar2h rebar2i rebar2j rebar2k rebar2l rebar3b rebar3d rebar3e
+    rust1 rust2a rust2b rust3a rust4a rust4b rust4c rust5a rust6a rust6b rust6c rust6d rust7a rust7b rust7c rust7d rust7e rust8a rust9a
+    west1 west2 west3a west3b west4a west4b west5b west6a west6b west6c west6d west6e""".split())
 HULL = (16.0, 16.0, 36.0)                       # half the size of hull 1
 NOT_NEEDED = (0, 4, 11)                         # entities, visibility, faces of the leaves: CGmCollision and CGmLight::Model read all others
 SKY = -6                                        # contents of a leaf
@@ -49,9 +53,22 @@ USE = {"ambient_generic": ("ToggleSound", "PlaySound", "StopSound"), "env_shoote
        "env_message": "ShowMessage", "env_fade": "Fade", "player_togglehud": "Toggle", "player_weaponstrip": "Strip",
        "monster_sentry": SWITCH, "monster_manta": "DropBomb", "monster_targetrocket": "Launch", "player_giveitems": "Use", "env_laser": SWITCH,
        "env_spark": "Toggle", "targ_speaker": "Speak", "random_trigger": "Toggle", "target_cdaudio": "Play", "sphere_explosion": "Explode",
-       "func_rotating": "Toggle", "func_conveyor": "ToggleDirection", "trigger_tankeject": "Trigger"}
+       "trigger_changelevel": "ChangeLevel", "func_rotating": "Toggle", "func_conveyor": "ToggleDirection", "trigger_tankeject": "Trigger"}
+# Scenery of ours, which takes the original's keys. Being used reaches its own Use function.
+SCENERY = {"decore_baboon", "decore_pipes", "decore_swampplants", "decore_mushroom", "decore_mushroom2", "decore_gutspile", "decore_bodygib", "decore_hatgib", "decore_ice",
+           "decore_foot", "decore_sittingtubemortar", "decore_labstuff", "decore_asteroid", "decore_spacedebris", "monster_xenome_embryo", "monster_tube_embryo",
+           "decore_cam", "decore_torch", "monster_dragonfly", "monster_butterfly", "decore_butterflyflock", "monster_trainingbot", "decore_explodable", "decore_pteradon",
+           "meteor_god", "meteor_target", "lava_god", "entity_volcanospew", "entity_clustergod", "env_clusterExplosion",
+           "entity_digitgod", "hologram_beak", "hologram_damage", "button_aiwallplug", "monster_darttrap", "monster_flashlight", "monster_tank"}
+# The same for these, but Source has the name for something else
+RENAMED = {"cycler": "gn_cycler", "env_bubbles": "gn_bubbles", "env_funnel": "gn_funnel", "momentary_door": "gn_leverdoor", "momentary_rot_button": "gn_lever"}
+USE.update({c: "Use" for c in SCENERY | set(RENAMED)})
+USE["func_tanklaserrust"] = USE["func_tank"]
+AIMS = {"decore_spacedebris", "decore_cam", "monster_trainingbot", "decore_pteradon", "hologram_beak", "momentary_rot_button", "monster_tank"}   # look for their target themselves
+FIRES = {"entity_digitgod": [("OnReached", "target")], "button_aiwallplug": [("OnPlugged", "target")], "hologram_beak": [("OnFail", "targetfail")],
+         "hologram_damage": [("OnWin", "target"), ("OnFail", "targetfail")]}
 # Being used does nothing to these: they have no Use function in the original.
-UNUSED = {"trigger_multiple", "trigger_once", "trigger_teleport", "trigger_gravity", "path_corner", "info_target", "info_teleport_destination"}
+UNUSED = {"trigger_autosave", "trigger_multiple", "trigger_once", "trigger_teleport", "trigger_gravity", "path_corner", "info_target", "info_teleport_destination"}
 # Classes that keep their name and keys: Source has the same one, or it is one of ours.
 SAME = {"func_wall", "func_wall_toggle", "trigger_autosave", "info_target", "info_teleport_destination", "info_node", "decore_cactus",
         "env_sound", "gunman_cycler", "func_pendulum", "env_render", "random_speaker", "player_speaker", "entity_spritegod",
@@ -61,7 +78,7 @@ SAME = {"func_wall", "func_wall_toggle", "trigger_autosave", "info_target", "inf
         "info_node_air", "decore_nest", "targ_speaker", "item_gascan", "vehicle_tank_body", "vehicle_tank_turret", "vehicle_tank_barrel"}
 # The weapons lie about, come out of boxes and are given; the original has older names for some
 SAME |= {"weapon_dml", "weapon_beamgun", "weapon_polarisblade", "weapon_SPchemicalgun", "weapon_chemgun", "monster_tripmine", "weapon_dmlGrenade", "weapon_gausspistol", "weapon_fists", "weapon_shotgun", "weapon_minigun", "weapon_mechagun", "cust_2GaussPistolSniper", "customization_sniper",
-         "cust_2MinigunCooled", "customization_coolers"}
+         "cust_2MinigunCooled", "customization_coolers", "weapon_aicore"}
 # Losses that were looked into and change nothing in this map.
 CHECKED = {("west4a", "the target of a monster_human_bandit")}       # a gun, not a path: he cannot get there and stays (runner, 1500 ticks)
 # Classes of ours that take the original's keys but not its name, because Source's own class of that name is another one.
@@ -77,14 +94,29 @@ ENTVARS = {"classname", "origin", "angles", "targetname", "target", "killtarget"
 BAKED = {"light", "light_spot", "light_environment"}
 LEFT_OUT = {"trigger_changelevel": "to maps that are not native"}
 MONSTERS = {"monster_human_bandit", "monster_human_demoman", "monster_scorpion", "monster_human_unarmed", "monster_raptor", "monster_human_chopper",
-            "monster_largescorpion", "monster_cricket", "monster_microraptor", "monster_sentry", "monster_manta"}
-NO_SQUAD = {"monster_scorpion", "monster_raptor", "monster_human_chopper", "monster_largescorpion", "monster_cricket", "monster_microraptor", "monster_sentry", "monster_manta"}      # without bits_CAP_SQUAD in the original
-CHOPPERS = {"monster_human_chopper", "monster_manta"}             # these fly to their target
+            "monster_largescorpion", "monster_cricket", "monster_microraptor", "monster_sentry", "monster_manta",
+            "monster_scientist", "monster_human_scientist", "monster_human_gunman", "monster_aigirl", "monster_beak", "monster_beakbirther", "monster_xenome", "monster_ourano",
+            "monster_maggot", "monster_critter", "monster_gator", "monster_renesaur", "monster_tube", "monster_tubequeen", "monster_hatchetfish",
+            "monster_rustbit", "monster_rustbit_friendly", "monster_rustbot", "monster_rustbot_friendly", "monster_rustgunr", "monster_gunner_friendly", "monster_rustflier",
+            "monster_sentry_mini", "monster_endboss"}
+SQUADS = {"monster_human_bandit", "monster_human_demoman", "monster_human_unarmed", "monster_beak", "monster_xenome", "monster_tube", "monster_rustbit", "monster_rustbit_friendly",
+          "monster_rustbot", "monster_rustbot_friendly", "monster_rustgunr", "monster_gunner_friendly"}      # with bits_CAP_SQUAD in the original
+SENTRIES = {"monster_sentry", "monster_sentry_mini"}
+CHOPPERS = {"monster_human_chopper", "monster_manta", "monster_rustflier"}             # these fly to their target
+# What these fire when something of their own happens: the output, the key (or None) and the name that is the same in every map, and how
+DEEDS = {"monster_scientist": [("OnCalm", "TriggerTarget", None, OFF)], "monster_beakbirther": [("OnBurst", "target", None, TOGGLE)],
+         "monster_tubequeen": [("OnClimbAway", None, "tubeblocker", TOGGLE)], "monster_gunner_friendly": [("OnGunnerDeath", "target", None, TOGGLE)],
+         "monster_rustflier": [("OnCrash", "triggerondeath", None, TOGGLE)],
+         "monster_endboss": [("OnKatagunLost", "target", None, TOGGLE), ("OnKataHitPlayer", None, "katahitplayer", TOGGLE), ("OnKataHitGunner", None, "katahitgunner", TOGGLE),
+                             ("OnKataHitTank", None, "katahitwithvehicle", TOGGLE), ("OnKataHitEmptyTank", None, "katahitwithoutvehicle", TOGGLE)]}
+USE["monster_sentry_mini"] = SWITCH
+for c in MONSTERS | {"monster_generic", "monster_furniture"}:      # CBaseMonster::MonsterUse, or its own
+    USE.setdefault(c, "Use")
 # What else a monstermaker can make
-MADE = {"decore_cactus", "decore_prickle", "demoman_mine", "item_gunman_healthkit", "item_armor"} | {c for c in SAME if c.startswith(("ammo_", "weapon_", "cust"))}
+MADE = SCENERY | {"decore_cactus", "decore_prickle", "demoman_mine", "item_gunman_healthkit", "item_armor"} | {c for c in SAME if c.startswith(("ammo_", "weapon_", "cust"))}
 # What a broken box leaves behind: CBreakable::pSpawnObjects of the original, as far as we have it
 INSIDE = {2: "item_gunman_healthkit", 3: "weapon_fists", 4: "weapon_shotgun", 5: "weapon_SPchemicalgun", 6: "weapon_beamgun", 7: "weapon_minigun", 8: "weapon_dml", 10: "ammo_buckshot", 11: "ammo_chemical", 12: "ammo_beamgunclip",
-          13: "ammo_minigunClip", 14: "ammo_dmlclip", 9: "weapon_gausspistol", 15: "ammo_gaussclip", 16: "weapon_gausspistol", 18: "cust_2MinigunCooled",
+          13: "ammo_minigunClip", 14: "ammo_dmlclip", 9: "weapon_gausspistol", 15: "ammo_gaussclip", 16: "weapon_gausspistol", 17: "entity_clustergod", 18: "cust_2MinigunCooled",
           19: "cust_2GaussPistolSniper", 20: "item_armor"}
 DOOR_USE_ONLY, DOOR_TOUCH, DOOR_SILENT, DOOR_IGNORE_USE = 256, 1024, 4096, 32768
 # Attenuation 2, 1.25 and 0.8 as the radius that gives the same sound level in Source (50 + 20 / attenuation)
@@ -117,7 +149,7 @@ class NativeConverter(Converter):
         for e in self.original:
             if e["classname"] == "trigger_changetarget" and e.get("target"):
                 i = next((i for i, o in enumerate(self.original) if o.get("targetname") == e["target"]), None)
-                if i is not None and self.original[i]["classname"] not in ("path_corner", "path_track"):
+                if i is not None and self.original[i]["classname"] not in ("path_corner", "path_track", "monster_tank") and (e.get("m_iszNewTarget") or self.original[i].get("target")):
                     self.choices.setdefault(i, []).append(e.get("m_iszNewTarget", ""))
         self.current, self.how = 0, TOGGLE         # the entity that is being translated and how it uses its targets
         env = next((e for e in self.original if e["classname"] == "light_environment"), None)
@@ -339,19 +371,30 @@ class NativeConverter(Converter):
             return [("classname", c), *without("origin"), ("origin", f"{x:g} {y:g} {z - HULL[2]:g}")]
         if c in SAME:
             return [("classname", c), *out]
+        if c in SCENERY or c in RENAMED:
+            self.how = ON
+            fired = self.fire("OnBotDeath", "bradybunch") if c == "monster_trainingbot" else [o for output, key in FIRES.get(c, []) for o in self.fire(output, e.get(key))]
+            return [("classname", RENAMED.get(c, c)), *without("targetfail"), *([("target", target)] if c in AIMS and target else []), *fired]
         if c == "trigger_changelevel":
-            return [("classname", c), *without("map"), ("map", e["map"] + "_native")] if e["map"] in NATIVE else None
+            return [("classname", c), *without("map", "spawnflags"), ("map", e["map"].lower() + "_native"), ("spawnflags", str(flags & 2))] if e["map"].lower() in NATIVE else None
         walks = any(o.get("targetname") == target and o["classname"] in ("path_corner", "scripted_sequence") for o in self.original)     # MonsterInit
-        if c in MONSTERS - CHOPPERS - {"monster_sentry"} and target and not walks:
+        if c in MONSTERS - CHOPPERS - SENTRIES and target and not walks and not any(key == "target" for _, key, _, _ in DEEDS.get(c, [])):
             self.lost.add(f"the target of a {c}")
-        if c == "monster_sentry" and target:       # used on, off and on again
+        if c in SENTRIES and target:                # used on, off and on again
             for output, how in (("OnDeploy", ON), ("OnRetire", OFF), ("OnSentryDeath", ON)):
                 self.how = how
                 out += self.fire(output, target)
         if c in MONSTERS:                           # flags 4 and 16 mean other things in Source
-            squad = [("squadname", e["netname"])] if e.get("netname") and c not in NO_SQUAD else []
-            squad += [("target", target)] if c != "monster_sentry" and target and (walks or c in CHOPPERS) else []
-            return [("classname", c), *without("netname", "rendercolor", "spawnflags", "TriggerTarget", "TriggerCondition"), *squad,
+            squad = [("squadname", e["netname"])] if e.get("netname") and c in SQUADS else []
+            squad += [("target", target)] if c not in SENTRIES and target and (walks or c in CHOPPERS) else []
+            deeds = []
+            for output, key, fixed, how in DEEDS.get(c, []):
+                self.how = how
+                deeds += self.fire(output, target if key == "target" else e.get(key) if key else fixed)
+            self.how = TOGGLE
+            if c == "monster_rustflier":            # the first corner's message, when it sets out
+                deeds += self.fire("OnFirstCorner", next((o.get("message") for o in self.original if target and o.get("targetname") == target), None))
+            return [("classname", c), *without("netname", "rendercolor", "spawnflags", "TriggerTarget", "TriggerCondition", "triggerondeath"), *squad, *deeds,
                     ("spawnflags", str(flags & ~20)), ("hitclip", str(flags >> 2 & 1)), ("prisoner", str(flags >> 4 & 1)),
                     ("gunman_trigger", e.get("TriggerCondition", "0")), *self.fire("OnGunmanTrigger", e.get("TriggerTarget"), once=True)]
         if c in ("scripted_sequence", "aiscripted_sequence"):
@@ -422,8 +465,6 @@ class NativeConverter(Converter):
         if c == "func_conveyor":
             return [("classname", c), *without("angles"), ("movedir", e.get("angles", "0 0 0"))]
         if c == "sphere_explosion":
-            if any(atof(e.get(k, "0")) for k in ("shockwave", "implosion", "numtracers")):
-                self.lost.add("a sphere_explosion with more than a sphere")
             return [("classname", c), *out]
         if c == "env_message":
             return [("classname", "gn_message"), *out, *self.fire("OnShowMessage", target)]
@@ -465,9 +506,10 @@ class NativeConverter(Converter):
             return [("classname", "gn_water"), *without("angles", "spawnflags", "WaveHeight", "skin", "rendermode", "renderamt"), *blends, ("adds", str(int(mode == "5"))),
                     ("wave", f'{atof(e.get("WaveHeight", "0")) / 8:g}'), ("liquid", e.get("skin", "0")), ("number", e["model"][1:]), ("movedir", e.get("angles", "0 0 0")),
                     ("spawnflags", str(flags | DOOR_SILENT)), *self.fire("OnFullyOpen", target, delay, kill), *self.fire("OnFullyClosed", target, delay, kill)]
-        if c == "func_tank":
+        if c in ("func_tank", "func_tanklaserrust"):
             box = any(o["classname"] == "func_tankcontrols" and o.get("target") == e.get("targetname") for o in self.original)
-            return [("classname", c), *out, ("bullet_damage_vs_player", e["bullet_damage"]), *self.fire("OnFire", target),
+            kind = [("classname", "gn_rustlaser"), *without("laserentity", "firerate"), ("firerate", "100")] if c == "func_tanklaserrust" else [("classname", c), *out]
+            return [*kind, ("bullet_damage_vs_player", e["bullet_damage"]), *self.fire("OnFire", target),
                     *([("control_volume", e["targetname"] + "_controls")] if box else [])]
         if c == "ambient_generic":
             radius = next((r for bit, r in RADIUS.items() if flags & bit), RADIUS[4])
@@ -577,6 +619,7 @@ WEAPONS = {"gausspistol": ("Gauss Pistol", "v_guasspistol", "w_gauss", "python",
            "minigun": ("Minigun", "v_mechagun", "w_mechagun", "mp5", 3, -1, 30, "9mm"),
            "beamgun": ("Beam Gun", "v_beam", "w_beam", "egon", 4, -1, 20, "battery"),
            "SPchemicalgun": ("Chemical Gun", "v_chemgun", "w_chemgun", "hive", 7, -1, 10, "ChemicalAcid"),
+           "aicore": ("AI Core", "v_aicore", "w_aicore", "aicore", 8, -1, -1, "None"),
            "fists": ("Fists", "v_hands", "w_knife", "crowbar", 0, -1, -1, "None"),
            "cust_2GaussPistolSniper": ("Sniper Case", "w_snipercase", "w_snipercase", "python", 0, -1, -1, "None"),
            "cust_2MinigunCooled": ("Coolers", "w_coolers", "w_coolers", "mp5", 0, -1, -1, "None")}

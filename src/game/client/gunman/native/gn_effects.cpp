@@ -63,10 +63,11 @@ struct GnFlat
 	Vector origin, normal;
 	float start, end, speed, fade, light;					// the size at the end; speed and fading 30 times a second
 	int picture, rate, frames;								// of a FLIP
+	int entity;												// of a BOTRING
 };
 static CUtlVector<GnFlat> s_flats;
 
-enum { FLAME, RING, SPHERE, CYLINDER, FIRE, BULLET_FLAME, HOOP, FLIP };
+enum { FLAME, RING, SPHERE, CYLINDER, FIRE, BULLET_FLAME, HOOP, FLIP, BOTRING };
 
 static GnFlat &AddFlat( int kind, const Vector &origin, const Vector &normal, float end, float speed, float fade, float light = 255 )
 {
@@ -110,7 +111,9 @@ static void DrawRing( const GnFlat &flat, float scale, unsigned char light )
 // EFFECT_RING: DrawStrip, bent to a ring
 static void DrawHoop( const GnFlat &flat, float radius, unsigned char light )
 {
-	static IMaterial *const material = GN_Material( "gaussring", true, false );
+	static IMaterial *const pictures[] = { GN_Material( "gaussring", true, false ), GN_Material( "hugeball", true, false ) };
+	IMaterial *const material = pictures[flat.kind == BOTRING];
+	const float width = flat.kind == BOTRING ? 4.5f : 8;
 	enum { SEGMENTS = 32 };
 	QAngle angles;
 	VectorAngles( flat.normal, angles );
@@ -126,7 +129,7 @@ static void DrawHoop( const GnFlat &flat, float radius, unsigned char light )
 		AngleVectors( angles, &forward, NULL, &up );
 		for ( int k = 0; k < 2; k++ )
 		{
-			builder.Position3fv( ( flat.origin - up * radius + forward * ( k ? 0 : 8 ) ).Base() );
+			builder.Position3fv( ( flat.origin - up * radius + forward * ( k ? 0 : width ) ).Base() );
 			builder.TexCoord2f( 0, k, (float)i / SEGMENTS );
 			builder.Color4ub( light, light, light, 255 );
 			builder.AdvanceVertex();
@@ -137,8 +140,8 @@ static void DrawHoop( const GnFlat &flat, float radius, unsigned char light )
 }
 
 // EFFECT_SPRITE: DrawSprites, a moving picture flat on what was hit. False: it is over.
-static const char *const s_pictures[] = { "gausspoof", "ballpop" };
-enum { POOF, BALLPOP };
+static const char *const s_pictures[] = { "gausspoof", "ballpop", "kataimpact" };
+enum { POOF, BALLPOP, KATA };
 static GnFlat &AddFlip( int picture, const Vector &origin, const Vector &normal, float size, float fade, int rate, int frames )
 {
 	GnFlat &flat = AddFlat( FLIP, origin, normal, size, 0, fade );
@@ -149,7 +152,7 @@ static GnFlat &AddFlip( int picture, const Vector &origin, const Vector &normal,
 }
 static bool DrawFlip( const GnFlat &flat )
 {
-	enum { FRAMES = 16 };
+	enum { FRAMES = 18 };
 	static IMaterial *looks[ARRAYSIZE( s_pictures )][FRAMES];
 	const float passed = gpGlobals->curtime - flat.start;
 	const int frame = passed * flat.rate;
@@ -253,11 +256,11 @@ static void DrawSphere( const GnFlat &flat, float scale, unsigned char light )
 	mesh->Draw();
 }
 
-// TE_BEAMCYLINDER: DrawDisk (hw.dll 1006B5B0), see gm_clientdraw.cpp. 200 units a second, light at its lower edge only.
+// TE_BEAMCYLINDER: DrawDisk (hw.dll 1006B5B0), see gm_clientdraw.cpp. flat.fade units a second, light at its lower edge only.
 static void DrawCylinder( const GnFlat &flat )
 {
-	enum { SEGMENTS = 18 };									// 200 * 0.075 + 3
-	static const float WIDTH = 16, GROWTH = 200, STEP = 2.0f / ( SEGMENTS - 1 );
+	const int SEGMENTS = MIN( (int)( flat.fade * 0.075f ) + 3, 128 );
+	const float WIDTH = 16, GROWTH = flat.fade, STEP = 2.0f / ( SEGMENTS - 1 );
 	static IMaterial *const material = GN_Material( "clustershock", true, false );
 	const float passed = gpGlobals->curtime - flat.start;
 	CMatRenderContextPtr context( materials );
@@ -307,7 +310,8 @@ struct GnTrailPoint
 };
 struct GnTrailLine
 {
-	const GnTrailLook *look;
+	GnTrailLook look;
+	int attachment;
 	EHANDLE entity;
 	int index;												// it may come a moment after its trail
 	float born;
@@ -315,12 +319,11 @@ struct GnTrailLine
 };
 static CUtlVector<GnTrailLine *> s_trails;
 
-static void AddTrail( int index, int kind )
+static void AddTrail( int index, const GnTrailLook &look, int attachment = 0 )
 {
-	if ( kind < 0 || kind >= ARRAYSIZE( s_looks ) )
-		return;
 	GnTrailLine *trail = new GnTrailLine;
-	trail->look = &s_looks[kind];
+	trail->look = look;
+	trail->attachment = attachment;
 	trail->index = index;
 	trail->born = gpGlobals->curtime;
 	s_trails.AddToTail( trail );
@@ -339,7 +342,7 @@ static Vector Across( const Vector &to, const Vector &from )	// the way from one
 static bool DrawTrail( GnTrailLine &trail )					// false: it has faded
 {
 	const float now = gpGlobals->curtime;
-	const GnTrailLook &look = *trail.look;
+	const GnTrailLook &look = trail.look;
 	CUtlVector<GnTrailPoint> &points = trail.points;
 	while ( points.Count() && ( points[0].die < now || points[0].die > now + look.life ) )	// or of another game
 		points.Remove( 0 );
@@ -357,7 +360,12 @@ static bool DrawTrail( GnTrailLine &trail )					// false: it has faded
 			return false;
 	}
 	bool fresh = false;
-	const Vector source = there ? entity->GetRenderOrigin() : vec3_origin;
+	Vector source = there ? entity->GetRenderOrigin() : vec3_origin;
+	if ( there && trail.attachment )
+	{
+		QAngle turned;
+		entity->GetAttachment( trail.attachment, source, turned );
+	}
 	const float moved = there && points.Count() ? ( points.Tail().at - source ).Length() : 0;
 	if ( there && ( !points.Count() || moved >= 32 ) )
 	{
@@ -376,11 +384,11 @@ static bool DrawTrail( GnTrailLine &trail )					// false: it has faded
 		from = points[next--].at;
 
 	CMatRenderContextPtr context( materials );
-	static IMaterial *material[ARRAYSIZE( s_looks )];
-	const int kind = &look - s_looks;
-	if ( !material[kind] )
-		material[kind] = GN_Material( look.sprite, true, false );
-	context->Bind( material[kind] );
+	static CUtlDict<IMaterial *, int> pictures;
+	int picture = pictures.Find( look.sprite );
+	if ( picture == pictures.InvalidIndex() )
+		picture = pictures.Insert( look.sprite, GN_Material( look.sprite, true, false ) );
+	context->Bind( pictures[picture] );
 	IMesh *mesh = context->GetDynamicMesh();
 	CMeshBuilder builder;
 	builder.Begin( mesh, MATERIAL_QUADS, next + 1 );
@@ -451,6 +459,20 @@ void GN_DrawEffects()
 		{
 			if ( !( flat.kind == FIRE ? DrawFire( flat ) : DrawFlip( flat ) ) )
 				s_flats.Remove( i );
+			continue;
+		}
+		if ( flat.kind == BOTRING )
+		{
+			const float light = flat.light - flat.fade * ( gpGlobals->curtime - flat.start ) * 30;
+			C_BaseEntity *bot = ClientEntityList().GetEnt( flat.entity );
+			if ( light < 5 || light > flat.light || !bot )
+			{
+				s_flats.Remove( i );
+				continue;
+			}
+			GnFlat ring = flat;
+			ring.origin = bot->GetAbsOrigin() + flat.normal * ( ( gpGlobals->curtime - flat.start ) * flat.end * 30 );
+			DrawHoop( ring, 0.1f + 8, light );
 			continue;
 		}
 		if ( flat.kind == HOOP )
@@ -885,6 +907,95 @@ static void BloodSprite( const Vector &at, int kind, float size )	// hw.dll 1001
 	tempents->BloodSprite( at, color[0], color[1], color[2], 250, spray, 0, size );
 }
 
+static void UserTracers( const Vector &at, float reach )		// EV_SphereExplode: thirty of them
+{
+	CSmartPtr<CTrailParticles> streaks = Streaks( "GnTracers", at, 0 );
+	const color32 color = { 255, 167, 17, 255 };
+	for ( int i = 0; i < 30; i++ )
+	{
+		const Vector velocity = RandomVector( -600, 600 );
+		if ( velocity.Length() >= 100 )
+			AddStreak( streaks.GetObject(), at, velocity, reach / velocity.Length(), 0.08f, color );
+	}
+}
+
+static void Implosion( const Vector &at, float radius, int count, float life )		// hw.dll 1006A950
+{
+	CSmartPtr<CTrailParticles> streaks = Streaks( "GnImplosion", at, 0 );
+	const color32 color = { 102, 102, 51, 255 };
+	for ( int i = 0; i < count; i++ )
+	{
+		const Vector offset( random->RandomFloat( -radius, radius ), random->RandomFloat( -radius, radius ), random->RandomFloat( 0, radius ) );
+		AddStreak( streaks.GetObject(), at + offset, offset / -life, life, 0.08f, color );
+	}
+}
+
+static void Funnel( const Vector &at, int sprite, bool reverse )	// hw.dll 10016590: FunnelSprite, and the dots of 10068670 between its pictures
+{
+	CSmartPtr<CGnDots> dots = new CGnDots;
+	dots->SetSortOrigin( at );
+	const PMaterialHandle dot = ParticleMgr()->GetPMaterial( "native/white2" );
+	for ( int i = -256; i <= 256; i += 32 )
+		for ( int j = -256; j <= 256; j += 32 )
+			for ( int k = 0; k < 2; k++ )
+			{
+				if ( k && ( i & 63 || j & 63 || i == 256 || j == 256 ) )
+					continue;
+				const Vector far_ = at + Vector( i, j, random->RandomFloat( 100, 800 ) );
+				Vector way = reverse ? far_ - at : at - far_;
+				const float length = VectorNormalize( way ), speed = MAX( ( far_.z - at.z ) / 8, 64.0f ) + random->RandomFloat( 64, 128 );
+				if ( !k )
+				{
+					SimpleParticle *part = dots->AddSimpleParticle( dot, reverse ? at : far_, length / speed, 1 );
+					if ( part )
+					{
+						part->m_vecVelocity = way * speed;
+						part->m_uchColor[0] = part->m_uchColor[2] = 0;
+						part->m_uchColor[1] = 255;
+					}
+					continue;
+				}
+				C_LocalTempEntity *part = tempents->TempSprite( reverse ? at : far_, way * speed, 1, sprite, kRenderGlow, kRenderFxNoDissipation, 200 / 255.0f,
+					MAX( length / speed - 0.5f, 0.1f ), FTENT_ROTATE | FTENT_FADEOUT );
+				if ( part )
+					part->fadeSpeed = 2;
+			}
+}
+
+static void Fizz( const Vector &mins, const Vector &maxs, int sprite, int count, float speed, float yaw )	// hw.dll 10014990
+{
+	const model_t *model = modelinfo->GetModel( sprite );
+	for ( int i = 0; model && i <= count; i++ )
+	{
+		const Vector at( random->RandomFloat( mins.x, maxs.x ), random->RandomFloat( mins.y, maxs.y ), mins.z );
+		const float up = random->RandomInt( 80, 140 );
+		C_LocalTempEntity *part = tempents->TempSprite( at, Vector( cosf( DEG2RAD( yaw ) ) * speed, sinf( DEG2RAD( yaw ) ) * speed, up ), 1 / random->RandomFloat( 2, 5 ), sprite,
+			kRenderTransAlpha, kRenderFxNone, 1, ( maxs.z - mins.z ) / up - 0.1f, FTENT_SINEWAVE );
+		if ( !part )
+			return;
+		part->x = at.x;
+		part->y = at.y;
+		part->m_flFrame = random->RandomInt( 0, MAX( modelinfo->GetModelFrameCount( model ) - 1, 0 ) );
+	}
+}
+
+static void Dots( const CEffectData &data )						// hw.dll 100678F0: R_RunParticleEffect
+{
+	static const unsigned char greys[] = { 0, 15, 31, 47, 63, 75, 91, 107 };	// palette 0 to 7
+	CSmartPtr<CGnDots> dots = new CGnDots;
+	dots->SetSortOrigin( data.m_vOrigin );
+	for ( int i = 0; i < data.m_nDamageType; i++ )
+	{
+		SimpleParticle *dot = dots->AddSimpleParticle( ParticleMgr()->GetPMaterial( "native/white2" ), data.m_vOrigin + RandomVector( -8, 8 ), 0.1f * random->RandomInt( 0, 4 ) + 0.01f, 1 );
+		if ( !dot )
+			return;
+		dot->m_vecVelocity = data.m_vStart * 15;
+		dot->m_uchColor[0] = dot->m_uchColor[1] = dot->m_uchColor[2] = greys[random->RandomInt( 0, 7 )];
+	}
+}
+
+static const char *const s_trailPictures[GN_PICTURES] = { "smoke", "laserbeam", "firebeam", "white2", "dmlsmoke", "xbeam1", "lgtning" };
+
 static void GaussEffect( const CEffectData &data )
 {
 	const Vector end = data.m_vOrigin, normal = data.m_vNormal;
@@ -899,7 +1010,8 @@ static void GaussEffect( const CEffectData &data )
 		Mark( data, "crater3" );
 		break;
 	case GN_TRAIL:
-		AddTrail( data.entindex(), data.m_nHitBox );
+		if ( data.m_nHitBox >= 0 && data.m_nHitBox < ARRAYSIZE( s_looks ) )
+			AddTrail( data.entindex(), s_looks[data.m_nHitBox] );
 		break;
 	case GN_ROCKETEXPLOSION:
 		Fireball( end, NULL, 0, 0, true );
@@ -908,13 +1020,62 @@ static void GaussEffect( const CEffectData &data )
 	case GN_CLUSTEREXPLOSION:
 		Fireball( end, "sprites/kaboom.vmt", 3, 15, false );
 		AddFlat( SPHERE, end, normal, 90, 3, 10, 240 );
-		AddFlat( CYLINDER, end + Vector( 0, 0, 8 ), normal, 19, 1, 0 );	// 0.6 seconds
+		AddFlat( CYLINDER, end + Vector( 0, 0, 8 ), normal, 19, 1, 200 );	// 0.6 seconds
 		break;
 	case GN_EXPLOSION:
 		Explosion( end, data.m_flScale, data.m_flMagnitude );
 		break;
 	case GN_SPHERE:
 		AddFlat( SPHERE, end, normal, data.m_flRadius, data.m_flMagnitude, data.m_nHitBox, data.m_flScale );
+		if ( data.m_fFlags & GN_SHOCKWAVE )						// as long as the sphere grows, half as far again
+			AddFlat( CYLINDER, end + Vector( 0, 0, 8 ), normal, (int)( data.m_flRadius / ( data.m_flMagnitude * 3 ) ) * 3 + 1, 1, data.m_flRadius * 1.5f );
+		if ( data.m_fFlags & GN_TRACERS )
+			UserTracers( end, data.m_flRadius * 2.5f );
+		if ( data.m_fFlags & GN_IMPLODES )
+			Implosion( end, data.m_flRadius * 1.4f, 70, 1 );
+		break;
+	case GN_FIREBALL:
+		{
+			const char *picture = modelinfo->GetModelName( modelinfo->GetModel( data.m_nHitBox ) );
+			if ( data.m_fFlags & GN_NOLIGHT )
+				tempents->Sprite_Explode( tempents->DefaultSprite( end, data.m_nHitBox, data.m_flMagnitude ), data.m_flScale, 0 );
+			else
+				Fireball( end, picture, data.m_flScale, data.m_flMagnitude, false );
+			if ( !( data.m_fFlags & GN_NOPARTICLES ) )
+				Sparks( end );
+			if ( !( data.m_fFlags & GN_NOSOUND ) )
+				Explosion( end, 0, 0 );
+		}
+		break;
+	case GN_IMPLOSION:
+		Implosion( end, data.m_flRadius, data.m_nHitBox, data.m_flScale );
+		break;
+	case GN_FUNNEL:
+		Funnel( end, data.m_nHitBox, data.m_fFlags != 0 );
+		break;
+	case GN_MODEL:
+		{
+			const model_t *model = modelinfo->GetModel( data.m_nHitBox );
+			C_LocalTempEntity *part = model ? tempents->SpawnTempModel( model, end, QAngle( 0, data.m_vAngles.y, 0 ), data.m_vStart, data.m_flScale, FTENT_COLLIDEWORLD | FTENT_GRAVITY ) : NULL;
+			if ( part )
+				part->m_nBody = random->RandomInt( 0, MAX( modelinfo->GetModelFrameCount( model ) - 1, 0 ) );
+		}
+		break;
+	case GN_FIZZ:
+		Fizz( end, data.m_vStart, data.m_nHitBox, data.m_nDamageType, data.m_flMagnitude, data.m_vAngles.y );
+		break;
+	case GN_BOTRING:
+		AddFlat( BOTRING, end, Vector( 0, 0, -1 ), 4, 0, 6, 240 ).entity = data.entindex();
+		break;
+	case GN_OWNTRAIL:
+		if ( data.m_nHitBox < GN_PICTURES )
+		{
+			const GnTrailLook look = { s_trailPictures[data.m_nHitBox], data.m_flMagnitude / 10, data.m_flRadius, data.m_vStart.x, data.m_vStart.y, data.m_vStart.z, data.m_flScale };
+			AddTrail( data.entindex(), look, data.m_nAttachmentIndex );
+		}
+		break;
+	case GN_PARTICLES:
+		Dots( data );
 		break;
 	case GN_TANKSHELL:
 	case GN_TANKROCKET:
@@ -943,6 +1104,11 @@ static void GaussEffect( const CEffectData &data )
 		break;
 	case GN_BALLPOP:
 		BallPop( data );
+		break;
+	case GN_KATAIMPACT:
+		Light( end + normal * 16 - Vector( 0, 0, 8 ), 130, 0, 255, 255, 1, 80 );
+		Mark( data, "scorch1" );
+		AddFlip( KATA, end, normal, 130, 3, 12, 18 );
 		break;
 	case GN_CHEMRED:
 		Mark( data, "cg_red" );
@@ -1118,5 +1284,6 @@ GN_CLIENT_WEAPON( weapon_minigun, C_WeaponMinigun, CWeaponMinigun, DT_WeaponMini
 GN_CLIENT_WEAPON( weapon_beamgun, C_WeaponBeamGun, CWeaponBeamGun, DT_WeaponBeamGun )
 GN_CLIENT_WEAPON( weapon_SPchemicalgun, C_WeaponChemicalGun, CWeaponChemicalGun, DT_WeaponChemicalGun )
 GN_CLIENT_WEAPON( weapon_fists, C_WeaponFists, CWeaponFists, DT_WeaponFists )
+GN_CLIENT_WEAPON( weapon_aicore, C_WeaponAiCore, CWeaponAiCore, DT_WeaponAiCore )
 GN_CLIENT_WEAPON( cust_2GaussPistolSniper, C_GnSniperCase, CGnSniperCase, DT_GnSniperCase )
 GN_CLIENT_WEAPON( cust_2MinigunCooled, C_GnCoolers, CGnCoolers, DT_GnCoolers )

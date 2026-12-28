@@ -4,6 +4,10 @@
 
 #include "gn_monster.h"
 
+int GN_TankHit( CBaseEntity *part );								// 0: not a part of the tank, 1: nobody drives it, 2: somebody does
+CBaseEntity *GN_TankRocketEnemy( CBaseEntity *rocket );			// whom a vehicle_tank_rocket is after
+void GN_AimTankRocket( CBaseEntity *rocket, CBaseEntity *enemy );
+
 // gn_player.cpp
 void GN_BoardTank( CBasePlayer *player, CBaseEntity *tank );		// he becomes its driver, or is that again after loading a game
 void GN_LeaveTank( CBasePlayer *player, const Vector &feet );

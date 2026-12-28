@@ -1,6 +1,9 @@
 // What all monsters of the original have in common: monsters.cpp, monsterstate.cpp and combat.cpp, as far as Source does it otherwise
 #include "cbase.h"
 #include "ai_moveprobe.h"
+#include "ai_navigator.h"
+#include "ai_waypoint.h"
+#include "ai_squad.h"
 #include "animation.h"
 #include "gib.h"
 #include "npcevent.h"
@@ -18,6 +21,10 @@ BEGIN_DATADESC( CGnMonster )
 	DEFINE_KEYFIELD( m_trigger, FIELD_INTEGER, "gunman_trigger" ),
 	DEFINE_KEYFIELD( m_prisoner, FIELD_BOOLEAN, "prisoner" ),		// SF_MONSTER_PRISONER, which is another flag in Source
 	DEFINE_KEYFIELD( m_hitclip, FIELD_BOOLEAN, "hitclip" ),			// SF_MONSTER_HITMONSTERCLIP, likewise
+	DEFINE_KEYFIELD( m_pose, FIELD_INTEGER, "spawndeadpose" ),
+	DEFINE_FIELD( m_corpse, FIELD_BOOLEAN ),
+	DEFINE_FIELD( m_hurt, FIELD_TIME ),
+	DEFINE_FIELD( m_watched, FIELD_EHANDLE ),
 	DEFINE_OUTPUT( m_onTrigger, "OnGunmanTrigger" ),
 	DEFINE_FIELD( m_fades, FIELD_TIME ),
 	DEFINE_FIELD( m_calm, FIELD_TIME ),
@@ -31,6 +38,7 @@ void CGnMonster::Precache()
 	PrecacheModel( "models/humanskull.mdl" );
 	PrecacheModel( "models/hgibs.mdl" );
 	PrecacheSound( "common/bodysplat.wav" );
+	PrecacheSound( "lg_scorp/lg_scorp_attackb.wav" );
 	if ( GN_GoreSprite( Species() ) )
 		PrecacheModel( GN_GoreSprite( Species() ) );
 	if ( GN_BurstSprite( Species() ) )
@@ -44,8 +52,22 @@ void CGnMonster::Precache()
 	BaseClass::Precache();
 }
 
+bool CGnMonster::Moans()
+{
+	const bool moans = gpGlobals->curtime - m_hurt > 3;
+	m_hurt = gpGlobals->curtime;
+	return moans;
+}
+
+bool GN_Moans( CAI_BaseNPC *npc, bool other )
+{
+	CGnMonster *monster = dynamic_cast<CGnMonster *>( npc );
+	return monster ? monster->Moans() : other;
+}
+
 void CGnMonster::Prepare( const char *model, Hull_t hull )
 {
+	m_hurt = gpGlobals->curtime + 60;							// MonsterInit. Sic: silent for its first minute, unless it was hurt before
 	SetBoneCacheFlags( BCF_NO_ANIMATION_SKIP );				// Source leaves unseen ones without a pose, and their muzzles nowhere
 	SetModel( model );
 	SetHullType( hull );
@@ -253,10 +275,13 @@ void CGnMonster::GatherConditions()
 	{
 		m_started = true;
 		if ( GetEntityName() != NULL_STRING )
-			m_calm = gpGlobals->curtime + 5;
+			m_calm = gpGlobals->curtime + 5.05f;				// the thought that ends the wait only chooses to stand, the next one looks for enemies
 	}
 	if ( GetState() == NPC_STATE_SCRIPT || HasCondition( COND_LIGHT_DAMAGE ) || HasCondition( COND_HEAVY_DAMAGE ) )
 		m_calm = 0;
+	if ( ConditionsGathered() )									// Source looks again when a schedule ends, and an attack that was ready once would be lost
+		return;
+	m_watched = GetEnemy();
 	BaseClass::GatherConditions();
 	CheckTrigger();
 	if ( IsCalm() )
@@ -359,8 +384,54 @@ void CGnMonster::DispatchAnimEvents( CBaseAnimating *handler )
 	}
 }
 
+// One that lies here dead from the start: FL_SPAWNDEADPOSE, MonsterInitDead and BecomeDead
+void CGnMonster::NPCInit()
+{
+	if ( !m_pose )
+	{
+		BaseClass::NPCInit();
+		return;
+	}
+	Activity pose = ACT_DIESIMPLE;							// the numbers are GoldSrc's activities
+	switch ( m_pose )
+	{
+	case 37: pose = ACT_DIEBACKWARD; break;
+	case 38: pose = ACT_DIEFORWARD; break;
+	case 39: pose = ACT_DIEVIOLENT; break;
+	case 66: pose = ACT_DIE_HEADSHOT; break;
+	case 67: pose = ACT_DIE_CHESTSHOT; break;
+	case 68: pose = ACT_DIE_GUTSHOT; break;
+	case 69: pose = ACT_DIE_BACKSHOT; break;
+	}
+	int sequence = SelectWeightedSequence( pose );
+	if ( sequence == ACT_INVALID )
+		sequence = SelectWeightedSequence( ACT_DIESIMPLE );
+	SetMoveType( MOVETYPE_FLYGRAVITY );
+	m_lifeState = LIFE_DEAD;
+	m_takedamage = DAMAGE_YES;
+	m_iHealth = m_iHealth / 2;
+	m_iMaxHealth = 5;
+	UTIL_SetSize( this, vec3_origin, vec3_origin );
+	ResetSequence( MAX( sequence, 0 ) );
+	SetCycle( 0 );
+	SetPlaybackRate( 1 );
+	m_corpse = true;
+	SetNextThink( gpGlobals->curtime + 0.1f );
+}
+
 void CGnMonster::Think()
 {
+	if ( m_corpse )											// CorpseFallThink
+	{
+		StudioFrameAdvance();
+		if ( IsSequenceFinished() )
+			SetPlaybackRate( 0 );
+		if ( GetFlags() & FL_ONGROUND )
+			SetSequenceBox();
+		if ( !IsSequenceFinished() || !( GetFlags() & FL_ONGROUND ) )
+			SetNextThink( gpGlobals->curtime + 0.1f );
+		return;
+	}
 	if ( !m_fades )
 	{
 		// It thinks every 0.1 s sharp, and decides each time. Source counts from the tick it thinks in, which would make that 0.105,
@@ -426,7 +497,7 @@ bool CGnMonster::ShouldGib( const CTakeDamageInfo &info )		// ShouldGibMonster
 	return info.GetDamageType() & DMG_ALWAYSGIB || ( !( info.GetDamageType() & DMG_NEVERGIB ) && m_iHealth < -30 );
 }
 
-static void ShowBlood( const trace_t &tr, const char *name )		// UTIL_DecalTrace
+void GN_ShowBloodDecal( const trace_t &tr, const char *name )
 {
 	if ( tr.fraction == 1 || !tr.m_pEnt )
 		return;
@@ -452,7 +523,7 @@ bool CGnMonster::CorpseGib( const CTakeDamageInfo & )			// GibMonster
 	{
 		trace_t tr;
 		UTIL_TraceLine( GetAbsOrigin() + Vector( 0, 0, 16 ), GetAbsOrigin() - Vector( 0, 0, 1024 ), MASK_SOLID_BRUSHONLY, this, COLLISION_GROUP_NONE, &tr );
-		ShowBlood( tr, GN_BloodDecal( Species() ) );
+		GN_ShowBloodDecal( tr, GN_BloodDecal( Species() ) );
 	}
 	return true;
 }
@@ -582,6 +653,19 @@ CBaseEntity *CGnMonster::StrikeEnemy( float reach, float damage, int punch, int 
 	return hit;
 }
 
+CBaseEntity *CGnMonster::StrikeAhead( float reach, float damage, int type )
+{
+	Vector forward;
+	GetVectors( &forward, NULL, NULL );
+	const Vector from = WorldSpaceCenter();
+	trace_t tr;
+	UTIL_TraceHull( from, from + forward * reach, Vector( -16, -16, -18 ), Vector( 16, 16, 18 ), MASK_SHOT_HULL, this, COLLISION_GROUP_NONE, &tr );	// head_hull
+	CBaseEntity *victim = tr.DidHitNonWorldEntity() ? tr.m_pEnt : NULL;
+	if ( victim && damage > 0 )
+		victim->TakeDamage( CTakeDamageInfo( this, this, damage, type ) );
+	return victim;
+}
+
 void CGnMonster::Bleed( CBaseEntity *victim, float damage )
 {
 	const Vector from = Core(), to = victim->WorldSpaceCenter();
@@ -603,4 +687,175 @@ bool CGnMonster::ThrowsHead( const CTakeDamageInfo &info, int group, int headles
 	ThrowGib( "models/humanskull.mdl", 3, 0 );
 	ThrowGib( "models/hgibs.mdl", 1, 8 );
 	return true;
+}
+
+CBaseEntity *CGnMonster::Blow( float reach, float damage, float punch )
+{
+	CBaseEntity *victim = StrikeAhead( reach, damage, DMG_SLASH );
+	CBasePlayer *player = ToBasePlayer( victim );
+	if ( player )
+	{
+		player->m_Local.m_vecPunchAngle.SetZ( random->RandomFloat( -punch, punch ) );
+		player->m_Local.m_vecPunchAngle.SetX( random->RandomFloat( -punch, punch ) );
+	}
+	if ( !victim || ( !player && !victim->IsNPC() ) )
+		return NULL;
+	Bleed( victim, damage );
+	return victim;
+}
+
+//-----------------------------------------------------------------------------
+// Squads: squadmonster.cpp
+//-----------------------------------------------------------------------------
+bool CGnMonster::NoFriendlyFire()							// CSquadMonster::NoFriendlyFire
+{
+	if ( !GetEnemy() )
+		return false;
+	Vector way = GetEnemy()->WorldSpaceCenter() - WorldSpaceCenter(), forward, right;
+	QAngle angles;
+	VectorAngles( way, angles );
+	AngleVectors( angles, &forward, &right, NULL );
+	CAI_BaseNPC **npcs = g_AI_Manager.AccessAIs();
+	for ( int i = 0; i < g_AI_Manager.NumAIs(); i++ )
+	{
+		if ( npcs[i] == this || !npcs[i]->IsAlive() || GN_KindOf( npcs[i] ) != Kind() )
+			continue;
+		const Vector to = npcs[i]->GetAbsOrigin() - GetAbsOrigin();
+		if ( DotProduct( to, forward ) > 0 && fabs( DotProduct( to, right ) ) < 32 )
+			return false;
+	}
+	return true;
+}
+
+// SquadRecruit: one without a name takes those of its class whom it sees around it
+bool CGnMonster::InitSquad()
+{
+	if ( BaseClass::InitSquad() || !( CapabilitiesGet() & bits_CAP_SQUAD ) || m_SquadName != NULL_STRING )
+		return m_pSquad != NULL;
+	enum { MOST = 5 };
+	int count = 0;
+	CAI_BaseNPC **npcs = g_AI_Manager.AccessAIs(), *found[MOST];
+	for ( int i = 0; i < g_AI_Manager.NumAIs() && count < MOST - 1; i++ )
+	{
+		CGnMonster *other = dynamic_cast<CGnMonster *>( npcs[i] );
+		if ( !other || other == this || !other->IsAlive() || other->m_pSquad || other->m_SquadName != NULL_STRING || other->m_hCine || other->Kind() != Kind()
+			|| !FClassnameIs( other, GetClassname() ) || !( other->CapabilitiesGet() & bits_CAP_SQUAD ) || ( other->GetAbsOrigin() - GetAbsOrigin() ).Length() > 1024 )
+			continue;
+		trace_t tr;
+		UTIL_TraceLine( EyePosition(), other->GetAbsOrigin() + GetViewOffset(), MASK_SOLID_BRUSHONLY, other, COLLISION_GROUP_NONE, &tr );
+		if ( tr.fraction == 1 )
+			found[count++] = other;
+	}
+	if ( !count )
+		return false;
+	m_SquadName = AllocPooledString( UTIL_VarArgs( "gn_squad%d", entindex() ) );
+	m_pSquad = g_AI_SquadManager.FindCreateSquad( this, m_SquadName );
+	while ( count-- )
+		static_cast<CGnMonster *>( found[count] )->JoinSquad( m_SquadName );
+	return true;
+}
+
+void CGnMonster::JoinSquad( string_t name )
+{
+	m_SquadName = name;
+	m_pSquad = g_AI_SquadManager.FindCreateSquad( this, name );
+}
+
+bool CGnMonster::IsLeader() { return m_pSquad && m_pSquad->NumMembers() > 1 && m_pSquad->GetLeader() == this; }
+
+void CGnMonster::CallForHelp( const char *name, float reach )
+{
+	for ( CBaseEntity *it = NULL; ( it = gEntList.FindEntityByClassname( it, name ) ) != NULL; )
+	{
+		CAI_BaseNPC *npc = it->MyNPCPointer();
+		if ( !npc || !npc->IsAlive() || ( it->GetAbsOrigin() - GetAbsOrigin() ).Length() >= reach )
+			continue;
+		npc->Remember( bits_MEMORY_PROVOKED );
+		if ( GetEnemy() )
+			npc->UpdateEnemyMemory( GetEnemy(), GetEnemyLKP() );
+	}
+}
+
+bool CGnMonster::SmellsFood()
+{
+	CSound *scent = HasCondition( COND_SMELL ) ? GetBestScent() : NULL;
+	return scent && scent->SoundType() & ( SOUND_CARCASS | SOUND_MEAT );
+}
+
+bool GN_InPlayersPVS( CBaseEntity *entity ) { return UTIL_FindClientInPVS( entity->edict() ) != NULL; }
+
+bool CGnMonster::LooksAtMe( float how )
+{
+	QAngle angles = GetEnemy()->IsPlayer() ? GetEnemy()->EyeAngles() : GetEnemy()->GetAbsAngles();
+	angles.x /= 3;											// as the player's figure has it
+	Vector looks, way = LKP() - GetAbsOrigin();
+	AngleVectors( angles, &looks );
+	VectorNormalize( way );
+	return DotProduct( -looks, way ) > how;
+}
+
+bool CGnMonster::Swerve( float unless )
+{
+	if ( !GetNavigator()->IsGoalActive() || ( GetAbsOrigin() - GetEnemy()->GetAbsOrigin() ).Length2D() <= unless )
+		return false;
+	const Vector way = GetNavigator()->GetCurWaypointPos();
+	Vector apex;
+	if ( !GN_Triangulate( this, GetAbsOrigin(), way, ( GetAbsOrigin() - way ).Length2D() * 0.5f, GetEnemy(), &apex ) )
+		return false;
+	GetNavigator()->PrependWaypoint( apex, NAV_GROUND, bits_WP_TO_DETOUR | bits_WP_DONT_SIMPLIFY );
+	return true;
+}
+
+//-----------------------------------------------------------------------------
+// beakbirther_gib, critter_gib, maggot_gib: what is left of them moves a last time
+//-----------------------------------------------------------------------------
+class CGnRemains : public CBaseAnimating
+{
+	DECLARE_CLASS( CGnRemains, CBaseAnimating );
+	DECLARE_DATADESC();
+public:
+	virtual void Think()										// FlopAnim
+	{
+		StudioFrameAdvance();
+		SetNextThink( gpGlobals->curtime + 0.1f );
+		if ( m_since )
+			GN_Fade( this, m_since );
+		else if ( IsSequenceFinished() && !SequenceLoops() )
+		{
+			if ( m_then != NULL_STRING )
+			{
+				ResetSequence( LookupSequence( STRING( m_then ) ) );
+				return;
+			}
+			SetPlaybackRate( 0 );
+			if ( m_fadesOut )
+			{
+				SetRenderMode( kRenderTransTexture );
+				m_since = gpGlobals->curtime;
+			}
+			else
+				SetNextThink( TICK_NEVER_THINK );
+		}
+	}
+	string_t m_then;
+	bool m_fadesOut;
+private:
+	float m_since;
+};
+LINK_ENTITY_TO_CLASS( gn_remains, CGnRemains );
+BEGIN_DATADESC( CGnRemains )
+	DEFINE_FIELD( m_then, FIELD_STRING ),
+	DEFINE_FIELD( m_fadesOut, FIELD_BOOLEAN ),
+	DEFINE_FIELD( m_since, FIELD_TIME ),
+END_DATADESC()
+
+void GN_LeaveRemains( CBaseEntity *of, const char *model, const char *sequence, const char *then, float turn, bool fades )
+{
+	CGnRemains *remains = static_cast<CGnRemains *>( CBaseEntity::Create( "gn_remains", of->GetAbsOrigin(), of->GetAbsAngles() + QAngle( 0, turn, 0 ) ) );
+	remains->SetModel( model );
+	remains->SetMoveType( fades ? MOVETYPE_FLYGRAVITY : MOVETYPE_NONE );
+	remains->m_then = then ? AllocPooledString( then ) : NULL_STRING;
+	remains->m_fadesOut = fades;
+	remains->ResetSequence( remains->LookupSequence( sequence ) );
+	remains->SetNextThink( gpGlobals->curtime );
 }

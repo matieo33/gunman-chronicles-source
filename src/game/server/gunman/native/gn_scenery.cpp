@@ -141,6 +141,12 @@ BEGIN_DATADESC( CGnRotating )
 	DEFINE_INPUTFUNC( FIELD_VOID, "Toggle", InputToggle ),
 END_DATADESC()
 
+void GN_DoSpark( CBaseEntity *entity, const Vector &at )			// DoSpark, buttons.cpp: env_spark and the buttons that spark while they are off
+{
+	GN_Sparks( at );
+	GN_Sound( entity, CHAN_VOICE, UTIL_VarArgs( "buttons/spark%d.wav", random->RandomInt( 1, 6 ) ), random->RandomFloat( 0.25f, 0.75f ) * 0.4f );
+}
+
 //-----------------------------------------------------------------------------
 // env_spark: CEnvSpark
 //-----------------------------------------------------------------------------
@@ -150,14 +156,8 @@ class CGnSpark : public CPointEntity
 	DECLARE_DATADESC();
 public:
 	enum { SWITCHED = 32, STARTS_ON = 64 };
-	virtual void Precache()
-	{
-		for ( int i = 1; i <= 6; i++ )
-			PrecacheSound( UTIL_VarArgs( "buttons/spark%d.wav", i ) );
-	}
 	virtual void Spawn()
 	{
-		Precache();
 		if ( m_delay <= 0 )
 			m_delay = 1.5f;
 		m_on = !HasSpawnFlags( SWITCHED ) || HasSpawnFlags( STARTS_ON );
@@ -177,8 +177,7 @@ public:
 	void Spark()
 	{
 		Again( m_delay );
-		GN_Sparks( GetAbsOrigin() );
-		GN_Sound( this, CHAN_VOICE, UTIL_VarArgs( "buttons/spark%d.wav", random->RandomInt( 1, 6 ) ), random->RandomFloat( 0.25f, 0.75f ) * 0.4f );
+		GN_DoSpark( this, GetAbsOrigin() );
 	}
 private:
 	void Again( float most )
@@ -395,7 +394,7 @@ BEGIN_DATADESC( CGnHealthCharger )
 END_DATADESC()
 
 //-----------------------------------------------------------------------------
-// sphere_explosion: CSphereExplosion. The converter refuses those with a shockwave, tracers or an implosion
+// sphere_explosion: CSphereExplosion
 //-----------------------------------------------------------------------------
 class CGnSphereExplosion : public CPointEntity
 {
@@ -404,27 +403,13 @@ class CGnSphereExplosion : public CPointEntity
 public:
 	void InputExplode( inputdata_t & )
 	{
-		CEffectData data;										// EV_SphereExplode
-		data.m_nColor = GN_SPHERE;
-		data.m_vOrigin = GetAbsOrigin();
-		data.m_flRadius = m_radius;
-		data.m_flMagnitude = m_step;
-		data.m_flScale = m_light;
-		data.m_nHitBox = m_fade;
-		CDisablePredictionFiltering all;
-		DispatchEffect( "GnGauss", data );
-		if ( m_shake )
-			UTIL_ScreenShake( GetAbsOrigin(), 25, 150, m_shake, 3600, SHAKE_START );
-		if ( m_fadeTime )										// sic: no key sets the colour
-		{
-			const color32 black = { 0, 0, 0, 150 };
-			UTIL_ScreenFadeAll( black, m_fadeTime, m_holdTime, FFADE_IN );
-		}
+		GN_ShowSphere( GetAbsOrigin(), m_radius, m_step, m_light, m_fade, ( m_tracers ? GN_TRACERS : 0 ) | ( m_shockwave ? GN_SHOCKWAVE : 0 ) | ( m_implosion ? GN_IMPLODES : 0 ),
+			m_shake, m_fadeTime, m_holdTime );
 		UTIL_Remove( this );
 	}
 private:
 	float m_radius, m_step, m_light, m_shake, m_fadeTime, m_holdTime;
-	int m_fade;
+	int m_fade, m_tracers, m_shockwave, m_implosion;
 };
 LINK_ENTITY_TO_CLASS( sphere_explosion, CGnSphereExplosion );
 BEGIN_DATADESC( CGnSphereExplosion )
@@ -432,6 +417,9 @@ BEGIN_DATADESC( CGnSphereExplosion )
 	DEFINE_KEYFIELD( m_step, FIELD_FLOAT, "radiusstep" ),
 	DEFINE_KEYFIELD( m_light, FIELD_FLOAT, "trans" ),
 	DEFINE_KEYFIELD( m_fade, FIELD_INTEGER, "transstep" ),
+	DEFINE_KEYFIELD( m_tracers, FIELD_INTEGER, "numtracers" ),
+	DEFINE_KEYFIELD( m_shockwave, FIELD_INTEGER, "shockwave" ),
+	DEFINE_KEYFIELD( m_implosion, FIELD_INTEGER, "implosion" ),
 	DEFINE_KEYFIELD( m_shake, FIELD_FLOAT, "shakeduration" ),
 	DEFINE_KEYFIELD( m_fadeTime, FIELD_FLOAT, "fadetime" ),
 	DEFINE_KEYFIELD( m_holdTime, FIELD_FLOAT, "fadeholdtime" ),
@@ -439,7 +427,7 @@ BEGIN_DATADESC( CGnSphereExplosion )
 END_DATADESC()
 
 //-----------------------------------------------------------------------------
-// decore_nest: CNest. It calls monster_ourano, which is not native yet
+// decore_nest: CNest
 //-----------------------------------------------------------------------------
 class CGnNest : public CGnMonster
 {
@@ -476,13 +464,16 @@ public:
 		if ( m_used || !activator )
 			return;
 		activator->TakeHealth( random->RandomInt( 40, 60 ), DMG_GENERIC );
+		CallForHelp( "monster_ourano", 512 );
 		m_nBody = 1;
 		m_iHealth = -1;
 		m_used = true;
 		Crack( random->RandomInt( 1, 2 ) );
 	}
+	virtual void Touch( CBaseEntity * ) { CallForHelp( "monster_ourano", 512 ); }
 	virtual int OnTakeDamage( const CTakeDamageInfo &info )
 	{
+		CallForHelp( "monster_ourano", 512 );
 		m_iHealth -= info.GetDamage();
 		if ( m_iHealth <= 0 && ( info.GetDamageType() & DMG_ALWAYSGIB || ( m_iHealth < -30 && !( info.GetDamageType() & DMG_NEVERGIB ) ) ) )
 		{
@@ -546,6 +537,8 @@ public:
 			UTIL_SetSize( this, vec3_origin, vec3_origin );
 		if ( !solid )
 			AddSolidFlags( FSOLID_NOT_SOLID );
+		if ( FClassnameIs( this, "monster_flashlight" ) )
+			SetBodygroup( 2, 1 );
 		m_takedamage = solid || m_furniture ? DAMAGE_YES : DAMAGE_NO;
 	}
 	virtual int GetSoundInterests() { return SOUND_NONE; }
@@ -554,3 +547,4 @@ private:
 };
 LINK_ENTITY_TO_CLASS( gn_generic, CGnPuppet );
 LINK_ENTITY_TO_CLASS( gn_furniture, CGnPuppet );
+LINK_ENTITY_TO_CLASS( monster_flashlight, CGnPuppet );				// CFlashlightMonster

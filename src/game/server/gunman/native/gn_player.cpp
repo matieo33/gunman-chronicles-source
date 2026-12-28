@@ -34,7 +34,7 @@ public:
 	{
 		BaseClass::Precache();
 		UTIL_PrecacheOther( "weapon_gausspistol" );
-		static const char *const weapons[] = { "weapon_dml", "weapon_dmlGrenade", "weapon_fists", "weapon_shotgun", "weapon_minigun", "weapon_beamgun", "weapon_SPchemicalgun", "cust_2GaussPistolSniper", "cust_2MinigunCooled" };
+		static const char *const weapons[] = { "weapon_dml", "weapon_dmlGrenade", "weapon_fists", "weapon_shotgun", "weapon_minigun", "weapon_beamgun", "weapon_SPchemicalgun", "weapon_aicore", "cust_2GaussPistolSniper", "cust_2MinigunCooled" };
 		for ( int i = 0; i < ARRAYSIZE( weapons ); i++ )
 			UTIL_PrecacheOther( weapons[i] );
 		PrecacheSound( "items/gunpickup2.wav" );
@@ -75,7 +75,7 @@ public:
 	virtual void CheatImpulseCommands( int impulse )
 	{
 		static const char *const all[] = { "weapon_fists", "weapon_shotgun", "weapon_gausspistol", "cust_2GaussPistolSniper", "weapon_SPchemicalgun", "weapon_beamgun",
-			"weapon_minigun", "cust_2MinigunCooled", "weapon_dml", "weapon_dmlGrenade" };	// weapon_aicore is still to come
+			"weapon_minigun", "cust_2MinigunCooled", "weapon_dml", "weapon_dmlGrenade", "weapon_aicore" };
 		if ( !GN_Native() || impulse != 101 || !sv_cheats->GetBool() )
 			return BaseClass::CheatImpulseCommands( impulse );
 		g_gnGiving = true;

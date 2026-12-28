@@ -198,13 +198,13 @@ where the original comes by within 120 ticks and 130 units: the original itself 
 | Part | Original | Native |
 |---|---|---|
 | Player's outline for shots, 41 x 49 lines from the front, standing and crouched, looking four ways | 445 to 594 hit | The same but for 2 to 35 lines |
-| Raptor, three places | First hurt after 7.3, 8.2 and 6.6 s; a bite every 0.62 to 0.63 s, 5 points | After 7.3, 8.2 and 6.5 s; a bite every 0.62 to 0.63 s, 5 points |
-| Large scorpion, three places | After 7.4, 8.0 and 7.0 s; every 0.48 s, 5 or 7 points | After 7.3, 7.9 and 6.9 s; every 0.48 to 0.51 s, 5 or 7 points |
-| Microraptor, three places | After 6.9, 8.7 and 6.6 s; every 0.70 s, 3 or 5 points | After 7.2, 8.7 and 6.5 s; every 0.69 to 0.70 s, 3 or 5 points |
+| Raptor, three places | First hurt after 7.3, 8.2 and 6.6 s; a bite every 0.62 to 0.63 s, 5 points | After 7.1, 8.0 and 6.6 s; a bite every 0.63 to 0.64 s, 5 points |
+| Large scorpion, three places | After 7.4, 8.0 and 7.0 s; every 0.48 s, 5 or 7 points | After 7.1, 7.7 and 6.7 s; every 0.48 s, 5 or 7 points |
+| Microraptor, three places | After 6.9, 8.7 and 6.6 s; every 0.70 s, 3 or 5 points | After 7.0, 8.6 and 6.6 s; every 0.70 to 0.71 s, 3 or 5 points |
 | Cricket | Harmless | Harmless |
-| Sentry, three places | Dead at the first burst, after 2.0 to 2.5 s | The same, after 2.0 s |
-| Bandit, points in a fight of 14 s, mean of six places | 18 | 22 |
-| Chopper's hits in a main burst of 12, mean of 12 places | 4.2 | 4.3 |
+| Sentry, three places | Dead at the first burst, after 2.0 to 2.5 s | The same, after 2.0 to 2.4 s |
+| Bandit, points in a fight of 14 s, mean of six places | 18 | 25 |
+| Chopper's hits in a main burst of 12, mean of 12 places | 4.2 | 5.2 |
 
 Aim and spread are random in both, so the number of hits of one place says little; the test allows 2 hits of the chopper and 9 points of the bandit between the means.
 
@@ -214,6 +214,35 @@ bandits found no way round a post and hid.
 
 Looked at in hidden windows in `west3b`: the scripted start of the chopper, its flight, smoke, fall, crash and pieces; the raptor's bite, wound and death; the
 first two raptors switch their two screens and beeps when shot; the crate's spawner makes its raptor. Not tried: a raptor that flees or eats, sounds.
+
+The monsters of the other chapters, four fights each (the endboss eight, at his place in `end1`), harm to a player who stands still, 100 at most:
+
+| Part | Original | Native |
+|---|---|---|
+| Beak | 56, first after 6.6 to 8.6 s | 57, after 6.5 to 8.5 s |
+| Xenome | 22 | 22 |
+| Critter | 35 | 30 |
+| Gator | 40 | 42 |
+| Alien tube | 25 | 33 |
+| Rustbit | 24 | 41 |
+| Rustbot | 66 | 66 |
+| Rust gunner | 74 (85 over 40 fights) | 78 |
+| Hostile scientist | 95 | 100 |
+| Maggot | 9 | 11 |
+| Ourano | 0 | 0 |
+| Endboss | 88; stomp after 7.3 s, first rocket after 10.3 to 15 s | 88; after 7.1 s, 9.8 to 14.7 s |
+| Rust flier in `rust2b` and `cinematic3`, place along its path | | At most 26 and 2 units off |
+| Hatchetfish in the water of `rebar3b`, 8 places | 65 units a second, 8 bites | 69 units a second, 8 bites |
+
+The test allows 30 points between the means, 40 units for the flier and 10 units a second for the fish. Chance decides much in these fights, so it finds a wrong attack,
+damage or rhythm, but not a small shift in how often something hits.
+
+What it found, all repaired: the xenome's dart did 8 points instead of 3 (two classes with one name); every attack with its own clock was lost when it became ready as the monster
+woke or as a schedule ended, so the endboss walked before it fired and stomped twice; monsters took three thoughts to wake instead of one.
+
+**The whole campaign.** All 67 maps convert without a loss, start in a hidden window and stay up. From `city1a` on, every map was entered by a level change from the one before,
+95 changes in all, and each left the game running. That was done from the console, not on foot, and shows neither that a chapter can be played through nor that its scenes work.
+Source reports a few things as stuck in a wall (furniture in `cinematic1`, `mayan0a`, `rebar2f`, `rebar2g` and `rebar2j`, a gunman in `mayan1`, a bandit in `west6a`); that was not looked into.
 
 The rest of the West chapter:
 
@@ -250,8 +279,7 @@ has gave its ammunition piece by piece; the chemical gun without chemicals used 
 Looked at in hidden windows: every weapon in the hand and firing, the sniper's zoom, bullet holes, grenade explosions, the three kinds of beam with ball lightning, blobs, splashes and
 stains. Not judged: sounds, and how the weapons feel.
 
-Not in these tests: the target of a `trigger_hurt`, sounds, how lightning, camera view and lights look. Seen in hidden windows: `rust2a`, `rebar2e`, `rust3a`,
-`rust4a`, `rust6b`, `mayan8` and `city1a`, converted with `--incomplete`, start, run for 20 seconds and end without a fault; the three cameras of `mayan8` show their view and
+Not in these tests: the target of a `trigger_hurt`, sounds, how lightning, camera view and lights look. Seen in hidden windows: the three cameras of `mayan8` show their view and
 give it back; a named light in `rust2a` and one in `rebar2e` goes out on the wall and on a man beside it. The hosted `city1a`, `rust2a` and `west4a` start with the same DLLs.
 
 What `native_test.py` found when it was new, all repaired: no acceleration when ducked, when walking slowly and in many directions when running; the ducked jump

@@ -47,8 +47,17 @@ void GN_RadiusDamage( const CTakeDamageInfo &info, const Vector &at, float radiu
 void GN_ShowBlast( GnEffect what, const Vector &at );				// the explosions of the DML's rockets and clusters
 void GN_ShowEffect( GnEffect what, const Vector &at, float scale = 0, float framerate = 0 );
 void GN_Sparks( const Vector &at );								// UTIL_Sparks
+void GN_ShowFireball( const Vector &at, const char *sprite, float scale, float framerate, int flags = 0 );	// TE_EXPLOSION with a picture of its own
+void GN_ShowSphere( const Vector &at, float radius, float step, int light, int fade, int flags = GN_TRACERS, float shake = 0, float fadeTime = 0, float hold = 0 );	// CSphereExplosion
+void GN_ShowImplosion( const Vector &at, float radius, int count, float life );
+void GN_ShowModel( const Vector &at, const Vector &velocity, float yaw, const char *model, float life );	// TE_MODEL
+void GN_ShowBreak( const Vector &at, const Vector &size, const Vector &velocity, int random, const char *model, int count, float life, int flags );	// TE_BREAKMODEL
+void GN_ShowOwnTrail( CBaseEntity *entity, GnPicture picture, float life, float width, const Vector &color, float light, int attachment = 0 );	// light: 0 to 255
+void GN_ShowParticles( const Vector &at, const Vector &way, int color, int count );	// UTIL_ParticleEffect
+void GN_ShowBolt( const Vector &from, const Vector &to, const char *sprite, float life, int width, int noise, int r, int g, int b, int light, int speed );	// TE_BEAMPOINTS
 void GN_Smoke( const Vector &at, float scale, float framerate );	// TE_SMOKE
 void GN_ThrowGrenade( CBaseEntity *owner, const Vector &from, const Vector &velocity, float time );	// CGrenade::ShootTimed
+void GN_ThrowChemical( CBaseEntity *owner, const Vector &from, const Vector &velocity, int kind, float volatility );	// CHostileScientist::ThrowChemical; kind: 0 to 3
 void GN_ShootRocket( CBaseEntity *owner, const Vector &from );		// CDemoman::ShootRocket
 
 #endif

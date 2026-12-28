@@ -8,6 +8,14 @@
 
 CBaseEntity *GN_ThrowGib( CBaseCombatCharacter *from, const char *model, float speed, int body, bool smokes = false );	// CBaseMonster::SpawnGib
 void GN_ThrowHumanGibs( CBaseCombatCharacter *from );
+void GN_LeaveRemains( CBaseEntity *of, const char *model, const char *sequence, const char *then, float turn, bool fades );	// beakbirther_gib and the like
+void GN_ShowBloodDecal( const trace_t &tr, const char *name );	// UTIL_DecalTrace
+bool GN_InPlayersPVS( CBaseEntity *entity );				// FIND_CLIENT_IN_PVS
+
+inline Vector GN_PevOrigin( CBaseEntity *entity )			// the original's players have their origin in the middle
+{
+	return entity->GetAbsOrigin() + Vector( 0, 0, !entity->IsPlayer() ? 0 : entity->GetFlags() & FL_DUCKING ? 18 : 36 );
+}
 
 CBaseEntity *GN_BestInSight( CBaseEntity *who, float reach );	// Look and BestVisibleEnemy, for those without Source's AI
 
@@ -20,6 +28,7 @@ public:
 	virtual GnKind Kind() { return GN_NONE; }				// Classify of the original
 	virtual int Relation( CBaseEntity *target ) { return GN_TableRelation( this, target ); }	// IRelationship, for those with a mind of their own
 	virtual Vector Core() { return WorldSpaceCenter(); }	// Center of the original, by the box that SetObjectCollisionBox gives it
+	bool Moans();												// TakeDamage: a cry of pain only when the last hurt is more than three seconds past
 	virtual int Species() { return 0; }						// MonsterType: 0 has no row, its Spawn sets blood and view itself
 	virtual Class_T Classify() { return CLASS_NONE; }		// HL2's rules for its own classes are not for us
 	virtual Disposition_t IRelationType( CBaseEntity *target ) { return GN_Disposition( GN_Relation( this, target ) ); }
@@ -27,6 +36,11 @@ public:
 	virtual bool IsValidEnemy( CBaseEntity *enemy );
 	virtual void Precache();
 	virtual void Activate();
+	virtual void NPCInit();									// MonsterInit
+	virtual bool InitSquad();
+	bool IsLeader();
+	void CallForHelp( const char *name, float reach );		// its kin near by hear of its enemy
+	Vector LKP() { return GetEnemyLKP() + GN_PevOrigin( GetEnemy() ) - GetEnemy()->GetAbsOrigin(); }	// m_vecEnemyLKP
 	virtual float GetHitgroupDamageMultiplier( int group, const CTakeDamageInfo &info );
 	virtual void GatherConditions();
 	virtual CBaseEntity *BestEnemy() { return IsCalm() ? NULL : BaseClass::BestEnemy(); }
@@ -44,7 +58,12 @@ public:
 	}
 	virtual float Rate() { return GetPlaybackRate(); }		// what its RunAI sets pev->framerate to
 	virtual float GetIdealSpeed() const { return BaseClass::GetIdealSpeed() * m_flPlaybackRate; }		// MoveExecute: Source leaves the rate out
-	virtual bool EndsThoughtWithTask() { return true; }
+	virtual bool EndsThoughtWithTask()							// StartTask of the original already finishes these two
+	{
+		const Task_t *task = GetTask();
+		return !task || ( task->iTask != TASK_SET_ACTIVITY && task->iTask != TASK_STOP_MOVING );
+	}
+	virtual bool FCanCheckAttacks() { return GetEnemy() == m_watched && BaseClass::FCanCheckAttacks(); }	// Look only sees the enemy it had: attacks come one thought after a new one
 	virtual int SelectSchedule()								// GetSchedule, schedule.cpp:1502: every new enemy wakes it. Source leaves that out for one it knows
 	{
 		if ( m_NPCState == NPC_STATE_COMBAT && GetEnemy() && HasCondition( COND_NEW_ENEMY ) && !HasCondition( COND_ENEMY_DEAD ) )
@@ -75,14 +94,26 @@ protected:
 	void Bleed( CBaseEntity *victim, float damage );		// TraceBleed after a blow
 	CBaseEntity *BestInSight( float reach ) { return GN_BestInSight( this, reach ); }
 	CBaseEntity *StrikeEnemy( float reach, float damage, int punch, int knock );	// CheckEnemyMeleeHit: whom it met
+	CBaseEntity *StrikeAhead( float reach, float damage, int type );	// CheckTraceHullAttack: whom it met
+	CBaseEntity *Blow( float reach, float damage, float punch );	// the same with a kick and blood; gives only those who live
+	bool NoFriendlyFire();									// CSquadMonster::NoFriendlyFire
+	bool SmellsFood();										// bits_COND_SMELL_FOOD
+	bool LooksAtMe( float how );							// the enemy; how: the dot product of its way of looking
+	bool Swerve( float unless );							// a detour, unless the enemy is as near as that
+	void HitSound( CBaseEntity *victim ) { GN_Sound( victim, CHAN_VOICE, "lg_scorp/lg_scorp_attackb.wav", 0.25f, 2, 60 ); }	// AttackHitSound
 	CBaseEntity *ThrowGib( const char *model, float speed, int body, bool smokes = false ) { return GN_ThrowGib( this, model, speed, body, smokes ); }
 	bool ThrowsHead( const CTakeDamageInfo &info, int group, int headless );	// a head shot takes the head off
 
 private:
+	EHANDLE m_watched;											// its enemy when the thought began
+	float m_hurt;												// m_tLastTimeHurt
+	void JoinSquad( string_t name );
 	void ThrowParts( const GnGibs &gibs );
 	void Spray( const char *sprite, const Vector &at, const Vector &way, int count );
 	void CheckTrigger();
 	int m_trigger;
+	int m_pose;												// "spawndeadpose": lies here dead from the start
+	bool m_corpse;
 	COutputEvent m_onTrigger;
 	bool m_prisoner, m_hitclip;
 	float Ahead( CStudioHdr *model, int sequence );

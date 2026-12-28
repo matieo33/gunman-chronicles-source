@@ -30,6 +30,107 @@ void GN_ShowEffect( GnEffect what, const Vector &at, float scale, float framerat
 void GN_Sparks( const Vector &at ) { Effect( GN_SPARKS, at, 0, 0 ); }
 void GN_Smoke( const Vector &at, float scale, float framerate ) { Effect( GN_SMOKE, at, scale, framerate ); }
 
+static void Send( const CEffectData &data )
+{
+	CDisablePredictionFiltering all;
+	DispatchEffect( "GnGauss", data );
+}
+
+void GN_ShowFireball( const Vector &at, const char *sprite, float scale, float framerate, int flags )
+{
+	CEffectData data;
+	data.m_nColor = GN_FIREBALL;
+	data.m_vOrigin = at;
+	data.m_nHitBox = modelinfo->GetModelIndex( sprite );
+	data.m_flScale = scale;
+	data.m_flMagnitude = framerate;
+	data.m_fFlags = flags;
+	Send( data );
+}
+
+void GN_ShowSphere( const Vector &at, float radius, float step, int light, int fade, int flags, float shake, float fadeTime, float hold )
+{
+	CEffectData data;										// EV_SphereExplode
+	data.m_nColor = GN_SPHERE;
+	data.m_vOrigin = at;
+	data.m_flRadius = radius;
+	data.m_flMagnitude = step;
+	data.m_flScale = light;
+	data.m_nHitBox = fade;
+	data.m_fFlags = flags;
+	Send( data );
+	if ( shake )
+		UTIL_ScreenShake( at, 25, 150, shake, 3600, SHAKE_START );
+	if ( fadeTime )											// sic: no key sets the colour
+	{
+		const color32 black = { 0, 0, 0, 150 };
+		UTIL_ScreenFadeAll( black, fadeTime, hold, FFADE_IN );
+	}
+}
+
+void GN_ShowImplosion( const Vector &at, float radius, int count, float life )
+{
+	CEffectData data;
+	data.m_nColor = GN_IMPLOSION;
+	data.m_vOrigin = at;
+	data.m_flRadius = radius;
+	data.m_nHitBox = count;
+	data.m_flScale = life;
+	Send( data );
+}
+
+void GN_ShowModel( const Vector &at, const Vector &velocity, float yaw, const char *model, float life )
+{
+	CEffectData data;
+	data.m_nColor = GN_MODEL;
+	data.m_vOrigin = at;
+	data.m_vStart = velocity;
+	data.m_vAngles.y = yaw;
+	data.m_nHitBox = modelinfo->GetModelIndex( model );
+	data.m_flScale = life;
+	Send( data );
+}
+
+void GN_ShowBreak( const Vector &at, const Vector &size, const Vector &velocity, int random_, const char *model, int count, float life, int flags )
+{
+	CPVSFilter near_( at );
+	te->BreakModel( near_, 0, at, vec3_angle, size, velocity, modelinfo->GetModelIndex( model ), random_, count, life, flags );
+}
+
+void GN_ShowOwnTrail( CBaseEntity *entity, GnPicture picture, float life, float width, const Vector &color, float light, int attachment )
+{
+	CEffectData data;
+	data.m_nColor = GN_OWNTRAIL;
+	data.m_nEntIndex = entity->entindex();
+	data.m_nAttachmentIndex = attachment;
+	data.m_vOrigin = entity->GetAbsOrigin();
+	data.m_nHitBox = picture;
+	data.m_flMagnitude = life * 10;
+	data.m_flRadius = width;
+	data.m_vStart = color;
+	data.m_flScale = light / 255;
+	CBroadcastRecipientFilter all;
+	CDisablePredictionFiltering send;
+	te->DispatchEffect( all, 0, data.m_vOrigin, "GnGauss", data );
+}
+
+void GN_ShowParticles( const Vector &at, const Vector &way, int color, int count )
+{
+	CEffectData data;
+	data.m_nColor = GN_PARTICLES;
+	data.m_vOrigin = at;
+	data.m_vStart = way;
+	data.m_nHitBox = color;
+	data.m_nDamageType = count;
+	Send( data );
+}
+
+void GN_ShowBolt( const Vector &from, const Vector &to, const char *sprite, float life, int width, int noise, int r, int g, int b, int light, int speed )
+{
+	CPVSFilter near_( from );
+	te->BeamPoints( near_, 0, &from, &to, modelinfo->GetModelIndex( sprite ), 0, 0, 0, life, width * 0.2f, width * 0.2f, 0, noise * 0.01f, r, g, b, light, speed );
+}
+
 // RadiusDamage, combat.cpp. Source's meets the box around somebody, not his body, and is stronger for that; and knows nothing of where it hit.
 Vector GN_BodyTarget( CBaseEntity *victim )
 {

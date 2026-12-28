@@ -252,7 +252,7 @@ python -I tools/ingame/native_test.py C:\Dev\gunman_native C:\Dev\gunman_native_
 
 The first folder is the mod with the new build and maps, the others are copies of it that the test plays in, all at once, one for each map. It takes about a minute and shows no
 window. It needs `build\reference.exe` and `build\runner.exe` (above), `build\gunman_logic.dll` and `original-retail/`; `--main` names the checkout that has them,
-`--original` the installed original. It also needs two maps with water, `mayan6` and `rust6c`, converted with `--incomplete` (below). The console commands that do the work are in `gn_test.cpp`: `gunman_native_move`, `_shots`, `_tables`, `_relations`, `_pickups`, `_suit` and `_bursts`. `gunman_native_where` also
+`--original` the installed original. It also needs two maps with water, `mayan6` and `rust6c`. The console commands that do the work are in `gn_test.cpp`: `gunman_native_move`, `_shots`, `_tables`, `_relations`, `_pickups`, `_suit` and `_bursts`. `gunman_native_where` also
 says what the player is stuck in.
 
 ```
@@ -267,8 +267,8 @@ it: `pwsh -File tools/logic/runner/build.ps1 -Original <its folder>`.
 python -I tools/ingame/fight_test.py C:\Dev\gunman_native C:\Dev\gunman_native_t1 C:\Dev\gunman_native_t2
 ```
 
-compares fights the same way: where shots meet the player, the attacks of raptor, large scorpion, microraptor and cricket, and the hits of sentry, bandit and chopper. It shares its cases
-among the copies, which takes about two minutes with four. `--only rl` plays some of them, by their letters (`--help`).
+compares fights the same way: where shots meet the player, and the attacks of 21 kinds of monsters. It shares its cases
+among the copies, which takes seven to nine minutes with four. `--only rl` plays some of them, by their letters (`--help`).
 
 ```
 python -I tools/ingame/weapon_test.py C:\Dev\gunman_native C:\Dev\gunman_native_t1 C:\Dev\gunman_native_t2 C:\Dev\gunman_native_t3 C:\Dev\gunman_native_t4

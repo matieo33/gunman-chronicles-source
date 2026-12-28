@@ -15,6 +15,7 @@
 #include "gn_level.h"
 #include "gn_gauss.h"
 #include "gn_bandit.h"
+#include "gn_talk.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -24,7 +25,6 @@ static const char *const s_sounds[] = { "bandit/bandit_flinch1.wav", "bandit/ban
 	"bandit/bandit_diesimple.wav", "bandit/bandit_dieviolent.wav", "bandit/bandit_dieforward.wav", "bandit/bandit_diebackwards.wav",
 	"bandit/bandit_dieheadshot.wav", "bandit/bandit_footdrag.wav", "bandit/bandit_draw.wav", "bandit/reload.wav" };
 
-static float s_talkWait;									// CTalkMonster::g_talkWaitTime
 static int s_question;										// g_fBanditQuestion
 
 LINK_ENTITY_TO_CLASS( monster_human_bandit, CGnBandit );
@@ -67,7 +67,7 @@ void CGnBandit::SpawnBandit()								// CBaseBandit::Spawn
 	m_pitch = random->RandomInt( 0, 1 ) ? 90 + random->RandomInt( 0, 7 ) : 90;
 	m_ammo = m_clip;
 	m_nextRoll = m_seen = gpGlobals->curtime;
-	s_talkWait = 0;
+	g_gnTalkWait = 0;
 	NPCInit();
 	m_flDistTooFar = 4096;
 	SetViewOffset( EyeOffset( ACT_IDLE ) );
@@ -173,26 +173,6 @@ Vector CGnBandit::Aim( const Vector &from )					// ShootAtEnemy
 		return dir;
 	}
 	return GN_ShootAt( enemy, GetEnemyLKP(), from );
-}
-
-bool CGnBandit::NoFriendlyFire()							// CSquadMonster::NoFriendlyFire
-{
-	if ( !GetEnemy() )
-		return false;
-	Vector way = GetEnemy()->WorldSpaceCenter() - WorldSpaceCenter(), forward, right;
-	QAngle angles;
-	VectorAngles( way, angles );
-	AngleVectors( angles, &forward, &right, NULL );
-	CAI_BaseNPC **npcs = g_AI_Manager.AccessAIs();
-	for ( int i = 0; i < g_AI_Manager.NumAIs(); i++ )
-	{
-		if ( npcs[i] == this || !npcs[i]->IsAlive() || GN_KindOf( npcs[i] ) != Kind() )
-			continue;
-		const Vector to = npcs[i]->GetAbsOrigin() - GetAbsOrigin();
-		if ( DotProduct( to, forward ) > 0 && fabs( DotProduct( to, right ) ) < 32 )
-			return false;
-	}
-	return true;
 }
 
 bool CGnBandit::Clear( const Vector &from, int gun )
@@ -324,11 +304,11 @@ void CGnBandit::HandleAnimEvent( animevent_t *event )
 //-----------------------------------------------------------------------------
 // Voice
 //-----------------------------------------------------------------------------
-bool CGnBandit::OkToSpeak() { return gpGlobals->curtime > s_talkWait && m_pSquad && m_pSquad->NumMembers() > 1; }
+bool CGnBandit::OkToSpeak() { return gpGlobals->curtime > g_gnTalkWait && m_pSquad && m_pSquad->NumMembers() > 1; }
 
 void CGnBandit::JustSpoke()
 {
-	s_talkWait = gpGlobals->curtime + random->RandomFloat( 2, 3.5f );
+	g_gnTalkWait = gpGlobals->curtime + random->RandomFloat( 2, 3.5f );
 	m_say = SAY_NONE;
 }
 

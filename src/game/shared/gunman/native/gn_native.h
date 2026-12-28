@@ -38,7 +38,19 @@ enum GnEffect
 	GN_TANKROCKET,
 	GN_SPHERE,				// EFFECT_SPHERE of a sphere_explosion; m_flMagnitude: how fast it grows; m_flScale: its light; m_nHitBox: how fast that fades
 	GN_HEAT,				// EV_MinigunHeat; m_nHitBox: 0 cold, 1 orange, 2 blue
+	GN_FIREBALL,			// TE_EXPLOSION with a picture of its own: m_nHitBox; m_fFlags: GN_NOLIGHT and so on
+	GN_IMPLOSION,			// TE_IMPLOSION: m_flRadius; m_nHitBox: how many; m_flScale: how long
+	GN_FUNNEL,				// TE_LARGEFUNNEL: m_nHitBox: the picture; m_fFlags: the other way round
+	GN_MODEL,				// TE_MODEL: m_nHitBox: the model; m_vStart: the speed; m_flScale: how long
+	GN_FIZZ,				// TE_FIZZ: m_vOrigin, m_vStart: the box; m_nHitBox: the picture; m_nDamageType: how many; m_flMagnitude: speed
+	GN_BOTRING,				// EV_BatbotBeam: a ring under an entity
+	GN_OWNTRAIL,			// TE_BEAMFOLLOW with what it needs: m_nHitBox: a GnPicture; m_flMagnitude: life in tenths; m_flRadius: width; m_vStart: colour; m_flScale: light
+	GN_PARTICLES,			// UTIL_ParticleEffect: m_vStart: the way; m_nHitBox: the colour; m_nDamageType: how many
+	GN_KATAIMPACT,			// EV_KataImpact
 };
+enum GnPicture { GN_PIC_SMOKE, GN_PIC_LASERBEAM, GN_PIC_FIREBEAM, GN_PIC_WHITE2, GN_PIC_DMLSMOKE, GN_PIC_XBEAM1, GN_PIC_LGTNING, GN_PICTURES };
+enum { GN_NOADDITIVE = 1, GN_NOLIGHT = 2, GN_NOSOUND = 4, GN_NOPARTICLES = 8 };	// TE_EXPLFLAG_...
+enum { GN_TRACERS = 1, GN_SHOCKWAVE = 2, GN_IMPLODES = 4 };						// m_fFlags of GN_SPHERE
 enum { GN_HIT_BRUSH = 1, GN_HIT_DECAL = 2 };
 enum { GN_BULLET_DOTS = 1, GN_BULLET_FLAME = 2, GN_BULLET_SPARKS = 4, GN_BULLET_SOUND = 8, GN_BULLET_MARK = 16, GN_BULLET_CHIPS = 32, GN_BULLET_PUFF = 64 };
 

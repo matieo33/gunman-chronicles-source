@@ -144,7 +144,6 @@ protected:
 	virtual int Flinches( bool ) { return 10; }					// how many times in a hundred when it is hurt; in combat or not
 	virtual void BiteSound() { GN_Sound( this, CHAN_WEAPON, UTIL_VarArgs( "rheptor/biteattack%d.wav", random->RandomInt( 1, 2 ) ), 0.8f, 0.8f, m_pitch ); }
 	virtual int Bites() { return SCHED_MELEE_ATTACK2; }
-	void CallForHelp( const char *name );
 	void LeapAtEnemy();
 	bool Leap( const Vector &to );
 	float m_nextJump;
@@ -172,18 +171,10 @@ END_DATADESC()
 enum { TASK_GNR_LEAP_START = LAST_SHARED_TASK, TASK_GNR_LEAP_FLY, TASK_GNR_LEAP_LAND, TASK_GNR_LEAP_AWAY, TASK_GNR_EAT };
 enum { SCHED_GNR_LEAP = LAST_SHARED_SCHEDULE, SCHED_GNR_URGENT, SCHED_GNR_EAT, SCHED_GNR_PRETEND_EAT };
 
-void CGnRaptor::CallForHelp( const char *name )
-{
-	if ( GetEnemy() )
-		for ( CBaseEntity *it = NULL; ( it = gEntList.FindEntityByClassname( it, name ) ) != NULL; )
-			if ( it->MyNPCPointer() && it->IsAlive() && ( it->GetAbsOrigin() - GetAbsOrigin() ).Length() < 1024 )
-				it->MyNPCPointer()->UpdateEnemyMemory( GetEnemy(), GetEnemyLKP() );
-}
-
 // The others hear of its enemy. Raptors don't hurt each other, and the ourano hurts three times as much.
 int CGnRaptor::OnTakeDamage( const CTakeDamageInfo &info )
 {
-	CallForHelp( "monster_raptor" );
+	CallForHelp( "monster_raptor", 1024 );
 	m_hurt = gpGlobals->curtime;
 	CBaseEntity *attacker = info.GetAttacker();
 	if ( attacker && ( FClassnameIs( attacker, "monster_raptor" ) || FClassnameIs( attacker, "monster_microraptor" ) ) )
@@ -516,7 +507,7 @@ public:
 		CBaseEntity *attacker = info.GetAttacker();
 		if ( attacker && ( FClassnameIs( attacker, "monster_raptor" ) || FClassnameIs( attacker, "monster_microraptor" ) ) )
 			return 0;
-		CallForHelp( "monster_microraptor" );
+		CallForHelp( "monster_microraptor", 1024 );
 		return CGnMonster::OnTakeDamage( info );
 	}
 	virtual void Event_Killed( const CTakeDamageInfo &info ) { CGnMonster::Event_Killed( info ); }

@@ -8,9 +8,9 @@ Read this first before working on native maps. How the native code is built and 
 | | Hosted port | Native port |
 |---|---|---|
 | How | The original game code runs in a GoldSrc layer, Source displays it | The game logic is written as Source classes |
-| Maps | All 72 | The West chapter: `west1`, `west2`, `west3a`, `west3b`, `west4a`, `west4b`, `west5b`, `west6a` to `west6e` |
+| Maps | All 72 | All 67 of the campaign, without the five multiplayer maps |
 | Chosen by | Default | `"gunman_native" "1"` in the map's `worldspawn`; in code `GN_Native()` |
-| Role | The playable version, and the reference to compare with | Grows beside it until it covers the campaign |
+| Role | The playable version, and the reference to compare with | Covers the campaign, but nobody has played it through yet |
 
 Both are in the same DLLs. Every change to shared or Valve code has to leave maps without `gunman_native` as they are.
 
@@ -42,6 +42,12 @@ Both are in the same DLLs. Every change to shared or Valve code has to leave map
 - When a map starts for the first time, Source needs a second for its network of paths, in which nobody thinks. A test of timing has to start the map twice.
 - The tank and its three parts move first and then the tank thinks (`Driven`). In Source's own order it drifts when it turns.
 - Source does not pose a monster nobody sees, so its muzzle is somewhere else. Native monsters are always posed (`BCF_NO_ANIMATION_SKIP`).
+- A monster of the original checks its attacks one thought after it notices an enemy, and only once a thought. Source does it in the same thought, and again when a schedule ends:
+  an attack with its own clock was then found ready and lost (`FCanCheckAttacks`, `GatherConditions` in `CGnMonster`).
+- "Stop" and "take an activity" cost no thought in the original (`EndsThoughtWithTask`).
+- A cry of pain comes only when the last hurt is more than three seconds past, and never in a monster's first minute unless it was hurt before (`Moans`).
+- Two classes with the same name in two files are mixed up by the linker without a word: one dart then did the other's damage. Class names have to be unique over all native files.
+- A bounding box that is inside out (`null.mdl`) stops Source while a map loads; the original does not mind. Native maps ignore it.
 - A monster with a name ignores enemies and noises for its first 5 seconds, as in the original, until it is hurt or a script takes it.
 - Source draws a sprite with holes (blood) as a black square in `kRenderNormal`. Such sprites need `kRenderTransTexture`.
 - Source sends the noise of a beam in 8 bits; the build script gives it 16, for beams that swing far.
@@ -73,8 +79,17 @@ Both are in the same DLLs. Every change to shared or Valve code has to leave map
 | Sentry | Built. Its fire at the player compared with the original | `gn_sentry.cpp` |
 | Tank: driving, shell, rocket, guns, fuel, getting in and out, its HUD, `trigger_tank`, `trigger_tankshell`, `trigger_tankoutofgas` | Driving compared with the retail DLL, same keys: at most 0.03 units off, 3 at walls and when firing. Goes along through level changes and saved games | `gn_tank.cpp` |
 | Manta with its bombs, target rockets, eagle | Flight, bombs and rocket compared with the original | `gn_flyers.cpp` |
+| Beak with its birther, xenome with its embryo, critter, maggot, gator, ourano, renesaur | Attacks of beak, xenome, critter, maggot and gator compared with the original; the ourano harms nobody there in either. Birther, embryo and renesaur only seen in their maps | `gn_hunter.cpp`, `gn_critter.cpp` |
+| Alien tube, its embryo and queen | Attacks of the tube compared; the queen only seen in her map | `gn_tube.cpp` |
+| Rustbit, rustbot, their friendly kinds, training bots | Attacks of the hostile ones compared; the friendly ones only seen in their maps | `gn_rust.*`, `gn_decore.cpp` |
+| Rust gunner, friendly gunner | Attacks of the first compared; the second only seen in its map | `gn_gunner.cpp` |
+| Endboss with katagun, rockets, guns, stomp | Its fight compared at its place in `end1`; losing the katagun and dying not seen yet | `gn_endboss.cpp` |
+| Rust flier, dart trap, hatchetfish, small sentry, scripted tank | The flier's flight and the fish compared; the others only seen in their maps | `gn_flyers.cpp`, `gn_fish.cpp`, `gn_sentry.cpp`, `gn_tank.cpp` |
+| Scientists, gunman, AI girl, hostile scientist | Attacks of the hostile one compared; the others only seen in their maps | `gn_scientist.cpp`, `gn_talk.*`, `gn_hologram.cpp` |
+| Meteors, clusters, dragonfly, decoration of all chapters, AI plugs, digits, lever doors | Only seen in their maps | `gn_meteor.cpp`, `gn_decore.*`, `gn_scenery.cpp`, `gn_hologram.cpp` |
+| The campaign | All 67 maps convert without a loss. All 138 level links lead to a native map and every map can be reached from `city1a`; the maps were gone through one after the other by level changes | `native_map.py` |
 | Chopper | Built. Its flight and its hits compared with the original; falls and crashes | `gn_chopper.cpp`, `gn_bullet.cpp` |
-| 125 entity classes, scripted scenes, boxes to push | Built | `native_map.py`, `gn_entities.cpp`, `gn_pushable.cpp` |
+| 191 of the 192 entity classes of the original's maps, scripted scenes, boxes to push | Built | `native_map.py`, `gn_entities.cpp`, `gn_pushable.cpp` |
 | Scenery: nests, furniture, puppets, sprays, lasers, conveyors, rotating brushes, chargers, speakers | Looked at beside the hosted port; rotating brushes compared with the original, the health charger used | `gn_scenery.cpp`, `gn_entities.cpp`, `gn_effects.cpp` |
 | Paths and trains: `path_corner`, `func_train`, `path_track`, `func_tracktrain` | Compared tick by tick with the original code | `gn_train.cpp` |
 | Logic: `multi_manager`, `multisource`, `trigger_relay`, `trigger_auto`, `trigger_counter`, `trigger_changetarget`, `trigger_kill`, `env_global`; switching on, off or over as each user of a target does | The same | `gn_logic.cpp`, `native_map.py` |
@@ -94,27 +109,16 @@ Both are in the same DLLs. Every change to shared or Valve code has to leave map
 | System | What is missing |
 |---|---|
 | Brush entities other than `func_wall` | The player meets their brushes, not the original's clipping hulls: up to a unit off at slanted sides |
-| `monstermaker` | In 32 maps some of them make a monster that has no native class yet; those are left out |
+| Glow around a figure | The purple shell of the AI girl when hit and the shield of the rust flier are not drawn |
 | Target of a `trigger_hurt` (only `end1` has one) | Translated, never tried |
 | Ammunition lying about | Does not glow every few seconds (`CBasePlayerAmmo::GlowThink`) |
 
 ## Not done
 
-Weapons: the AI core, which only the story uses. From the West chapter two level changes lead out: `west1` to `cinematic4` and `west6e` to `rebar0a`; they are left out.
+The only class of the original's maps without a translation is `info_player_deathmatch`, the start of multiplayer. The five multiplayer maps are not converted.
 
-Classes of the original's maps without a translation, with the number of maps that have them (67 of 192 classes):
-
-| Kind | Classes |
-|---|---|
-| Monsters | `monster_scientist` 24, `monster_beak` 16, `monster_rustbot` 14, `monster_rustbit` 11, `monster_tube` 10, `monster_human_scientist` 8, `monster_critter` 6, `monster_hatchetfish` 5, `monster_human_gunman` 5, `monster_maggot` 5, `monster_rustbit_friendly` 4, `monster_rustflier` 4, `monster_rustgunr` 4, `monster_xenome` 4, `monster_aigirl` 3, `monster_beakbirther` 3, `monster_dragonfly` 3, `monster_gunner_friendly` 2, `monster_rustbot_friendly` 2, `monster_trainingbot` 2, `monster_darttrap` 1, `monster_endboss` 1, `monster_flashlight` 1, `monster_gator` 1, `monster_ourano` 1, `monster_renesaur` 1, `monster_sentry_mini` 1, `monster_tank` 1, `monster_tube_embryo` 1, `monster_tubequeen` 1, `monster_xenome_embryo` 1 |
-| Decoration | `decore_cam` 11, `decore_pipes` 8, `decore_gutspile` 7, `decore_torch` 7, `decore_swampplants` 6, `decore_pteradon` 5, `decore_labstuff` 4, `decore_asteroid` 3, `decore_butterflyflock` 3, `decore_explodable` 3, `decore_baboon` 2, `decore_bodygib` 2, `decore_hatgib` 2, `decore_foot` 1, `decore_ice` 1, `decore_mushroom` 1, `decore_mushroom2` 1, `decore_sittingtubemortar` 1, `decore_spacedebris` 1 |
-| Brushes | `func_tanklaserrust` 1, `momentary_door` 1, `momentary_rot_button` 1 |
-| Weapons | `weapon_aicore` 1 |
-| Other | `meteor_god` 11, `env_bubbles` 7, `info_player_deathmatch` 5, `meteor_target` 5, `button_aiwallplug` 4, `cycler` 2, `env_funnel` 2, `lava_god` 2, `entity_clustergod` 1, `entity_digitgod` 1, `env_clusterExplosion` 1, `hologram_beak` 1, `hologram_damage` 1 |
-
-Also not translated, and reported by the converter: using a `trigger_autosave` (3), a bandit (1), a microraptor (1) or a `monster_generic` (1), a
-`sphere_explosion` with more than the sphere (2), some contents of breakable boxes, a spawner's monster that has no native class. `decore_nest` is native, but the
-`monster_ourano` it calls is not.
+Never seen at work yet, although built: the rust flier's fight and crash, the dart trap, the scripted tank's rocket, the small sentry, the renesaur, the tube's queen, the AI girl's and the friendly
+robots' deeds, what the endboss's katagun sets off when it hits, and the end of the game after his death. No chapter was played through natively.
 
 ## Roadmap
 
@@ -129,7 +133,7 @@ The order follows what depends on what. Each step ends with something that can b
 | N4 Arsenal | Shotgun, minigun, fists, sniper shot, then DML grenades, beam gun, chemical gun | **Done** |
 | N5 Player | Water, flashlight, death, messages | **Done** |
 | N6 West chapter | Large scorpion, cricket, microraptor, sentry, tank | **Done** |
-| N7 Other chapters | The other monsters, by family | The campaign connects |
+| N7 Other chapters | The other monsters, by family | **Done** |
 | N8 Presentation | What is still different to see and hear | Side by side with the original |
 
 ### Adding a monster or a weapon
@@ -140,4 +144,7 @@ The original's tables are complete in `gn_tables.cpp`, also for what is not nati
   gibs follow; one that overrides `IRelationship` in the original overrides `Relation()`. One without a species, such as the unarmed man, sets blood and view in its `Spawn`.
 - Weapon: a class on `CGnWeapon` with its `Id()`. Its place in the HUD, its settings and their first values, and its ammunition are there.
 - Either also needs its file in the list of `build_game.ps1` and its class in the lists of `native_map.py` (`MONSTERS` or `SAME`, `WEAPONS`, `INSIDE`).
+- Its class name must not exist in any other native file.
+- What it does on its own (a target it fires, for example) needs its output in `DEEDS`, a squad in `SQUADS`, one that flies along corners in `CHOPPERS`.
+- A case in `fight_test.py` with a letter in `MIXED` compares its attacks.
 - A class with think or touch functions cannot have a second base class: Source's function tables do not compile then.

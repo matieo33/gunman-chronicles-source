@@ -57,7 +57,7 @@ public:
 	void InputTurnOn( inputdata_t &data ) { Switch( true, data.pActivator ); }
 	void InputTurnOff( inputdata_t &data ) { Switch( false, data.pActivator ); }
 
-private:
+protected:
 	void Center()
 	{
 		GN_SetController( this, 0, 0 );
@@ -65,9 +65,11 @@ private:
 	}
 	void Switch( bool on, CBaseEntity *by );
 	void Animate( int sequence );
-	bool Move();
+	virtual bool Move();
 	bool Sees( CBaseEntity *enemy );
-	void Shoot( const Vector &from, const Vector &dir );
+	virtual void Shoot( const Vector &from, const Vector &dir );
+	void Fire( const Vector &from, const Vector &dir, float damage );
+	void Fall();
 	void Begin();
 	void AutoSearch();
 	void Deploy();
@@ -288,18 +290,23 @@ void CGnSentry::Active()
 
 void CGnSentry::Shoot( const Vector &from, const Vector &dir )
 {
+	Fire( from, dir, GN_Skill( "sk_9mmAR_bullet" ) );			// BULLET_PLAYER_MP5
+	GN_Sound( this, CHAN_WEAPON, "sentry/sentry_fire.wav", 1, 0 );
+}
+
+void CGnSentry::Fire( const Vector &from, const Vector &dir, float damage )
+{
 	GN_ShowBullet( this, from, from + dir * 2048, true, false );
 	trace_t tr;
 	UTIL_TraceLine( from, from + dir * RANGE, MASK_SHOT, this, COLLISION_GROUP_NONE, &tr );
 	if ( tr.fraction != 1 && tr.m_pEnt )
 	{
-		CTakeDamageInfo info( this, this, GN_Skill( "sk_9mmAR_bullet" ), DMG_BULLET );		// BULLET_PLAYER_MP5
+		CTakeDamageInfo info( this, this, damage, DMG_BULLET );
 		CalculateBulletDamageForce( &info, 0, dir, tr.endpos );
 		ClearMultiDamage();
 		tr.m_pEnt->DispatchTraceAttack( info, dir, &tr );
 		ApplyMultiDamage();
 	}
-	GN_Sound( this, CHAN_WEAPON, "sentry/sentry_fire.wav", 1, 0 );
 }
 
 bool CGnSentry::Move()											// MoveTurret
@@ -386,6 +393,12 @@ int CGnSentry::OnTakeDamage( const CTakeDamageInfo &info )
 	m_iHealth -= info.GetDamage();
 	if ( m_iHealth > 0 )
 		return 1;
+	Fall();
+	return 0;
+}
+
+void CGnSentry::Fall()
+{
 	m_iHealth = 0;
 	m_takedamage = DAMAGE_NO;
 	m_died = gpGlobals->curtime;
@@ -394,7 +407,6 @@ int CGnSentry::OnTakeDamage( const CTakeDamageInfo &info )
 	m_onDeath.FireOutput( this, this );
 	SetThink( &CGnSentry::Die );
 	SetNextThink( gpGlobals->curtime + 0.1f );
-	return 0;
 }
 
 void CGnSentry::Die()											// SentryDeath
@@ -424,3 +436,55 @@ void CGnSentry::Die()											// SentryDeath
 		SetThink( NULL );
 	}
 }
+
+//-----------------------------------------------------------------------------
+// monster_sentry_mini: CSentryMini. Everything hurts it, and it only turns to its sides
+//-----------------------------------------------------------------------------
+class CGnSentryMini : public CGnSentry
+{
+	DECLARE_CLASS( CGnSentryMini, CGnSentry );
+public:
+	virtual void Precache()
+	{
+		PrecacheModel( "models/small_sentry.mdl" );
+		BaseClass::Precache();
+	}
+	virtual void Spawn()
+	{
+		BaseClass::Spawn();
+		m_iHealth = m_iMaxHealth = 50;
+		SetModel( "models/small_sentry.mdl" );
+		UTIL_SetSize( this, Vector( -16, -16, 0 ), Vector( 16, 16, 32 ) );
+		SetSequence( 0 );
+		ResetSequenceInfo();
+	}
+	virtual int OnTakeDamage( const CTakeDamageInfo &info )
+	{
+		if ( m_takedamage == DAMAGE_NO )
+			return 0;
+		m_iHealth -= info.GetDamage();
+		if ( m_iHealth > 0 )
+			return 1;
+		Fall();
+		return 0;
+	}
+protected:
+	virtual void Shoot( const Vector &from, const Vector &dir )
+	{
+		QAngle angles;
+		Vector right, up;
+		VectorAngles( dir, angles );
+		AngleVectors( angles, NULL, &right, &up );
+		Fire( from, GN_Spread( dir, right, up, 0.08716f ), 4 );	// VECTOR_CONE_10DEGREES
+		GN_Sound( this, CHAN_WEAPON, "sentry/sentry_fire.wav", 0.4f, 0 );
+	}
+	virtual bool Move()											// MoveTurret
+	{
+		if ( m_goal.y > m_startYaw + 90 )						// sic: as this comes first, what is right of a full turn goes to the left side
+			m_goal.y = m_startYaw + 90;
+		if ( m_goal.y < m_startYaw - 90 )
+			m_goal.y = m_startYaw - 90;
+		return BaseClass::Move();
+	}
+};
+LINK_ENTITY_TO_CLASS( monster_sentry_mini, CGnSentryMini );

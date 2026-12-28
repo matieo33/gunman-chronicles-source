@@ -220,13 +220,18 @@ public:
 	virtual void Precache() { PrecacheSound( STRING( m_sound ) ); }
 	virtual void Spawn()
 	{
+		if ( m_sound == NULL_STRING )							// sic: two in mayan1 name their sound with a key that the game spells "niose"
+		{
+			UTIL_Remove( this );
+			return;
+		}
 		Precache();
 		SetThink( &CGnRandomSpeaker::Speak );
 		SetNextThink( gpGlobals->curtime + m_wait + random->RandomFloat( 0, m_random ) );
 	}
 	void Speak()
 	{
-		GN_Sound( this, CHAN_VOICE, STRING( m_sound ), clamp( m_volume, 0.0f, 1.0f ), 0.8f, 100 + random->RandomInt( -3, 3 ) );
+		GN_Sound( this, CHAN_VOICE, STRING( m_sound ), m_volume > 1 || m_volume < 0 ? 1 : m_volume, 0.8f, 100 + random->RandomInt( -3, 3 ) );
 		SetNextThink( gpGlobals->curtime + m_wait + random->RandomFloat( 0, m_random ) );
 	}
 private:
