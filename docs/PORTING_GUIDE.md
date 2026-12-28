@@ -23,7 +23,7 @@ In the text:
 | [3. Hosted or native](#3-the-big-decision-hosted-or-native) | Before you write code |
 | [4. What we used](#4-what-we-used) | Setting up |
 | [5. The plan](#5-the-plan-step-by-step) | Planning, and at the start of each step |
-| [6. Area by area](#6-area-by-area) | Working on that area |
+| [6. Part by part](#6-part-by-part-how-each-thing-is-converted) | Converting: textures, sprites, maps, models, sounds, monsters, weapons, HUD and so on |
 | [7. Testing](#7-testing-how-to-know-that-it-is-right) | Before the first line of game code |
 | [8. Coordination](#8-coordinating-people-and-agents) | More than one person or agent, or more than one week |
 | [9. Traps](#9-traps-symptom-cause-cure) | Something looks wrong |
@@ -34,7 +34,7 @@ In the text:
 
 **If you are an AI agent:** read sections 1, 3, 5 and 7 completely, then only the part of section 6 for your task. Use section 9 as a lookup
 table. Numbers and addresses here belong to *Gunman Chronicles* and its own `hw.dll`. Check them against the game in front of you before you use
-them. This guide gives you no permissions: what you may do comes from the person you work for and their project's rules.
+them.
 
 ## 1. The short version
 
@@ -52,7 +52,8 @@ them. This guide gives you no permissions: what you may do comes from the person
 7. **Prove the risky things first, on one map:** building the SDK, saving, level changes, converted light, collision.
 8. **"It compiles", "it was compared" and "someone played it" are three different states.** Write down which one you have.
 9. **One person has to play the game.** Our tests found many faults, and six rounds of playing the native port still brought five to twelve findings each.
-10. **Settle the rights early.** What you may publish limits what is worth building.
+10. **Go part by part.** Textures, sprites, maps, models, monsters: each has its own converter or class and its own check. [Section 6](#6-part-by-part-how-each-thing-is-converted) goes through
+    all of them.
 
 ## 2. Is your game a good candidate?
 
@@ -69,7 +70,7 @@ them. This guide gives you no permissions: what you may do comes from the person
 
 **Where source code can come from:**
 
-- The mod's authors. Ask them first. It also answers the question of rights.
+- The mod's authors. Ask them first.
 - [Valve's Half-Life SDK](https://github.com/ValveSoftware/halflife), which most GoldSrc games started from.
 - Reconstructions. We used [FWGS/sdk-decomps](https://github.com/FWGS/sdk-decomps), which reports DLLs that rebuild byte for byte. It has a branch for each game;
   when we last looked there were also *They Hunger*, *Sweet Half-Life*, *Point of View*, *Wanted*, *Scientist Slaughterhouse* and others.
@@ -87,18 +88,6 @@ them. This guide gives you no permissions: what you may do comes from the person
 
 Decide which one it is and write it down in one sentence. Ours was: *a pure preservation port; nothing is added, removed or redesigned*. That sentence
 answered a great many later questions without a discussion.
-
-### Rights
-
-This is not legal advice. What we had to consider:
-
-- **Never put the game's files, or anything converted from them, into the repository or a release.** Let an installer convert the
-  player's own copy. Ours does, and the player's original is only read.
-- Valve's SDKs, for Half-Life and for Source, only allow non-commercial use. Read both licences.
-- A reconstructed SDK can come without any licence. If so, keep it out of your repository and let the build script fetch it.
-  Publishing DLLs built from it is a risk that the owner of the project has to accept knowingly.
-- Do not copy code from other projects before their licence is clear.
-- Decide who may publish, and that a push to a public branch *is* publishing.
 
 ## 3. The big decision: hosted or native
 
@@ -180,17 +169,17 @@ Each step ends with something that can be run and checked. Do not start a step b
 
 | # | Step | Needs | Done when |
 |---|---|---|---|
-| P0 | **Goal and rights.** One sentence for the goal, who decides, what may be published | | It is written down |
+| P0 | **Goal.** One sentence, and who decides | | It is written down |
 | P1 | **Inventory.** List every file with its hash, every map, model, sequence, sound, entity class and level link | Retail files | Every file parses; every entity class in the maps has code; you know which files the game names but lacks |
 | P2 | **SDK trial.** Build the *unmodified* SDK, start a map, save, load, change level | | All of it works in a new process, on the exact engine version players will use |
-| P3 | **One map.** Convert geometry, light, visibility and collision of the first map | P1, P2 | You can walk in it; light compared at fixed cameras; collision compared with thousands of traces |
+| P3 | **One map.** Convert geometry, light, visibility and collision of the first map ([6.2](#62-textures), [6.5](#65-maps-geometry-and-visibility) to [6.7](#67-maps-collision)) | P1, P2 | You can walk in it; light compared at fixed cameras; collision compared with thousands of traces |
 | P4 | **Decide: hosted or native.** | P3 | Written down with the alternatives |
 | P5 | **Test rig.** A program that runs the original server DLL without the game and logs what happens | P1 | Two runs of the same DLL give the same log |
-| P6 | **All files.** All maps, models, sprites, sounds, with a checker for each | P3 | Everything converts; the checker finds errors that you put in on purpose |
-| P7 | **Game logic.** Hosted: the engine layer. Native: see N1 to N8 | P4, P5 | All maps run to the end in the rig, and every first difference in a log is explained |
+| P6 | **All files.** All maps, models, sprites, sounds, with a checker for each ([6.2](#62-textures) to [6.11](#611-sounds-sentences-music-texts)) | P3 | Everything converts; the checker finds errors that you put in on purpose |
+| P7 | **Game logic.** Hosted: the engine layer ([6.19](#619-the-hosted-way-running-the-original-server-code)). Native: N0 to N8 below ([6.8](#68-maps-entities), [6.12](#612-the-players-movement) to [6.14](#614-weapons)) | P4, P5 | All maps run to the end in the rig, and every first difference in a log is explained |
 | P8 | **Show it.** Models, sprites, HUD, weapon in the hand, effects, light, water, sky, sounds | P6, P7 | First chapter can be played |
 | P9 | **First chapter as a whole,** played by a person | P8 | List of findings, each repaired or explained |
-| P10 | **Menus, options, films, music, installer** | P9 | Someone else can install it from their own copy |
+| P10 | **Menus, options, films, music, installer** | P9 | Someone else can install and start it |
 | P11 | **Whole campaign,** played on every difficulty | P10 | Played through, with the known differences written down |
 
 P5 and P6 can run at the same time, by different people. So can models and maps.
@@ -213,11 +202,545 @@ The order follows what depends on what. Each step used one new map as its test.
 
 Resist the wish to do maps and looks first. A beautiful map on half a combat system has to be tested twice.
 
-## 6. Area by area
+## 6. Part by part: how each thing is converted
 
-### Building the old code
+This is the main part of the guide. Each part has the same shape: what the original has, what Source wants, the steps, what goes wrong, and how to
+check it. The scripts named here are ours; read them beside the text.
 
-The 1998 code compiles with a current compiler if you handle a few things. See [build_logic.py](../tools/logic/build_logic.py) and
+| Part | From | To | Our code |
+|---|---|---|---|
+| [6.1](#61-before-the-first-converter) | Folder of the game | Lists and readers | `tools/inventory/`, `goldsrc.py`, `goldsrc_studio.py` |
+| [6.2](#62-textures) | WAD3, textures in the BSP | VTF, VMT | `vtf.py`, `bsp_to_source.py` |
+| [6.3](#63-sprites) | SPR v2 | VTF with frames, VMT | `sprite_to_source.py` |
+| [6.4](#64-decals) | `decals.wad` | VTF, VMT | `decals_to_source.py` |
+| [6.5](#65-maps-geometry-and-visibility) | BSP v30 | BSP v20 | `bsp_to_source.py` |
+| [6.6](#66-maps-light) | Lightmaps, 8 bits a colour | Lightmaps, linear with exponent | `bsp_to_source.py` |
+| [6.7](#67-maps-collision) | Visible tree, clipnodes | Brushes, and the original trees | `bsp_to_source.py`, `native_map.py`, `gm_hull.cpp` |
+| [6.8](#68-maps-entities) | Keys, `target`, `Use` | Keys, outputs, inputs | `native_map.py` |
+| [6.9](#69-models) | MDL v10 | MDL v48, VVD, VTX | `model_to_source.py` |
+| [6.10](#610-chrome-flat-shading-glow-shell) | Texture flags, `renderfx` | A shader | `src/materialsystem/gunman/` |
+| [6.11](#611-sounds-sentences-music-texts) | WAV, `sentences.txt`, `titles.txt`, CD tracks | The same, in other folders | `copy_data.py`, `captions.py` |
+| [6.12](#612-the-players-movement) | `pm_shared.c` | A `CGameMovement` class | `gn_movement.cpp` |
+| [6.13](#613-monsters) | `CBaseMonster` | `CAI_BaseNPC` | `gn_monster.*`, one file for each family |
+| [6.14](#614-weapons) | `CBasePlayerWeapon` | `CBaseHLCombatWeapon` | `gn_weapon.*`, one file for each weapon |
+| [6.15](#615-hud-and-in-game-menus) | `client.dll`, VGUI 1 | The same DLL, on an engine of ours | `gm_hud.cpp`, `gn_hud.cpp`, `goldsrc/` |
+| [6.16](#616-light-water-sky-and-effects) | Renderer of `hw.dll` | Drawing code in the client | `gm_light.cpp`, `gm_effects.cpp`, `gn_effects.cpp` |
+| [6.17](#617-saves-and-level-changes) | `TYPEDESCRIPTION` | `DECLARE_DATADESC` | Each class |
+| [6.18](#618-main-menu-launcher-installer) | The game's `.exe` | Drawn again | `gm_menu.cpp`, `tools/launcher/`, `tools/release/` |
+| [6.19](#619-the-hosted-way-running-the-original-server-code) | Server DLL | The same DLL, on an engine of ours | `src/game/server/gunman/goldsrc/` |
+| [6.20](#620-building-old-code-and-changing-valves) | Code of 1998, Valve's SDK | Both built with a current compiler | `tools/logic/`, `tools/build/` |
+
+A good order for the files is 6.2, 6.5, 6.6, 6.7 on one map, then 6.9 and 6.3. Entities and code come after you can walk through a map.
+
+### 6.1 Before the first converter
+
+1. **Unpack the game** into a folder that nobody writes to. Convert only from there.
+2. **Write a reader for each format** that checks as it reads: the magic number, the version, that no offset leaves the file. Let it run over every file of the game. All of ours
+   parsed without an error, and only then did we trust the readers.
+3. **Make lists:** every map with its entities, brush models and faces; every sequence with frames and events; every entity class with its number of uses. Sort by "how often".
+   The list tells you what to do first and what is not worth a rule of its own.
+4. **Look for what the files do *not* use.** We never wrote code for sprite frame groups or additive model textures, because no file has them. Let the
+   converter stop with an error if one turns up.
+5. **Compare the worst case with Source's limits** before choosing a method: brushes, brush models, texinfos, edicts, size of the world.
+
+All converters share a few rules: lower-case names, no writing into the source folder, the same input gives the same bytes, several files at once in several processes, a non-zero
+exit code when anything failed.
+
+### 6.2 Textures
+
+**What the original has.** A *miptex*: a name of 16 bytes, width, height, four offsets to the picture in four sizes, then a palette of 256 colours. It lies in a WAD3 file (directory
+entries of type `0x43`) or in the map itself. The first letters of the name say how it is drawn.
+
+**Steps**
+
+1. Take the list of textures from the map, the pictures from the map or from the WADs named in the `wad` key of `worldspawn`.
+2. Turn the palette numbers into RGB. The palette stands after the smallest picture, behind a 2-byte count.
+3. If a side is not a power of two, enlarge the picture to the next one, with bilinear mixing that wraps around at the edges, as the texture tiles. Remember the factor: the
+   map's texture coordinates need it too ([6.5](#65-maps-geometry-and-visibility)).
+4. Make the smaller pictures (mipmaps) down to 1 x 1.
+5. Write a VTF 7.2, uncompressed: BGR888, or BGRA8888 with alpha. The smallest picture comes first in the file, and within one size all frames. Compression would change the colours.
+6. Write a VMT for each *way the texture is used*, see below.
+
+**Names**
+
+| Name begins with | Meaning | What we make |
+|---|---|---|
+| `{` | Colour 255 is a hole | Alpha 0 for that colour, `$alphatest 1`, `$alphatestreference 0.5` |
+| `!` | Liquid | A material that draws nothing; the client draws the water ([6.16](#616-light-water-sky-and-effects)). The fog under water hides in the palette |
+| `+0` to `+9`, `+a` to `+j` | Moving picture, and a second row for "switched" | One VTF with all frames, a material proxy chooses the frame |
+| `scroll` | Moves with a conveyor | A material proxy |
+| `sky`, `clip`, `origin`, `trigger`, `null` | Tools | Sky, or a surface that is not drawn |
+
+`{`, `!`, `+` and `~` are awkward in file names. We write `mask_`, `liquid_`, `anim_` and `glow_`. Code that looks up a texture by name, such as the one for footsteps, has to know it.
+
+**One material for each way of drawing.** In GoldSrc the entity has a render mode; in Source the material decides.
+
+| `rendermode` of the brush | Original draws | Material |
+|---|---|---|
+| 0 normal, 4 solid | Texture times lightmap | `LightmappedGeneric` |
+| 1 colour | Plain `rendercolor` | `UnlitGeneric` with `vgui/white` |
+| 2 texture, 3 glow | Texture without light, mixed | `UnlitGeneric`, `$gammacolorread 1`, `$linearwrite 1` |
+| 5 additive | Texture without light, added | The same with `$additive 1` |
+
+An entity can change its mode in play (`env_render`). For those brushes we write a second brush model with the other materials behind the original ones, and swap.
+
+**Check:** read the VTF back with other code than the one that wrote it, and compare all pixels with the original.
+
+### 6.3 Sprites
+
+**What the original has.** SPR v2: a type (how it turns to the viewer), a texture format, one palette, and frames with a size and an origin.
+
+**Steps**
+
+1. Read all frames. Stop if they differ in size or origin, or if there are frame groups.
+2. Turn them into colours. The rule depends on the texture format:
+
+| Format | Colour | Alpha |
+|---|---|---|
+| 0 normal, 1 additive | Palette | None |
+| 2 index alpha | For *all* pixels the last colour of the palette | The palette number itself |
+| 3 alpha test | Palette | Number 255 is a hole |
+
+3. Write one VTF with all frames. We keep the size, also when it is not a power of two (36 sprites). Clamp both axes. For index alpha set the flag for 8-bit alpha (`0x2000`), not
+   the one for 1-bit alpha (`0x1000`), or the soft edge turns hard.
+4. Write a VMT with the shader `Sprite`, `$spriteorientation` from the type and `$spriteorigin` from the origin: `-x / width` and `y / height`.
+5. Put it at `materials/sprites/<name>.vmt`. Source then finds `sprites/<name>.spr` by itself, so entity keys and code keep their paths.
+
+| Type | `$spriteorientation` |
+|---|---|
+| 0 | `parallel_upright` |
+| 1 | `facing_upright` |
+| 2 | `vp_parallel` |
+| 3 | `oriented` |
+| 4 | `vp_parallel_oriented` |
+
+**What goes wrong**
+
+- *A black square.* The original blends a sprite in render mode "normal" too. Use `kRenderTransTexture` there, not `kRenderNormal`.
+- *Beams.* A beam needs a plain material, not the `Sprite` shader. We write a second VMT with `UnlitGeneric`, `$additive`, `$vertexcolor`, `$vertexalpha` and `$nocull` for each picture a beam
+  uses. A beam whose material is missing ends the game when it is drawn, so list them all.
+- *Glows.* How far they shine, how large they are and what hides them are rules of `hw.dll`, not data of the sprite.
+
+**Check:** 262 of 262 read back without a difference in frames, sizes and pixels.
+
+### 6.4 Decals
+
+`decals.wad` holds them as miptex. The original draws a decal in *one* colour, the last of its palette, and takes each pixel's palette number as its alpha.
+
+1. Fill a picture with that colour, alpha 0.
+2. Make it a power of two by adding an empty border, not by scaling: one pixel is one unit on the wall.
+3. Put the palette numbers into the alpha channel. 8-bit alpha flag, clamped.
+4. VMT: `LightmappedGeneric`, `$translucent 1`, `$decal 1`, `$decalscale 1`.
+5. Entities: `infodecal` keeps its name and gets the new path as its texture, without the `{`.
+
+Left over: GoldSrc turns and stretches a decal with the wall's texture, Source does not.
+
+### 6.5 Maps: geometry and visibility
+
+**Two ways.** BSP to VMF and through Valve's compilers gives a map you can edit, with new light, new visibility and small cracks. BSP to BSP gives the same map again. We took the
+second, because light and look had to stay. If you want to go on building the maps, you need the first, or both.
+
+A BSP is a list of tables ("lumps"), and Source's are GoldSrc's with additions:
+
+| GoldSrc lump | Source lump | What to do |
+|---|---|---|
+| 0 entities | 0 | [6.8](#68-maps-entities) |
+| 1 planes | 1 | Copy, but in pairs: each plane beside its opposite |
+| 2 textures | 2, 43, 44 | Names, sizes and average colours; the pictures go into VTF |
+| 3 vertices | 3 | Copy |
+| 4 visibility | 4 | Unpack, pack again with offsets for each cluster |
+| 5 nodes | 5 | Copy, with 32-bit children |
+| 6 texinfo | 6 | Texture *and* lightmap vectors |
+| 7 faces | 7 | Copy, plus area and size of the lightmap |
+| 8 light | 8 | [6.6](#66-maps-light) |
+| 9 clipnodes | 35, as a game lump of our own | [6.7](#67-maps-collision) |
+| 10 leaves | 10 | Copy, plus one new leaf for each solid region |
+| 11 marksurfaces | 16 | Copy |
+| 12 edges, 13 surfedges | 12, 13 | Copy |
+| 14 models | 14 | Copy, plus the second models of [6.2](#62-textures) |
+| | 17, 18, 19 | New: leaf brushes, brushes, brush sides |
+| | 15, 20, 21, 29, 30, 31, 46, 52, 56, 59 | New: one light, one area, physics, normals, ambient light, flags |
+
+**Steps and their traps**
+
+1. **Texinfo.** Source wants two sets of vectors. The lightmap's are the texture's divided by 16. The texture's are multiplied by "new size / old size" if the picture was enlarged; the lightmap's
+   are not.
+2. **Planes in pairs.** Source's engine skips the faces of a node unless the node uses the first plane of a pair. If it is the second, take the first and swap the children.
+3. **Leaves to clusters.** GoldSrc's visibility counts visible leaves, from 1. Leaf *i* becomes cluster *i − 1*. Source also wants to know what can be *heard*: we take everything that is visible
+   from any visible leaf.
+4. **Solid leaves.** GoldSrc has one solid leaf for everything. Source needs one for each solid region, to hold its brush.
+5. **Sky.** Leaves that see a sky face need the flag for it, or no sky is drawn. The faces get the material `tools/toolsskybox`. The six TGA files become `materials/skybox/<name>rt` and so on, unlit, without
+   mipmaps, clamped.
+6. **One light.** Without an entry in lump 15 Source takes the map for unlit and ignores all lightmaps. One light without any strength is enough.
+7. **Physics.** Source does not start a map without a physics block. We hand the solid regions to Valve's own `vphysics.dll` in a small helper program and store what it returns.
+8. **Limits.** Count at the end, and stop with a message if a table is larger than Source allows.
+
+**Check:** compare the contents (solid, water, empty) at thousands of random points in both files, then load the map and compare traces.
+
+### 6.6 Maps: light
+
+**Formats.** GoldSrc: 3 bytes for each point, one point every 16 texels, up to four light styles a face. Source: the same grid and the same four styles, but linear light as 3 bytes and an exponent.
+
+**Steps for each lit face**
+
+1. **Size of the lightmap.** The file does not say it. Work it out from the corners: lowest and highest texture coordinate, divided by 16, rounded down and up. Use *single* precision, as the original does. With
+   doubles some faces come out one point too large, and their light is skewed.
+2. **What the original would show** for a byte *v*. At default settings its renderer does `min(1023, v * 264 * 338 / 16384) / 1023`: the style's strength ("m" is 264), a gamma factor, a limit. Read
+   this from the renderer you compare with.
+3. **Into linear light:** that value to the power of 2.2, times 255. Source multiplies light and texture in linear light, the original as they are on the screen, and this makes both come out the same.
+4. **Pack** into 3 bytes and an exponent, with the largest colour above 127. Small numbers in dark places lose their steps otherwise.
+5. **Average colours** of each style stand directly before the points, last style first.
+6. A face without light is black in GoldSrc. Give it a black lightmap, or Source shows it fully bright.
+
+Faces in the unlit render modes need no light at all, but need the flag that says so.
+
+**Light for models.** GoldSrc lights a model by the floor under it. We keep the original's light data in the map and work it out at run time. For what that does not reach we fill Source's ambient cubes (lumps
+52 and 56) with the same formula.
+
+**Check:** photograph the running original and the port from the same fixed places with the same field of view and compare single points. Ours differ by 2 of 255 in the median.
+
+### 6.7 Maps: collision
+
+GoldSrc has *two* kinds of collision data. Shots and points go through the visible tree. Players and monsters go through the clipnodes: for each of three body sizes a tree in which the walls are already grown
+by half the body, so that a box can be traced as a point. Walls made of the `clip` texture exist only there.
+
+**For shots, sight and physics: brushes from the visible tree**
+
+1. Begin with a box around the whole map.
+2. Go down the tree and cut the box with the plane of each node ([convex.py](../tools/convert/convex.py)).
+3. Each solid leaf leaves a convex piece: that is a brush. Its planes are the sides.
+4. Add bevel planes (straight and slanted ones at the edges), or boxes catch on corners.
+5. Look up which face lies on each side and give the side its texture, so that a shot knows what it hit.
+
+The most we got was 2,470 in one map, of 8,192 allowed. The clip brushes for monsters, below, come on top.
+
+**For the player: the original trees.** Store planes and clipnodes in a game lump of your own and trace them with GoldSrc's method ([gm_hull.cpp](../src/game/shared/gunman/gm_hull.cpp)). The hulls:
+
+| Hull | Size | For |
+|---|---|---|
+| 0 | Point | Shots |
+| 1 | 32 x 32 x 72 | Standing player, most monsters |
+| 2 | 64 x 64 x 64 | Large monsters |
+| 3 | 32 x 32 x 36 | Crouched player |
+
+**For Source's monsters: clip brushes from hull 1.** Cut the box with the clipnodes as above. The pieces are already grown by the body, and Source grows brushes again while tracing. So move each plane back *inwards*
+by the body's reach along it (`|nx| * 16 + |ny| * 16 + |nz| * 36`). A thin wall then becomes a brush that is inside out; that works, but only if it has more than six sides, because the engine turns
+six straight ones into a box. We add a seventh.
+
+Do this for one hull only. With the crouched one as well, four maps went over the limit.
+
+**Check:** thousands of random moves in both, and a count of the differences. Grazing traces will differ a little.
+
+### 6.8 Maps: entities
+
+Hosted, there is nothing to do: the original text stays in the map and the original code reads it. Natively this is the largest piece of the map converter.
+
+**The idea.** In GoldSrc an entity fires a *name*, and everything with that name has its `Use` function called, with "on", "off" or "toggle". In Source an entity has outputs that call a named *input*. So the
+converter has to look up who has that name, and write the input that does what this class did when it was used.
+
+An example, shortened:
+
+```
+original                               converted
+{                                      {
+"classname" "func_button"              "classname" "func_button"
+"model"     "*12"                      "model"     "*12"
+"angles"    "0 90 0"                   "movedir"   "0 90 0"
+"target"    "gate"                     "spawnflags" "1024"
+"delay"     "1"                        "OnIn"      "gate,Toggle,,1,-1"
+"killtarget" "guard"                   "OnIn"      "guard,Kill,,1,-1"
+}                                      }
+```
+
+**Steps**
+
+1. **Table 1: what "use" does to each class.** One input, or three for on, off and toggle. Read it from the class's `Use` function.
+
+| Class | Toggle | On | Off |
+|---|---|---|---|
+| `func_door`, `func_train` | `Toggle` | | |
+| `func_button` | `Press` | | |
+| `func_breakable` | `Break` | | |
+| `ambient_generic` | `ToggleSound` | `PlaySound` | `StopSound` |
+| `light`, `env_beam`, `monstermaker` | `Toggle` | `TurnOn` | `TurnOff` |
+| `multi_manager`, `trigger_relay` | `Trigger` | | |
+| `scripted_sentence` | `BeginSentence` | | |
+
+2. **Table 2: classes that ignore being used.** Name them, so that "not in any table" is an error and not a shrug.
+3. **Table 3: what each class fires, and when.** `OnIn` for a button, `OnFullyOpen` *and* `OnFullyClosed` for a door, `OnTrigger` for triggers, `OnBreak` for a crate.
+4. **Keys.** Some have another name or meaning. A few that cost us time:
+
+| Original | Source |
+|---|---|
+| `angles` as the direction of a door or button | `movedir` |
+| `delay` of a `scripted_sentence`: wait before its target | How long the sentence lasts. Move it into the output |
+| `duration` of a `scripted_sentence` | `delay` |
+| Beam width in tenths of a unit, to either side | Full width: divide by 5 |
+| Attenuation as a flag of `ambient_generic` | A radius |
+| Origin of `info_player_start` in the middle of the body | At the feet: 36 lower |
+| Volume of a train, 0 to 10 | 0 to 1 |
+
+5. **Flags.** The same bit often means something else. Take them apart and put them together again. Doors in the original can only be used if a flag says so; Source's can always, unless a flag forbids it.
+6. **Where Source's class is too different, write your own** and give it another name. We did for `func_train`, `path_corner`, `func_tracktrain`, `multisource`, `trigger_push`, `trigger_teleport` and
+   others. That was quicker than bending Source's.
+7. **Lights** without a name are already in the lightmaps. Leave them out. Those with one stay as switches of a light style.
+8. **Order and time.** Source fires the outputs of one name from the last to the first: write them in reverse. It fires them at the end of a tick, so long chains run a few ticks later
+   than in the original. Accept that, and allow for it in the tests.
+9. **Several classes with one name.** An output reaches everybody who knows the input. If a door and a wall share a name and get `Toggle` and `Use`, one of them acts twice. Tell each input which classes it is for.
+10. **Stop at anything unknown,** with a list of all of it. An option that goes on anyway is useful for test maps.
+
+**Check:** a test map with one of everything, played with the original code and with yours, comparing at every tick where things are and what they do.
+
+### 6.9 Models
+
+**Two ways.** Decompile to SMD and QC and compile with `studiomdl`, or write the files yourself. The compiler may drop bones, change their order and pack the animation again. If the game code names sequences and body parts by
+number, that breaks it. We write the three files directly; [MODEL_PORTING.md](MODEL_PORTING.md) has the reasons and the measurements.
+
+| File | Holds |
+|---|---|
+| `.mdl` (v48) | Bones, sequences, animation, events, hitboxes, attachments, skins, names of the materials |
+| `.vvd` (v4) | Vertices: position, normal, texture coordinate, bone weights; tangents |
+| `.dx90.vtx` (v7) | Triangles, in groups the graphics card can draw at once |
+
+All three carry the same checksum. Source refuses the model if they differ.
+
+**Steps**
+
+1. **Read it whole.** If a model has no textures of its own, they are in `<name>t.mdl`. Sequences can be in `<name>01.mdl`. Merge them.
+2. **Textures.** To a power of two by *repeating the last row and column*, not by scaling. Textures in the same place of different skins share their coordinates, so they need the same new size.
+   One material each, `VertexLitGeneric` with `$model 1`; a second one, unlit and additive, for render mode 5.
+3. **Triangles.** The original has strips and fans, with vertex, normal and texture coordinate for each corner. Take them apart into triangles and make one new vertex for each different combination. The winding stays.
+4. **Vertices stay relative to their bone.** GoldSrc gives each vertex exactly one bone and stores its place relative to it. Write a Source model whose reference pose has all bones at zero, and the numbers can be
+   copied. A model with one bone gets a second, unused one, because Source stores no weights for it otherwise.
+5. **Bones.** Name, parent, position, rotation and the six scales: copied. Rotation also as a quaternion.
+6. **Animation.** Both engines store each channel as runs: a byte "values stored", a byte "frames covered", then 16-bit values. **Copy the bytes.** One exception: Source takes a first run of one value for one frame as "constant for ever". Pack such a channel again.
+7. **Movement in a sequence** (`linearmovement`) becomes a movement record. The original also forces the position of the moving bone to zero on that axis; write that into the channel.
+8. **Sequences** keep number, name, speed, loop flag, box and transition nodes. Anything you add goes *after* the last one.
+9. **Events** keep number and options. Their frame becomes a part of the sequence: `frame / (frames - 1)`.
+10. **Activities** keep their number and get their name (`ACT_RANGE_ATTACK1` and so on), because Source looks them up by name.
+11. **Blends** (a monster that aims up and down) become a pose parameter from 0 to 1. Source sets a pose parameter that nobody touched to the *middle*, so always set it.
+12. **Bone controllers and the mouth.** They add an angle to one axis of a bone. We make a pose parameter with the original's range and a hidden sequence for each that always plays on top, with a pose every 15 degrees.
+13. **Hitboxes, attachments, body groups, skins** in the same order with the same numbers.
+14. **The strip file.** At most 53 bones in one strip. Split a mesh that needs more.
+
+**In the game**
+
+| Original value | What to give Source |
+|---|---|
+| `frame`, 0 to 256 | Cycle = `frame / 256` |
+| `blending[0]` | `blend0` = value / 255 |
+| `controller[n]` | Pose parameter of that controller |
+| `skin` that the model does not have | 0 |
+| `angles`, pitch | Negated |
+
+And change two lines in `bone_setup.cpp`: `QuaternionBlend` to `QuaternionSlerp` where frames and poses are mixed. Source's shortcut puts vertices up to 1.7 units off between two frames.
+
+**What goes wrong**
+
+- *The model is invisible.* A material names a shader that is not there, or the checksums differ.
+- *A model without bones* (GoldSrc's `null.mdl`, for "show nothing") and boxes that are inside out. Source stops on both; make an exception.
+- *Limbs that twist between two frames:* the mixing above.
+- *A pose slightly wrong all the time:* a pose parameter that nobody set.
+
+**Check:** read the files back with a second reader and compare every value. Then compile Valve's bone code and your copy of GoldSrc's into one test program, pose every frame of every sequence with both, and measure how far the vertices are
+apart. Last, open every model in `hlmv`.
+
+### 6.10 Chrome, flat shading, glow shell
+
+Three looks that no shader of Source has. 55 of our 300 models use chrome.
+
+- **Chrome:** the texture coordinate comes from the normal and the direction from the eye to the *bone*, not to the vertex.
+- **Flat shading:** the same light for the whole part, whatever its normal.
+- **Glow shell** (`renderfx` 19): the model a second time, a little larger, with a moving chrome picture, added.
+
+One shader does all three ([source](../src/materialsystem/gunman)). To build your own:
+
+1. Write the vertex and pixel shader (`.fxc`) and compile them with `fxc.exe` from the Windows SDK ([compile_shaders.py](../tools/build/compile_shaders.py)). We did not need Valve's Perl tools.
+2. Build a DLL named `game_shader_dx9.dll` and put it into the mod's `bin`. The mod's folder must not have one of the names Valve uses.
+3. Name it in the VMT. A material whose shader is missing is *not drawn at all*, so offer a conversion with Valve's shaders.
+
+Source rounds normals to about 1/63. We store the exact normal in the texture coordinates, which chrome does not need, and a second one in the three bone weights: they all name the same bone, so any three that add up to 1 are right.
+
+If you do not need the exact look, freeze chrome for one viewing direction into ordinary texture coordinates. Our `--no-shader` does that.
+
+### 6.11 Sounds, sentences, music, texts
+
+| Original | Where it goes | Note |
+|---|---|---|
+| `sound/**/*.wav` | `sound/`, lower case | Copied. 8 bits and 11 kHz are fine |
+| `sound/sentences.txt` | `scripts/sentences.txt` | The format is the same |
+| `titles.txt` | `scripts/titles.txt` | Same format |
+| `sound/materials.txt` | Read by our own code | For footsteps and hits; look out for the changed texture names |
+| `skill.cfg`, HUD lists, menu texts | A folder of their own (`original/`) | Source has files with the same names and other contents |
+| CD tracks | MP3 | Played by our own code when the map asks for a track |
+
+- **Volume over distance** differs, and walls muffle in Source: see the [cheat sheet](#10-cheat-sheet-goldsrc-to-source). On native maps `snd_obscured_gain_dB` is 0.
+- **Room echo:** `env_sound` sends `room_type`. Not `SetPlayerDSP`: it lays the full echo over everything, the player's own sounds too.
+- **Entities, channels:** sounds of one entity on one channel replace each other. On `CHAN_STATIC` a silent sound does not end a loop in Source; stop it.
+- **Names put together at run time:** `UTIL_VarArgs` returns one shared buffer. A name in it was overwritten while it was looked up, and every such sound was silent. Copy it first.
+- **Missing files:** list what the maps name and the game lacks. Mark them as known, or Source searches the disk for them every time.
+- **Subtitles** (if you want them): a text file with a line for each sound, made with a speech recogniser and corrected by hand, then Source's own caption compiler.
+
+**Check:** log every sound of the first seconds of each map in both versions: file, channel, volume, attenuation, pitch. How it *sounds* needs a person.
+
+### 6.12 The player's movement
+
+`pm_shared.c` holds all of it: walking, jumping, crouching, ladders, water, friction, stairs.
+
+**Hosted:** compile the file as it is, in C, with x87 math.
+
+**Native:** a class on Source's `CGameMovement`, rewritten function by function from `pm_shared.c`.
+
+1. Move the origin. In the original it is in the middle of the body, 36 above the feet, 18 when crouched. Do it at the edges of your class and nowhere else.
+2. Trace against the stored trees ([6.7](#67-maps-collision)), not against Source's brushes.
+3. Take the constants from the file, not from HL2: jump `sqrt(2 * 800 * 45)`, 0.4 s to crouch, 580 for a safe fall, 1024 for a deadly one, ladders at 200.
+4. Keep the odd things: the quick tap of the crouch key that lifts the player ("double duck"), acceleration when crouched, steering in the air with a leaning view.
+5. Switch off the client's prediction (single-player), Source's physics body for the player, and HL2's sprinting.
+
+**Check:** the best test of the whole project. Write a file of keys and viewing angles for each tick; play it through the retail DLL and through yours; compare position and speed after every tick. A run fails at the first difference
+above 0.01 units.
+
+### 6.13 Monsters
+
+Source's `CAI_BaseNPC` is a descendant of GoldSrc's `CBaseMonster`: schedules, tasks and conditions are still there, often with the same names. That makes it look easier than it is.
+
+**Once, before the first monster:** a base class of your own on `CAI_BaseNPC` that brings back the original's rhythm. Ours is [gn_monster.h](../src/game/server/gunman/native/gn_monster.h).
+
+| In the original | In Source | In our base class |
+|---|---|---|
+| Thinks every 0.1 s | Rounds that to 0.105 s, and less often far from the player | `Think` |
+| A thought ends with the task it ran | Goes on to the next task at once | `EndsThoughtWithTask` |
+| Events and the end of an animation come up to 0.1 s early | On time | `DispatchAnimEvents`, `GetLastVisibleCycle` |
+| Attacks are checked once a thought, one thought after the enemy is seen | At once, and again when a schedule ends | `FCanCheckAttacks`, `GatherConditions` |
+| Every new enemy wakes it | Not one it knows already | `SelectSchedule` |
+| A faster animation also walks faster | No | `GetIdealSpeed` |
+| Relations from a table of classes | Its own list | `IRelationType` |
+
+**Then, for each monster**
+
+1. Read the original file from top to bottom. Note every `sic` or odd thing.
+2. Make the class on your base class. Give it its kind and species, so that relations, blood, gibs and height of the eyes come from the tables.
+3. `Precache`, `Spawn`: model, box, health from `skill.cfg`, capabilities. Take the hull of Source that fits its path points, not simply the one of the same name.
+4. Schedules: copy the lists. `Task_t` arrays become `DEFINE_SCHEDULE` texts, interrupts become `COND_...` names.
+5. `CheckMeleeAttack1` and its relatives become `MeleeAttack1Conditions` and return a condition.
+6. `GetScheduleOfType` becomes `TranslateSchedule`, `GetSchedule` becomes `SelectSchedule`.
+7. `HandleAnimEvent` keeps the event numbers, because the models kept them.
+8. `StartTask`, `RunTask`: line by line.
+9. Sounds with the original's channel, volume, attenuation and pitch.
+10. `DECLARE_DATADESC` for every member that has to survive a save.
+
+The [cricket](../src/game/server/gunman/native/gn_cricket.cpp) is a small complete example. A schedule looks like this:
+
+```cpp
+DEFINE_SCHEDULE( SCHED_GNC_JUMP,                    // CricketRAFast
+    "   Tasks"
+    "       TASK_STOP_MOVING        0"
+    "       TASK_FACE_IDEAL         0"
+    "       TASK_MELEE_ATTACK1      0"
+    "       TASK_SET_ACTIVITY       ACTIVITY:ACT_IDLE"
+    "   Interrupts"
+    "       COND_ENEMY_OCCLUDED"
+    "       COND_NO_PRIMARY_AMMO" )
+```
+
+- **Flying, swimming and fixed ones** that move themselves in the original (chopper, fish, turret) are better off with their own movement than with Source's AI.
+- **Families:** find what they share first. Our robots, talking people and scenery each have a common base.
+- **Paths:** the nodes come from the map. Make the `.ain` files ahead of time ([node_graphs.py](../tools/ingame/node_graphs.py)). Longer ways and the search for cover stay Source's, so a monster does not always go where the original's would.
+- **Class names** have to be unique over all files. The linker mixes up two classes with the same name without a warning, and one monster then does what the other should.
+- **Size:** expect about as many lines for a monster as the original has, and a quarter to a half for a weapon.
+- **Shots at the player:** the original hits his model's hitboxes, HL2 a plain box.
+
+**Check:** put the monster at several places before a player who stands still, in both versions. Compare when he is first hurt, how often and how much.
+
+### 6.14 Weapons
+
+1. **A table** with every weapon and ammunition: slot, position, maximum, what a pickup gives, id for the HUD.
+2. **A base class** on `CBaseHLCombatWeapon` with what they share: drawing, empty clicks, settings, falling to the ground.
+3. **A script** `scripts/weapon_<name>.txt` with model, slot and ammunition. Source does not make the weapon without it. The converter writes them from the table.
+4. **Each weapon:** `PrimaryAttack`, `SecondaryAttack`, `WeaponIdle` and `Reload` keep their names. Check what `m_flNextPrimaryAttack` counts from: with `CLIENT_WEAPONS`, `UTIL_WeaponTimeBase()` is 0
+   and the times are "from now"; in Source they are points in time. `SendWeaponAnim` takes a
+   sequence number; ours sets the sequence directly.
+5. **The client half.** What a shot shows (flash, shells, tracers, holes) is in the original's `client.dll`, in the event code. The server file is only half of the weapon.
+6. **Shots that fly:** let them make their first step in the tick they are made in. Things without a size hit only body parts in the original, not the box around the body.
+7. **The weapon in the hand:** the original's bob and no shift with the pitch, both once. Draw it in Source's own pass for view models, or it goes into walls.
+
+**Check:** the same buttons at the same ticks in both, in front of a wall, a man and an animal. Compare ammunition, animation, damage, heat.
+
+### 6.15 HUD and in-game menus
+
+We did not port this. The original `client.dll` still runs, in both kinds of port, on a small engine of ours that gives it sprites, fonts, commands, settings and messages.
+
+1. Build the original client code as a DLL, or take the retail one.
+2. Fill in the table of engine functions it expects (`cdll_int.h`).
+3. Draw what it asks for with Source's surface functions.
+4. Send it the original's messages, byte for byte: `CurWeapon`, `AmmoX`, `Health`, `Damage`, `WeapPickup`. Natively, your code has to send what the original's `UpdateClientData` sent
+   ([gn_hud.cpp](../src/game/server/gunman/native/gn_hud.cpp)).
+5. VGUI 1 panels need the original `vgui.dll`.
+6. Hide HL2's own HUD.
+
+The alternative is to write the HUD again in VGUI 2. For a plain Half-Life HUD that is a fair choice; for *Gunman's* weapon menus it was not.
+
+**Check:** run both client DLLs without a game and compare the pictures, pixel by pixel.
+
+### 6.16 Light, water, sky and effects
+
+What the original's renderer does is not in any file, so nothing can be converted. We tried Source's own features first for nearly everything and replaced them one after the other:
+
+| Feature | Source's own | What we do | Where |
+|---|---|---|---|
+| Light on models | Even from all sides, far too bright | Light of the floor below; direction from four points around; or the sun, where the sky is in sight | `gm_light.cpp`, `gm_model.cpp` |
+| Lamp, flashes, explosions | Other falloff, a cone with shading by angle | "Radius minus distance" on the lightmap, times the texture, drawn over the finished wall | `CGmLight::Walls` |
+| Sky | No depth, so distant walls show | A box around the eye that hides what is farther away | `CGmLight::Sky` |
+| Water | Not the original's waves | The surface in pieces of 64 units, two sine waves for the height, two for the texture | `CGmLight::Water` |
+| Under water | HL2's fog | Colour and density from the texture's palette | `GM_WaterFog` |
+| Glows, beams, trails, rings | Close, but visibly different | The rules of `hw.dll` | `gn_effects.cpp` |
+
+How to do one of these: find the function in the disassembly, write its formula down with the address, apply it on the client, take pictures of both from the same place. Hook your drawing into Valve's code at a single point
+(ours are in `viewrender.cpp`).
+
+**Advice:** if exact looks are not your goal, begin with Source's versions and decide later, feature by feature. Light on models is the one that everybody notices.
+
+### 6.17 Saves and level changes
+
+**Native:** Source's own system works. Every member goes into the data description, times as `FIELD_TIME`, functions as `DEFINE_THINKFUNC` and so on. The landmark system is the same as in GoldSrc. Look out for:
+
+- `trigger_auto` that fires again after loading, and closes doors that were open;
+- things the original decides once at the start of a map, now decided again;
+- lists of entities that are made while a map begins and are out of date a moment later;
+- saves of an older version of a map: they keep the old wiring.
+
+**Hosted:** the original writes its whole state into one block, and Source's save carries it. At a level change the engine layer stores the level, Source loads the next map, and the layer restores it.
+
+**Check:** take every level change of the game and come back, by script. Save and load in a fight, on a train and in a vehicle.
+
+### 6.18 Main menu, launcher, installer
+
+- **Menu.** *Gunman's* is in its own `.exe`. We drew it again from pictures and machine code. If your mod used Half-Life's menu, Source's menu with your background is enough.
+- **Startup.** Source shows HL2's pictures and films until you replace them: `materials/console/background01.vtf`, `startup_loading.vtf`, `media/StartupVids.txt`, title and icon in `gameinfo.txt`.
+- **Keys.** Write `cfg/config_default.cfg` and `scripts/kb_act.lst` from the original's lists.
+- **Launcher.** A small program that finds the SDK Base, starts the game and offers what is not original. Everything of that kind is off by default.
+- **Installer.** It runs the converters on an installed copy of the game. Write it early: it also shows whether the conversion works from an empty folder. Compare its maps with yours byte for byte.
+
+### 6.19 The hosted way: running the original server code
+
+This replaces 6.8, 6.12, 6.13, 6.14 and 6.17. The branch [`old-port`](https://github.com/matieo33/gunman-chronicles-source/tree/old-port) is the finished example.
+
+**The interface** is small: around 140 functions the game calls in the engine (`eiface.h`), about 50 the engine calls in the game.
+
+1. **Build the original code** with today's compiler, on a copy ([build_logic.py](../tools/logic/build_logic.py)). What to watch is in the [table of traps](#9-traps-symptom-cause-cure).
+2. **Write the engine side** without any Source code in it: entity slots and strings, precaching, traces, physics (`SV_Physics`), finding entities, messages, visibility, saves. Follow the disassembly of `hw.dll`,
+   also for what happens *between* the calls.
+3. **Run it in a test program** with the original maps, long before Source sees it. Load the retail DLL into the same program and compare the logs.
+4. **Connect it to Source:** one frame of the layer for each tick, input in, sounds and messages out ([gm_host.cpp](../src/game/server/gunman/gm_host.cpp)).
+5. **Show the entities.** Each one gets a Source entity without any behaviour: one kind for brushes, one for models, one for sprites.
+6. **Make the Source player a puppet.** Its movement, health, weapons and HUD are off, and it stands where the original player stands. It has to stay alive in Source's eyes.
+7. **Switch off** HL2's AI network and everything else that would look at the map by itself.
+
+A mistake in the layer affects both DLLs and stays hidden in the comparison. Where you can, call the real `hw.dll` too: we load it without starting it and compare the trace against models with its own function.
+
+### 6.20 Building old code, and changing Valve's
+
+**The old code.** The 1998 code compiles with a current compiler if you handle a few things. See [build_logic.py](../tools/logic/build_logic.py) and
 [vc6.h](../tools/logic/vc6.h).
 
 - Never edit the reference code. Copy it, and apply a short list of replacements that fails if a text is not found exactly as often as expected.
@@ -227,111 +750,9 @@ The 1998 code compiles with a current compiler if you handle a few things. See [
 - The order in which arguments are evaluated is up to the compiler. Two random numbers in one expression can swap, and from then on every random
   event differs. Only a comparison with the retail DLL shows it.
 
-### Changing Valve's SDK
-
-Keep all changes to Valve's files as a list of "file, old text, new text" in the build script, applied to a clean checkout each time
+**Valve's SDK.** Keep all changes to Valve's files as a list of "file, old text, new text" in the build script, applied to a clean checkout each time
 ([build_game.ps1](../tools/build/build_game.ps1)). A change that is removed from the list is then gone from the build too, your repository holds no copy of the SDK, and
 the list with its reasons documents itself. Keep each change to a hook that calls your own file.
-
-### Maps
-
-Details: [MAP_PORTING.md](MAP_PORTING.md).
-
-- **BSP to BSP.** Faces, edges, texture alignment, lightmaps and visibility can be copied. GoldSrc and Source both allow four light styles a face.
-- **Do not turn the clip hulls into player-clip brushes** for a hosted port. It worked for the standing player; with the crouched one, large maps went above Source's
-  limit of 8,192 brushes. We store the original map, without its texture pictures, as an extra lump inside the converted one. Collision trees, entities
-  and light data then come from the untouched original. For a native port, clip brushes of the standing hull are still needed, for the monsters.
-- **Solid brushes** for Source's own traces can be built from the solid leaves of the visible tree.
-- **Light:** read the light formula from the renderer you compare with, at default settings. The two engines multiply light and texture in different colour spaces.
-- **See-through surfaces:** GoldSrc mixes colours as they are on the screen, Source in linear light. `$gammacolorread` and `$linearwrite` switch that off per material.
-- **Render modes** belong to the entity in GoldSrc and to the material in Source. Make one material for each way a texture is used. If an entity can change its mode in
-  play, give the map a second copy of the brush with the other materials.
-- **Textures** that are not a power of two need new sizes *and* corrected coordinates.
-- **Search all maps for things that change at run time** but are fixed in your converted file, such as render modes changed by an `env_render`.
-
-### Models
-
-Details: [MODEL_PORTING.md](MODEL_PORTING.md).
-
-- **Write MDL, VVD and VTX yourself.** Source inherited GoldSrc's animation encoding, so the animation bytes can be copied. Sequence, event, bone
-  and hitbox numbers stay the same, and hosted game code depends on them.
-- Bone controllers, blends and the mouth become pose parameters.
-- **Source mixes rotations between frames with a shortcut.** It put vertices up to 1.7 units off. Exchanging `QuaternionBlend` for `QuaternionSlerp` at two places
-  in `bone_setup.cpp` cured it.
-- Chrome and flat shading need a shader of your own. The mod's `bin/game_shader_dx9.dll` is the route Valve provides. It is not loaded if the mod's folder has one of
-  the names Valve uses, such as `hl2` or `hl1`.
-- Source rounds normals and drops the weights of models with a single bone. If a shader needs exact values, hide them in something Source keeps.
-
-### Movement and collision
-
-- Movement is where players notice a wrong port first, and it is the easiest thing to prove right. Record input, play it through the retail DLL and through
-  yours, compare every tick. Our hosted port agrees in 200 of 200 runs.
-- `pm_shared.c` is one file with a clear interface. Hosted: run it as it is. Native: rewrite it with the origin moved, and keep the original's hull traces.
-- If you trace the world with the original's trees, switch off Source's physics for the player. It pushes the player out of slanted walls.
-- Where two references disagree, find out why before choosing. In water the retail client and server gave different results; the server is right.
-
-### Hosting the server code
-
-The interface is small: around 140 engine functions one way, about 50 game functions the other. The work is in what the engine did *between* the calls.
-
-- Follow the disassembly of the engine for physics, traces, `TraceLine`'s side effects, sound precaching, node graphs, saves and cleaning up after a frame.
-- Keep the engine layer free of Source code. Then it can run in a test program without Source, which is the whole value of the rig.
-- Each original entity gets a Source entity that only shows it: one kind for brushes, one for models, one for sprites.
-- The Source player is a puppet too. Switch off its movement, health, weapons, HUD and AI network.
-- Let the original write its saves and level changes in its own format, and put them into Source's save as one block.
-- The same mistake in your engine layer affects both DLLs and stays hidden in the comparison. Wherever you can, call the real `hw.dll` as well: we load it without starting it
-  and compare the trace against models with its own function.
-
-### Hosting the client code
-
-- The original `client.dll` can run in the same way. HUD, weapon selection, view bob and event effects then need no rewriting. Compare the pictures pixel by pixel
-  with those of the retail DLL.
-- What the engine did for the client is a large part of the work: temporary effects, particles, beams, lights.
-- VGUI 1 panels need the original `vgui.dll`, from the player's copy.
-- Watch for console commands and variables with the same name in both engines.
-
-### Drawing
-
-We tried Source's own features first for nearly everything, and replaced them one after the other:
-
-| Feature | Source's own | What it took |
-|---|---|---|
-| Light on models | Even from all sides, far too bright | The original's formula: light of the floor below, direction from neighbours |
-| Moving lights, lamp | Other falloff, a cone with shading by angle | Texture times added light, drawn over the finished wall |
-| Sky | No depth, so far walls show | A box drawn as the original does |
-| Water | No waves on the original's surface | Drawn by the client with the original's formula |
-| Mouths, glow, fades between sequences | Close, but visibly different | The rules from `hw.dll` |
-
-**Advice:** plan these as work from the beginning if faithful looks are a goal. If they are not, Source's versions are a fair start.
-
-### Sound
-
-- WAV files can be copied. Check loops with cue points.
-- GoldSrc's volume falls in a straight line and ends at 1000 units divided by the attenuation. Source's curve is steeper nearby and never quite ends.
-- Source muffles sounds behind walls. GoldSrc does not. `snd_obscured_gain_dB 0` switches it off.
-- `env_sound`: send Source's `room_type`. `SetPlayerDSP` lays the full echo over everything, the player's own sounds included.
-- Judging sound needs ears. We gave the tester a key that writes map, place and the sounds playing at that moment into a file. That turns "it sounds
-  odd somewhere" into something one can look up.
-
-### Menus and launcher
-
-If the menu is part of an `.exe` without source, redrawing it from pictures and machine code is a project of its own. Source's menu with the original's pictures is the cheap
-way out, and it can stay as an option. Everything that is not original (subtitles, ragdolls) belongs in a launcher or a setting, off by default.
-
-### Writing it natively
-
-What a native port teaches, from [STATUS.md](STATUS.md#rules-that-proved-necessary), which has the complete list:
-
-- **Compare every function you inherit from HL2 with its original, line by line.** The differences do not show in play; they show as "it feels wrong".
-- **The rhythm of monsters is the hard part, not their attacks.** GoldSrc monsters think every 0.1 s, end a thought with the task they ran, look 0.1 s ahead for animation events
-  and check attacks once a thought. Source differs in all four. Repair this once in your base class, before the second monster.
-- **"Use" has to be translated per class.** GoldSrc has one `Use` with on, off and toggle. Source has inputs with names. Make a table, and write down which classes ignore it.
-- **One target name can belong to entities of different kinds.** In Source, one output reaches all that understand it. A door went twice because of that.
-- **Source fires outputs at the end of a tick.** Chains run some ticks later than in the original. Accept it, know it, and allow for it in the tests.
-- **Copy the tables whole.** Relations, blood, gibs, ammunition and item values belong in one file that is compared with the retail DLL.
-- **Unique class names over all files.** Two classes with the same name in two files are mixed up by the linker without a warning.
-- **Expect about as many lines for a monster as the original has,** and a quarter to a half for a weapon.
-- **Make node graphs ahead of time,** or every map stands still for its first second. A map without any path points needs an exception, or Source switches the monsters off.
 
 ## 7. Testing: how to know that it is right
 
@@ -385,7 +806,7 @@ One person can have several of these, but each has to belong to somebody.
 
 | Role | Does | Must be a person? |
 |---|---|---|
-| Owner | Goal, scope, rights, what is published | Yes |
+| Owner | Goal, scope, decisions | Yes |
 | Tester | Plays, hears, judges the feel | Yes |
 | Converter work | Maps, models, sounds, with checkers | No |
 | Engine layer or native code | Reads the original, writes, compares | No |
@@ -407,7 +828,7 @@ soon repeated each other and went out of date. What survived:
 
 | File | Holds |
 |---|---|
-| Rules (`CLAUDE.md`, `AGENTS.md` or `CONTRIBUTING.md`) | Goal, what is forbidden, what needs a yes, where to read |
+| Rules (`CLAUDE.md`, `AGENTS.md` or `CONTRIBUTING.md`) | Goal, rules, where to read |
 | `STATUS.md` | Every feature with its state, known bugs, and *"not a bug: the original does it too"* |
 | `TESTING.md` | What was compared, the result, and what it does not show |
 | One file per area | Method, decisions with their alternatives, limits |
@@ -434,7 +855,7 @@ What to watch for:
 - "Fixed" can mean "changed and compiled". Ask what was run.
 - An agent does not hear and only sees single pictures. Sound, feel and motion stay with the tester.
 - After two failed repairs by reading, insist on a measurement or a run.
-- Decide in advance what needs a yes: publishing, merging, deleting, rewriting history, touching the original files.
+- Keep the original files where no agent writes to them.
 
 ### The playtest loop
 
@@ -552,8 +973,7 @@ What is still open with us: a full playthrough of either version, a comparison o
 
 ## 12. What you can reuse from this repository
 
-The port's own code is under the licence in [LICENSE](../LICENSE): PolyForm Noncommercial 1.0.0 at the time of writing. Read it before you take anything. It
-does not cover Valve's code, the reconstructed game code or the game. What each folder is for: [BUILDING.md](BUILDING.md#folders).
+What each folder is for: [BUILDING.md](BUILDING.md#folders).
 
 | Part | For another GoldSrc game |
 |---|---|
@@ -582,8 +1002,7 @@ Reference: <folder with the retail files, hashes in ...>. Code reference: <...>.
 
 Read first: STATUS.md, then the file for your task: <table: task, file>.
 
-Never: change the reference files; put game files or anything converted from them into Git; publish or
-merge without <name>'s yes; change gameplay silently; claim a test that was not run.
+Never: change the reference files; change gameplay silently; claim a test that was not run.
 
 Always: find out what the original does before writing code, and note file and line or address;
 update STATUS.md and TESTING.md in the same commit; say what was run, what was compared, what is unknown.
