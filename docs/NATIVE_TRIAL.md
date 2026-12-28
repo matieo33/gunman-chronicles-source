@@ -28,7 +28,7 @@ native port; what is done, missing and next is in [NATIVE_STATUS.md](NATIVE_STAT
 | Player as a target | The original's pose and all its hit boxes, traced as the original does. HL2 takes a plain box | Checked against the original |
 | Unarmed man | Answers when used, never follows | Built. He says nothing while his own sentence is running, as in the original |
 | Explosions | The original's damage and shapes: fire, smoke, sparks, scorch marks | Built |
-| Boxes to push | Our own class: Source's hangs in its physics | Built. Pushed, pulled with "use", broken, with their contents |
+| Boxes to push | Our own class: Source's hangs in its physics | Built. Pushed, pulled with "use", broken, with their contents; the four in the water of `rebar3d` float |
 | Level change | Source's own, between native maps only | Built. Health, ammunition, weapons and their settings go along in both directions |
 | Map entities | Source's own with inputs and outputs; our own classes for what Source lacks | Built. Scripted scenes, sentences, triggers, health kit, armour, ammunition, a button and the gun at the window were tried, the rest only loads |
 | Shots, rings, marks | Source's beams, sprites and decals; the rings, flames, trails and the shock wave of a cluster are drawn by us as the original does | Built |
@@ -46,8 +46,6 @@ native port; what is done, missing and next is in [NATIVE_STATUS.md](NATIVE_STAT
 - What is fired or thrown first moves one tick (15 ms) later: Source does not move a thing in the tick it is made in. A bouncing chemical blob therefore meets the floor elsewhere and can go off a bounce earlier or later.
 - The beam gun can overheat one heating step (0.1 s) earlier or later.
 - Health is whole numbers in Source: 13.5 points of damage take 13.
-- Of the 789 things to pick up in the campaign, two do not come to lie where they do in the original (`rebar3b`, `rebar3d`).
-- Two sounds that begin with their maps, `ambience/rebar_lowthrum` (`rebar2l`) and `ambience/shipoutside` (`city3b`), do not play. The maps name them without `.wav`; whether the original finds them is open.
 - Boxes are a unit smaller on each side when they touch something. The original counts the box around the model, Source the brushes.
 - Against brush entities other than `func_wall` the player meets the brushes, not their clipping hulls. At slanted sides he stands up to a unit higher or lower.
 - Nothing is predicted on the client. In a single-player game that makes no difference one can see.

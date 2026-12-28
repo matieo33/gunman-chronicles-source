@@ -8,6 +8,7 @@
 #include "gamerules.h"
 #include "engine/IEngineSound.h"
 #include "collisionutils.h"
+#include "coordsize.h"
 #include "utldict.h"
 #include "gunman/gm_hull.h"
 #include "gunman/native/gn_native.h"
@@ -236,6 +237,8 @@ void GN_TracePlayer( const Vector &start, const Vector &end, int number, CBaseEn
 	}
 }
 
+static bool IsCrate( CBaseEntity *entity ) { return entity->GetSolid() == SOLID_BBOX && FClassnameIs( entity, "gn_pushable" ); }
+
 static CUtlVector<EHANDLE> &Brushes()
 {
 	static CUtlVector<EHANDLE> s_brushes;
@@ -246,7 +249,7 @@ static CUtlVector<EHANDLE> &Brushes()
 		s_count = gEntList.NumberOfEntities();
 		s_brushes.RemoveAll();
 		for ( CBaseEntity *it = gEntList.FirstEnt(); it; it = gEntList.NextEnt( it ) )
-			if ( it->GetSolid() == SOLID_BSP && !it->IsWorld() && !it->IsSolidFlagSet( FSOLID_TRIGGER ) && *STRING( it->GetModelName() ) == '*' )
+			if ( ( it->GetSolid() == SOLID_BSP || IsCrate( it ) ) && !it->IsWorld() && !it->IsSolidFlagSet( FSOLID_TRIGGER ) && *STRING( it->GetModelName() ) == '*' )
 				s_brushes.AddToTail( it );
 	}
 	return s_brushes;
@@ -281,12 +284,26 @@ static void TraceBrushes( const Vector &start, const Vector &wanted, int number,
 		CBaseEntity *brush = brushes[i];
 		if ( !brush || !brush->IsSolid() || brush == ignore || ( ignore && ( brush->GetOwnerEntity() == ignore || ignore->GetOwnerEntity() == brush ) ) )
 			continue;
+		if ( thing && tr.allsolid )								// SV_ClipToLinks looks no further then
+			break;
+		if ( !thing && IsCrate( brush ) )
+			continue;
 		brush->CollisionProp()->WorldSpaceAABB( &mins, &maxs );
 		if ( !IsBoxIntersectingBox( mins, maxs, low - Vector( half, half, half ) * 1.1f, high + Vector( half, half, half ) * 1.1f ) )
 			continue;
 		trace_t hit;
 		const int model = atoi( STRING( brush->GetModelName() ) + 1 );
-		if ( brush->GetAbsAngles() == vec3_angle )
+		if ( IsCrate( brush ) )									// a box, a unit larger than here (gn_pushable.cpp): SV_HullForEntity
+		{
+			const float side = number == 3 ? 17 : 1;			// a clip is 32 units wide and 16 high, a weapon a point
+			if ( !IntersectRayWithBox( start, end - start, mins - Vector( side, side, number == 3 ? 17 : 1 ), maxs + Vector( side, side, 1 ), DIST_EPSILON, &hit ) )
+				continue;
+			if ( hit.startsolid )								// the engine lets such a thing go on
+				hit.fraction = 1;
+			hit.endpos = start + ( end - start ) * hit.fraction;
+			hit.m_pEnt = brush;
+		}
+		else if ( brush->GetAbsAngles() == vec3_angle )
 		{
 			if ( !TraceHull( start, end, number, model, brush, hit, thing ) )
 				continue;
@@ -347,7 +364,7 @@ void GN_Toss( CBaseEntity *thing, bool box, GnGround &ground, Vector *at, Vector
 	if ( under && *velocity == vec3_origin )
 	{
 		spin->Init();
-		if ( !under->IsWorld() )								// a lift or a turntable takes along what lies on it
+		if ( !under->IsWorld() && !IsCrate( under ) )			// a lift or a turntable takes along what lies on it, a crate that floats doesn't (sic)
 		{
 			const QAngle turn = under->GetAbsAngles();
 			if ( ground.entity != under )

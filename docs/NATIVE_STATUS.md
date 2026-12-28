@@ -56,6 +56,7 @@ Both are in the same DLLs. Every change to shared or Valve code has to leave map
   The original changes it after the end of a round and leaves the picture where it is (`CGnMonster::PickIdle`).
 - What is made under water has not crossed the surface: without its own note Source lets every rocket fired there splash (`GN_FirstWater`).
 - While a map begins, all entities are there before the first one is solid. A list of solid brushes made then is out of date at once (`Brushes` in `gn_level.cpp`).
+- The map names a sound without `.wav` twice (`rebar2l`, `city3b`). The original doesn't find those files either, so silence is right.
 - After our own movement of a thing Source looks at its box once more and stops it when that touches a wall. A weapon falls as a point, so that is off (`PhysicsCustom`).
 - The client chooses a weapon by itself when it gets one and has none in the hand. The test runner has no client, so there nothing is drawn.
 - After any change to native code, the converter or the build script's changes: `tools/ingame/native_test.py`, `logic_test.py`, `fight_test.py` and `weapon_test.py` ([TESTING.md](TESTING.md#native-maps)).

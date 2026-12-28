@@ -494,7 +494,7 @@ class NativeConverter(Converter):
             if number and not inside:
                 self.lost.add(f"object {number} inside a {c}")
             speed = [("maxspeed", f'{400 - min(float(e.get("friction", 0) or 0), 399):g}')] if c == "func_pushable" else []
-            return [("classname", "gn_pushable" if speed else c), *without("spawnobject", "friction", "buoyancy", "explosion"), *speed, *([("PressureDelay", f"{delay or 0.1:g}")] if flags & 4 else []), *([("gunman_spawnobject", inside)] if inside else []),
+            return [("classname", "gn_pushable" if speed else c), *without("spawnobject", "friction", "explosion", *(() if speed else ("buoyancy",))), *speed, *([("PressureDelay", f"{delay or 0.1:g}")] if flags & 4 else []), *([("gunman_spawnobject", inside)] if inside else []),
                     *self.fire("OnBreak", target, delay, kill, True)]
         if c in ("func_door", "func_door_rotating"):
             # Named doors ignore touches (CBaseDoor::DoorTouch), and only a "use only" door can be used. "Hit top" and "hit bottom" both fire.

@@ -258,11 +258,12 @@ The rest of the West chapter:
 - **Pictures** of the hosted and the native maps beside each other: the same scenery.
 
 **Sounds, all 67 maps.** For the first seconds of each map the sounds of the native code were compared with those of the original code in the runner: file, channel, volume, reach and pitch.
-What is left is chance (which of several sounds, who sees whom first, where a meteor falls) and what the runner lacks, the client. Two sounds without `.wav` in their name are
-missing, see [NATIVE_TRIAL.md](NATIVE_TRIAL.md#known-differences). Repaired: the gators' wading, idle sounds heard twice, a rocket fired under water that splashed. How it sounds was not judged by ear.
+What is left is chance (which of several sounds, who sees whom first, where a meteor falls) and what the runner lacks, the client. Two sounds that
+`rebar2l` and `city3b` name without `.wav` are silent, as in the original: its loader (`hw.dll` 10077F25) takes the name as it is and doesn't find them. Repaired: the gators' wading, idle sounds heard twice, a rocket fired under water that splashed. How it sounds was not judged by ear.
 
-**Things to pick up, all 67 maps.** 787 of 789 lie where they do in the original. The other two are an ammunition clip in `rebar3b`, which sinks in the original and lies on a
-brush here, and a chemical clip in `rebar3d`. Things that begin inside something solid sink slowly in both. Repaired: a clip fell through the crate it lies on in `west1`,
+**Things to pick up, all 67 maps.** All 789 lie where they do in the original. Things that begin inside something solid sink slowly in both. Repaired: a clip in `rebar3b` came to
+lie on the floor instead of sinking through it; in `rebar3d` the four crates in the water sank and a clip with them. They float now, on the same course as in the original
+(same height at the same tick in the first dip, 0.03 units at rest; one touches the ground 6.5 units higher when it dips), and the clip hangs where the original's does. A clip fell through the crate it lies on in `west1`,
 and weapons that fall past a wall hung in the air (`rust4a`, `rebar3d`). Saved and loaded in `west1`, `mayan6`, `rust4a` and `rebar3b`: all are there again, a clip saved in the
 middle of its fall falls on at the same speed, and what lies there can be taken.
 
