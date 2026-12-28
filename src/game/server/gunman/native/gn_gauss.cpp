@@ -244,13 +244,16 @@ public:
 	virtual int ObjectCaps() { return FCAP_DONT_SAVE; }
 	virtual void Think()
 	{
+		if ( m_light < 5 )									// RemoveThink. SetThink would do nothing beside a Think of our own
+		{
+			UTIL_Remove( this );
+			return;
+		}
 		CReliableBroadcastRecipientFilter filter;
 		const float width = m_charged ? 1.6f : 0.8f;		// the original draws its beams that wide to either side
 		te->BeamPoints( filter, 0, &GetAbsOrigin(), &m_end, modelinfo->GetModelIndex( "native/gaussbeam1.vmt" ), 0, 0, 0, 0.1f, width, width, 0, 0,
 			255, 255, 255, m_light, 0 );
 		m_light -= 10;
-		if ( m_light < 5 )
-			SetThink( &CBaseEntity::SUB_Remove );
 		SetNextThink( gpGlobals->curtime + 0.1f );
 	}
 	Vector m_end;

@@ -14,6 +14,8 @@
 #include "engine/ivmodelinfo.h"
 #include "gm_proxy.h"
 #include "gm_ragdoll.h"
+#include "model_types.h"
+#include "gunman/native/gn_native.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -401,6 +403,7 @@ public:
 	}
 
 private:
+	static void FindBrushes( CUtlVector<C_BaseEntity *> &brushes, CUtlVector<bool> &solid );
 	struct Wall { CHandle<C_BaseEntity> brush; IPhysicsObject *object; Vector origin; QAngle angles; bool on; };
 	CUtlVector<Wall> m_walls;
 	void Clear();
@@ -416,6 +419,27 @@ void CGmRagdolls::Clear()
 	m_walls.Purge();
 }
 
+void CGmRagdolls::FindBrushes( CUtlVector<C_BaseEntity *> &brushes, CUtlVector<bool> &solid )
+{
+	if ( !GN_Native() )
+	{
+		for ( int i = 0; i < GM_BrushCount(); i++ )
+		{
+			C_GmProxy *brush = GM_Brush( i );
+			brushes.AddToTail( brush );
+			solid.AddToTail( brush->m_solid && !brush->IsDormant() );
+		}
+		return;
+	}
+	for ( C_BaseEntity *entity = ClientEntityList().FirstBaseEntity(); entity; entity = ClientEntityList().NextBaseEntity( entity ) )
+	{
+		if ( entity->entindex() < 1 || !entity->GetModel() || modelinfo->GetModelType( entity->GetModel() ) != mod_brush )
+			continue;
+		brushes.AddToTail( entity );
+		solid.AddToTail( entity->IsSolid() && !entity->IsDormant() );
+	}
+}
+
 void CGmRagdolls::Update( float frametime )
 {
 	if ( !physenv || !s_dolls.Count() )
@@ -427,13 +451,16 @@ void CGmRagdolls::Update( float frametime )
 		physenv->DestroyObject( m_walls[i].object );
 		m_walls.Remove( i );
 	}
-	for ( int i = 0; i < GM_BrushCount(); i++ )
+	CUtlVector<C_BaseEntity *> brushes;
+	CUtlVector<bool> solids;
+	FindBrushes( brushes, solids );
+	for ( int i = 0; i < brushes.Count(); i++ )
 	{
-		C_GmProxy *brush = GM_Brush( i );
+		C_BaseEntity *brush = brushes[i];
 		int at = 0;
 		while ( at < m_walls.Count() && m_walls[at].brush != brush )
 			at++;
-		const bool solid = brush->m_solid && !brush->IsDormant();
+		const bool solid = solids[i];
 		if ( at == m_walls.Count() )
 		{
 			vcollide_t *collide = solid && brush->GetModel() ? modelinfo->GetVCollide( brush->GetModelIndex() ) : NULL;

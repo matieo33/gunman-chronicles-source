@@ -524,6 +524,7 @@ protected:
 		SetSolid( SOLID_BBOX );
 		AddSolidFlags( FSOLID_NOT_SOLID | FSOLID_TRIGGER );
 		UTIL_SetSize( this, Vector( -16, -16, 0 ), Vector( 16, 16, 16 ) );
+		CollisionProp()->UseTriggerBounds( true, 2 );				// SV_LinkEdict: one unit around him and one around it. See collisionproperty.cpp in build_game.ps1
 		SetTouch( &CItem::ItemTouch );
 		if ( !falls && !GN_DropToFloor( this, true ) )
 		{

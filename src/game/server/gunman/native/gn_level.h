@@ -31,6 +31,7 @@ void GN_ShowBlood( const Vector &at, int color, int size );		// TE_BLOODSPRITE
 void GN_ShowGunshot( const trace_t &tr );						// TE_GUNSHOTDECAL
 void GN_ShowShells( const Vector &from, const Vector &dir, bool shotgun = false );	// EV_ChopperFire
 void GN_MonsterShotgun( CBaseEntity *shooter, int count, const Vector &from, const Vector &dir, float damage, int type, const Vector &muzzle );	// FireBullets and EV_MonsterShotgun
+void GN_MonsterMinigun( CBaseEntity *shooter, const Vector &from, const Vector &dir, float damage, const Vector &muzzle );	// the same with EV_MonsterMechagun
 
 // What does not move by itself: the world and all solid brush models but those of an owner. For a point, or for what is wider than a player and
 // what the original's engine then moves as a cube of 64 (hull 2) at the low corner of its box

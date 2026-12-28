@@ -30,7 +30,7 @@ CGnWeapon::CGnWeapon()
 void CGnWeapon::Spawn()
 {
 	BaseClass::Spawn();
-	CollisionProp()->UseTriggerBounds( false );						// HL2 reaches 36 units further
+	CollisionProp()->UseTriggerBounds( true, 2 );					// as CGnItem::Place; HL2 reaches 36 units further
 	for ( int i = 0; i < ARRAYSIZE( g_gnItems ); i++ )
 		if ( g_gnItems[i].customizes && !g_gnItems[i].IsFound() && FClassnameIs( this, g_gnItems[i].customizes ) )
 			m_setting[g_gnItems[i].Option() - 1] = MAX( g_gnItems[i].standard, 1 );

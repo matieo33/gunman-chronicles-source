@@ -160,7 +160,7 @@ BEGIN_DATADESC( CGnMultiSource )
 END_DATADESC()
 
 //-----------------------------------------------------------------------------
-// trigger_auto: CAutoTrigger. Source's logic_auto is later. Precache also runs after loading, and then it fires again, as in the original.
+// trigger_auto: CAutoTrigger. Source's logic_auto is later. Precache also runs after loading, but only the first time fires.
 //-----------------------------------------------------------------------------
 class CGnAuto : public CPointEntity
 {

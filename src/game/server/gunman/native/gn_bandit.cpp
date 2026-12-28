@@ -1,5 +1,5 @@
 // monster_human_bandit on Source's AI: banditgrunt.cpp and bandit.cpp of the original as schedules, tasks and conditions of
-// CAI_BaseNPC. Not here: the machine gun ("MechaGunBandit"), grenades and coming down a rope; no bandit of the map has them.
+// CAI_BaseNPC. Not here: grenades and coming down a rope; no bandit of the maps has them.
 // How the bandit walks, finds paths and cover, sees and hears is Source's own.
 #include "cbase.h"
 #include "ai_moveprobe.h"
@@ -35,6 +35,7 @@ BEGIN_DATADESC( CGnBandit )
 	DEFINE_FIELD( m_armed, FIELD_BOOLEAN ),
 	DEFINE_FIELD( m_firstEncounter, FIELD_BOOLEAN ),
 	DEFINE_KEYFIELD( m_drawn, FIELD_INTEGER, "StartDrawn" ),
+	DEFINE_KEYFIELD( m_mecha, FIELD_BOOLEAN, "MechaGunBandit" ),
 	DEFINE_FIELD( m_firing, FIELD_INTEGER ),
 	DEFINE_FIELD( m_clip, FIELD_INTEGER ),
 	DEFINE_FIELD( m_ammo, FIELD_INTEGER ),
@@ -53,6 +54,13 @@ void CGnBandit::Precache()
 	for ( int i = 0; i < ARRAYSIZE( s_sounds ); i++ )
 		PrecacheSound( s_sounds[i] );
 	UTIL_PrecacheOther( "weapon_gausspistol" );
+	if ( m_mecha )
+	{
+		UTIL_PrecacheOther( "weapon_minigun" );
+		GN_PrecacheBullets();
+		PrecacheSound( "weapons/hks1.wav" );
+		PrecacheSound( "weapons/hks2.wav" );
+	}
 	BaseClass::Precache();
 }
 
@@ -76,6 +84,7 @@ void CGnBandit::SpawnBandit()								// CBaseBandit::Spawn
 void CGnBandit::Spawn()
 {
 	const int body = m_nBody;
+	m_clip = m_mecha ? MECHA_CLIP : CLIP;
 	Precache();
 	Prepare( "models/bandit.mdl", HULL_HUMAN );
 	m_iHealth = GN_Skill( "sk_bandit_h" );
@@ -83,7 +92,8 @@ void CGnBandit::Spawn()
 	TakeSpecies();											// MonsterInit comes after CBaseBandit::Spawn here
 	m_nBody = 0;
 	SetBodygroup( HEAD, body == 0 ? random->RandomInt( 0, 2 ) : body - 1 );
-	SetBodygroup( GUNS, m_drawn != 1 ? HOLSTERED : DRAWN );
+	SetBodygroup( GUNS, m_mecha ? MINIGUN : m_drawn != 1 ? HOLSTERED : DRAWN );
+	SetBodygroup( ARMOR, m_mecha ? 1 : 0 );
 	// The original picks one of two skins, but the model has only one, and in ours the second is the additive one.
 	m_nSkin = 0;
 }
@@ -112,7 +122,35 @@ void CGnBandit::ResolveActivityToSequence( Activity activity, int &sequence, Act
 {
 	const char *name = NULL;
 	const bool limps = m_iHealth <= GN_Skill( "sk_bandit_limp_h" );
-	switch ( activity )
+	if ( m_mecha )											// he does not limp. A round of standing later he stands as the others do: MonsterThink picks by activity
+		switch ( activity )
+		{
+		case ACT_IDLE:
+			name = random->RandomInt( 0, 99 ) < 15 ? "mechaidleactive" : "mechaidle";
+			break;
+		case ACT_WALK:
+			name = "mechawalk";
+			break;
+		case ACT_RUN:
+			name = "mecharun";
+			break;
+		case ACT_CROUCH:
+			name = "mcrouch#mechacrouching";
+			break;
+		case ACT_STAND:
+			name = "mechastanding";
+			break;
+		case ACT_RANGE_ATTACK1:
+			name = m_standing ? "mechashooting" : "mechacrouchshooting";
+			break;
+		case ACT_RELOAD:
+			name = m_standing ? "mechareload" : "mechacrouchreload";
+			break;
+		case ACT_MELEE_ATTACK1:
+			name = "mechapunch";
+			break;
+		}
+	else switch ( activity )
 	{
 	case ACT_RANGE_ATTACK1:
 		name = m_close ? ( m_standing ? "rapidfire" : "crouchrapidfire" ) : m_standing ? "shooting" : "crouchfire";
@@ -147,7 +185,7 @@ Vector CGnBandit::GunPosition( int gun )					// sic: not where the guns are draw
 {
 	Vector right;
 	GetVectors( NULL, &right, NULL );
-	return GetAbsOrigin() + Vector( 0, 0, 54 ) + right * ( gun ? -10 : 10 );
+	return GetAbsOrigin() + Vector( 0, 0, 54 ) + right * ( gun && !m_mecha ? -10 : 10 );
 }
 
 Vector GN_BodyOf( CBaseEntity *enemy )					// CBaseMonster::BodyTarget; that of the player goes a little about
@@ -187,6 +225,16 @@ int CGnBandit::RangeAttack1Conditions( float dot, float distance )	// CheckRange
 	if ( !GetEnemy() || HasCondition( COND_NO_PRIMARY_AMMO ) || distance >= 4096 || dot <= 0.1f || !NoFriendlyFire() )
 		return COND_NONE;
 	const Vector lower( 0, 0, 20 );
+	if ( m_mecha )											// sic: he looks whether he could shoot crouched, but never crouches for it
+	{
+		if ( ( distance > 512 || !m_standing ) && Clear( GunPosition( 0 ) - lower, 0 ) )
+			m_firing = 1;
+		m_standing = true;
+		if ( !Clear( GunPosition( 0 ), 0 ) )
+			return COND_NONE;
+		m_firing = 1;
+		return COND_CAN_RANGE_ATTACK1;
+	}
 	if ( distance > 512 || !m_standing )
 	{
 		const bool first = Clear( GunPosition( 0 ) - lower, 0 );
@@ -261,6 +309,19 @@ void CGnBandit::ShootFast( int gun )						// ShootFastShot
 	m_ammo--;
 }
 
+void CGnBandit::ShootMinigun()								// BANDIT_AE_MECHAGUN, banditgrunt.cpp:468
+{
+	const Vector from = GunPosition( 0 ), dir = Aim( from );
+	Vector muzzle;
+	QAngle angles;
+	GetAttachment( 1, muzzle, angles );
+	GN_MonsterMinigun( this, from, dir, (int)GN_Skill( "sk_bandit_mech_d" ), muzzle );
+	m_ammo--;
+	GN_Sound( this, CHAN_WEAPON, random->RandomInt( 0, 1 ) ? "weapons/hks1.wav" : "weapons/hks2.wav", 0.5f, 0.6f );
+	VectorAngles( dir, angles );
+	GN_SetBlending( this, -angles.x );
+}
+
 void CGnBandit::HandleAnimEvent( animevent_t *event )
 {
 	switch ( event->event )
@@ -280,6 +341,10 @@ void CGnBandit::HandleAnimEvent( animevent_t *event )
 	case HOLSTER:
 		m_drawn = 2;
 		SetBodygroup( GUNS, HOLSTERED );
+		break;
+	case MECHAGUN:
+		if ( m_mecha )
+			ShootMinigun();
 		break;
 	case PUNCH:
 		{
@@ -609,14 +674,14 @@ void CGnBandit::RunTask( const Task_t *task )
 }
 
 //-----------------------------------------------------------------------------
-void CGnBandit::DropGun( int gun )
+void CGnBandit::DropGun( const char *name, int gun, float spin )
 {
-	CBaseEntity *weapon = CreateNoSpawn( "weapon_gausspistol", GunPosition( gun ), vec3_angle, NULL );
+	CBaseEntity *weapon = CreateNoSpawn( name, GunPosition( gun ), vec3_angle, NULL );
 	if ( !weapon )
 		return;
 	DispatchSpawn( weapon );
 	weapon->SetAbsVelocity( Vector( random->RandomFloat( -48, 48 ), random->RandomFloat( -48, 48 ), random->RandomFloat( 100, 200 ) ) );
-	weapon->SetLocalAngularVelocity( QAngle( 0, random->RandomFloat( 200, 400 ), 0 ) );
+	weapon->SetLocalAngularVelocity( QAngle( 0, random->RandomFloat( spin, spin * 2 ), 0 ) );
 }
 
 void CGnBandit::Event_Killed( const CTakeDamageInfo &info )
@@ -625,8 +690,13 @@ void CGnBandit::Event_Killed( const CTakeDamageInfo &info )
 	{
 		m_armed = false;
 		SetBodygroup( GUNS, NONE );
-		DropGun( 0 );
-		DropGun( 1 );
+		if ( m_mecha )
+			DropGun( "weapon_minigun", 1, 100 );
+		else
+		{
+			DropGun( "weapon_gausspistol", 0, 200 );
+			DropGun( "weapon_gausspistol", 1, 200 );
+		}
 	}
 	ThrowsHead( info, HEAD, HEADLESS );
 	BaseClass::Event_Killed( info );

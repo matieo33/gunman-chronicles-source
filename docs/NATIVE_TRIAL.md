@@ -56,7 +56,7 @@ native port; what is done, missing and next is in [NATIVE_STATUS.md](NATIVE_STAT
 - Monsters reach the player up to 0.4 seconds earlier than in the original, mostly 0.1 to 0.2, now and then a little later; from then on both keep the same rhythm.
 - When a map starts for the very first time, monsters begin a second late: Source makes its network of paths then. The files could be made ahead of time, right after converting; that is not done yet.
 - What flies and is no monster thinks every 0.105 s and not every 0.1 s. A target rocket is 0.08 s later at a player 360 units away.
-- Bandits have no machine gun or ropes: none in the campaign uses them. Near obstacles monsters go round as in the original, but the network of paths for longer
+- Bandits have no machine gun or ropes: none in the campaign uses them. Those with the minigun (`MechaGunBandit`, `rebar2a`) are there. Near obstacles monsters go round as in the original, but the network of paths for longer
   ways and the search for cover are Source's, so there they do not go where the original's would.
 
 ## Finding out where the sound is wrong

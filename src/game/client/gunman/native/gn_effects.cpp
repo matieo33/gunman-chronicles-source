@@ -1343,7 +1343,9 @@ static void MuzzleFlash( C_BaseAnimating *model, int attachment, const char *opt
 	flash->SetRenderMode( kRenderTransAdd );
 	flash->SetRenderColor( 255, 255, 255, 255 );
 	flash->SetLocalAnglesDim( Z_INDEX, random->RandomInt( 0, kind ? 359 : 20 ) );
-	flash->die = gpGlobals->curtime + 0.01f;
+	// 0.01 s in the original, which draws no more than 72 to 100 pictures a second: so it stands on the screen for one of them. With several hundred
+	// pictures a second it could begin and end between two pictures of the screen. 1/60 s is the shortest that every screen shows.
+	flash->die = gpGlobals->curtime + 1 / 60.0f;
 }
 
 bool GN_MuzzleEvent( C_BaseAnimating *model, int event, const char *options )	// from C_BaseAnimating::FireObsoleteEvent

@@ -309,6 +309,10 @@ without crouching ("double duck") was missing; steering in the air ignored the l
 too early at slanted walls and held them in the air at some places; Source's physics pushed the player away from such walls; hits on the demoman's
 second head box did a third of the damage; the player started 36 units too high.
 
+**Bodies, retail DLL in the runner, `rebar2a`.** How a bandit falls depends on where he is hit: chest or stomach from the front `diebackwards`, from behind `dieforwards` (`diesimple` without 64 units
+of room), from the side `diesimple`, in the head `dieheadshot`. Three of the five bandits (at 1308 96, 1432 744 and 840 1080) have the flag 512: they fade and are gone 5 to 6 seconds after their death.
+The other two and the scientists stay. An ordinary bandit drops two pistols, one with a minigun drops that.
+
 ## Not measured yet
 
 Projectiles, AI, sounds and timings against the running original. The collision expectations of the `city1a` trace test come

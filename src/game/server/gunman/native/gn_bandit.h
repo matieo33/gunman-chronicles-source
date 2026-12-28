@@ -15,7 +15,7 @@ class CGnBandit : public CGnMonster
 protected:
 	DEFINE_CUSTOM_AI;
 public:
-	CGnBandit() { m_drawn = 1; m_clip = CLIP; }
+	CGnBandit() { m_drawn = 1; m_clip = CLIP; m_mecha = false; }
 
 	virtual void Precache();
 	virtual void Spawn();
@@ -42,10 +42,10 @@ public:
 	virtual void Event_Killed( const CTakeDamageInfo &info );
 
 protected:
-	enum { GUNS = 1, HEAD = 2 };							// bodygroups
-	enum { DRAWN = 0, HOLSTERED = 1, NONE = 3, HEADLESS = 4 };
-	enum { CLIP = 18 };
-	enum { SHOOT_LEFT = 1, SHOOT_RIGHT, DRAW_, HOLSTER, FAST_LEFT, FAST_RIGHT, PUNCH = 11 };
+	enum { GUNS = 1, HEAD = 2, ARMOR = 3 };					// bodygroups
+	enum { DRAWN = 0, HOLSTERED = 1, MINIGUN = 2, NONE = 3, HEADLESS = 4 };
+	enum { CLIP = 18, MECHA_CLIP = 24 };
+	enum { SHOOT_LEFT = 1, SHOOT_RIGHT, DRAW_, HOLSTER, FAST_LEFT, FAST_RIGHT, MECHAGUN = 8, PUNCH = 11 };
 	enum Sentence { SAY_NONE = -1, SAY_GREN, SAY_ALERT, SAY_MONSTER, SAY_COVER, SAY_THROW, SAY_CHARGE, SAY_TAUNT };
 
 	virtual bool HasGrenades() { return false; }			// the demoman
@@ -61,9 +61,11 @@ protected:
 	void Speak();
 	void Play( const char *group );
 	CGnBandit *Leader();
-	void DropGun( int gun );
+	void ShootMinigun();
+	void DropGun( const char *name, int gun, float spin );
 
 	bool m_standing, m_close, m_armed, m_firstEncounter;
+	bool m_mecha;											// "MechaGunBandit": BANDIT_MACHINEGUN2, a minigun and armour
 	int m_drawn, m_firing, m_clip, m_ammo, m_say, m_pitch;
 	bool m_eluded;											// of the leader, for the whole squad
 	float m_seen;

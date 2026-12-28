@@ -89,6 +89,9 @@ public:
 	void PickIdle( Activity activity, int &ideal );										// MonsterThink: the next animation of one that stands around
 	virtual void Think();
 	virtual void Event_Killed( const CTakeDamageInfo &info );
+	virtual void Event_Dying( const CTakeDamageInfo &info );	// BecomeDead
+	virtual int OnTakeDamage_Dying( const CTakeDamageInfo &info );
+	virtual int OnTakeDamage_Dead( const CTakeDamageInfo &info );	// DeadTakeDamage
 	virtual bool QuerySeeEntity( CBaseEntity *entity, bool onlyHateOrFear );
 	virtual void HandleAnimEvent( animevent_t *event );
 	virtual bool CanBecomeRagdoll() { return false; }
@@ -124,6 +127,11 @@ private:
 	int m_trigger;
 	int m_pose;												// "spawndeadpose": lies here dead from the start
 	bool m_corpse;
+	float m_whole;											// the health of a body; m_iHealth has no tenths
+	void WatchSteps();
+	Vector m_stood;
+	float m_stoodAt, m_told;
+	int m_frozen;
 	COutputEvent m_onTrigger;
 	bool m_prisoner, m_hitclip;
 	float Ahead( CStudioHdr *model, int sequence );

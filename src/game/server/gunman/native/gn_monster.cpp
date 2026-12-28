@@ -18,6 +18,8 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+enum { TORN = -50 };										// what DeadTakeDamage sets the health to, for the speed of the pieces
+
 BEGIN_DATADESC( CGnMonster )
 	DEFINE_FIELD( m_over, FIELD_BOOLEAN ),
 	DEFINE_KEYFIELD( m_trigger, FIELD_INTEGER, "gunman_trigger" ),
@@ -25,6 +27,7 @@ BEGIN_DATADESC( CGnMonster )
 	DEFINE_KEYFIELD( m_hitclip, FIELD_BOOLEAN, "hitclip" ),			// SF_MONSTER_HITMONSTERCLIP, likewise
 	DEFINE_KEYFIELD( m_pose, FIELD_INTEGER, "spawndeadpose" ),
 	DEFINE_FIELD( m_corpse, FIELD_BOOLEAN ),
+	DEFINE_FIELD( m_whole, FIELD_FLOAT ),
 	DEFINE_FIELD( m_hurt, FIELD_TIME ),
 	DEFINE_FIELD( m_watched, FIELD_EHANDLE ),
 	DEFINE_OUTPUT( m_onTrigger, "OnGunmanTrigger" ),
@@ -484,6 +487,7 @@ void CGnMonster::NPCInit()
 	m_lifeState = LIFE_DEAD;
 	m_takedamage = DAMAGE_YES;
 	m_iHealth = m_iHealth / 2;
+	m_whole = m_iHealth;
 	m_iMaxHealth = 5;
 	UTIL_SetSize( this, vec3_origin, vec3_origin );
 	ResetSequence( MAX( sequence, 0 ) );
@@ -513,6 +517,7 @@ void CGnMonster::Think()
 		const float due = fabs( m_due - gpGlobals->curtime ) < TICK_INTERVAL ? m_due : gpGlobals->curtime, usual = gpGlobals->curtime + 0.1f;
 		ForceDecisionThink();
 		BaseClass::Think();
+		WatchSteps();
 		if ( fabs( GetNextThink() - usual ) < TICK_INTERVAL || fabs( GetNextThink() - usual - 0.1f ) < TICK_INTERVAL )
 			SetNextThink( m_due = due + 0.1f );
 		return;
@@ -545,6 +550,63 @@ void CGnMonster::Event_Killed( const CTakeDamageInfo &info )
 	CheckTrigger();
 }
 
+// BecomeDead, combat.cpp: the body has half the health the monster had. Source leaves what the last shot left, and it bursts at -30
+void CGnMonster::Event_Dying( const CTakeDamageInfo &info )
+{
+	BaseClass::Event_Dying( info );
+	if ( IsAlive() )											// Source calls this for the tube queen too, who does not die: she climbs away
+		return;
+	m_takedamage = DAMAGE_YES;
+	m_whole = MAX( m_iMaxHealth / 2.0f, 0.01f );
+	m_iHealth = MAX( (int)m_whole, 1 );
+	m_iMaxHealth = 5;
+}
+
+int CGnMonster::OnTakeDamage_Dying( const CTakeDamageInfo &info )	// it can be torn to pieces while it falls
+{
+	OnTakeDamage_Dead( info );
+	if ( m_iHealth == TORN )
+		Event_Gibbed( info );
+	return 0;
+}
+
+int CGnMonster::OnTakeDamage_Dead( const CTakeDamageInfo &info )	// DeadTakeDamage, combat.cpp:1293
+{
+	if ( info.GetInflictor() )
+	{
+		g_vecAttackDir = info.GetInflictor()->WorldSpaceCenter() - Vector( 0, 0, 10 ) - WorldSpaceCenter();
+		VectorNormalize( g_vecAttackDir );
+	}
+	if ( !( info.GetDamageType() & ( DMG_CRUSH | DMG_FALL | DMG_BLAST | DMG_SONIC | DMG_CLUB ) ) )	// DMG_GIB_CORPSE
+		return 1;
+	if ( m_whole <= info.GetDamage() )
+		m_iHealth = TORN;									// then CBaseCombatCharacter::OnTakeDamage calls Event_Gibbed
+	else
+	{
+		m_whole -= info.GetDamage() * 0.1f;
+		m_iHealth = MAX( (int)m_whole, 1 );
+	}
+	return 1;
+}
+
+// For the search after monsters that stand and yet glide along: with cheats on it goes to the console who does, and what it is about
+void CGnMonster::WatchSteps()
+{
+	const Vector here = GetAbsOrigin();
+	const float time = gpGlobals->curtime - m_stoodAt, far_ = ( here - m_stood ).Length2D();
+	m_frozen = GetCycle() == 0 ? m_frozen + 1 : 0;
+	m_stood = here;
+	m_stoodAt = gpGlobals->curtime;
+	if ( time <= 0 || time > 0.2f || far_ < 3 || far_ > 64 || m_told > gpGlobals->curtime || !sv_cheats->GetBool() || m_NPCState == NPC_STATE_SCRIPT || !IsAlive()
+		|| GetMoveType() != MOVETYPE_STEP || GetFlags() & ( FL_FLY | FL_SWIM ) || !( GetFlags() & FL_ONGROUND ) || ( GetSequenceGroundSpeed( GetSequence() ) > 1 && m_frozen < 2 ) || GetMoveParent()
+		|| ( GetGroundEntity() && GetGroundEntity()->GetAbsVelocity() != vec3_origin ) )
+		return;
+	m_told = gpGlobals->curtime + 2;
+	const Task_t *task = GetTask();
+	Msg( "GN GLIDES %.2f %s %d at %.0f %.0f %.0f by %.1f plays %s ideal %d speed %.0f schedule %s task %s goal %d\n", gpGlobals->curtime, GetClassname(), entindex(), VectorExpand( here ), far_,
+		GetSequenceName( GetSequence() ), GetIdealActivity(), GetAbsVelocity().Length(), GetCurSchedule() ? GetCurSchedule()->GetName() : "none", task ? TaskName( task->iTask ) : "none", GetNavigator()->IsGoalActive() );
+}
+
 //-----------------------------------------------------------------------------
 // Blood and pieces: combat.cpp
 //-----------------------------------------------------------------------------
@@ -568,6 +630,8 @@ void CGnMonster::TraceAttack( const CTakeDamageInfo &info, const Vector &dir, tr
 
 bool CGnMonster::ShouldGib( const CTakeDamageInfo &info )		// ShouldGibMonster
 {
+	if ( m_whole > 0 )											// a body: DeadTakeDamage has decided (GIB_ALWAYS)
+		return m_iHealth == TORN;
 	return info.GetDamageType() & DMG_ALWAYSGIB || ( !( info.GetDamageType() & DMG_NEVERGIB ) && m_iHealth < -30 );
 }
 
@@ -613,6 +677,7 @@ void CGnMonster::ThrowParts( const GnGibs &gibs )
 class CGnGib : public CGib
 {
 	DECLARE_CLASS( CGnGib, CGib );
+	DECLARE_DATADESC();
 public:
 	virtual void Think()
 	{
@@ -654,8 +719,18 @@ public:
 	}
 	virtual void ResolveFlyCollisionCustom( trace_t &trace, Vector & )
 	{
+		if ( m_grounded )										// CGib::BounceGibTouch: it slides on, slower with every frame
+		{
+			SetAbsVelocity( GetAbsVelocity() * 0.9f );
+			SetLocalAngles( QAngle( 0, GetLocalAngles().y, 0 ) );
+			SetLocalAngularVelocity( QAngle( 0, GetLocalAngularVelocity().y, 0 ) );
+		}
 		trace_t push;
-		if ( GN_Bounce( this, trace, 0.55f ) )					// deading the bounce a bit
+		bool grounded = m_grounded;
+		const bool on = GN_Bounce( this, trace, 0.55f, &grounded );	// deading the bounce a bit
+		if ( trace.plane.normal.z > 0.7f )						// a wall leaves FL_ONGROUND as it is
+			m_grounded = grounded;
+		if ( on )
 			PhysicsPushEntity( GetAbsVelocity() * ( ( 1 - trace.fraction ) * gpGlobals->frametime * 0.9f ), &push );
 	}
 	int BloodColor() { return m_blood; }
@@ -664,8 +739,17 @@ public:
 	float m_life;
 private:
 	float m_until, m_fades;
+	bool m_grounded;
 };
 LINK_ENTITY_TO_CLASS( gn_gib, CGnGib );
+BEGIN_DATADESC( CGnGib )
+	DEFINE_FIELD( m_smokes, FIELD_BOOLEAN ),
+	DEFINE_FIELD( m_blood, FIELD_INTEGER ),
+	DEFINE_FIELD( m_life, FIELD_FLOAT ),
+	DEFINE_FIELD( m_until, FIELD_TIME ),
+	DEFINE_FIELD( m_fades, FIELD_TIME ),
+	DEFINE_FIELD( m_grounded, FIELD_BOOLEAN ),
+END_DATADESC()
 
 CGib *GN_MakeGib( const char *model, int body, int blood, float life )
 {

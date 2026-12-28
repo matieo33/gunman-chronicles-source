@@ -154,6 +154,21 @@ Found and repaired with them, also not run in the game:
 - Gunmen, bandits and demomen bend down while they shoot: the blend of the animation was never set.
 - Purple dust from the shots of Gunmen and demomen: they used Source's bullets. Now they have the original's, with its spread, shells and marks.
 
+Later repairs, built and checked outside the game, but not seen in it yet:
+
+| What | Cause | How it was checked |
+|---|---|---|
+| Monster in the tank of `rebar2b` does not break away | Its script may take it from the one that keeps it idle: `m_bAbsoluteControl` is on where the map says nothing (scripted.cpp:158). The converter left it out | Retail DLL; the chain read in the converted map |
+| Three bandits of `rebar2a` had pistols | `MechaGunBandit` was not read: they carry a minigun, with its own animations, and drop one minigun | Code; retail DLL for what they drop |
+| Pieces of bodies slide on without end | `CGib::BounceGibTouch` brakes them on the ground | Simulated: one thrown at 300 units/s stops after 1.1 s and 257 units, before it never did |
+| Things are taken 2 units too late | The original enlarges both boxes by a unit | Measured in the retail DLL: 34 units to the side, -74 to +18 in height. Ours worked out from the boxes |
+| Beam of the sniper shot stays | It was not removed once it had faded | Code |
+| Flash at the barrel missing | It ended before a picture was drawn | Code |
+| Cut-off shadows under models | The original has none (`r_shadows` is 0), natively Source's were on | Code |
+| Ragdolls and the loading picture had no effect | Ragdolls knew only the models of the hosted port (now `gn_body.cpp`); the loading picture needed our own menu | Code. All 67 maps hold the collision that the bodies fall on |
+| Bodies burst too easily | A body has half the monster's health and only blasts, blows, falls and crushing wear it down (combat.cpp:1293) | Code |
+| Monsters glide while they stand | **Likely cause, not proven:** Source let one that stops run on along what was left of an older way, and a walk began a step before its animation. If it still happens, the console says `GN GLIDES` with the monster and what it is doing, while `sv_cheats` is on | Code |
+
 ## Not done
 
 The only class of the original's maps without a translation is `info_player_deathmatch`, the start of multiplayer. The five multiplayer maps are not converted.

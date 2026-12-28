@@ -95,7 +95,7 @@ C_GmModel::C_GmModel()
 	m_modelIndexSeen = m_eventFrame = -1;
 }
 
-static ConVar gunman_ragdolls( "gunman_ragdolls", "0", FCVAR_CLIENTDLL | FCVAR_DONTRECORD, "Gunman: bodies fall as ragdolls. The launcher sets it" );
+ConVar gunman_ragdolls( "gunman_ragdolls", "0", FCVAR_CLIENTDLL | FCVAR_DONTRECORD, "Gunman: bodies fall as ragdolls. The launcher sets it" );
 static CUtlVector<CHandle<C_GmModel> > s_dying;
 
 // As R_UpdateLatchedVars (10073BD0) and R_ResetLatched (10073CB0)

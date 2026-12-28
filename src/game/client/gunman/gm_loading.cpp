@@ -12,6 +12,7 @@
 #include "materialsystem/imaterialsystem.h"
 #include "materialsystem/itexture.h"
 #include "rendertexture.h"
+#include "tier0/icommandline.h"
 #include "tier1/KeyValues.h"
 #include "vgui/IPanel.h"
 #include "vgui/ISurface.h"
@@ -186,6 +187,7 @@ public:
 	bool Ready() { return m_word.texture >= 0; }
 	virtual void Paint();
 	void Draw( int wide, int tall );
+	bool Fills() { return s_kept || m_first.texture >= 0; }
 
 private:
 	GmPicture m_word, m_first;
@@ -227,12 +229,55 @@ bool GM_PaintLoading( int wide, int tall )
 }
 void GM_ForgetPicture() { s_kept = false; }
 
+// The same when Source's menu is in use instead of ours: always there above it, but only draws while something loads
+class CGmLoadingCover : public vgui::Panel
+{
+	DECLARE_CLASS_SIMPLE( CGmLoadingCover, vgui::Panel );
+public:
+	CGmLoadingCover() : BaseClass( NULL, "GunmanLoadingCover" )
+	{
+		SetParent( enginevgui->GetPanel( PANEL_GAMEUIDLL ) );
+		SetPaintBackgroundEnabled( false );
+		SetMouseInputEnabled( false );
+		SetKeyBoardInputEnabled( false );
+		SetZPos( 1000 );
+		SetVisible( true );
+		Fit();
+	}
+	virtual void Paint()
+	{
+		const bool fits = Fit();
+		int wide, tall;
+		GetSize( wide, tall );
+		if ( !GM_PaintLoading( wide, tall ) && !engine->IsInGame() && !engine->IsDrawingLoadingImage() )
+			GM_ForgetPicture();
+		if ( !fits )
+			Repaint();
+	}
+
+private:
+	bool Fit()
+	{
+		int wide, tall, w, h;
+		engine->GetScreenSize( wide, tall );
+		GetSize( w, h );
+		if ( w == wide && h == tall )
+			return true;
+		SetBounds( 0, 0, wide, tall );
+		return false;
+	}
+};
+static CGmLoadingCover *s_cover;
+
 void CGmLoadingPanel::Draw( int wide, int tall )
 {
 	if ( engine->IsDrawingLoadingImage() )						// otherwise it says that something went wrong
 		HideSources( enginevgui->GetPanel( PANEL_ROOT ), 4 );
-	vgui::surface()->DrawSetColor( 0, 0, 0, 255 );
-	vgui::surface()->DrawFilledRect( 0, 0, wide, tall );
+	if ( !Fills() )
+	{
+		vgui::surface()->DrawSetColor( 0, 0, 0, 255 );
+		vgui::surface()->DrawFilledRect( 0, 0, wide, tall );
+	}
 	const unsigned char white[4] = { 255, 255, 255, 255 };
 	if ( !s_kept )
 	{
@@ -273,11 +318,15 @@ public:
 		}
 		m_gameui->SetLoadingBackgroundDialog( s_panel->GetVPanel() );
 		s_on = true;
+		if ( CommandLine()->FindParm( "-sourcemenu" ) || !GM_LaunchChoice( "menu", 1 ) )
+			s_cover = new CGmLoadingCover;
 	}
 	virtual void Shutdown()
 	{
 		if ( s_panel )
 			m_gameui->SetLoadingBackgroundDialog( NULL );
+		delete s_cover;
+		s_cover = NULL;
 		delete s_panel;
 		s_panel = NULL;
 		s_on = false;

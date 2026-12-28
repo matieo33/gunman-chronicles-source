@@ -407,7 +407,11 @@ class NativeConverter(Converter):
             named = bool(who)
             flies = any(o.get("monstertype", o["classname"]) in CHOPPERS for o in who)     # then it leads to the first corner of the way
             flags |= (64 if c == "scripted_sequence" else 0) | (16 if e.get("m_iszIdle") and name else 0)
-            return [("classname", "scripted_sequence"), *without("spawnflags", *(["m_flRadius"] if named else [])), ("spawnflags", str(flags)),
+            # m_bAbsoluteControl is on where the map says nothing (the constructor of CCineMonster, scripted.cpp:158): such a script takes a monster
+            # away from another one. An aiscripted_sequence never does (CCineAI::FCanOverrideState)
+            control = e.get("m_bAbsoluteControl", "1") if c == "scripted_sequence" else "0"
+            return [("classname", "scripted_sequence"), *without("spawnflags", "m_bAbsoluteControl", *(["m_flRadius"] if named else [])), ("spawnflags", str(flags)),
+                    ("m_bAbsoluteControl", control),
                     *([("m_flRadius", "0")] if named else []), *([("target", target)] if flies and target else []), *self.fire("OnEndSequence", target, delay, kill)]
         if c == "scripted_sentence":
             who = e.get("listener")

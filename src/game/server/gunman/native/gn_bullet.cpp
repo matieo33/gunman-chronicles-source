@@ -271,11 +271,10 @@ void GN_ShowHeat( CBasePlayer *player, int color )
 
 void GN_ShowShells( const Vector &from, const Vector &dir, bool shotgun ) { Send( GN_SHELLS, from, dir, shotgun, NULL ); }
 
-// CBaseEntity::FireBullets (combat.cpp:1773) with VECTOR_CONE_15DEGREES and 4096, and what the client shows for it: EV_MonsterShotgun
-// (ev_hldm.cpp:994), eight shots of its own whatever the server fires. Source's FireBullets would show Source's dust.
-void GN_MonsterShotgun( CBaseEntity *shooter, int count, const Vector &from, const Vector &dir, float damage, int type, const Vector &muzzle )
+// CBaseEntity::FireBullets (combat.cpp:1773) with a range of 4096. Source's own would show Source's dust.
+static Vector MonsterBullets( CBaseEntity *shooter, int count, const Vector &from, const Vector &dir, float cone, float damage, int type )	// where the last one ends
 {
-	const float cone = 0.13053f;
+	Vector end = from;
 	Vector right, up;
 	AngleVectors( shooter->GetAbsAngles(), NULL, &right, &up );
 	CTakeDamageInfo info( shooter, shooter, damage, type );
@@ -285,13 +284,35 @@ void GN_MonsterShotgun( CBaseEntity *shooter, int count, const Vector &from, con
 		const Vector way = GN_Spread( dir, right, up, cone );
 		trace_t tr;
 		UTIL_TraceLine( from, from + way * 4096, MASK_SHOT, shooter, COLLISION_GROUP_NONE, &tr );
+		end = tr.endpos;
 		if ( tr.fraction == 1 || !tr.m_pEnt || tr.m_pEnt->m_takedamage == DAMAGE_NO )
 			continue;
 		CalculateBulletDamageForce( &info, 0, way, tr.endpos );
 		tr.m_pEnt->DispatchTraceAttack( info, way, &tr );
 	}
 	ApplyMultiDamage();
+	return end;
+}
+
+// With VECTOR_CONE_15DEGREES, and what the client shows for it: EV_MonsterShotgun (ev_hldm.cpp:994), eight shots of its own whatever the server fires
+void GN_MonsterShotgun( CBaseEntity *shooter, int count, const Vector &from, const Vector &dir, float damage, int type, const Vector &muzzle )
+{
+	const float cone = 0.13053f;
+	MonsterBullets( shooter, count, from, dir, cone, damage, type );
 	GN_ShowShells( muzzle, dir, true );
 	for ( int i = 0; i < 8; i++ )								// sic: the way of the shot taken for angles, so its sides are those of the map
 		GN_ShowBullet( shooter, muzzle, muzzle + GN_Spread( dir, Vector( 0, -1, 0 ), Vector( 0, 0, 1 ), cone ) * 2048, false, false );
+}
+
+// One bullet with VECTOR_CONE_3DEGREES (banditgrunt.cpp:480) and EV_MonsterMechagun: two shells, and a shot of its own with a tracer, a hole and a sound
+void GN_MonsterMinigun( CBaseEntity *shooter, const Vector &from, const Vector &dir, float damage, const Vector &muzzle )
+{
+	const float cone = 0.02618f;
+	static int count;										// tracerCount: every fourth shows a line from where it really starts
+	const Vector end = MonsterBullets( shooter, 1, from, dir, cone, damage, DMG_BULLET | ( damage > 16 ? DMG_ALWAYSGIB : DMG_NEVERGIB ) );
+	if ( count++ % 4 == 0 )
+		Send( GN_TRACER, from, end - from, 0, NULL );
+	GN_ShowShells( muzzle, dir );
+	const Vector shown = GN_ShowBullet( shooter, muzzle, muzzle + GN_Spread( dir, Vector( 0, -1, 0 ), Vector( 0, 0, 1 ), cone ) * 2048, false, true );	// sic: as above
+	Send( GN_TRACER, muzzle, shown - muzzle, 0, NULL );
 }
