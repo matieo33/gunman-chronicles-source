@@ -41,6 +41,7 @@ protected:
 	float m_slip;												// pev->friction, for MOVECOLLIDE_FLY_CUSTOM
 };
 
+bool GN_Bounce( CBaseEntity *thing, const trace_t &trace, float slip, bool *grounded = NULL );	// MOVETYPE_BOUNCE
 void GN_PrecacheExplosion();
 Vector GN_BodyTarget( CBaseEntity *victim );						// where to shoot at him
 void GN_RadiusDamage( const CTakeDamageInfo &info, const Vector &at, float radius, int chemical = 0 );	// chemical: ChemicalRadiusDamage, 1 acid, 2 base, 5 neutral

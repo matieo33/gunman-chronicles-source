@@ -58,6 +58,7 @@ public:
 		BaseClass::Spawn();
 		SetMaxSpeed( 320 );
 		SetDefaultFOV( 90 );
+		m_AirFinished = gpGlobals->curtime + 12;
 		EquipSuit( false );										// CHalfLifeRules::PlayerSpawn
 		// Only for the trial, whose map one normally reaches with weapons from earlier ones
 		GiveNamedItem( "weapon_gausspistol" );
@@ -322,7 +323,7 @@ public:
 	}
 	virtual int GiveAmmo( int count, int type, bool quiet )
 	{
-		const int given = BaseClass::GiveAmmo( count, type, quiet );
+		const int given = BaseClass::GiveAmmo( count, type, true );	// what gives it makes the sound
 		if ( given > 0 )
 			GN_ShowAmmoPickup( this, type, given );
 		return given;

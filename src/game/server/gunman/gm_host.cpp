@@ -18,6 +18,7 @@
 #include "gm_sprite.h"
 #include "gunman/gm_hull.h"
 #include "gunman/gm_link.h"
+#include "gunman/native/gn_native.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -264,6 +265,7 @@ static void Play( const GmSound &s )
 
 	if ( s.ambient )
 	{
+		GN_LogSound( s.sample, entity, CHAN_STATIC, volume, level, flags, s.pitch, &origin );
 		engine->EmitAmbientSound( entity, origin, s.sample, volume, level, flags, s.pitch );
 		return;
 	}

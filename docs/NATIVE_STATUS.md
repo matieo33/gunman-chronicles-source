@@ -134,7 +134,7 @@ The order follows what depends on what. Each step ends with something that can b
 | N5 Player | Water, flashlight, death, messages | **Done** |
 | N6 West chapter | Large scorpion, cricket, microraptor, sentry, tank | **Done** |
 | N7 Other chapters | The other monsters, by family | **Done** |
-| N8 Presentation | What is still different to see and hear | Side by side with the original |
+| N8 Presentation | **In progress.** What is still different to see and hear. Written, but not yet through all tests: sounds of maps and monsters, breakables, shells of light, blood, how things to pick up fall and lie, reach of bites, sight through fences. Open: pictures of all maps, laser spot, rocket fire, bubbles, sounds of using things, the full test run | Side by side with the original |
 
 ### Adding a monster or a weapon
 

@@ -734,6 +734,18 @@ static void WallPuff( const Vector &at, const Vector &normal )	// EV_HLDM_Textur
 		Dust( at + Vector( 0, 0, 10 ), vec3_origin, "sprites/bulletpuff.vmt", 0.75f, 40, false, 255 );
 }
 
+static void Ricochet( const Vector &at, float attenuation )		// hw.dll 10014790
+{
+	CLocalPlayerFilter filter;
+	EmitSound_t sound;
+	sound.m_nChannel = CHAN_AUTO;
+	sound.m_pSoundName = VarArgs( "weapons/ric%d.wav", random->RandomInt( 1, 5 ) );
+	sound.m_flVolume = 1;
+	sound.m_SoundLevel = ATTN_TO_SNDLVL( attenuation );
+	sound.m_pOrigin = &at;
+	C_BaseEntity::EmitSound( filter, 0, sound );
+}
+
 static void Bullet( const CEffectData &data )
 {
 	const Vector at = data.m_vOrigin;
@@ -752,16 +764,7 @@ static void Bullet( const CEffectData &data )
 	if ( parts & GN_BULLET_PUFF )
 		WallPuff( at, data.m_vNormal );
 	if ( parts & GN_BULLET_SOUND && random->RandomInt( 0, 1 ) )	// not every bullet makes a sound
-	{
-		CLocalPlayerFilter filter;
-		EmitSound_t sound;
-		sound.m_nChannel = CHAN_AUTO;
-		sound.m_pSoundName = VarArgs( "weapons/ric%d.wav", random->RandomInt( 1, 5 ) );
-		sound.m_flVolume = 1;
-		sound.m_SoundLevel = ATTN_TO_SNDLVL( 0.8f );
-		sound.m_pOrigin = &at;
-		C_BaseEntity::EmitSound( filter, 0, sound );
-	}
+		Ricochet( at, 0.8f );
 	Mark( data, VarArgs( "shot%d", random->RandomInt( 1, 5 ) ) );
 }
 
@@ -783,20 +786,32 @@ static void Shell( const char *file, const Vector &at, const QAngle &angles, con
 	Brass( file, at, angles.y, carried + right * random->RandomFloat( 50, 70 ) + up * random->RandomFloat( 100, 150 ) + forward * 25, sound );
 }
 
-// CTempEnts::PlaySound asks here first: hw.dll 10019FA0, for the shells
+// CTempEnts::PlaySound asks here first: hw.dll 10019FA0
 bool GN_TempSound( C_LocalTempEntity *entity, float damp )
 {
-	if ( !GN_Native() || ( entity->hitSound != BOUNCE_SHELL && entity->hitSound != BOUNCE_SHOTSHELL ) )
+	if ( !GN_Native() )
 		return false;
-	const bool shotgun = entity->hitSound == BOUNCE_SHOTSHELL;
-	const int speed = abs( (int)entity->GetVelocity().z );
-	if ( ( speed < 200 && random->RandomInt( 0, 3 ) ) || damp <= 0 )
+	static const struct { int kind; const char *file; int count; } sounds[] = { { BOUNCE_GLASS, "debris/glass%d.wav", 3 }, { BOUNCE_METAL, "debris/metal%d.wav", 3 },
+		{ BOUNCE_FLESH, "debris/flesh%d.wav", 6 }, { BOUNCE_WOOD, "debris/wood%d.wav", 3 }, { BOUNCE_SHRAP, "weapons/ric%d.wav", 5 }, { BOUNCE_CONCRETE, "debris/concrete%d.wav", 3 },
+		{ BOUNCE_SHOTSHELL, "weapons/sshell%d.wav", 3 }, { BOUNCE_SHELL, "player/pl_shell%d.wav", 3 } };
+	int which = 0;
+	while ( which < ARRAYSIZE( sounds ) && sounds[which].kind != ( entity->hitSound & 0x4f ) && sounds[which].kind != entity->hitSound )
+		which++;
+	if ( which == ARRAYSIZE( sounds ) )
 		return true;
+	const bool shell = which >= 6;
+	const int speed = abs( (int)entity->GetVelocity().z );
+	if ( ( shell ? speed < 200 && random->RandomInt( 0, 3 ) : random->RandomInt( 0, 5 ) != 0 ) || damp <= 0 )
+		return true;
+	int number = random->RandomInt( 1, sounds[which].count );
+	if ( which == 2 && number > 3 )
+		number++;												// there is no flesh4 among them
 	CLocalPlayerFilter filter;
 	EmitSound_t sound;
 	sound.m_nChannel = CHAN_AUTO;
-	sound.m_pSoundName = VarArgs( shotgun ? "weapons/sshell%d.wav" : "player/pl_shell%d.wav", random->RandomInt( 1, 3 ) );
-	sound.m_flVolume = ( shotgun ? 0.5f : 0.8f ) * MIN( 1.0f, speed / 350.0f );
+	sound.m_pSoundName = VarArgs( sounds[which].file, number );
+	sound.m_flVolume = ( which == 6 ? 0.5f : 0.8f ) * MIN( 1.0f, speed / ( shell ? 350.0f : 450.0f ) );
+	sound.m_nPitch = shell || random->RandomInt( 0, 3 ) ? 100 : random->RandomInt( 90, 124 );
 	sound.m_SoundLevel = ATTN_TO_SNDLVL( 1.0f );
 	sound.m_pOrigin = &entity->GetAbsOrigin();
 	C_BaseEntity::EmitSound( filter, 0, sound );
@@ -881,6 +896,21 @@ static void Spray( const Vector &at, const Vector &dir, int sprite, int count, f
 		part->m_flFrameRate = 0.5f;
 	}
 }
+// A sprite with the hard edges it has in the original, whose shader draws whole pixels or none (kRenderNormal). Source has its own draw them soft
+static int DrawHard( C_LocalTempEntity *part, int flags )
+{
+	const model_t *model = part->GetModel();
+	CEngineSprite *sprite = model && modelinfo->GetModelType( model ) == mod_sprite ? (CEngineSprite *)modelinfo->GetModelExtraData( model ) : NULL;
+	if ( !sprite || !( flags & STUDIO_RENDER ) )
+		return 0;
+	Vector forward( 0, 0, 0 ), right( 0, 0, 0 ), up( 0, 0, 0 );
+	C_SpriteRenderer::GetSpriteAxes( (C_SpriteRenderer::SPRITETYPE)sprite->GetOrientation(), part->GetAbsOrigin(), part->GetAbsAngles(), forward, right, up );
+	const color32 color = part->GetRenderColor();
+	render->SetBlend( 1 );
+	DrawSpriteModel( NULL, sprite, part->GetAbsOrigin(), part->m_flSpriteScale, part->m_flFrame, kRenderNormal, color.r, color.g, color.b, 255, forward, right, up, 1 );
+	return 1;
+}
+
 static void BloodSprite( const Vector &at, int kind, float size )	// hw.dll 100169A0
 {
 	static const unsigned char colors[3][4][3] = { { { 35, 35, 0 }, { 43, 43, 7 }, { 47, 47, 7 }, { 55, 55, 7 } },		// palette 53, 247 and 195
@@ -891,8 +921,7 @@ static void BloodSprite( const Vector &at, int kind, float size )	// hw.dll 1001
 	for ( int i = random->RandomInt( 1, 8 ) + random->RandomInt( 1, 8 ) + (int)size; i > 0; i-- )
 	{
 		const Vector velocity( random->RandomFloat( -96, 95 ), random->RandomFloat( -96, 95 ), random->RandomFloat( -32, 95 ) );
-		C_LocalTempEntity *part = tempents->TempSprite( at, velocity, random->RandomFloat( size / 25, size / 15 ), drop, kRenderTransTexture, kRenderFxClampMinScale, 1,	// as kRenderNormal Source's shader draws no holes
-			
+		C_LocalTempEntity *part = tempents->TempSprite( at, velocity, random->RandomFloat( size / 25, size / 15 ), drop, kRenderTransTexture, kRenderFxClampMinScale, 1,
 			random->RandomFloat( 1, 2 ), FTENT_ROTATE | FTENT_SLOWGRAVITY | FTENT_COLLIDEWORLD );
 		if ( !part )
 			break;
@@ -901,10 +930,20 @@ static void BloodSprite( const Vector &at, int kind, float size )	// hw.dll 1001
 		part->m_flFrame = frame > 8 ? frames - 1 : frame;
 		part->m_flFrameRate = 0;
 		part->bounceFactor = 0;
+		part->SetDrawHelper( DrawHard );
 		part->m_vecTempEntAngVelocity.Init( -255.5f, -255.5f, -255.5f );
 		part->SetLocalAnglesDim( Z_INDEX, random->RandomInt( 0, 360 ) );
 	}
-	tempents->BloodSprite( at, color[0], color[1], color[2], 250, spray, 0, size );
+	const model_t *impact = modelinfo->GetModel( spray );
+	const int pictures = impact ? modelinfo->GetModelFrameCount( impact ) : 0;
+	C_LocalTempEntity *cloud = pictures ? tempents->TempSprite( at, vec3_origin, random->RandomFloat( size / 35, size / 25 ), spray, kRenderTransTexture, kRenderFxClampMinScale, 1, 0.25f,
+		FTENT_SPRANIMATE ) : NULL;
+	if ( !cloud )
+		return;
+	cloud->SetRenderColor( color[0], color[1], color[2] );
+	cloud->m_flFrameRate = pictures * 4;
+	cloud->SetLocalAnglesDim( Z_INDEX, random->RandomInt( 0, 360 ) );
+	cloud->SetDrawHelper( DrawHard );
 }
 
 static void UserTracers( const Vector &at, float reach )		// EV_SphereExplode: thirty of them
@@ -1084,6 +1123,10 @@ static void GaussEffect( const CEffectData &data )
 	case GN_SPARKS:
 		SparkBurst( end );
 		break;
+	case GN_RICOCHET:
+		tempents->RicochetSprite( end, const_cast<model_t *>( modelinfo->GetModel( modelinfo->GetModelIndex( "sprites/richo1.vmt" ) ) ), 0.1f, data.m_flScale );
+		Ricochet( end, 1 );
+		break;
 	case GN_BULLET:
 		Bullet( data );
 		break;
@@ -1216,6 +1259,28 @@ bool GN_MuzzleEvent( C_BaseAnimating *model, int event, const char *options )	//
 		return false;
 	MuzzleFlash( model, ( event - 5001 ) / 10 + 1, options );
 	return true;
+}
+
+// From C_BaseAnimating::DoInternalDrawModel: the model a second time, with the shell's texture and larger (C_GmModel::DrawShell)
+void GN_DrawShell( C_BaseAnimating *model, DrawModelState_t &state, ModelRenderInfo_t &info, matrix3x4_t *bones )
+{
+	const CStudioHdr *hdr = model->GetModelPtr();
+	const int skins = hdr ? hdr->numskinfamilies() / 3 : 0;
+	if ( !skins )
+		return;
+	const color32 amount = model->GetRenderColor();
+	const float color[3] = { amount.r / 255.0f, amount.g / 255.0f, amount.b / 255.0f };
+	float oldColor[3];
+	const float oldBlend = render->GetBlend();
+	render->GetColorModulation( oldColor );
+	const int skin = info.skin;
+	info.skin = skins * 2 + skin % skins;
+	render->SetColorModulation( color );
+	render->SetBlend( MAX( amount.a, 1 ) / 255.0f );
+	modelrender->DrawModelExecute( state, info, bones );
+	info.skin = skin;
+	render->SetColorModulation( oldColor );
+	render->SetBlend( oldBlend );
 }
 
 class C_GnWeapon : public C_BaseHLCombatWeapon

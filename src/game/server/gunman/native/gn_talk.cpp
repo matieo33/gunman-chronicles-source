@@ -214,7 +214,7 @@ int CGnTalker::PlayScriptedSentence( const char *sentence, float time, float vol
 
 void CGnTalker::HandleAnimEvent( animevent_t *event )
 {
-	enum { SENTENCE = 1005, SENTENCE_SOMETIMES = 1008 };	// SCRIPT_EVENT_SENTENCE, SCRIPT_EVENT_SENTENCE_RND1
+	enum { SENTENCE = 1005, SENTENCE_SOMETIMES = 1009 };	// SCRIPT_EVENT_SENTENCE, SCRIPT_EVENT_SENTENCE_RND1
 	if ( event->event != SENTENCE && event->event != SENTENCE_SOMETIMES )
 	{
 		BaseClass::HandleAnimEvent( event );

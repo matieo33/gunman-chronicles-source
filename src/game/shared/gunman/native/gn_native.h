@@ -4,6 +4,7 @@
 #define GN_NATIVE_H
 
 bool GN_Native();
+void GN_LogSound( const char *sample, int entity, int channel, float volume, int level, int flags, int pitch, const Vector *at );	// gn_soundlog.cpp
 
 // What the server tells the client to show, as the effect "GnGauss". Sent by gn_gauss.cpp, gn_explosive.cpp, gn_bullet.cpp and gn_dml.cpp, shown by gn_effects.cpp.
 enum GnTrail { GN_TRAIL_FIRE, GN_TRAIL_FIRE_SHORT, GN_TRAIL_WHITE, GN_TRAIL_SMOKE, GN_TRAIL_SHELL, GN_TRAIL_TARGET };
@@ -47,6 +48,7 @@ enum GnEffect
 	GN_OWNTRAIL,			// TE_BEAMFOLLOW with what it needs: m_nHitBox: a GnPicture; m_flMagnitude: life in tenths; m_flRadius: width; m_vStart: colour; m_flScale: light
 	GN_PARTICLES,			// UTIL_ParticleEffect: m_vStart: the way; m_nHitBox: the colour; m_nDamageType: how many
 	GN_KATAIMPACT,			// EV_KataImpact
+	GN_RICOCHET,			// TE_ARMOR_RICOCHET, with a scale
 };
 enum GnPicture { GN_PIC_SMOKE, GN_PIC_LASERBEAM, GN_PIC_FIREBEAM, GN_PIC_WHITE2, GN_PIC_DMLSMOKE, GN_PIC_XBEAM1, GN_PIC_LGTNING, GN_PICTURES };
 enum { GN_NOADDITIVE = 1, GN_NOLIGHT = 2, GN_NOSOUND = 4, GN_NOPARTICLES = 8 };	// TE_EXPLFLAG_...

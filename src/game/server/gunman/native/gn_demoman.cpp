@@ -163,7 +163,7 @@ bool CGnDemoman::FVisible( CBaseEntity *entity, int mask, CBaseEntity **blocker 
 	if ( entity->GetFlags() & FL_NOTARGET )
 		return false;
 	trace_t tr;
-	UTIL_TraceLine( Shoulder(), entity->EyePosition(), MASK_SOLID_BRUSHONLY & ~CONTENTS_WINDOW, this, COLLISION_GROUP_NONE, &tr );
+	GN_SightLine( Shoulder(), entity->EyePosition(), MASK_SOLID_BRUSHONLY, this, &tr );
 	if ( blocker )
 		*blocker = tr.fraction == 1 ? NULL : tr.m_pEnt;
 	return tr.fraction == 1;

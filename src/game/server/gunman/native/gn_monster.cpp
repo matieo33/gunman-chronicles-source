@@ -13,6 +13,7 @@
 #include "te_effect_dispatch.h"
 #include "gn_bandit.h"
 #include "gn_monster.h"
+#include "gn_explosive.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -38,6 +39,8 @@ void CGnMonster::Precache()
 	PrecacheModel( "models/humanskull.mdl" );
 	PrecacheModel( "models/hgibs.mdl" );
 	PrecacheSound( "common/bodysplat.wav" );
+	PrecacheSound( "common/bodydrop3.wav" );
+	PrecacheSound( "common/bodydrop4.wav" );
 	PrecacheSound( "lg_scorp/lg_scorp_attackb.wav" );
 	if ( GN_GoreSprite( Species() ) )
 		PrecacheModel( GN_GoreSprite( Species() ) );
@@ -219,10 +222,28 @@ bool CGnMonster::QuerySeeEntity( CBaseEntity *entity, bool onlyHateOrFear )
 
 void CGnMonster::HandleAnimEvent( animevent_t *event )
 {
-	if ( event->event != SOUND_ )
+	enum { SOUND_ = 1004, SENTENCE, SOUND_VOICE = 1008, SENTENCE_SOMETIMES, BODYDROP_LIGHT = 2001, BODYDROP_HEAVY };	// scriptevent.h, monsterevent.h
+	switch ( event->event )
+	{
+	case SOUND_:
+	case SOUND_VOICE:
+		if ( event->options[0] )
+			GN_Sound( this, event->event == SOUND_ ? CHAN_BODY : CHAN_VOICE, event->options, 1, 2 );
+		break;
+	case SENTENCE_SOMETIMES:
+		if ( random->RandomInt( 0, 99 ) < 33 )
+			break;
+	case SENTENCE:
+		SENTENCEG_PlayRndSz( edict(), event->options, 1, SNDLVL_60dB, 0, 100 );
+		break;
+	case BODYDROP_LIGHT:
+	case BODYDROP_HEAVY:
+		if ( GetFlags() & FL_ONGROUND )
+			GN_Sound( this, CHAN_BODY, random->RandomInt( 0, 1 ) ? "common/bodydrop3.wav" : "common/bodydrop4.wav", 1, 0.8f, event->event == BODYDROP_HEAVY ? 90 : 100 );
+		break;
+	default:
 		BaseClass::HandleAnimEvent( event );
-	else if ( event->options[0] )
-		GN_Sound( this, CHAN_BODY, event->options );
+	}
 }
 
 //-----------------------------------------------------------------------------
@@ -305,8 +326,25 @@ static Activity AttackOf( int task )
 }
 
 // An attack starts anew in the thought that finds the one before finished, not when the next task begins: schedule.cpp
+// The ways to a script that Source doesn't know: walk, run or stay, and then turn to the player instead of where the script looks
+int CGnMonster::TranslateSchedule( int schedule )
+{
+	enum { WALK = 6, RUN, STAY };
+	const int move = schedule == SCHED_AISCRIPT ? GN_ScriptMove( this ) : 0;
+	return move == WALK ? SCHED_SCRIPTED_WALK : move == RUN ? SCHED_SCRIPTED_RUN : move == STAY ? SCHED_SCRIPTED_FACE : BaseClass::TranslateSchedule( schedule );
+}
+
 void CGnMonster::StartTask( const Task_t *task )
 {
+	CBasePlayer *player = UTIL_GetLocalPlayer();
+	if ( task->iTask == TASK_FACE_SCRIPT && GN_ScriptMove( this ) >= 6 && player )	// TASK_TURN_TO_PLAYER
+	{
+		GetMotor()->SetIdealYawToTarget( player->GetAbsOrigin() );
+		SetTurnActivity();
+		SetActivity( GetIdealActivity() );
+		GetNavigator()->StopMoving();
+		return;
+	}
 	const Activity attack = AttackOf( task->iTask ), now = GetIdealActivity();
 	if ( attack == ACT_INVALID )
 	{
@@ -570,7 +608,7 @@ public:
 				UTIL_Remove( this );
 			else if ( GetAbsVelocity() == vec3_origin )
 			{
-				m_until = time + 25;
+				m_until = time + m_life;
 				if ( BloodColor() != DONT_BLEED )				// If you bleed, you stink!
 					CSoundEnt::InsertSound( SOUND_MEAT, GetAbsOrigin(), 384, 25 );
 			}
@@ -578,24 +616,48 @@ public:
 		else
 			SetNextThink( time + 0.5f );
 	}
+	virtual void ResolveFlyCollisionCustom( trace_t &trace, Vector & )
+	{
+		trace_t push;
+		if ( GN_Bounce( this, trace, 0.55f ) )					// deading the bounce a bit
+			PhysicsPushEntity( GetAbsVelocity() * ( ( 1 - trace.fraction ) * gpGlobals->frametime * 0.9f ), &push );
+	}
 	int BloodColor() { return m_blood; }
 	bool m_smokes;
 	int m_blood;
+	float m_life;
 private:
 	float m_until, m_fades;
 };
 LINK_ENTITY_TO_CLASS( gn_gib, CGnGib );
 
-CBaseEntity *GN_ThrowGib( CBaseCombatCharacter *from, const char *model, float speed, int body, bool smokes )
+CGib *GN_MakeGib( const char *model, int body, int blood, float life )
 {
 	CGnGib *gib = CREATE_ENTITY( CGnGib, "gn_gib" );
 	gib->SetClassname( "gib" );
-	gib->m_smokes = smokes;
-	gib->m_blood = from->BloodColor();
 	gib->Spawn( model );
+	gib->SetMoveType( MOVETYPE_FLYGRAVITY, MOVECOLLIDE_FLY_CUSTOM );	// MOVETYPE_BOUNCE
+	UTIL_SetSize( gib, vec3_origin, vec3_origin );
+	gib->m_life = life;
+	gib->m_blood = blood;
+	gib->SetBloodColor( blood );
+	gib->m_cBloodDecals = 2;
 	gib->m_nBody = body;
 	gib->SetNextThink( gpGlobals->curtime + 0.1f );
-	gib->SetBloodColor( from->BloodColor() );
+	return gib;
+}
+
+void GN_Shell( CBaseEntity *entity, int amount, int r, int g, int b )
+{
+	entity->m_nRenderFX = amount ? kRenderFxGlowShell : kRenderFxNone;
+	if ( amount )
+		entity->SetRenderColor( r, g, b, amount );
+}
+
+CBaseEntity *GN_ThrowGib( CBaseCombatCharacter *from, const char *model, float speed, int body, bool smokes )
+{
+	CGnGib *gib = static_cast<CGnGib *>( GN_MakeGib( model, body, from->BloodColor(), 25 ) );
+	gib->m_smokes = smokes;
 	gib->SetAbsOrigin( from->EyePosition() + RandomVector( -4, 4 ) );
 	Vector velocity( random->RandomFloat( -100, 100 ), random->RandomFloat( -100, 100 ), random->RandomFloat( 200, 300 ) );
 	CBasePlayer *player = UTIL_GetLocalPlayer();
@@ -780,6 +842,21 @@ bool CGnMonster::SmellsFood()
 {
 	CSound *scent = HasCondition( COND_SMELL ) ? GetBestScent() : NULL;
 	return scent && scent->SoundType() & ( SOUND_CARCASS | SOUND_MEAT );
+}
+
+float GN_EnemyDistance( CBaseEntity *monster, CBaseEntity *enemy )	// CBaseMonster::CheckEnemy: to his origin, his head or his feet
+{
+	const float height = enemy->CollisionProp()->OBBSize().z;
+	Vector way = enemy->GetAbsOrigin() - monster->GetAbsOrigin();
+	if ( enemy->IsPlayer() )
+		way.z += enemy->GetFlags() & FL_DUCKING ? 18 : 36;
+	const float middle = way.Length();
+	way.z += height / 2;
+	const float head = way.Length();
+	if ( head < middle )
+		return head;
+	way.z -= height;
+	return MIN( middle, way.Length() );
 }
 
 bool GN_InPlayersPVS( CBaseEntity *entity ) { return UTIL_FindClientInPVS( entity->edict() ) != NULL; }

@@ -159,9 +159,19 @@ void GN_RadiusDamage( const CTakeDamageInfo &info, const Vector &at, float radiu
 	const float falloff = radius ? info.GetDamage() / radius : 1;
 	const bool water = ( UTIL_PointContents( at ) & MASK_WATER ) != 0;
 	const Vector from = at + Vector( 0, 0, 1 );
-	CBaseEntity *victim;
-	for ( CEntitySphereQuery sphere( from, radius ); ( victim = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
+	const Vector reach( radius, radius, radius );
+	CBaseEntity *victims[1024];
+	const int count = UTIL_EntitiesInBox( victims, ARRAYSIZE( victims ), from - reach, from + reach, 0 );
+	for ( int i = 0; i < count; i++ )
 	{
+		CBaseEntity *victim = victims[i];
+		Vector mins, maxs, nearest;
+		victim->CollisionProp()->WorldSpaceSurroundingBounds( &mins, &maxs );	// pev->absmin and absmax: some have made theirs much larger (SetObjectCollisionBox)
+		if ( victim->CollisionProp()->GetSurroundingBoundsType() != USE_SPECIFIED_BOUNDS )
+			victim->CollisionProp()->WorldSpaceAABB( &mins, &maxs );
+		CalcClosestPointOnAABB( mins, maxs, from, nearest );
+		if ( from.DistTo( nearest ) > radius )
+			continue;
 		if ( victim->m_takedamage == DAMAGE_NO || victim->GetWaterLevel() == ( water ? 0 : 3 ) )
 			continue;
 		const Vector to = GN_BodyTarget( victim );
@@ -357,31 +367,36 @@ void CGnExplosive::Bounce( CBaseEntity *other )
 	const float rate = MIN( velocity.Length() / 200, 1.0f );
 	SetPlaybackRate( rate < 0.5f ? 0 : rate );
 }
-// SV_Physics_Toss (hw.dll) for MOVETYPE_BOUNCE: only the speed into the wall is turned round, what slides along it stays
-void CGnExplosive::ResolveFlyCollisionCustom( trace_t &trace, Vector & )
+// SV_Physics_Toss (hw.dll) for MOVETYPE_BOUNCE: only the speed into the wall is turned round, what slides along it stays. True: it goes on
+bool GN_Bounce( CBaseEntity *thing, const trace_t &trace, float slip, bool *grounded )
 {
 	const Vector &normal = trace.plane.normal;
-	Vector velocity = GetAbsVelocity();
-	velocity -= normal * ( DotProduct( velocity, normal ) * ( 2 - m_slip ) );
+	Vector velocity = thing->GetAbsVelocity();
+	velocity -= normal * ( DotProduct( velocity, normal ) * ( 2 - slip ) );
 	for ( int i = 0; i < 3; i++ )
 		if ( fabs( velocity[i] ) < 0.1f )
 			velocity[i] = 0;
 	const float speed = velocity.LengthSqr();
 	if ( normal.z > 0.7f && velocity.z < sv_gravity.GetFloat() * gpGlobals->frametime )
 		velocity.z = 0;
-	m_grounded = normal.z > 0.7f && velocity.z == 0;				// FL_ONGROUND, which Source would stop it with
-	SetAbsVelocity( velocity );
+	if ( grounded )
+		*grounded = normal.z > 0.7f && velocity.z == 0;				// FL_ONGROUND, which Source would stop it with
+	thing->SetAbsVelocity( velocity );
 	if ( normal.z <= 0.7f )
-		return;
-	if ( speed < 900 )
-	{
-		SetGroundEntity( trace.m_pEnt );
-		SetAbsVelocity( vec3_origin );
-		SetLocalAngularVelocity( vec3_angle );
-		return;
-	}
+		return false;
+	if ( speed >= 900 )
+		return true;
+	thing->SetGroundEntity( trace.m_pEnt );
+	thing->SetAbsVelocity( vec3_origin );
+	thing->SetLocalAngularVelocity( vec3_angle );
+	return false;
+}
+
+void CGnExplosive::ResolveFlyCollisionCustom( trace_t &trace, Vector & )
+{
 	trace_t push;
-	PhysicsPushEntity( velocity * ( ( 1 - trace.fraction ) * gpGlobals->frametime * 0.9f ), &push );
+	if ( GN_Bounce( this, trace, m_slip, &m_grounded ) )
+		PhysicsPushEntity( GetAbsVelocity() * ( ( 1 - trace.fraction ) * gpGlobals->frametime * 0.9f ), &push );
 }
 
 void CGnExplosive::Smoke()

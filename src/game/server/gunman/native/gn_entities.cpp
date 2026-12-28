@@ -10,6 +10,7 @@
 #include "gunman/native/gn_native.h"
 #include "gn_tank.h"
 #include "model_types.h"
+#include "gn_monster.h"
 #include "gn_level.h"
 #include "gn_weapon.h"
 
@@ -256,7 +257,7 @@ public:
 	{
 		CBasePlayer *player = UTIL_GetLocalPlayer();
 		if ( player )
-			UTIL_EmitSoundSuit( player->edict(), STRING( m_sentence ) );
+			GN_Sound( player, CHAN_STATIC, STRING( m_sentence ) );	// a sentence
 	}
 private:
 	string_t m_sentence;
@@ -403,12 +404,9 @@ public:
 	{
 		for ( int i = 1; i < 16; i += 2 )
 		{
-			CGib *gib = CREATE_ENTITY( CGib, "gib" );
-			gib->Spawn( "models/cactusgib.mdl", 25 );
+			CGib *gib = GN_MakeGib( "models/cactusgib.mdl", i % 3, BLOOD_COLOR_YELLOW, 25 );
 			gib->SetAbsOrigin( GetAbsOrigin() + Vector( 0, 0, i ) );
 			gib->SetModelScale( random->RandomFloat( 0.5f, 1.5f ) );
-			gib->m_nBody = i % 3;
-			gib->SetBloodColor( BLOOD_COLOR_YELLOW );
 			gib->SetAbsVelocity( Vector( random->RandomFloat( -200, 200 ), random->RandomFloat( -200, 200 ), random->RandomFloat( 100, 300 ) ) );
 			gib->SetLocalAngularVelocity( QAngle( random->RandomFloat( 100, 200 ), random->RandomFloat( 100, 300 ), 0 ) );
 		}
@@ -511,20 +509,43 @@ const char *GN_ButtonSound( int sound )
 class CGnItem : public CItem
 {
 	DECLARE_CLASS( CGnItem, CItem );
+	DECLARE_DATADESC();
 public:
 	virtual bool ItemCanBeTouchedByPlayer( CBasePlayer * ) { return true; }		// even through glass
 protected:
 	void Place( const char *model, bool falls = false )
 	{
 		SetModel( model );
-		SetMoveType( MOVETYPE_FLYGRAVITY );
+		SetMoveType( MOVETYPE_CUSTOM );							// MOVETYPE_TOSS
 		SetSolid( SOLID_BBOX );
 		AddSolidFlags( FSOLID_NOT_SOLID | FSOLID_TRIGGER );
 		UTIL_SetSize( this, Vector( -16, -16, 0 ), Vector( 16, 16, 16 ) );
 		SetTouch( &CItem::ItemTouch );
-		if ( !falls )
-			UTIL_DropToFloor( this, MASK_SOLID );
+		if ( !falls && !GN_DropToFloor( this, true ) )
+		{
+			Warning( "Item %s fell out of level at %f,%f,%f", GetClassname(), GetAbsOrigin().x, GetAbsOrigin().y, GetAbsOrigin().z );
+			UTIL_Remove( this );
+			return;
+		}
+		SetThink( &CGnItem::Glow );
+		SetNextThink( gpGlobals->curtime );
 	}
+	virtual void PerformCustomPhysics( Vector *at, Vector *velocity, QAngle *angles, QAngle *spin ) { GN_Toss( this, true, m_ground, at, velocity, angles, spin ); }
+	void Glow()													// GlowThink: a shell of light every few seconds
+	{
+		const bool on = m_nRenderFX != kRenderFxGlowShell;
+		GN_Shell( this, on ? 30 : 0, 0, 100, 50 );
+		SetNextThink( gpGlobals->curtime + ( on ? 2.2f : 5 ) );
+	}
+	virtual void Activate()
+	{
+		BaseClass::Activate();
+		if ( !m_begun )
+			GN_FirstSteps( this, true );
+		m_begun = true;
+	}
+	bool m_begun;
+	GnGround m_ground;
 	bool Taken( CBasePlayer *player, const char *sound )
 	{
 		GN_Sound( player, CHAN_ITEM, sound );
@@ -532,6 +553,11 @@ protected:
 		return true;
 	}
 };
+
+BEGIN_DATADESC( CGnItem )
+	DEFINE_FIELD( m_begun, FIELD_BOOLEAN ),
+	DEFINE_THINKFUNC( Glow ),
+END_DATADESC()
 
 class CGnHealthKit : public CGnItem
 {

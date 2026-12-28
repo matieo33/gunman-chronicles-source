@@ -32,7 +32,7 @@ static void Loop( CBaseEntity *entity, const char *file, float volume, int pitch
 	sound.m_nChannel = CHAN_STATIC;
 	sound.m_pSoundName = file;
 	sound.m_flVolume = volume;
-	sound.m_SoundLevel = ATTN_TO_SNDLVL( ATTN_NORM );
+	sound.m_SoundLevel = SNDLVL_75dB;		// ATTN_TO_SNDLVL rounds down
 	sound.m_nPitch = pitch;
 	sound.m_nFlags = flags;
 	CBaseEntity::EmitSound( filter, entity->entindex(), sound );

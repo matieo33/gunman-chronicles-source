@@ -223,7 +223,7 @@ bool CGnSentry::Sees( CBaseEntity *enemy )						// FBoxVisible: one of five plac
 	{
 		const Vector at = enemy->GetAbsOrigin() + Vector( random->RandomFloat( mins.x, maxs.x ), random->RandomFloat( mins.y, maxs.y ), random->RandomFloat( mins.z, maxs.z ) );
 		trace_t tr;
-		UTIL_TraceLine( EyePosition(), at, MASK_SOLID_BRUSHONLY & ~CONTENTS_WINDOW, this, COLLISION_GROUP_NONE, &tr );
+		GN_SightLine( EyePosition(), at, MASK_SOLID_BRUSHONLY, this, &tr );
 		if ( tr.fraction == 1 )
 			return true;
 	}

@@ -731,7 +731,7 @@ public:
 		if ( Struck( info ) )
 			return;
 		if ( m_shield )
-			g_pEffects->Ricochet( tr->endpos, tr->plane.normal );
+			GN_ShowEffect( GN_RICOCHET, tr->endpos, 2 );
 	}
 	virtual void UpdateOnRemove()
 	{
@@ -768,8 +768,11 @@ private:
 			StartCrash();
 			return true;
 		}
-		if ( m_shield )											// it glows as well: Source has no such glow
-			UTIL_EmitAmbientSound( entindex(), GetAbsOrigin(), UTIL_VarArgs( "flier/field_impact%d.wav", random->RandomInt( 1, 3 ) ), 1, ATTN_TO_SNDLVL( 0.8f ), 0,
+		if ( !m_shield )
+			return false;
+		GN_Shell( this, 255 );
+		m_shell = 0;
+		UTIL_EmitAmbientSound( entindex(), GetAbsOrigin(), UTIL_VarArgs( "flier/field_impact%d.wav", random->RandomInt( 1, 3 ) ), 1, ATTN_TO_SNDLVL( 0.8f ), 0,
 				80 + random->RandomInt( 0, 40 ) );
 		return false;
 	}
@@ -797,6 +800,7 @@ private:
 		sound.m_nPitch = pitch;
 		EmitSound( all, entindex(), sound );
 	}
+	int m_shell;												// m_iShellTime
 	EHANDLE m_foe, m_ball;										// m_pFlyball: the glow it carries
 	Vector m_aim;												// m_posTarget
 	float m_force, m_speed, m_lastSeen, m_firstSeen, m_nextBurst, m_nextShot, m_nextBall;
@@ -821,6 +825,7 @@ BEGIN_DATADESC( CGnRustFlier )
 	DEFINE_FIELD( m_nextShot, FIELD_TIME ),
 	DEFINE_FIELD( m_nextBall, FIELD_TIME ),
 	DEFINE_FIELD( m_rounds, FIELD_INTEGER ),
+	DEFINE_FIELD( m_shell, FIELD_INTEGER ),
 	DEFINE_KEYFIELD( m_shield, FIELD_BOOLEAN, "startshieldstate" ),
 	DEFINE_KEYFIELD( m_targetDamage, FIELD_FLOAT, "targetdamage" ),
 	DEFINE_KEYFIELD( m_crashTime, FIELD_FLOAT, "timetillcrash" ),
@@ -841,6 +846,11 @@ void CGnRustFlier::Hunt()										// HuntThink
 		m_ball = ball;
 	}
 	Again( 0.1f );
+	if ( ++m_shell > 20 )										// the shield's glow goes after 20 thinks
+	{
+		GN_Shell( this, 0 );
+		m_shell = 0;
+	}
 	const Vector here = GetAbsOrigin();
 	if ( !m_goal && m_target != NULL_STRING && Head( Next( m_target ) ) )
 		m_onCorner.FireOutput( this, this );

@@ -367,7 +367,7 @@ bool CGnGunner::ChooseArm()
 		clear[i] = !( UTIL_PointContents( from ) & CONTENTS_SOLID );
 		if ( !clear[i] )
 			continue;
-		UTIL_TraceLine( from, GN_BodyOf( GetEnemy() ), MASK_SOLID_BRUSHONLY & ~CONTENTS_WINDOW, this, COLLISION_GROUP_NONE, &tr );
+		GN_SightLine( from, GN_BodyOf( GetEnemy() ), MASK_SOLID_BRUSHONLY, this, &tr );
 		clear[i] = tr.fraction == 1 || tr.m_pEnt == GetEnemy();
 	}
 	if ( !clear[0] && !clear[1] )

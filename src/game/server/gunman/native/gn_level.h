@@ -6,6 +6,7 @@
 float GN_Skill( const char *name );
 
 // EMIT_SOUND_DYN: a sound file by its name, without a sound script
+void GN_SightLine( const Vector &from, const Vector &to, int mask, CBaseEntity *looker, trace_t *tr );	// UTIL_TraceLine with ignore_glass
 void GN_Sound( CBaseEntity *entity, int channel, const char *file, float volume = 1, float attenuation = 0.8f, int pitch = 100 );
 extern void (*g_gnHeard)( CBaseEntity *entity, const char *file );	// for tests
 void GN_Loop( CBaseEntity *entity, const char *file, float volume, float attenuation, int pitch );	// changes the one on CHAN_STATIC, or starts it
@@ -34,6 +35,10 @@ void GN_ShowShells( const Vector &from, const Vector &dir );	// EV_ChopperFire
 // what the original's engine then moves as a cube of 64 (hull 2) at the low corner of its box
 void GN_TraceBrushes( const Vector &start, const Vector &end, CBaseEntity *ignore, trace_t &tr );
 void GN_TraceBig( const Vector &start, const Vector &end, const Vector &mins, CBaseEntity *ignore, trace_t &tr );
+int GN_DropToFloor( CBaseEntity *thing, bool box );				// DROP_TO_FLOOR; box: 32 x 32 (hull 3), else a point
+struct GnGround { EHANDLE entity; Vector at, origin; QAngle angles; };	// what a thing lies on, and where on it
+void GN_FirstSteps( CBaseEntity *thing, bool box );				// for Activate, before the map begins
+void GN_Toss( CBaseEntity *thing, bool box, GnGround &ground, Vector *at, Vector *velocity, QAngle *angles, QAngle *spin );	// MOVETYPE_TOSS, for PerformCustomPhysics
 bool GN_InBrush( CBaseEntity *brush, const Vector &at, const Vector &mins );	// is that cube in it?
 void GN_TracePlayer( const Vector &start, const Vector &end, int hull, CBaseEntity *player, trace_t &tr );	// against everything; hull: 1 standing, 3 ducked, 0 a point
 

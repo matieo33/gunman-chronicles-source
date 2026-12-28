@@ -55,6 +55,8 @@ BEGIN_DATADESC( CGnText )
 	DEFINE_OUTPUT( m_onShow, "OnShowMessage" ),
 END_DATADESC()
 
+static bool s_faded;													// since the map began
+
 class CGnFade : public CPointEntity									// CFade, effects.cpp
 {
 	DECLARE_CLASS( CGnFade, CPointEntity );
@@ -68,6 +70,7 @@ public:
 		const int flags = ( m_spawnflags & IN_ ? FFADE_IN : FFADE_OUT ) | ( m_spawnflags & MODULATE ? FFADE_MODULATE : 0 ) | FFADE_PURGE;
 		if ( !( m_spawnflags & ONLYONE ) || ( data.pActivator && data.pActivator->IsNetClient() ) )
 			UTIL_ScreenFadeAll( GetRenderColor(), clamp( m_duration, 0.0f, longest ), clamp( m_hold, 0.0f, longest ), flags );
+		s_faded = true;
 		m_onFade.FireOutput( data.pActivator, this );
 	}
 
@@ -122,6 +125,7 @@ class CGnOpening : public CPointEntity
 public:
 	virtual void Spawn()
 	{
+		s_faded = false;
 		SetThink( &CGnOpening::Show );
 		SetNextThink( gpGlobals->curtime + TICK_INTERVAL );
 	}
@@ -136,7 +140,7 @@ public:
 		if ( m_title )
 			GN_ShowTitle( player );
 		const color32 black = { 0, 0, 0, 255 };
-		if ( m_dark )												// hw.dll 10097530: black for 5 seconds, then clear within 5
+		if ( m_dark && !s_faded )												// hw.dll 10097530: black for 5 seconds, then clear within 5. The client does it at its first picture, so a fade of the map comes after it
 			UTIL_ScreenFade( player, black, 5, 5, FFADE_IN | FFADE_PURGE );
 		SetThink( &CGnOpening::Chapter );
 		SetNextThink( gpGlobals->curtime + 0.3f );

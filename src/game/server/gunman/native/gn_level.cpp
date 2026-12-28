@@ -2,6 +2,7 @@
 #include "cbase.h"
 #include <float.h>
 #include "igamesystem.h"
+#include "movevars_shared.h"
 #include "filesystem.h"
 #include "utlbuffer.h"
 #include "gamerules.h"
@@ -143,7 +144,8 @@ static CUtlVector<EHANDLE> &Walls()
 }
 
 // PM_PlayerTrace against a brush model: hull 1 is for the standing player, 3 for the ducked one, 0 for a point. The places are those of the feet.
-static bool TraceHull( const Vector &start, const Vector &end, int number, int model, CBaseEntity *entity, trace_t &tr )
+// thing: as SV_Move does it, where a start inside something solid is no hindrance.
+static bool TraceHull( const Vector &start, const Vector &end, int number, int model, CBaseEntity *entity, trace_t &tr, bool thing = false )
 {
 	GmHull hull;
 	if ( !s_collision.IsLoaded() || !s_collision.GetHull( model, number, hull ) )
@@ -152,7 +154,7 @@ static bool TraceHull( const Vector &start, const Vector &end, int number, int m
 	GmTrace hit;
 	const unsigned int precision = _controlfp( 0, 0 );
 	_controlfp( _PC_53, _MCW_PC );									// as in the retail DLLs; see gm_pmhost.cpp
-	GM_TraceHull( hull, from.Base(), to.Base(), hit );
+	( thing ? GM_TraceHullServer : GM_TraceHull )( hull, from.Base(), to.Base(), hit );
 	_controlfp( precision, _MCW_PC );
 	UTIL_ClearTrace( tr );
 	tr.startpos = start;
@@ -170,9 +172,9 @@ static bool TraceHull( const Vector &start, const Vector &end, int number, int m
 	return true;
 }
 
-static bool TraceWorld( const Vector &start, const Vector &end, int number, trace_t &tr )
+static bool TraceWorld( const Vector &start, const Vector &end, int number, trace_t &tr, bool thing = false )
 {
-	return TraceHull( start, end, number, 0, GetContainingEntity( INDEXENT( 0 ) ), tr );
+	return TraceHull( start, end, number, 0, GetContainingEntity( INDEXENT( 0 ) ), tr, thing );
 }
 
 void GN_TraceWorld( const Vector &start, const Vector &end, bool ducked, trace_t &tr )
@@ -237,10 +239,11 @@ void GN_TracePlayer( const Vector &start, const Vector &end, int number, CBaseEn
 static CUtlVector<EHANDLE> &Brushes()
 {
 	static CUtlVector<EHANDLE> s_brushes;
-	static int s_tick = -1;
-	if ( s_tick != gpGlobals->tickcount )
+	static int s_tick = -1, s_count;
+	if ( s_tick != gpGlobals->tickcount || s_count != gEntList.NumberOfEntities() )
 	{
 		s_tick = gpGlobals->tickcount;
+		s_count = gEntList.NumberOfEntities();
 		s_brushes.RemoveAll();
 		for ( CBaseEntity *it = gEntList.FirstEnt(); it; it = gEntList.NextEnt( it ) )
 			if ( it->GetSolid() == SOLID_BSP && !it->IsWorld() && !it->IsSolidFlagSet( FSOLID_TRIGGER ) && *STRING( it->GetModelName() ) == '*' )
@@ -249,11 +252,26 @@ static CUtlVector<EHANDLE> &Brushes()
 	return s_brushes;
 }
 
-static void TraceBrushes( const Vector &start, const Vector &end, int number, CBaseEntity *ignore, trace_t &tr )
+void GN_SightLine( const Vector &from, const Vector &to, int mask, CBaseEntity *looker, trace_t *tr )
 {
-	if ( !TraceWorld( start, end, number, tr ) )
+	CTraceFilterLOS filter( looker, COLLISION_GROUP_NONE );
+	UTIL_TraceLine( from, to, mask, &filter, tr );
+}
+
+static void TraceBrushes( const Vector &start, const Vector &wanted, int number, CBaseEntity *ignore, trace_t &tr, bool thing = false )
+{
+	Vector end = wanted;
+	if ( !TraceWorld( start, end, number, tr, thing ) )
 		UTIL_TraceLine( start, end, MASK_SOLID_BRUSHONLY, ignore, COLLISION_GROUP_NONE, &tr );
-	const float half = number == 2 ? 32 : 0;
+	const float reached = tr.fraction;
+	if ( thing )												// SV_Move looks at the others only as far as the world lets it go
+	{
+		if ( reached == 0 )
+			return;
+		end = tr.endpos;
+		tr.fraction = 1;
+	}
+	const float half = number == 2 ? 32 : number == 3 ? 36 : 0;
 	Vector low, high, mins, maxs;
 	VectorMin( start, end, low );
 	VectorMax( start, end, high );
@@ -270,7 +288,7 @@ static void TraceBrushes( const Vector &start, const Vector &end, int number, CB
 		const int model = atoi( STRING( brush->GetModelName() ) + 1 );
 		if ( brush->GetAbsAngles() == vec3_angle )
 		{
-			if ( !TraceHull( start, end, number, model, brush, hit ) )
+			if ( !TraceHull( start, end, number, model, brush, hit, thing ) )
 				continue;
 		}
 		else													// SV_ClipMoveToEntity turns the way instead of the model
@@ -280,7 +298,7 @@ static void TraceBrushes( const Vector &start, const Vector &end, int number, CB
 			Vector from, to;
 			VectorITransform( start, turn, from );
 			VectorITransform( end, turn, to );
-			if ( !TraceHull( from + at, to + at, number, model, brush, hit ) )
+			if ( !TraceHull( from + at, to + at, number, model, brush, hit, thing ) )
 				continue;
 			Vector normal;
 			VectorRotate( hit.plane.normal, turn, normal );
@@ -288,9 +306,11 @@ static void TraceBrushes( const Vector &start, const Vector &end, int number, CB
 			hit.startpos = start;
 			hit.endpos = start + ( end - start ) * hit.fraction;
 		}
-		if ( hit.fraction < tr.fraction || ( hit.startsolid && !tr.startsolid ) )
+		if ( hit.fraction < tr.fraction || ( hit.startsolid && ( thing ? !tr.allsolid : !tr.startsolid ) ) )
 			tr = hit;
 	}
+	if ( thing )
+		tr.fraction *= reached;
 }
 
 void GN_TraceBrushes( const Vector &start, const Vector &end, CBaseEntity *ignore, trace_t &tr ) { TraceBrushes( start, end, 0, ignore, tr ); }
@@ -301,6 +321,94 @@ void GN_TraceBig( const Vector &start, const Vector &end, const Vector &mins, CB
 	TraceBrushes( start + away, end + away, 2, ignore, tr );
 	tr.startpos = start;
 	tr.endpos -= away;
+}
+
+int GN_DropToFloor( CBaseEntity *thing, bool box )				// SV_DropToFloor
+{
+	trace_t tr;
+	thing->SetGroundEntity( NULL );
+	TraceBrushes( thing->GetAbsOrigin(), thing->GetAbsOrigin() - Vector( 0, 0, 256 ), box ? 3 : 0, thing, tr, true );
+	if ( tr.allsolid )
+		return -1;
+	if ( tr.fraction == 1 )
+		return 0;
+	thing->SetAbsOrigin( tr.endpos );
+	thing->SetGroundEntity( tr.m_pEnt );
+	return 1;
+}
+
+static float s_step;												// GN_FirstSteps
+
+// SV_Physics_Toss. What begins inside something solid sinks through it, a little in every tick. The ground holds the rest, however steep.
+void GN_Toss( CBaseEntity *thing, bool box, GnGround &ground, Vector *at, Vector *velocity, QAngle *angles, QAngle *spin )
+{
+	const float time = s_step ? s_step : gpGlobals->frametime;
+	CBaseEntity *under = thing->GetGroundEntity();
+	if ( under && *velocity == vec3_origin )
+	{
+		spin->Init();
+		if ( !under->IsWorld() )								// a lift or a turntable takes along what lies on it
+		{
+			const QAngle turn = under->GetAbsAngles();
+			if ( ground.entity != under )
+				under->WorldToEntitySpace( *at, &ground.at );
+			else if ( under->GetAbsOrigin() != ground.origin || turn != ground.angles )
+			{
+				under->EntityToWorldSpace( ground.at, at );
+				*angles += turn - ground.angles;
+				thing->SetAbsOrigin( *at );
+				thing->PhysicsTouchTriggers();
+			}
+			ground.entity = under;
+			ground.origin = under->GetAbsOrigin();
+			ground.angles = turn;
+		}
+		return;
+	}
+	ground.entity = NULL;
+	velocity->z -= sv_gravity.GetFloat() * time;
+	*angles += *spin * time;
+	trace_t tr;
+	TraceBrushes( *at, *at + *velocity * time, box ? 3 : 0, thing, tr, true );
+	if ( tr.fraction != 0 )
+		*at = tr.endpos;
+	if ( tr.allsolid )
+	{
+		velocity->Init();
+		spin->Init();
+	}
+	else if ( tr.fraction != 1 )
+	{
+		*velocity -= tr.plane.normal * DotProduct( *velocity, tr.plane.normal );
+		for ( int i = 0; i < 3; i++ )
+			if ( fabs( ( *velocity )[i] ) < 0.1f )
+				( *velocity )[i] = 0;
+		if ( tr.plane.normal.z > 0.7f )
+		{
+			thing->SetGroundEntity( tr.m_pEnt );
+			velocity->Init();
+			spin->Init();
+		}
+	}
+	thing->SetAbsOrigin( *at );
+	thing->PhysicsTouchTriggers();
+}
+
+// The original's engine takes two steps of 0.1 seconds before a map begins (SV_SpawnServer)
+void GN_FirstSteps( CBaseEntity *thing, bool box )
+{
+	if ( !CBaseEntity::IsPrecacheAllowed() )						// it came later
+		return;
+	GnGround ground;
+	s_step = 0.1f;
+	for ( int i = 0; i < 2; i++ )
+	{
+		Vector at = thing->GetAbsOrigin(), velocity = thing->GetAbsVelocity();
+		QAngle angles = thing->GetAbsAngles(), spin = thing->GetLocalAngularVelocity();
+		GN_Toss( thing, box, ground, &at, &velocity, &angles, &spin );
+		thing->SetAbsVelocity( velocity );
+	}
+	s_step = 0;
 }
 
 bool GN_InBrush( CBaseEntity *brush, const Vector &at, const Vector &mins )

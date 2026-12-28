@@ -178,7 +178,7 @@ Vector CGnBandit::Aim( const Vector &from )					// ShootAtEnemy
 bool CGnBandit::Clear( const Vector &from, int gun )
 {
 	trace_t tr;
-	UTIL_TraceLine( from, GN_BodyOf( GetEnemy() ), MASK_SHOT & ~CONTENTS_WINDOW, this, COLLISION_GROUP_NONE, &tr );
+	GN_SightLine( from, GN_BodyOf( GetEnemy() ), MASK_SHOT, this, &tr );
 	return tr.fraction == 1 || tr.m_pEnt == GetEnemy();
 }
 

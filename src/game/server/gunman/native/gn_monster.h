@@ -10,6 +10,9 @@ CBaseEntity *GN_ThrowGib( CBaseCombatCharacter *from, const char *model, float s
 void GN_ThrowHumanGibs( CBaseCombatCharacter *from );
 void GN_LeaveRemains( CBaseEntity *of, const char *model, const char *sequence, const char *then, float turn, bool fades );	// beakbirther_gib and the like
 void GN_ShowBloodDecal( const trace_t &tr, const char *name );	// UTIL_DecalTrace
+int GN_ScriptMove( CAI_BaseNPC *npc );						// m_fMoveTo of the script it is in: 6 to 8 are the original's own (gn_script.cpp)
+void GN_Shell( CBaseEntity *entity, int amount, int r = 150, int g = 0, int b = 255 );	// kRenderFxGlowShell; 0: none
+class CGib *GN_MakeGib( const char *model, int body, int blood, float life );
 bool GN_InPlayersPVS( CBaseEntity *entity );				// FIND_CLIENT_IN_PVS
 
 inline Vector GN_PevOrigin( CBaseEntity *entity )			// the original's players have their origin in the middle
@@ -48,8 +51,12 @@ public:
 	virtual void StartTask( const Task_t *task );
 	virtual void RunTask( const Task_t *task );
 	virtual void SetTurnActivity();
+	virtual bool ShouldPlayIdleSound() { return false; }		// RunAI does it, also where no player can see it
+	virtual int TranslateSchedule( int schedule );
 	virtual void RunAI()
 	{
+		if ( ( m_NPCState == NPC_STATE_IDLE || m_NPCState == NPC_STATE_ALERT ) && random->RandomInt( 0, 99 ) == 0 && !( GetFlags() & FL_SWIM ) )
+			IdleSound();										// sic: the original means the spawnflag "gag" and looks at pev->flags
 		BaseClass::RunAI();
 		if ( !m_flLastEventCheck )								// a new animation begins now: ResetSequenceInfo. Source would play the last 0.1 s of it at once
 			m_flAnimTime = gpGlobals->curtime;
@@ -88,7 +95,6 @@ public:
 	virtual bool CorpseGib( const CTakeDamageInfo &info );
 protected:
 	virtual void GibSound() { GN_Sound( this, CHAN_WEAPON, "common/bodysplat.wav" ); }
-	enum { SOUND_ = 1004 };									// MONSTER_EVENT_SOUND, animation.h
 	void Prepare( const char *model, Hull_t hull );			// what every Spawn begins with
 	void TakeSpecies();										// MonsterInit: blood and view of the table
 	void Bleed( CBaseEntity *victim, float damage );		// TraceBleed after a blow

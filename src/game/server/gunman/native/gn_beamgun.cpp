@@ -125,7 +125,7 @@ private:
 	bool Sees( CBaseEntity *target )							// FVisible
 	{
 		trace_t tr;
-		UTIL_TraceLine( GetAbsOrigin(), target->EyePosition(), MASK_SOLID_BRUSHONLY, this, COLLISION_GROUP_NONE, &tr );
+		GN_SightLine( GetAbsOrigin(), target->EyePosition(), MASK_SOLID_BRUSHONLY, this, &tr );
 		return tr.fraction == 1;
 	}
 	float m_energy, m_damage, m_fast, m_stop, m_nextDamage;

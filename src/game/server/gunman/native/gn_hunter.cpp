@@ -738,7 +738,7 @@ public:
 		for ( int right = 1; right >= 0; right-- )
 		{
 			trace_t tr;
-			UTIL_TraceLine( Side( right ), GN_BodyOf( GetEnemy() ), MASK_SHOT, this, COLLISION_GROUP_NONE, &tr );
+			GN_SightLine( Side( right ), GN_BodyOf( GetEnemy() ), MASK_SHOT, this, &tr );
 			if ( tr.fraction == 1 || tr.m_pEnt == GetEnemy() )
 				return COND_CAN_RANGE_ATTACK1;
 		}

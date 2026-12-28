@@ -644,7 +644,7 @@ public:
 		if ( !GetEnemy() || ( !m_onTarget && dot <= 0.95f ) || distance <= 480 )
 			return COND_NONE;
 		trace_t tr;
-		UTIL_TraceLine( GetAbsOrigin(), GN_BodyOf( GetEnemy() ), MASK_SOLID_BRUSHONLY & ~CONTENTS_WINDOW, this, COLLISION_GROUP_NONE, &tr );
+		GN_SightLine( GetAbsOrigin(), GN_BodyOf( GetEnemy() ), MASK_SOLID_BRUSHONLY, this, &tr );
 		return tr.fraction == 1 ? COND_CAN_RANGE_ATTACK1 : COND_NONE;
 	}
 	virtual int OnTakeDamage( const CTakeDamageInfo &info )

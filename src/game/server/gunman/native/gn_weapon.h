@@ -5,6 +5,7 @@
 #include "basehlcombatweapon.h"
 #include "gn_tables.h"
 
+#include "gn_level.h"
 class CGnWeapon : public CBaseHLCombatWeapon						// CBasePlayerWeapon, weapons.cpp
 {
 	DECLARE_CLASS( CGnWeapon, CBaseHLCombatWeapon );
@@ -20,6 +21,10 @@ public:
 	virtual bool WeaponShouldBeLowered() { return false; }
 	virtual bool HasAnyAmmo() { return true; }						// an empty one can be chosen as well
 	virtual void Spawn();
+	virtual void FallInit();										// how it comes to lie in the map
+	virtual void FallThink();
+	virtual void Activate();
+	virtual void PerformCustomPhysics( Vector *at, Vector *velocity, QAngle *angles, QAngle *spin );
 	virtual void Equip( CBaseCombatCharacter *owner );
 	virtual void ItemPostFrame();
 
@@ -34,6 +39,9 @@ protected:
 	int m_setting[SETTINGS];
 	int m_body;
 	bool m_emptySound;
+private:
+	bool m_begun;
+	GnGround m_ground;
 };
 
 // Tests: instead of what comes from the keyboard

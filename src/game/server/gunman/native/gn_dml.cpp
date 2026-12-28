@@ -321,7 +321,7 @@ bool CGnDmlRocket::Sees( CBaseEntity *entity )						// FVisible
 	if ( GetWaterLevel() != 3 ? entity->GetWaterLevel() == 3 : entity->GetWaterLevel() == 0 )
 		return false;
 	trace_t tr;
-	UTIL_TraceLine( GetAbsOrigin(), entity->EyePosition(), MASK_OPAQUE, this, COLLISION_GROUP_NONE, &tr );
+	GN_SightLine( GetAbsOrigin(), entity->EyePosition(), MASK_SOLID_BRUSHONLY, this, &tr );
 	return tr.fraction == 1;
 }
 

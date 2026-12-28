@@ -722,14 +722,28 @@ public:
 		GN_SetController( this, 0, to ? AngleNormalize( UTIL_VecToYaw( to->GetAbsOrigin() - GetAbsOrigin() ) - GetAbsAngles().y ) : 0 );
 		BaseClass::RunTask( task );
 	}
-	virtual int OnTakeDamage( const CTakeDamageInfo & ) { return 1; }	// a hit only lights her up; the glow is missing here
+	virtual int OnTakeDamage( const CTakeDamageInfo & )			// a hit only lights her up
+	{
+		GN_Shell( this, 16 );
+		m_shell = 20;
+		return 1;
+	}
+	virtual void RunAI()
+	{
+		BaseClass::RunAI();
+		if ( m_shell )
+			m_shell--;
+		GN_Shell( this, m_shell * m_shell * 0.075f );
+	}
 	virtual void TraceAttack( const CTakeDamageInfo &info, const Vector &, trace_t *, CDmgAccumulator * ) { AddMultiDamage( info, this ); }
 private:
+	int m_shell;												// m_iShellTime
 	float m_talkUntil;
 	EHANDLE m_talksTo;
 };
 LINK_ENTITY_TO_CLASS( monster_aigirl, CGnAiGirl );
 BEGIN_DATADESC( CGnAiGirl )
+	DEFINE_FIELD( m_shell, FIELD_INTEGER ),
 	DEFINE_FIELD( m_talkUntil, FIELD_TIME ),
 	DEFINE_FIELD( m_talksTo, FIELD_EHANDLE ),
 END_DATADESC()

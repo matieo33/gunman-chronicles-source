@@ -85,7 +85,7 @@ CHECKED = {("west4a", "the target of a monster_human_bandit")}       # a gun, no
 OURS = {"func_train": "gn_train", "trigger_teleport": "gn_teleport", "trigger_push": "gn_push", "trigger_gravity": "gn_gravity",
         "env_explosion": "gn_explosion", "trigger_camera": "trigger_camera", "trigger_kill": "trigger_kill",
         "trigger_gunmanteleport": "trigger_gunmanteleport", "player_loadsaved": "gn_loadsaved", "player_weaponstrip": "gn_strip",
-        "func_rotating": "gn_rotating", "env_spark": "gn_spark", "target_cdaudio": "gn_cdaudio", "func_healthcharger": "gn_healthcharger",
+        "func_rotating": "gn_rotating", "env_spark": "gn_spark", "env_shooter": "gn_shooter", "target_cdaudio": "gn_cdaudio", "func_healthcharger": "gn_healthcharger",
         "monster_generic": "gn_generic", "monster_furniture": "gn_furniture", "decore_eagle": "decore_eagle", "trigger_tankeject": "trigger_tankeject",
         "monster_targetrocket": "monster_targetrocket"}
 # Keys that the engine takes itself; a multi_manager's other keys are the names of its targets
@@ -120,7 +120,7 @@ INSIDE = {2: "item_gunman_healthkit", 3: "weapon_fists", 4: "weapon_shotgun", 5:
           19: "cust_2GaussPistolSniper", 20: "item_armor"}
 DOOR_USE_ONLY, DOOR_TOUCH, DOOR_SILENT, DOOR_IGNORE_USE = 256, 1024, 4096, 32768
 # Attenuation 2, 1.25 and 0.8 as the radius that gives the same sound level in Source (50 + 20 / attenuation)
-RADIUS = {2: 360, 4: 718, 8: 2024}
+RADIUS = {2: 360, 4: 720, 8: 2025}
 
 
 def atof(text):
@@ -350,6 +350,9 @@ class NativeConverter(Converter):
             elif mode not in ("0", "4"):
                 out += [("rendermode", mode), ("renderamt", amount)]
             out = [kv for kv in out if kv[0] != "rendercolor"]
+            # Monsters see through whatever is not drawn as solid, except FL_WORLDBRUSH. An opaque fence (mode 4) is only known by this key.
+            if mode != "0" and c not in ("func_wall", "func_wall_toggle", "func_conveyor") and (c, e.get("material")) != ("func_breakable", "7"):
+                out += [("gn_seethrough", "1")]
         elif mode != "0":
             out += [("rendermode", mode), ("renderamt", amount)]
         # the original draws models without a colour, except a glowing shell, and black sprites white
@@ -459,6 +462,8 @@ class NativeConverter(Converter):
                     ("fades", str(int(fade == 1 or fade == -1 and count != 1))), *self.fire("OnMake", target)]
         if c in OURS:
             fired = self.fire("OnEnd", target) if c == "trigger_camera" else [("renderamt", amount)] if c == "player_loadsaved" else []
+            if c == "func_rotating":                # sic: the original knows only the key "Volume", so all are as loud as can be
+                out = [o for o in out if o[0] != "volume"]
             return [("classname", OURS[c]), *out, *([("target", e["target"])] if target else []), *fired]
         if c in ("vehicle_tank", "random_trigger", "trigger_tank", "trigger_tankshell", "trigger_tankoutofgas"):
             return [("classname", c), *out, *self.fire("OnFirstUse" if c == "vehicle_tank" else "OnTrigger", target, *((delay, kill) if c.startswith("trigger") else ()))]
@@ -489,7 +494,7 @@ class NativeConverter(Converter):
             if number and not inside:
                 self.lost.add(f"object {number} inside a {c}")
             speed = [("maxspeed", f'{400 - min(float(e.get("friction", 0) or 0), 399):g}')] if c == "func_pushable" else []
-            return [("classname", "gn_pushable" if speed else c), *without("spawnobject", "friction", "buoyancy", "gibmodel"), *speed, *([("gunman_spawnobject", inside)] if inside else []),
+            return [("classname", "gn_pushable" if speed else c), *without("spawnobject", "friction", "buoyancy", "explosion"), *speed, *([("PressureDelay", f"{delay or 0.1:g}")] if flags & 4 else []), *([("gunman_spawnobject", inside)] if inside else []),
                     *self.fire("OnBreak", target, delay, kill, True)]
         if c in ("func_door", "func_door_rotating"):
             # Named doors ignore touches (CBaseDoor::DoorTouch), and only a "use only" door can be used. "Hit top" and "hit bottom" both fire.
@@ -515,7 +520,7 @@ class NativeConverter(Converter):
             radius = next((r for bit, r in RADIUS.items() if flags & bit), RADIUS[4])
             return [("classname", c), *out, ("radius", str(radius))]
         if c == "env_shooter":
-            return [("classname", c), *without("delay"), ("delay", str(delay or 0.1)), ("gibangles", "0 0 0"), ("Simulation", "0")]
+            return [("classname", "gn_shooter"), *out]
         if c == "env_sprite":
             return [("classname", c), *out]
         if c == "env_shake":

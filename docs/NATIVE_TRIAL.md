@@ -42,13 +42,13 @@ native port; what is done, missing and next is in [NATIVE_STATUS.md](NATIVE_STAT
 - Whatever fires a target does so one to five ticks (15 to 75 ms) later than in the original: Source works through its outputs at the end of a tick. After
   loading it can be up to twelve, and once up to 14 for a trigger that fires again and again under the player. A chain of several adds up.
 - A map started from the console gives the pistol and 150 rounds.
-- The shells of light around the AI girl when she is hit and around a rust flier with its shield are not drawn.
-- The pieces and sounds of `func_breakable` are HL2's, and it reports an unknown material for computers and ceiling tiles.
+- The shells of light around the AI girl when she is hit and around a rust flier with its shield are written, but nobody has looked at them yet.
+- The pieces of `func_breakable` are the original's now, but have only been compared by their sounds.
 - What is fired or thrown first moves one tick (15 ms) later: Source does not move a thing in the tick it is made in. A bouncing chemical blob therefore meets the floor elsewhere and can go off a bounce earlier or later.
 - The beam gun can overheat one heating step (0.1 s) earlier or later.
 - Health is whole numbers in Source: 13.5 points of damage take 13.
-- Blood is drawn with soft edges, the original cuts them hard.
-- Ammunition lying about does not glow every few seconds.
+- Blood is drawn with hard edges now, which nobody has looked at yet.
+- Of the 789 things to pick up in the campaign, two do not come to lie where they do in the original (`rebar3b`, `rebar3d`).
 - The laser spot disappears behind a rocket that sticks to the wall in front of it. The original draws it over everything near it.
 - The fire of a rocket is always drawn in front of its smoke. The original sorts them by distance, which gives the same from where one fires.
 - With `god`, damage does not flash on the HUD.

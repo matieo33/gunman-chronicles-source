@@ -15,6 +15,7 @@ BEGIN_DATADESC( CGnWeapon )
 	DEFINE_ARRAY( m_setting, FIELD_INTEGER, CGnWeapon::SETTINGS ),
 	DEFINE_FIELD( m_body, FIELD_INTEGER ),
 	DEFINE_FIELD( m_emptySound, FIELD_BOOLEAN ),
+	DEFINE_FIELD( m_begun, FIELD_BOOLEAN ),
 END_DATADESC()
 
 CGnWeapon::CGnWeapon()
@@ -23,14 +24,51 @@ CGnWeapon::CGnWeapon()
 		m_setting[i] = 1;
 	m_body = 0;
 	m_emptySound = true;
+	m_begun = false;
 }
 
 void CGnWeapon::Spawn()
 {
 	BaseClass::Spawn();
+	CollisionProp()->UseTriggerBounds( false );						// HL2 reaches 36 units further
 	for ( int i = 0; i < ARRAYSIZE( g_gnItems ); i++ )
 		if ( g_gnItems[i].customizes && !g_gnItems[i].IsFound() && FClassnameIs( this, g_gnItems[i].customizes ) )
 			m_setting[g_gnItems[i].Option() - 1] = MAX( g_gnItems[i].standard, 1 );
+}
+
+// CBasePlayerItem: it falls as a point, so that it comes to lie in narrow shelves too, and blocks nobody
+void CGnWeapon::FallInit()
+{
+	SetModel( GetWorldModel() );
+	VPhysicsDestroyObject();
+	SetMoveType( MOVETYPE_CUSTOM );								// MOVETYPE_TOSS
+	SetSolid( SOLID_BBOX );
+	AddSolidFlags( FSOLID_NOT_SOLID | FSOLID_TRIGGER );
+	UTIL_SetSize( this, Vector( -24, -24, 0 ), Vector( 24, 24, 16 ) );	// SetObjectCollisionBox: within this he takes it
+	SetPickupTouch();
+	SetThink( &CBaseCombatWeapon::FallThink );
+	SetNextThink( gpGlobals->curtime + 0.1f );
+}
+
+void CGnWeapon::PerformCustomPhysics( Vector *at, Vector *velocity, QAngle *angles, QAngle *spin ) { GN_Toss( this, false, m_ground, at, velocity, angles, spin ); }
+
+void CGnWeapon::Activate()
+{
+	BaseClass::Activate();
+	if ( !m_begun && !GetOwner() )
+		GN_FirstSteps( this, false );
+	m_begun = true;
+}
+
+void CGnWeapon::FallThink()
+{
+	SetNextThink( gpGlobals->curtime + 0.1f );
+	if ( !( GetFlags() & FL_ONGROUND ) )
+		return;
+	if ( GetOwnerEntity() )
+		GN_Sound( this, CHAN_VOICE, "items/weapondrop1.wav", 1, ATTN_NORM, random->RandomInt( 95, 124 ) );
+	SetLocalAngles( QAngle( 0, GetLocalAngles().y, 0 ) );			// lie flat
+	Materialize();
 }
 
 bool g_gnGiving;
