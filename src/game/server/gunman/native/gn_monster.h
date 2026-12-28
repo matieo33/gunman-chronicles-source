@@ -138,6 +138,7 @@ public:
 };
 
 void GN_SetController( CBaseAnimating *model, int number, float value );	// SetController, animation.cpp: a pose parameter in 256 steps
+void GN_SetBlending( CBaseAnimating *model, float up );	// SetBlending, for the sequences from 45 degrees down to 45 up
 CBaseEntity *GN_TankOf( CBaseEntity *entity );				// what the player drives (gn_player.cpp)
 Vector GN_ShootAt( CBaseEntity *enemy, const Vector &seen, const Vector &from );	// ShootAtEnemy; seen: m_vecEnemyLKP
 

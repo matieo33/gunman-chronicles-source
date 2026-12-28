@@ -426,9 +426,18 @@ public:
 	void InputToggle( inputdata_t &data ) { Use( data.pActivator, data.pCaller, USE_TOGGLE, 0 ); }
 	void InputTurnOn( inputdata_t &data ) { Use( data.pActivator, data.pCaller, USE_ON, 0 ); }
 	void InputTurnOff( inputdata_t &data ) { Use( data.pActivator, data.pCaller, USE_OFF, 0 ); }
+	virtual void OnRestore()									// OverrideReset: it came from another map, whose tracks are not here
+	{
+		BaseClass::OnRestore();
+		if ( gpGlobals->eLoadType != MapLoad_Transition || m_iGlobalname == NULL_STRING || m_track )
+			return;
+		SetThink( &CGnTrackTrain::NearestPath );
+		SetNextThink( gpGlobals->curtime + 0.1f );
+	}
 	void Find();
 	void Next();
 	void DeadEnd();
+	void NearestPath();
 
 private:
 	static float Fix( float angle )
@@ -468,6 +477,7 @@ BEGIN_DATADESC( CGnTrackTrain )
 	DEFINE_FIELD( m_oldSpeed, FIELD_FLOAT ),
 	DEFINE_FIELD( m_track, FIELD_EHANDLE ),
 	DEFINE_FUNCTION( Find ),
+	DEFINE_FUNCTION( NearestPath ),
 	DEFINE_FUNCTION( Next ),
 	DEFINE_FUNCTION( DeadEnd ),
 	DEFINE_INPUTFUNC( FIELD_VOID, "Toggle", InputToggle ),
@@ -518,6 +528,33 @@ void CGnTrackTrain::Find()
 	SetNextThink( gpGlobals->curtime + 0.1f );
 	m_speed = m_startSpeed;
 	Sound();
+}
+
+void CGnTrackTrain::NearestPath()								// plats.cpp:1412
+{
+	const Vector here = GetAbsOrigin();
+	CGnTrack *nearest = NULL;
+	float closest = 1024;
+	for ( CBaseEntity *it = gEntList.FirstEnt(); it; it = gEntList.NextEnt( it ) )
+	{
+		CGnTrack *track = dynamic_cast<CGnTrack *>( it );
+		const float distance = track ? ( here - track->GetAbsOrigin() ).Length() : closest;
+		if ( distance >= closest )
+			continue;
+		closest = distance;
+		nearest = track;
+	}
+	if ( !nearest )
+	{
+		SetThink( NULL );
+		return;
+	}
+	CGnTrack *next = nearest->Next();							// closer to that one: then it is on its way there
+	m_track = next && ( here - next->GetAbsOrigin() ).Length() < closest ? next : nearest;
+	if ( !m_speed )
+		return;
+	SetThink( &CGnTrackTrain::Next );
+	SetNextThink( gpGlobals->curtime + 0.1f );
 }
 
 void CGnTrackTrain::Next()

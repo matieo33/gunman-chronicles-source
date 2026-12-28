@@ -94,6 +94,8 @@ public:
 	virtual void EmitSentenceByIndex( IRecipientFilter &filter, int entity, int channel, int index, float volume, soundlevel_t level, int flags, int pitch, int dsp,
 		const Vector *at, const Vector *way, CUtlVector<Vector> *more, bool update, float time, int speaker )
 	{
+		if ( index < 0 )										// a group whose first number is 1 has no 0: silence in the original (SENTENCEG_PlayRndSz)
+			return;
 #ifndef CLIENT_DLL
 		GN_LogSound( UTIL_VarArgs( "!%s", engine->SentenceNameFromIndex( index ) ), entity, channel, volume, level, flags, pitch, at );
 #endif

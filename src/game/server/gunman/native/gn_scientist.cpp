@@ -494,11 +494,11 @@ void CGnGunman::HandleAnimEvent( animevent_t *event )
 		return;
 	const Vector from = GetAbsOrigin() + Vector( 0, 0, 55 );	// GetGunPosition
 	const float damage = GN_Skill( "sk_buckshot" );
-	FireBulletsInfo_t shot( damage, from, GN_ShootAt( GetEnemy(), GetEnemyLKP(), from ), VECTOR_CONE_15DEGREES, 4096, GetAmmoDef()->Index( "Buckshot" ) );	// sic: as many pellets as one does damage
-	shot.m_iTracerFreq = 0;
-	shot.m_flDamage = damage;
-	shot.m_iPlayerDamage = damage;
-	FireBullets( shot );
+	Vector muzzle;
+	QAngle angles;
+	GetAttachment( 1, muzzle, angles );
+	GN_MonsterShotgun( this, damage, from, GN_ShootAt( GetEnemy(), GetEnemyLKP(), from ), damage, DMG_BULLET, muzzle );	// sic: as many pellets as one does damage
+	GN_SetBlending( this, 0 );									// sic: level, wherever he aims (friendlygunman.cpp:356)
 }
 
 int CGnGunman::OnTakeDamage_Alive( const CTakeDamageInfo &info )
@@ -528,7 +528,7 @@ void CGnGunman::TraceAttack( const CTakeDamageInfo &info, const Vector &dir, tra
 		if ( type & ( DMG_BULLET | DMG_SLASH | DMG_CLUB ) )
 			less.SetDamage( info.GetDamage() > 20 ? info.GetDamage() - 20 : 0.01f );
 		if ( less.GetDamage() < 1 )
-			g_pEffects->Ricochet( tr->endpos, tr->plane.normal );
+			GN_ShowEffect( GN_RICOCHET, tr->endpos, 1 );
 		tr->hitgroup = HITGROUP_HEAD;
 	}
 	BaseClass::TraceAttack( less, dir, tr, sum );

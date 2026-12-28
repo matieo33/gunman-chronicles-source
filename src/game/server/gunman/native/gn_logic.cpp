@@ -178,8 +178,7 @@ public:
 		if ( m_state != NULL_STRING && GlobalEntity_GetState( m_state ) != GLOBAL_ON )
 			return;
 		m_onTrigger.FireOutput( this, this );
-		if ( HasSpawnFlags( 1 ) )
-			UTIL_Remove( this );
+		UTIL_Remove( this );									// CAutoTrigger::Think: whatever its flags say. It must not fire again after loading
 	}
 private:
 	string_t m_state;

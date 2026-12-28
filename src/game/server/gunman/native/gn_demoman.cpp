@@ -276,11 +276,14 @@ void CGnDemoman::Shotgun()										// CBaseBandit::Shotgun
 	if ( !GetEnemy() )
 		return;
 	const Vector from = Shoulder();
-	FireBulletsInfo_t shot( 6, from, Aim( from ), VECTOR_CONE_15DEGREES, 4096, GetAmmoDef()->Index( "Buckshot" ) );
-	shot.m_iTracerFreq = 0;
-	shot.m_flDamage = GN_Skill( "sk_demoman_sg_d" );
-	shot.m_iPlayerDamage = shot.m_flDamage;
-	FireBullets( shot );
+	const Vector dir = Aim( from );
+	const float damage = GN_Skill( "sk_demoman_sg_d" );
+	Vector muzzle;
+	QAngle angles;
+	GetAttachment( 1, muzzle, angles );
+	GN_MonsterShotgun( this, 6, from, dir, damage, DMG_BULLET | ( damage > 16 ? DMG_ALWAYSGIB : DMG_NEVERGIB ), muzzle );
+	VectorAngles( dir, angles );
+	GN_SetBlending( this, -angles.x );
 	m_ammo--;
 }
 

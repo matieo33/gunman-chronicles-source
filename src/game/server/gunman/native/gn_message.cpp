@@ -187,6 +187,8 @@ public:
 		m_ready = true;
 		char spoken[128];
 		Q_strncpy( spoken, sample, sizeof( spoken ) );
+		if ( sample[0] == '!' && sample[1] == '-' )				// no such sentence
+			return;
 		if ( sample[0] == '!' && V_isdigit( sample[1] ) )
 			Q_snprintf( spoken, sizeof( spoken ), "!%s", engine->SentenceNameFromIndex( atoi( sample + 1 ) ) );
 		CBasePlayer *player = UTIL_GetLocalPlayer();

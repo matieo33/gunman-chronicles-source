@@ -878,13 +878,14 @@ bool GN_TempSound( C_LocalTempEntity *entity, float damp )
 	return true;
 }
 
-static void Shells( const Vector &at, const Vector &dir )		// EV_ChopperFire
+static void Shells( const Vector &at, const Vector &dir, bool shotgun )	// EV_ChopperFire and EV_MonsterShotgun
 {
 	const QAngle angles( dir.x, dir.y, dir.z );					// sic: the way of the shot taken for angles
 	Vector forward, right, up;
 	AngleVectors( angles, &forward, &right, &up );
-	for ( int i = 0; i < 2; i++ )
-		Shell( "models/shell.mdl", at + Vector( 0, 0, 28 ) + forward * 24 - up * 15 + right * 11, angles, vec3_origin, BOUNCE_SHELL );
+	for ( int i = 0; i < ( shotgun ? 3 : 2 ); i++ )
+		Shell( shotgun ? "models/shotgunshell.mdl" : "models/shell.mdl", at + Vector( 0, 0, 28 ) + forward * 24 - up * 15 + right * 11, angles, vec3_origin,
+			shotgun ? BOUNCE_SHOTSHELL : BOUNCE_SHELL );
 }
 
 static void Gunfire( const CEffectData &data )					// EV_FireGWShotgun and EV_FireGWMinigun
@@ -1218,7 +1219,7 @@ static void GaussEffect( const CEffectData &data )
 		Tracer( end, data.m_vStart );
 		break;
 	case GN_SHELLS:
-		Shells( end, normal );
+		Shells( end, normal, data.m_nHitBox != 0 );
 		break;
 	case GN_GUNFIRE:
 		Gunfire( data );

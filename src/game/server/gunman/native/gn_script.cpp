@@ -88,3 +88,30 @@ bool CAI_ScriptedSequence::GnIsTime()
 }
 
 int GN_ScriptMove( CAI_BaseNPC *npc ) { return npc->m_hCine ? npc->m_hCine->GnMoveTo() : 0; }
+
+// CBaseMonster::SetActivity, monsters.cpp:1339: between two scripts one whose last animation was "prefix#name" plays "prefix#idle". The ships of
+// city1a have it, and would show their first animation for a moment without it.
+bool CAI_BaseNPC::GnScriptIdle()
+{
+	if ( !GN_Native() || m_NPCState != NPC_STATE_SCRIPT || m_Activity != ACT_RESET )
+		return false;
+	char name[128];
+	Q_strncpy( name, GetSequenceName( GetSequence() ), sizeof( name ) - 4 );
+	char *mark = strchr( name, '#' );
+	if ( !mark )
+		return false;
+	Q_strcpy( mark + 1, "idle" );
+	const int sequence = LookupSequence( name );
+	if ( sequence == ACT_INVALID )
+		return false;
+	const Activity activity = GetSequenceActivity( sequence );
+	m_Activity = m_IdealActivity = activity == ACT_INVALID ? ACT_RESET : activity;
+	m_nIdealSequence = sequence;
+	const float cycle = MIN( GetCycle(), 255 / 256.0f );		// the frame stays
+	SetSequence( sequence );
+	ResetSequenceInfo();
+	SetCycle( cycle );
+	m_flLastEventCheck = cycle;
+	m_flAnimTime = gpGlobals->curtime;
+	return true;
+}

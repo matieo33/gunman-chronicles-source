@@ -444,6 +444,12 @@ void CGnMonster::PickIdle( Activity activity, int &ideal )
 	m_over = false;
 }
 
+// animation.cpp:401. Without it a sequence stands at its first blend, with the gun 45 degrees down
+void GN_SetBlending( CBaseAnimating *model, float up )
+{
+	model->SetPoseParameter( "blend0", clamp( (int)( 255 * ( AngleNormalize( up ) + 45 ) / 90 ), 0, 255 ) / 255.0f );
+}
+
 bool GN_PickIdle( CAI_BaseNPC *npc, Activity activity, int &ideal )
 {
 	CGnMonster *monster = GN_Native() ? dynamic_cast<CGnMonster *>( npc ) : NULL;

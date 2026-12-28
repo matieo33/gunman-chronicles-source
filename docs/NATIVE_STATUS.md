@@ -134,8 +134,25 @@ Both are in the same DLLs. Every change to shared or Valve code has to leave map
 
 ## Repaired from play, not yet confirmed
 
-Built, but not run since: no weapon at the start of a map, the HUD in `city2a`, hands while walking and on steps, mouths, the dialogue in `city2a`, the weapons on the tables of the
-firing range in `city3a`, the messages about precaching, the flashes of shotgun and minigun, jumps at the end of scripted scenes, rapid fire at the eyes, sounds behind walls.
+Built, but not run since: no weapon at the start of a map, the HUD in `city2a`, hands while walking and on steps, the dialogue in `city2a`, the messages about precaching, the flashes
+of shotgun and minigun, rapid fire at the eyes, sounds behind walls.
+
+A first repair of these did not work, the second one is built but not run in the game:
+
+| What | Cause | How it was checked |
+|---|---|---|
+| Ships of `city1a` show a wrong pose between two scripts | The original plays `prefix#idle` there (monsters.cpp:1339), ours chose the first animation | Code; the converted models have these animations |
+| Mouths flicker | The server's 0 replaced the client's value before the bones were placed | Code |
+| Weapons on the tables of `city3a` | Source's doors are `SOLID_VPHYSICS` and were left out of what things collide with | Computed with the map's collision trees: all four end at the height the retail DLL gives them |
+
+Found and repaired with them, also not run in the game:
+
+- The train stops at the change from `city1a` to `city1b`: it did not look for its nearest track there (`OverrideReset`, plats.cpp). The tracks of both maps lie on the same place.
+- Doors of `city3b` close after loading: `trigger_auto` stayed and fired again. The original removes it whatever its flags are; seen in the retail DLL. Doors that do not wait to be used again are also deaf while open.
+- Every sound whose name is put together at run time (fists, knife, cries, steps in water) was silent: the name was overwritten while it was looked up.
+- Crash when a Gunman is hit: his group of sentences begins at 1, the choice at 0. The original is silent then, ours read a sentence that does not exist.
+- Gunmen, bandits and demomen bend down while they shoot: the blend of the animation was never set.
+- Purple dust from the shots of Gunmen and demomen: they used Source's bullets. Now they have the original's, with its spread, shells and marks.
 
 ## Not done
 

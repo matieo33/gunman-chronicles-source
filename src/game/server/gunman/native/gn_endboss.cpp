@@ -403,7 +403,7 @@ void CGnEndBoss::RunAI()
 	BaseClass::RunAI();
 	if ( !IsAlive() || IsMarkedForDeletion() )
 		return;
-	float pitch = 0;											// SetBlending: the guns aim from 45 degrees down to level
+	float pitch = 0;											// the guns aim at the enemy, endboss.cpp:1313
 	if ( HasCondition( COND_SEE_ENEMY ) && GetEnemy() )
 	{
 		const Vector from = At( 2 ) + Vector( 0, 0, 8 );
@@ -411,7 +411,7 @@ void CGnEndBoss::RunAI()
 		VectorAngles( GN_ShootAt( GetEnemy(), GetEnemyLKP(), from ), angles );
 		pitch = -AngleNormalize( angles.x );
 	}
-	SetPoseParameter( "blend0", (int)clamp( 255 * ( pitch + 45 ) / 45, 0.0f, 255.0f ) / 255.0f );
+	GN_SetBlending( this, pitch );
 
 	if ( !m_katagun )
 	{

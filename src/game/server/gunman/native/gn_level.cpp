@@ -77,14 +77,19 @@ float GN_Skill( const char *name )
 static soundlevel_t Level( float attenuation ) { return attenuation > 0 ? ATTN_TO_SNDLVL( attenuation ) : SNDLVL_NONE; }
 
 void (*g_gnHeard)( CBaseEntity *entity, const char *file );
-void GN_Sound( CBaseEntity *entity, int channel, const char *file, float volume, float attenuation, int pitch )
+void GN_Sound( CBaseEntity *entity, int channel, const char *name, float volume, float attenuation, int pitch )
 {
+	char file[MAX_PATH], path[MAX_PATH];						// the name often lies in the buffer of UTIL_VarArgs, which is soon used again
+	Q_strncpy( file, name, sizeof( file ) );
 	if ( g_gnHeard )
 		g_gnHeard( entity, file );
 	static CUtlDict<bool, int> s_there;							// what the disc lacks is silent, and not looked for each time
 	int known = s_there.Find( file );
 	if ( known == s_there.InvalidIndex() )
-		known = s_there.Insert( file, filesystem->FileExists( UTIL_VarArgs( "sound/%s", file ), "GAME" ) );
+	{
+		Q_snprintf( path, sizeof( path ), "sound/%s", file );
+		known = s_there.Insert( file, filesystem->FileExists( path, "GAME" ) );
+	}
 	if ( !s_there[known] && V_isalnum( *file ) )				// not a sentence
 		return;
 	CPASAttenuationFilter filter( entity, attenuation );
@@ -255,7 +260,8 @@ static CUtlVector<EHANDLE> &Brushes()
 		s_count = gEntList.NumberOfEntities();
 		s_brushes.RemoveAll();
 		for ( CBaseEntity *it = gEntList.FirstEnt(); it; it = gEntList.NextEnt( it ) )
-			if ( ( it->GetSolid() == SOLID_BSP || IsCrate( it ) ) && !it->IsWorld() && !it->IsSolidFlagSet( FSOLID_TRIGGER ) && *STRING( it->GetModelName() ) == '*' )
+			if ( ( it->GetSolid() == SOLID_BSP || it->GetSolid() == SOLID_VPHYSICS || IsCrate( it ) ) && !it->IsWorld()	// Source's doors are SOLID_VPHYSICS
+				 && !it->IsSolidFlagSet( FSOLID_TRIGGER ) && *STRING( it->GetModelName() ) == '*' )
 				s_brushes.AddToTail( it );
 	}
 	return s_brushes;

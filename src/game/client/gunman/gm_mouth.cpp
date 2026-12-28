@@ -112,7 +112,7 @@ static void Listen()
 			file++;
 		const GmMouthWave *wave = FindWave( file );
 		int n = 0;
-		while ( n < s_speakers.Count() && s_speakers[n].entity != sound.m_nSoundSource )
+		while ( n < s_speakers.Count() && s_speakers[n].guid != sound.m_nGuid )	// one can have two sounds at once
 			n++;
 		if ( n == s_speakers.Count() )
 		{
@@ -120,7 +120,7 @@ static void Listen()
 			s_speakers[n].wave = NULL;
 		}
 		GmSpeaker &speaker = s_speakers[n];
-		if ( speaker.wave != wave || speaker.guid != sound.m_nGuid )	// also the next word of a sentence
+		if ( speaker.wave != wave )	// also the next word of a sentence
 		{
 			speaker.entity = sound.m_nSoundSource;
 			speaker.guid = sound.m_nGuid;
@@ -144,11 +144,13 @@ float GM_MouthOpen( int entity )
 		s_frame = gpGlobals->framecount;
 		Listen();
 	}
+	int last = -1;												// the sound that began last has the mouth
 	for ( int i = 0; i < s_speakers.Count(); i++ )
+		if ( s_speakers[i].entity == entity && ( last < 0 || s_speakers[i].start >= s_speakers[last].start ) )
+			last = i;
+	if ( last >= 0 )
 	{
-		const GmSpeaker &speaker = s_speakers[i];
-		if ( speaker.entity != entity )
-			continue;
+		const GmSpeaker &speaker = s_speakers[last];
 		const float at = ( gpGlobals->curtime - speaker.start ) * speaker.wave->rate * speaker.pitch / 100;
 		int low = 0, high = speaker.wave->until.Count();			// how many openings are known by now
 		while ( low < high )

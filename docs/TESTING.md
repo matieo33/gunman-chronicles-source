@@ -257,6 +257,10 @@ The rest of the West chapter:
 - **Health charger** (`west6e`): gives its 50 points and is empty.
 - **Pictures** of the hosted and the native maps beside each other: the same scenery.
 
+**Weapons on the tables of `city3a`.** The retail DLL in the runner, with the map's own managers fired: minigun and shotgun end at -540.97, the gauss pistol at -539.97, the DML launcher at -363.97.
+The native rule, computed outside the game with the collision trees of the converted map, gives the same four heights. The holograms of the same map play at random with the retail DLL too:
+the beaks seven animations, the tubes four.
+
 **Sounds, all 67 maps.** For the first seconds of each map the sounds of the native code were compared with those of the original code in the runner: file, channel, volume, reach and pitch.
 What is left is chance (which of several sounds, who sees whom first, where a meteor falls) and what the runner lacks, the client. Two sounds that
 `rebar2l` and `city3b` name without `.wav` are silent, as in the original: its loader (`hw.dll` 10077F25) takes the name as it is and doesn't find them. Repaired: the gators' wading, idle sounds heard twice, a rocket fired under water that splashed. How it sounds was not judged by ear.

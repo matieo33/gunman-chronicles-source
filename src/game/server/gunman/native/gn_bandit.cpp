@@ -229,6 +229,8 @@ void CGnBandit::Shoot( int gun )							// ShootGauss, FireGauss
 	UTIL_TraceLine( from, from + dir * 8192, MASK_SHOT, this, COLLISION_GROUP_NONE, &tr );
 	m_ammo--;
 	GN_Sound( this, CHAN_WEAPON, "weapons/gauss_fire1.wav" );
+	VectorAngles( dir, angles );
+	GN_SetBlending( this, -angles.x );
 	if ( tr.allsolid || !tr.m_pEnt )
 		return;
 	GN_ShowSingleShot( this, gun + 1, tr );
@@ -253,6 +255,7 @@ void CGnBandit::ShootFast( int gun )						// ShootFastShot
 	const Vector dir = Aim( from );
 	const QAngle turned( dir.x, dir.y, dir.z );				// sic: the direction, not the angles. Only the shot stands like that: it flies where he aims
 	VectorAngles( dir, angles );
+	GN_SetBlending( this, -angles.x );
 	GN_FastShot( this, from, angles, GN_Skill( "sk_bandit_fast_d" ), &turned );
 	GN_Sound( this, CHAN_WEAPON, "weapons/gauss_fire1.wav" );
 	m_ammo--;

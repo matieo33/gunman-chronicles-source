@@ -269,4 +269,29 @@ void GN_ShowHeat( CBasePlayer *player, int color )
 	DispatchEffect( "GnGauss", data );
 }
 
-void GN_ShowShells( const Vector &from, const Vector &dir ) { Send( GN_SHELLS, from, dir, 0, NULL ); }
+void GN_ShowShells( const Vector &from, const Vector &dir, bool shotgun ) { Send( GN_SHELLS, from, dir, shotgun, NULL ); }
+
+// CBaseEntity::FireBullets (combat.cpp:1773) with VECTOR_CONE_15DEGREES and 4096, and what the client shows for it: EV_MonsterShotgun
+// (ev_hldm.cpp:994), eight shots of its own whatever the server fires. Source's FireBullets would show Source's dust.
+void GN_MonsterShotgun( CBaseEntity *shooter, int count, const Vector &from, const Vector &dir, float damage, int type, const Vector &muzzle )
+{
+	const float cone = 0.13053f;
+	Vector right, up;
+	AngleVectors( shooter->GetAbsAngles(), NULL, &right, &up );
+	CTakeDamageInfo info( shooter, shooter, damage, type );
+	ClearMultiDamage();
+	for ( int i = 0; i < count; i++ )
+	{
+		const Vector way = GN_Spread( dir, right, up, cone );
+		trace_t tr;
+		UTIL_TraceLine( from, from + way * 4096, MASK_SHOT, shooter, COLLISION_GROUP_NONE, &tr );
+		if ( tr.fraction == 1 || !tr.m_pEnt || tr.m_pEnt->m_takedamage == DAMAGE_NO )
+			continue;
+		CalculateBulletDamageForce( &info, 0, way, tr.endpos );
+		tr.m_pEnt->DispatchTraceAttack( info, way, &tr );
+	}
+	ApplyMultiDamage();
+	GN_ShowShells( muzzle, dir, true );
+	for ( int i = 0; i < 8; i++ )								// sic: the way of the shot taken for angles, so its sides are those of the map
+		GN_ShowBullet( shooter, muzzle, muzzle + GN_Spread( dir, Vector( 0, -1, 0 ), Vector( 0, 0, 1 ), cone ) * 2048, false, false );
+}
