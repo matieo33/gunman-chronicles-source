@@ -15,6 +15,7 @@ extern ConVar gunman_ragdolls;								// gm_model.cpp, from the launcher
 
 struct GnBody
 {
+	C_BaseEntity *entity;
 	CHandle<C_AI_BaseNPC> npc;
 	CGmRagdoll *doll;
 	Vector before;											// where it was, and when
@@ -60,10 +61,25 @@ Vector GN_BodyMiddle( C_BaseAnimating *model )
 	return doll ? doll->Middle() : model->GetAbsOrigin();
 }
 
-class CGnBodies : public CAutoGameSystemPerFrame
+class CGnBodies : public CAutoGameSystemPerFrame, public IClientEntityListener
 {
 public:
 	CGnBodies() : CAutoGameSystemPerFrame( "GunmanBodies" ) {}
+	virtual bool Init()
+	{
+		ClientEntityList().AddListenerEntity( this );
+		return true;
+	}
+	virtual void Shutdown() { ClientEntityList().RemoveListenerEntity( this ); }
+	virtual void OnEntityDeleted( C_BaseEntity *entity )			// its parts in the physics point to it
+	{
+		for ( int i = s_bodies.Count() - 1; i >= 0; i-- )
+			if ( s_bodies[i].entity == entity )
+			{
+				delete s_bodies[i].doll;
+				s_bodies.Remove( i );
+			}
+	}
 	virtual void LevelInitPostEntity() { Clear(); }
 	virtual void LevelShutdownPreEntity() { Clear(); }
 	virtual void Update( float )
@@ -112,7 +128,7 @@ private:
 		{
 			if ( npc->IsEffectActive( EF_NODRAW ) )
 				return;
-			const GnBody body = { npc, NULL, npc->GetAbsOrigin(), gpGlobals->curtime, vec3_origin, lives };	// one that lies there already stays as it lies
+			const GnBody body = { npc, npc, NULL, npc->GetAbsOrigin(), gpGlobals->curtime, vec3_origin, lives };	// one that lies there already stays as it lies
 			s_bodies.AddToTail( body );
 			return;
 		}

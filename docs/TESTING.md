@@ -313,6 +313,21 @@ second head box did a third of the damage; the player started 36 units too high.
 of room), from the side `diesimple`, in the head `dieheadshot`. Three of the five bandits (at 1308 96, 1432 744 and 840 1080) have the flag 512: they fade and are gone 5 to 6 seconds after their death.
 The other two and the scientists stay. An ordinary bandit drops two pistols, one with a minigun drops that.
 
+**Lock of `rebar2a`, retail DLL.** The button of the lock switches on `smacka` for 5 seconds, a `trigger_hurt` of 1000 over the whole lock that only hurts monsters. A bandit in it is torn to pieces after 6 ticks; without the button he lives.
+
+**Explosives of `rebar2a`, retail DLL.** Two crates of 200 points and 500 units each stand together, and one sets off the other. What a shot at them costs a player without armour:
+
+| Distance (units) | 122 | 221 | 271 | 321 | 374 | 438 |
+|---|---|---|---|---|---|---|
+| Damage | 319 | 241 | 201 | 161 | 114 | 68 |
+
+With 100 armour it is 80 instead of 279 at 171 units. The native rule is the same one (`GN_RadiusDamage`); worked out, it gives a little less.
+
+**Memory in saves, retail DLL.** A bandit who had seen the player goes on towards him after loading, although the player is far away by then; one who had not stays where he is. The original saves the enemy, where he
+was last seen and the state (`CBaseMonster::m_SaveData`). A native save holds the state too.
+
+**Spread.** The cones of the player's weapons, and of bandits, chopper, tank and rust flier, were compared with the original's code: the same numbers and the same distribution (`GN_Spread`).
+
 ## Not measured yet
 
 Projectiles, AI, sounds and timings against the running original. The collision expectations of the `city1a` trace test come

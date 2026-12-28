@@ -598,7 +598,7 @@ void CGnMonster::WatchSteps()
 	m_stood = here;
 	m_stoodAt = gpGlobals->curtime;
 	if ( time <= 0 || time > 0.2f || far_ < 3 || far_ > 64 || m_told > gpGlobals->curtime || !sv_cheats->GetBool() || m_NPCState == NPC_STATE_SCRIPT || !IsAlive()
-		|| GetMoveType() != MOVETYPE_STEP || GetFlags() & ( FL_FLY | FL_SWIM ) || !( GetFlags() & FL_ONGROUND ) || ( GetSequenceGroundSpeed( GetSequence() ) > 1 && m_frozen < 2 ) || GetMoveParent()
+		|| GetIdealActivity() == ACT_ROLL_LEFT || GetIdealActivity() == ACT_ROLL_RIGHT || GetMoveType() != MOVETYPE_STEP || GetFlags() & ( FL_FLY | FL_SWIM ) || !( GetFlags() & FL_ONGROUND ) || ( GetSequenceGroundSpeed( GetSequence() ) > 1 && m_frozen < 2 ) || GetMoveParent()
 		|| ( GetGroundEntity() && GetGroundEntity()->GetAbsVelocity() != vec3_origin ) )
 		return;
 	m_told = gpGlobals->curtime + 2;

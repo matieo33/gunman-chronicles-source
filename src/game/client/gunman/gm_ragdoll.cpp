@@ -391,22 +391,41 @@ float CGmRagdoll::Radius( const Vector &from ) const
 //-----------------------------------------------------------------------------
 // Doors, lifts and walls that are entities: Source's physics only know the map itself
 //-----------------------------------------------------------------------------
-class CGmRagdolls : public CAutoGameSystemPerFrame
+class CGmRagdolls : public CAutoGameSystemPerFrame, public IClientEntityListener
 {
 public:
 	CGmRagdolls() : CAutoGameSystemPerFrame( "GunmanRagdolls" ) {}
 	virtual void Update( float frametime );
 	virtual void LevelShutdownPreEntity() { Clear(); }
+	virtual bool Init()
+	{
+		ClientEntityList().AddListenerEntity( this );
+		return true;
+	}
+	// A wall that breaks takes its body along at once: Source's physics call the entity that a moving object belongs to
+	virtual void OnEntityDeleted( C_BaseEntity *entity )
+	{
+		for ( int i = m_walls.Count() - 1; i >= 0; i-- )
+			if ( m_walls[i].entity == entity )
+				Remove( i );
+	}
 	virtual void Shutdown()
 	{
+		ClientEntityList().RemoveListenerEntity( this );
 		s_models.PurgeAndDeleteElements();
 	}
 
 private:
 	static void FindBrushes( CUtlVector<C_BaseEntity *> &brushes, CUtlVector<bool> &solid );
-	struct Wall { CHandle<C_BaseEntity> brush; IPhysicsObject *object; Vector origin; QAngle angles; bool on; };
+	struct Wall { C_BaseEntity *entity; CHandle<C_BaseEntity> brush; IPhysicsObject *object; Vector origin; QAngle angles; bool on; };
 	CUtlVector<Wall> m_walls;
 	void Clear();
+	void Remove( int wall )
+	{
+		if ( physenv )
+			physenv->DestroyObject( m_walls[wall].object );
+		m_walls.Remove( wall );
+	}
 };
 static CGmRagdolls s_ragdolls;
 
@@ -442,15 +461,13 @@ void CGmRagdolls::FindBrushes( CUtlVector<C_BaseEntity *> &brushes, CUtlVector<b
 
 void CGmRagdolls::Update( float frametime )
 {
-	if ( !physenv || !s_dolls.Count() )
+	if ( !physenv )
 		return;
 	for ( int i = m_walls.Count() - 1; i >= 0; i-- )
-	{
-		if ( m_walls[i].brush )
-			continue;
-		physenv->DestroyObject( m_walls[i].object );
-		m_walls.Remove( i );
-	}
+		if ( !m_walls[i].brush || !s_dolls.Count() )				// nobody left who could lie on it
+			Remove( i );
+	if ( !s_dolls.Count() )
+		return;
 	CUtlVector<C_BaseEntity *> brushes;
 	CUtlVector<bool> solids;
 	FindBrushes( brushes, solids );
@@ -470,7 +487,7 @@ void CGmRagdolls::Update( float frametime )
 			params.mass = 1000;
 			params.pGameData = brush;
 			params.pName = "gunman wall";
-			Wall wall = { brush, NULL, brush->GetAbsOrigin(), brush->GetAbsAngles(), true };
+			Wall wall = { brush, brush, NULL, brush->GetAbsOrigin(), brush->GetAbsAngles(), true };
 			wall.object = physenv->CreatePolyObject( collide->solids[0], 0, wall.origin, wall.angles, &params );
 			if ( !wall.object )
 				continue;

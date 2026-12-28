@@ -166,6 +166,7 @@ Later repairs, built and checked outside the game, but not seen in it yet:
 | Flash at the barrel missing | It ended before a picture was drawn | Code |
 | Cut-off shadows under models | The original has none (`r_shadows` is 0), natively Source's were on | Code |
 | Ragdolls and the loading picture had no effect | Ragdolls knew only the models of the hosted port (now `gn_body.cpp`); the loading picture needed our own menu | Code. All 67 maps hold the collision that the bodies fall on |
+| Crash after a wall or crate broke, with ragdolls on | The ragdolls' physics kept the body of a wall whose entity was gone, and Source's physics called it | Crash dump: the call in `CPhysicsSystem::PhysicsSimulate` to a deleted entity. Bodies of walls and ragdolls now go together with their entity |
 | Bodies burst too easily | A body has half the monster's health and only blasts, blows, falls and crushing wear it down (combat.cpp:1293) | Code |
 | Monsters glide while they stand | **Likely cause, not proven:** Source let one that stops run on along what was left of an older way, and a walk began a step before its animation. If it still happens, the console says `GN GLIDES` with the monster and what it is doing, while `sv_cheats` is on | Code |
 
