@@ -92,6 +92,7 @@ You don't need this to play. If you want to build it or poke around in the code,
 - [WEAPONS.md](docs/WEAPONS.md) and [MONSTERS.md](docs/MONSTERS.md): numbers from the original's code
 - [GAME_INVENTORY.md](docs/GAME_INVENTORY.md): what's in the original game's files
 - [TESTING.md](docs/TESTING.md): how the port is compared with the original
+- [PORTING_GUIDE.md](docs/PORTING_GUIDE.md): what we learned, for anyone who wants to port another GoldSrc game
 
 ## Credits
 
