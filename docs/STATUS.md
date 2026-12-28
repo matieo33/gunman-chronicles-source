@@ -104,6 +104,7 @@ All eight weapons and the AI core run their original server code: damage, ammuni
 | In Steam's library | Built | Through a link in `sourcemods` |
 | Ragdolls (off unless chosen) | Built | Joints can bend up to 40 degrees further than in the animations. Not tried on lifts and trains, or for every monster. Only looks different: what one hits stays where the original has it |
 | Game folder works anywhere | Built | Can be copied, renamed and moved. Everything the game writes is in the folder |
+| Recording and replaying (`record`, `playdemo`) | Built | Not in the original's form: Source's own, with a free camera. How: [BUILDING.md](BUILDING.md#recording-and-replaying) |
 | Subtitles, closed captions (off unless chosen) | Built | Not in the original. 686 sounds have a text. Written down by a speech recogniser and corrected by reading, so single words may be wrong. Three loudspeaker announcements of `city2a` have gaps ("...") where nothing could be understood. The films have none |
 | Installer | Built | Makes the game folder from the player's own copy. Installing from the CD's `INSTALL.EXE` has not been tried |
 | Running without Source SDK Base 2013 | Missing | Not investigated |

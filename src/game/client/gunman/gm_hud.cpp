@@ -376,6 +376,8 @@ void CGmHud::Shutdown()
 void CGmHud::LevelInitPostEntity()
 {
 	s_fov = 0;
+	if ( engine->IsPlayingDemo() )
+		s_player.health = 100;							// only sent when it changes; with 0 the original tips the view over, as for a dead player
 	if ( !s_engine )
 		return;
 	GM_HudDrawLevel();
@@ -423,6 +425,21 @@ void GM_BeginMove( float frametime, bool active )		// the arrow keys turn the vi
 		return;
 	s_hud.Tell();										// choosing a weapon with the attack key takes the key away here
 	s_engine->CreateMove( frametime, active, s_move );
+}
+
+// The free camera of a replay, cl_demoviewoverride (view.cpp): Source looks at its own keys, but +forward and the others belong to
+// the original client. Which way they point: forward, right, up, each -1 to 1
+void GM_DemoMove( float frametime, float *way )
+{
+	way[0] = way[1] = way[2] = 0;
+	if ( !s_engine || !C_BasePlayer::GetLocalPlayer() )
+		return;
+	GmClientCommand move;
+	V_memset( &move, 0, sizeof( move ) );
+	s_engine->CreateMove( frametime, true, move );
+	way[0] = Sign( move.forwardmove );
+	way[1] = Sign( move.sidemove );
+	way[2] = Sign( move.upmove );
 }
 
 void GM_EndMove( CUserCmd *cmd )
