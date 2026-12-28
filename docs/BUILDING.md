@@ -126,7 +126,8 @@ python -I tools/convert/sprite_to_source.py original-retail/rewolf C:\Dev\gunman
 python -I tools/convert/decals_to_source.py original-retail/rewolf C:\Dev\gunman_test
 ```
 
-**Sounds, texts, HUD and menu files.** This also copies `vgui.dll` and writes the original's standard keys. The last folder
+**Sounds, texts, HUD and menu files.** This also copies `vgui.dll` and writes the standard keys: the original's, except
+for what `MODERN` and `MOUSE` in the script change. The last folder
 holds the music and the two films, which the CD's installer lacks; leave it out and the game runs without them. The menu's
 readme page needs `readme.txt` from an installed game, in the mod's `original` folder.
 

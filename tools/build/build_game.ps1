@@ -46,6 +46,8 @@ $changes = @(
     , @('game\shared\movevars_shared.cpp', '"sv_rollangle", "0"', '"sv_rollangle", "2"')
     # cl_dll/view.cpp: head bob and stairs
     , @('game\shared\baseplayer_shared.cpp', "$t${t}SmoothViewOnStairs( eyeOrigin );", "#ifdef CLIENT_DLL`n$t${t}extern void GM_CalcView( C_BasePlayer *, Vector & );`n$t${t}GM_CalcView( this, eyeOrigin );`n#endif")
+    # HL2 also moves the weapon forward, aside and up with the pitch of the view; the original's view.cpp does not. 0: a weapon of the original
+    , @('game\shared\baseviewmodel_shared.cpp', "${t}${t}origin = vOriginalOrigin;`n${t}${t}angles = vOriginalAngles;`n", "${t}${t}origin = vOriginalOrigin;`n${t}${t}angles = vOriginalAngles;`n${t}${t}return;`n")
     , @('game\shared\hl2\basehlcombatweapon_shared.cpp', '"cl_bob","0.002"', '"cl_bob","0.01"')
     , @('game\shared\baseplayer_shared.cpp', "${t}CalcViewRoll( eyeAngles );`n`n$t// Apply punch angle`n${t}VectorAdd( eyeAngles, m_Local.m_vecPunchAngle, eyeAngles );", "#ifdef CLIENT_DLL`n${t}extern bool GM_CalcViewAngles( C_BasePlayer *, QAngle & );`n${t}if ( !IsLocalPlayer() || !GM_CalcViewAngles( this, eyeAngles ) )`n#endif`n${t}{`n$t${t}CalcViewRoll( eyeAngles );`n$t${t}VectorAdd( eyeAngles, m_Local.m_vecPunchAngle, eyeAngles );`n${t}}")
     # cl_dll/message.cpp, MessageAdd: one text at a time, a new one replaces the old, even one that does not exist

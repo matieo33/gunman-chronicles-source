@@ -34,7 +34,12 @@ static char s_original[MAX_PATH], s_saves[MAX_PATH], s_readme[MAX_PATH];
 
 static bool InGame() { return engine->IsInGame() && !engine->IsLevelMainMenuBackground(); }
 static void Sound( const char *name ) { vgui::surface()->PlaySound( VarArgs( "media/%s.wav", name ) ); }
-static void Command( const char *line ) { engine->ClientCmd_Unrestricted( VarArgs( "%s\n", line ) ); }
+static void Command( const char *line )
+{
+	const char *map = Q_strstr( line, "map city1a" );			// "New game": the native map, if this is the folder of the native port
+	const bool native = map && !map[10] && filesystem->FileExists( "maps/city1a_native.bsp", "MOD" );
+	engine->ClientCmd_Unrestricted( VarArgs( "%s%s\n", line, native ? "_native" : "" ) );
+}
 static void Resume() { engine->ClientCmd_Unrestricted( "gameui_hide\n" ); }
 static void Minimize()
 {
@@ -540,6 +545,13 @@ public:
 			return;
 		const char *mod = engine->GetGameDirectory();
 		Q_snprintf( s_original, sizeof( s_original ), "%s/original", mod );
+		char found[MAX_PATH];
+		if ( !filesystem->IsDirectory( s_original ) && filesystem->RelativePathToFullPath( "original/gfx.wad", "GAME", found, sizeof( found ) ) )
+		{
+			Q_strncpy( s_original, found, sizeof( s_original ) );	// the native port has it from the folder of the normal one: gm_hud.cpp
+			Q_StripFilename( s_original );
+			Q_FixSlashes( s_original, '/' );
+		}
 		Q_snprintf( s_saves, sizeof( s_saves ), "%s/save", mod );
 		Q_snprintf( s_readme, sizeof( s_readme ), "%s/original/readme.txt", mod );
 		const GmMenuHost host = { s_original, s_saves, s_readme, CommandLine()->FindParm( "-console" ) != 0,

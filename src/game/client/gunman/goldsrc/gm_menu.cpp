@@ -388,7 +388,9 @@ static void ReadKeys( bool defaults )
 	}
 	if ( defaults )
 	{
-		lines = ReadLines( "kb_def.lst" );
+		lines = ReadLines( "kb_modern.lst" );					// tools/convert/copy_data.py; the original's own keys are in kb_def.lst
+		if ( lines.empty() )
+			lines = ReadLines( "kb_def.lst" );
 		for ( size_t i = 0; i < lines.size(); i++ )
 		{
 			size_t at = 0;

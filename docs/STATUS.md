@@ -37,6 +37,7 @@ All eight weapons and the AI core run their original server code: damage, ammuni
 | Animation when the mode of a weapon changes | Built | Original client code |
 | Boxes to push and pull | Built | 70 of the 88 in the maps move, as with the retail DLL; the others are stuck there too |
 | Customization menu | Built | Original client code, on the second mouse button |
+| Standard keys | Built | Changed on purpose: [SOURCE_COMPATIBILITY.md](SOURCE_COMPATIBILITY.md#decision-todays-standard-keys) |
 | Sniper zoom | Built | How fast it zooms was not compared with the original |
 | Rockets, grenades, chemical blobs in flight | Built | |
 

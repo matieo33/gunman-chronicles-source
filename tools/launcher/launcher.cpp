@@ -11,13 +11,13 @@
 #include <string.h>
 #include "../../src/game/client/gunman/goldsrc/gm_menu.h"
 
-static std::string s_mod, s_original, s_saves, s_readme, s_ini, s_value;
+static std::string s_mod, s_data, s_original, s_saves, s_readme, s_ini, s_value;
 static HWND s_window;
 
 static bool Exists( const std::string &file ) { return GetFileAttributesA( file.c_str() ) != INVALID_FILE_ATTRIBUTES; }
 
 static bool InGame() { return false; }
-static void Sound( const char *name ) { PlaySoundA( ( s_mod + "/sound/media/" + name + ".wav" ).c_str(), NULL, SND_FILENAME | SND_ASYNC | SND_NODEFAULT ); }
+static void Sound( const char *name ) { PlaySoundA( ( s_data + "/sound/media/" + name + ".wav" ).c_str(), NULL, SND_FILENAME | SND_ASYNC | SND_NODEFAULT ); }
 static void Resume() {}
 static void Minimize() { ShowWindow( s_window, SW_MINIMIZE ); }
 static const char *KeyFor( const char * ) { return NULL; }
@@ -223,6 +223,25 @@ static bool FindFolder()
 	return false;
 }
 
+// The native port's folder holds only what is its own. Its gameinfo.txt names the folder of the normal port, next to it, for the rest.
+static void FindData()
+{
+	s_data = s_mod;
+	if ( Exists( s_mod + "/original" ) )
+		return;
+	if ( FILE *f = fopen( ( s_mod + "/gameinfo.txt" ).c_str(), "r" ) )
+	{
+		char line[1024], name[256];
+		while ( fgets( line, sizeof( line ), f ) )
+			if ( sscanf( line, " %*[^|/]|gameinfo_path|../%255[^ \t\r\n/]", name ) == 1 && Exists( s_mod + "/../" + name + "/original" ) )
+			{
+				s_data = s_mod.substr( 0, s_mod.find_last_of( "\\/" ) + 1 ) + name;
+				break;
+			}
+		fclose( f );
+	}
+}
+
 static int Complain( const std::string &text )
 {
 	MessageBoxA( NULL, text.c_str(), "Gunman Chronicles: Source", MB_ICONWARNING );
@@ -233,7 +252,8 @@ int WINAPI WinMain( HINSTANCE instance, HINSTANCE, LPSTR arguments, int show )
 {
 	if ( !FindFolder() )
 		return Complain( "The name of this folder is too long, or has letters that Source does not know. Please put the game into another one." );
-	s_original = s_mod + "/original";
+	FindData();
+	s_original = s_data + "/original";
 	s_saves = s_mod + "/save";
 	s_readme = s_original + "/readme.txt";
 	s_ini = s_mod + "\\launch.ini";
@@ -241,7 +261,7 @@ int WINAPI WinMain( HINSTANCE instance, HINSTANCE, LPSTR arguments, int show )
 		Film, Volume, Setting, Set };
 	static const char *const needed[] = { "gameinfo.txt", "bin\\client.dll", "bin\\server.dll", "bin\\gunman_logic.dll", "maps", "models", "original\\gfx\\shell\\splash.bmp" };
 	for ( int i = 0; i < sizeof( needed ) / sizeof( needed[0] ); i++ )
-		if ( !Exists( s_mod + "\\" + needed[i] ) )
+		if ( !Exists( s_mod + "\\" + needed[i] ) && !Exists( s_data + "\\" + needed[i] ) )
 			return Complain( "This is not the folder of the game, or a part of it is missing.\n\nFolder:  " + s_mod + "\nMissing:  " + needed[i]
 				+ "\n\nGunman.exe only works in the game's own folder. For the desktop, make a shortcut to it." );
 	// "-wait <process>": the game, started by Steam's library, asks for this window and closes (gm_loading.cpp)
@@ -272,7 +292,7 @@ int WINAPI WinMain( HINSTANCE instance, HINSTANCE, LPSTR arguments, int show )
 	RECT r = { 0, 0, GM_MENU_WIDE, GM_MENU_TALL };
 	AdjustWindowRect( &r, style, FALSE );
 	const int wide = r.right - r.left, tall = r.bottom - r.top;
-	s_window = CreateWindowA( c.lpszClassName, "Gunman Chronicles: Source", style, ( GetSystemMetrics( SM_CXSCREEN ) - wide ) / 2,
+	s_window = CreateWindowA( c.lpszClassName, s_data == s_mod ? "Gunman Chronicles: Source" : "Gunman Chronicles: Source (native port)", style, ( GetSystemMetrics( SM_CXSCREEN ) - wide ) / 2,
 		( GetSystemMetrics( SM_CYSCREEN ) - tall ) / 2, wide, tall, NULL, NULL, instance, NULL );
 	GM_MenuShow( GM_PAGE_LAUNCH );
 	GM_MenuFrame( Now() );

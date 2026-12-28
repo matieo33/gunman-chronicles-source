@@ -24,6 +24,10 @@ K.WaitForSingleObject.argtypes=[W.HANDLE,W.DWORD]; K.TerminateProcess.argtypes=[
 class Game:
     def __init__(s,mod,args='-windowed -w 640 -h 480 -multirun -nosound'):
         s.mod=mod; s.log=mod+'/console.log'; s.step=0; s.out=[]
+        s.kept={}                                               # the game writes its settings when it ends: end() puts the old ones back
+        for f in ('config.cfg','screen.txt'):
+            try: s.kept[f]=open(f'{mod}/cfg/{f}','rb').read()
+            except OSError: s.kept[f]=None
         s.name=f'gunmantest{os.getpid()}'; s.desk=U.CreateDesktopW(s.name,None,None,0,0x1FF,None)
         assert s.desk,C.get_last_error()
         assert U.SetThreadDesktop(s.desk),C.get_last_error()
@@ -60,4 +64,7 @@ class Game:
         else: c=W.DWORD(); K.GetExitCodeProcess(s.h,C.byref(c)); r=hex(c.value)
         try: os.remove(f'{s.mod}/cfg/gstep{s.pid}.cfg')
         except OSError: pass
+        for f,d in s.kept.items():
+            if d is not None: open(f'{s.mod}/cfg/{f}','wb').write(d)
+            elif os.path.exists(f'{s.mod}/cfg/{f}'): os.remove(f'{s.mod}/cfg/{f}')
         return r

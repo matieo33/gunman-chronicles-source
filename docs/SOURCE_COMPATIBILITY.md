@@ -180,6 +180,13 @@ Differences from the original:
 - Tab and Alt letters do nothing; the arrow keys only work in lists. The readme's letters stand slightly differently.
 - Music, films and the readme come from an installed game: the disc's installer has none of them.
 
+### Decision: today's standard keys
+
+A deviation from the original, by choice: WASD and mouse stay, and the arrow keys step sideways instead of turning, C crouches (it swam down), X swims down, F5 saves and F9
+loads quickly (F6 and F7 in the original), F12 takes a picture, and the keys for looking by keyboard have no function. The mouse is read directly from the device, without
+Windows' acceleration. Customizing weapons stays on the second mouse button: the original has no second attack. The original's own list is still in `kb_def.lst`, and every
+key can be changed in the menu. Only a new installation and "Use defaults" are affected, not settings that exist.
+
 ### Decision: a launcher for what is not original
 
 A window before the game offers the choices. `tools/launcher` builds it as `Gunman.exe`, drawn by the same code as the menu. It writes

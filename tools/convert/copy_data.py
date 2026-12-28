@@ -4,7 +4,7 @@
 
 Nothing is converted but one picture. Sounds, the sentences and the texts go where Source looks for them. The files that the original
 game code reads itself go into the mod's folder "original": Source has files with the same names but other formats.
-Source's dialog for the keys gets the original's list of commands and the original's standard keys.
+Source's dialog for the keys gets the original's list of commands. The standard keys are the original's with today's habits (MODERN).
 
 The third folder is for what original-retail lacks: the music ("Track 2.mp3" to "Track 12.mp3"), which was sound on the CD
 and not files, and the opening movie. Without it the game runs without them. See GAME_INVENTORY.md, "Music".
@@ -19,15 +19,29 @@ sys.path.insert(0, str(Path(__file__).parent))
 import vtf
 
 
-def keys(source, target):
-    """The original's standard keys as a file for Source, which reads it when there are no settings yet, and for "Use defaults"."""
-    pairs = re.findall(r'^\s*"([^"]+)"\s+"([^"]+)"', source.read_text("latin-1"), re.M)
+# What differs from the original's standard keys, by the user's wish. None: no key. The second mouse button stays "+custom": the original has
+# no other second attack.
+MODERN = {"LEFTARROW": "+moveleft", "RIGHTARROW": "+moveright", "c": "+duck", "x": "+movedown", "F5": "save quick", "F6": None, "F7": None,
+          "F9": "load quick", "F12": "snapshot", ",": None, ".": None, "'": None, "/": None, "PGUP": None, "PGDN": None, "END": None,
+          "ALT": None, "INS": None, ";": None, "ENTER": None}
+# The mouse as it comes from the device, without Windows' acceleration
+MOUSE = {"cl_mouselook": "1", "m_rawinput": "1", "m_filter": "0", "m_customaccel": "0", "m_mouseaccel1": "0", "m_mouseaccel2": "0", "sensitivity": "3", "crosshair": "1"}
+
+
+def keys(source, target, shell):
+    """The standard keys as a file for Source, which reads it when there are no settings yet, and as kb_modern.lst for "Use defaults"."""
+    pairs = dict(re.findall(r'^\s*"([^"]+)"\s+"([^"]+)"', source.read_text("latin-1"), re.M)) | MODERN
+    pairs = [(k, c) for k, c in pairs.items() if c]
+    shell.mkdir(parents=True, exist_ok=True)
+    (shell / "kb_modern.lst").write_text("".join(f'"{k}"\t"{c}"\n' for k, c in pairs), "latin-1", newline="\n")
     # Source has no keys "~" and "+": they are the same as "`" and "=", which are in the list too
     names = {";": "SEMICOLON"}
     commands = {"escape": "cancelselect", "snapshot": "jpeg"}
     lines = [f'bind "{names.get(k, k)}" "{commands.get(c, c)}"' for k, c in pairs if k not in "~+"]
     target.parent.mkdir(parents=True, exist_ok=True)
+    lines += [f'{name} "{value}"' for name, value in MOUSE.items()]
     target.write_text("unbindall\n" + "\n".join(lines) + "\n", newline="\n")
+    (target.parent.parent / "scripts").mkdir(exist_ok=True)
     text = (source.parent / "kb_act.lst").read_text("latin-1").replace('"snapshot"', '"jpeg"')
     (target.parent.parent / "scripts" / "kb_act.lst").write_text(text, "latin-1")
 
@@ -128,7 +142,7 @@ def main():
             new = re.sub(r'(?mi)^(\s*game\s+"[^"\n]*"[^\n]*\n)', lambda m: m[1] + '\ticon\t\t"resource/game"\n', new, count=1)
     if new != text:
         (mod / "gameinfo.txt").write_text(new, "latin-1", newline="")
-    keys(game / "gfx/shell/kb_def.lst", mod / "cfg" / "config_default.cfg")
+    keys(game / "gfx/shell/kb_def.lst", mod / "cfg" / "config_default.cfg", mod / "original" / "gfx" / "shell")
     startup(game / "gfx/shell/splash.bmp", mod / "materials" / "console")
     copied = 0
     for source, target in jobs:

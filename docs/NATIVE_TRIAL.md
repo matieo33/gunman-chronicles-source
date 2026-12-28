@@ -90,5 +90,7 @@ It needs an SDK copy and a mod folder of its own.
    `vgui.dll` from there; the HUD reads `original/` from it.
 4. For broken wood, stone and metal in the original's pieces: `propdata.txt` with `models/woodgibs.mdl`, `rockgibs.mdl` and `metalgibs.mdl`
    as `WoodChunks`, `ConcreteChunks` and `MetalChunks`.
-5. Start the mod and enter `map city1a_native`, the start of the campaign, or any other of its maps. `gunman_native_where` prints position, speed and health of the player,
+5. Copy `build/launcher/Gunman.exe` (`tools/launcher/build.ps1`) into the mod folder. It finds the menu's pictures through `gameinfo.txt`. For Source's own menu, `cfg/chapter1.cfg` holds
+   `map city1a_native`. "New game" in the original's menu starts the native map by itself.
+6. Start it, or enter `map city1a_native` in the console, the start of the campaign, or any other of its maps. `gunman_native_where` prints position, speed and health of the player,
    `gunman_native_who <class>` place, health, animation, schedule and enemy of the monsters.

@@ -185,7 +185,11 @@ public:
 		}
 		s_room = this;
 		if ( s_roomType != m_type )
-			enginesound->SetPlayerDSP( CSingleUserRecipientFilter( player ), s_roomType = m_type, false );
+		{													// "room_type", as gm_host.cpp does. SetPlayerDSP would lay the whole echo over every sound
+			CSingleUserRecipientFilter filter( player );
+			filter.MakeReliable();
+			enginesound->SetRoomType( filter, s_roomType = m_type );
+		}
 		SetNextThink( gpGlobals->curtime + 0.25f );
 	}
 
