@@ -110,8 +110,9 @@ This is an unofficial, non-commercial fan project. It isn't affiliated with or e
 Sierra or whoever holds the rights today. *Gunman Chronicles*, *Half-Life*, *Source* and *Steam* belong to their owners,
 and I don't claim any of it as mine.
 
-My own code in this repository is under the [0BSD licence](LICENSE): do what you like with it, no credit needed. That only
-covers what's mine to give away. It doesn't cover:
+My own code in this repository is under the [PolyForm Noncommercial License 1.0.0](LICENSE): you can use, change and share it
+for any noncommercial purpose, as long as you pass the licence terms along with it. That only covers what's mine to give away.
+It doesn't cover:
 
 - **Source SDK code**, which is under Valve's
   [Source 1 SDK License](https://github.com/ValveSoftware/source-sdk-2013/blob/singleplayer/LICENSE). It only allows free
