@@ -39,7 +39,7 @@ Both are in the same DLLs. Every change to shared or Valve code has to leave map
 - Around what stands in the way monsters go like in the original (`GN_Triangulate`): up to eight steps to either side. Source tries two and often none.
 - What has no size flies through a figure's box and hits only the parts of the body, and the player walks through it. Source does neither (`GN_FlyingMask`,
   `GN_WalkedThrough` in `gn_explosive.h`). A new shot that is no `CGnExplosive` needs both.
-- When a map starts for the first time, Source needs a second for its network of paths, in which nobody thinks. A test of timing has to start the map twice.
+- When a map starts for the first time, Source needs a second for its network of paths, in which nobody thinks, unless `node_graphs.py` made it before. A test of timing with a freshly converted map has to start it twice.
 - The tank and its three parts move first and then the tank thinks (`Driven`). In Source's own order it drifts when it turns.
 - Source does not pose a monster nobody sees, so its muzzle is somewhere else. Native monsters are always posed (`BCF_NO_ANIMATION_SKIP`).
 - A monster of the original checks its attacks one thought after it notices an enemy, and only once a thought. Source does it in the same thought, and again when a schedule ends:

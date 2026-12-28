@@ -271,6 +271,8 @@ Natively only the ways were computed, with the graph and the collision of the ma
 The native rule, computed outside the game with the collision trees of the converted map, gives the same four heights. The holograms of the same map play at random with the retail DLL too:
 the beaks seven animations, the tubes four.
 
+**Networks of paths, all 67 maps.** Made ahead of time with `node_graphs.py`: each holds as many points as its map, and Source took each as it is when the map was started again.
+
 **Sounds, all 67 maps.** For the first seconds of each map the sounds of the native code were compared with those of the original code in the runner: file, channel, volume, reach and pitch.
 What is left is chance (which of several sounds, who sees whom first, where a meteor falls) and what the runner lacks, the client. Two sounds that
 `rebar2l` and `city3b` name without `.wav` are silent, as in the original: its loader (`hw.dll` 10077F25) takes the name as it is and doesn't find them. Repaired: the gators' wading, idle sounds heard twice, a rocket fired under water that splashed. How it sounds was not judged by ear.

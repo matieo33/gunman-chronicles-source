@@ -282,4 +282,12 @@ player uses the first one, for example to get into the tank) and `view <pitch> <
 
 For subtitles the native mod needs a folder `resource`, filled with `captions.py` as [above](#the-game).
 
+After converting, make the monsters' networks of paths, or Source does it at the first start of each map and monsters stand still for a second:
+
+```
+python -I tools/ingame/node_graphs.py C:\Dev\gunman_native C:\Dev\gunman_native_t1 C:\Dev\gunman_native_t2 C:\Dev\gunman_native_t3 C:\Dev\gunman_native_t4 --check
+```
+
+It only does the maps whose network is missing or older than the map, in hidden windows of the test copies, so not beside a test. `--check` starts each map again to see that Source takes the file.
+
 To try a map that is not complete yet, convert it with `native_map.py ... --incomplete`; it then lists as `LOST` what is missing.
