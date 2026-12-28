@@ -91,6 +91,13 @@ def child(folder, name):
                 return p
 
 
+def campaign():
+    """The maps that native_map.py converts: all but the five of multiplayer."""
+    sys.path.insert(0, str(ROOT / "tools/convert"))         # -I leaves it out
+    from native_map import NATIVE
+    return NATIVE
+
+
 def find_game(chosen):
     """('folder', the folder that holds "rewolf") or ('disc', the retail INSTALL.EXE)."""
     chosen = Path(chosen).resolve()
@@ -202,6 +209,8 @@ def install(chosen, target, steam, say, line=lambda text: None):
         if not (media and child(media, "track 2.mp3")):
             notes.append("Your copy has no music files (on the CD it was audio tracks), so the game plays without music.")
 
+        run(log, "convert/native_map.py", "--data", target, show=line)      # before the maps, which run side by side
+
         jobs = {}                                           # job -> what to tell when it is done
         with ThreadPoolExecutor(min(16, os.cpu_count() or 2)) as pool:          # side by side: the maps take longest
             for text, script in (("Sounds and game files", "copy_data"), ("Models", "model_to_source"),
@@ -209,9 +218,10 @@ def install(chosen, target, steam, say, line=lambda text: None):
                 extra = [media] if script == "copy_data" and media else []
                 jobs[pool.submit(run, log, f"convert/{script}.py", rewolf, target, *extra, show=line)] = text + " done"
             if base:
-                maps = [p for p in child(rewolf, "maps").iterdir() if p.suffix.lower() == ".bsp"]
+                names = campaign()
+                maps = [p for p in child(rewolf, "maps").iterdir() if p.suffix.lower() == ".bsp" and p.stem.lower() in names]
                 for p in sorted(maps, key=lambda p: -p.stat().st_size):         # big ones first: no long tail
-                    jobs[pool.submit(run, log, "convert/bsp_to_source.py", rewolf, p.stem, target, base / "bin")] = (
+                    jobs[pool.submit(run, log, "convert/native_map.py", rewolf, p.stem.lower(), target, base / "bin")] = (
                         f"Map {p.stem.lower()} converted")
             say("Converting", 0, len(jobs))
             try:

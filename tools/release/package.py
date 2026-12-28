@@ -1,6 +1,6 @@
 """Puts together the public download: build/release/GunmanChroniclesSource-Setup(.zip). It only builds; publishing is by hand.
 
-  python -I tools/release/package.py [--mod C:/Dev/gunman_test] [--sdk C:/Dev/source-sdk-2013-sp]
+  python -I tools/release/package.py [--mod C:/Dev/gunman_native] [--sdk C:/Dev/source-sdk-native]
 
 Build the game first (tools/build/build_game.ps1, build_shaders.ps1, convert/physics/build.ps1). The programs are taken from
 the mod folder, the empty mod's files from Valve's SDK. The Python that runs this goes along for the installer.
@@ -40,8 +40,8 @@ def plain_picture(path):
 
 def main():
     a = argparse.ArgumentParser()
-    a.add_argument("--mod", type=Path, default=Path("C:/Dev/gunman_test"))
-    a.add_argument("--sdk", type=Path, default=Path("C:/Dev/source-sdk-2013-sp"))
+    a.add_argument("--mod", type=Path, default=Path("C:/Dev/gunman_native"))
+    a.add_argument("--sdk", type=Path, default=Path("C:/Dev/source-sdk-native"))
     a = a.parse_args()
     out = ROOT / "build/release" / NAME
     if out.exists():

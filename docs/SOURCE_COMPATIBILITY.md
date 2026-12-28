@@ -60,8 +60,30 @@ Sources: [Valve SDK](https://github.com/ValveSoftware/source-sdk-2013),
 
 ## 2. Architecture
 
-The original server code is not ported. It runs as it is, on a small copy of the engine it was written for, and Source
-shows what it does.
+The port exists in two forms, in the same DLLs. Each map says which one it uses.
+
+| | Server | Client |
+|---|---|---|
+| **Native**, the port since Beta 1.3 | Movement, weapons, monsters and map logic as Source classes in `src/game/server/gunman/native/`: [NATIVE_TRIAL.md](NATIVE_TRIAL.md) | The original client DLL for HUD and menus; view, effects and the weapon in the hand by Source and `native/` |
+| **Hosted**, up to Beta 1.2, now the reference | The original server code, on a copy of its engine | The original client DLL |
+
+### Decision: the native form is the main one
+
+The hosted port plays the original code, but its world is closed to Source: Source's saves, AI, physics and map tools do not know what is in it. The native port is a
+real Source game. It was built system by system and each one compared with the retail DLLs and with the hosted port ([TESTING.md](TESTING.md#native-maps)).
+
+| Alternative | Why not |
+|---|---|
+| The hosted port stays the main one | Closer to the original by itself, but a dead end for everything made with Source |
+| Two versions side by side for players | Two sets of maps and saves, and every report needs the question which one |
+
+What it costs: faithfulness has to be earned function by function, small differences in timing stay ([list](NATIVE_TRIAL.md#known-differences)), and it has been played less. The hosted
+port stays available on the branch `old-port`.
+
+### How the hosted form works
+
+The original server code runs as it is, on a small copy of the engine it was written for, and Source shows what it does. The decisions below about the server concern only this form;
+those about the client code, menu, keys and launcher concern both.
 
 ```
 gunman_logic.dll             the reconstructed server code, with one bug fixed (tools/logic/build_logic.py)
@@ -89,7 +111,7 @@ retail `hw.dll`, so every entity, trigger, monster, weapon and the tank run thei
 | Alternative | Why not |
 |---|---|
 | HL2's entities of the same name | Different order of firing, blocking, timing and flags; hundreds of small differences to find one by one |
-| Rewriting the code as Source classes | Well over 100,000 lines where every changed line can change behaviour, and no way to compare it with the retail DLL. It is being done step by step beside this port, with this port as the reference: [NATIVE_STATUS.md](NATIVE_STATUS.md) |
+| Rewriting the code as Source classes | Well over 100,000 lines where every changed line can change behaviour, and nothing to compare it with. With the hosted port as that reference it became possible, and was done: see above |
 | Compiling it into `server.dll` | Hundreds of class names collide with HL2's; the 1998 code needs its own compiler settings |
 
 What it gives:

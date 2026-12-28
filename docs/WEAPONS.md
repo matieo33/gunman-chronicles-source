@@ -1,7 +1,7 @@
 # Weapons
 
-From the server code and retail `Skill.cfg`. The server side runs unchanged; HUD, customization menu,
-the weapon in the hand and the effects of firing run the original client code. State of each part: [STATUS.md](STATUS.md).
+From the server code and retail `Skill.cfg`. The weapons are written anew as Source weapons after this code; HUD and
+customization menu run the original client code. State of each part: [STATUS.md](STATUS.md).
 
 ## Overview
 

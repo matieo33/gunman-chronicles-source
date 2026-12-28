@@ -3,9 +3,12 @@
 This is *Gunman Chronicles*, the Half-Life total conversion that Rewolf Software turned into a full game in 2000, running
 on the Source engine.
 
-It's a port, not a remake. The maps, models, sounds and lighting are the original ones, converted, and the game code
-running underneath is the original's too. Weapons, enemies and movement are meant to behave the way they did in 2000,
-odd bits included.
+It's a port, not a remake. The maps, models, sounds and lighting are the original ones, converted. Since Beta 1.3 the game
+itself is native Source code: player, weapons, enemies and map logic were written anew after the original's code and
+compared with it. They are meant to behave the way they did in 2000, odd bits included.
+
+Up to Beta 1.2 the original game code ran inside Source instead. That version is kept on the branch
+[`old-port`](https://github.com/matieo33/gunman-chronicles-source/tree/old-port).
 
 
 ## What to expect
@@ -14,7 +17,8 @@ odd bits included.
 - All the weapons with their customization menus, the tank, and the original HUD and main menu.
 - Saves, level changes, the intro movie and the music (if your copy of the game has it, see below).
 
-I haven't played it from start to finish in one go yet, so expect odd bugs. Keep a few saves.
+Nobody has played the native version from start to finish yet, and it's new, so expect bugs. Keep a few saves. What changed
+is in the [release notes for Beta 1.3](docs/RELEASE_NOTES_BETA_1.3.md).
 
 ### What's different from the original
 
@@ -25,7 +29,9 @@ I haven't played it from start to finish in one go yet, so expect odd bugs. Keep
 - There's no choice between software, OpenGL and Direct3D, and a few old options (A3D, EAX, brightness and so on) are
   greyed out because Source has nothing to match them.
 - Valve's Source intro plays before the Sierra one. Esc, Space, Enter or a click skips each film.
-- One crash is fixed, where picking up a dropped weapon just as it landed could end the game.
+- The standard keys follow today's habits: C crouches, F5 and F9 save and load quickly, the arrow keys step sideways. You
+  can change them all in the menu.
+- Small differences in timing that come with Source: [the list](docs/NATIVE_TRIAL.md#known-differences).
 - No multiplayer.
 
 ## What you need
@@ -72,9 +78,11 @@ the `gunman_chronicles_source` link in `steamapps\sourcemods`.
 
 ## Known issues
 
-- Bullet holes and blood stains disappear after loading a save or changing level.
+- The first time a map starts, its monsters stand still for about a second while Source works out their paths.
+- Saves from Beta 1.2 and earlier don't carry over into the native campaign.
+- Monsters may sometimes glide while they stand.
+- Distant sounds fade differently from the original.
 - Some signs and stains on walls can be turned or sized a little differently from the original.
-- Smoke, sparks and similar effects can show in front of glass or water when they should be behind it.
 - Some shiny or flat-shaded parts of models are a bit too dark in slanted light.
 - Subtitles were first written down by speech recognition and then corrected by hand, so there may be wrong words. A few
   station announcements have gaps where nobody could make out what's said. The films have no subtitles.
@@ -87,7 +95,9 @@ The full list, feature by feature, is in [docs/STATUS.md](docs/STATUS.md).
 You don't need this to play. If you want to build it or poke around in the code, start with
 [docs/BUILDING.md](docs/BUILDING.md). The rest of `docs/` is about how it works:
 
-- [SOURCE_COMPATIBILITY.md](docs/SOURCE_COMPATIBILITY.md): how the original code runs inside Source, and why it's done that way
+- [NATIVE_TRIAL.md](docs/NATIVE_TRIAL.md): how the native version works, and where it differs from the original
+- [SOURCE_COMPATIBILITY.md](docs/SOURCE_COMPATIBILITY.md): the choice of engine and the big decisions, with their alternatives
+- [OLD_PORT_STATUS.md](docs/OLD_PORT_STATUS.md): the version up to Beta 1.2, now the reference for tests
 - [MAP_PORTING.md](docs/MAP_PORTING.md) and [MODEL_PORTING.md](docs/MODEL_PORTING.md): converting maps, models and sprites
 - [WEAPONS.md](docs/WEAPONS.md) and [MONSTERS.md](docs/MONSTERS.md): numbers from the original's code
 - [GAME_INVENTORY.md](docs/GAME_INVENTORY.md): what's in the original game's files

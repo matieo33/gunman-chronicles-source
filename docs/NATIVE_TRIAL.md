@@ -1,7 +1,7 @@
 # How the native maps work
 
 The 67 maps of the campaign on Source's own systems instead of the original game code in a GoldSrc layer. It began as a trial with two maps and is now the
-native port; what is done, missing and next is in [NATIVE_STATUS.md](NATIVE_STATUS.md). The normal port and its maps are not affected: a map without `"gunman_native"` in its
+port itself; what is done, missing and next is in [STATUS.md](STATUS.md). "Normal" and "hosted port" below mean the [old port](OLD_PORT_STATUS.md). Its maps are not affected: a map without `"gunman_native"` in its
 `worldspawn` runs as before.
 
 ## What is native
@@ -101,16 +101,17 @@ are its own, while movement, light, collision, sounds and shots are there for al
 
 ## Building and running
 
-It needs an SDK copy and a mod folder of its own.
+The installer puts everything into one folder: [BUILDING.md](BUILDING.md#converting-the-games-files). For development beside the old port, a mod folder that borrows from that of the old port
+is handier:
 
 1. `build_game.ps1 -Sdk <copy> -Out <mod>/bin -SkipLogic`. In a worktree without the reconstructed code, also `-Original <its folder>`.
 2. `python -I tools/convert/native_map.py <retail rewolf folder> <a map of the campaign> <mod> <SDK Base bin folder>` writes the map, its beam materials
    and the scripts of the weapons.
 3. The mod's `gameinfo.txt` has the folder of the normal port as a second search path, for models, sounds and textures. Its `bin` also needs
    `vgui.dll` from there; the HUD reads `original/` from it.
-4. For broken wood, stone and metal in the original's pieces: `propdata.txt` with `models/woodgibs.mdl`, `rockgibs.mdl` and `metalgibs.mdl`
-   as `WoodChunks`, `ConcreteChunks` and `MetalChunks`.
-5. Copy `build/launcher/Gunman.exe` (`tools/launcher/build.ps1`) into the mod folder. It finds the menu's pictures through `gameinfo.txt`. For Source's own menu, `cfg/chapter1.cfg` holds
-   `map city1a_native`. "New game" in the original's menu starts the native map by itself.
+4. `python -I tools/convert/native_map.py --data <mod>`: for broken wood, stone and metal in the original's pieces it changes `scripts/propdata.txt` of Valve's empty
+   mod (`game/mod_hl2`), which has to be there.
+5. Copy `build/launcher/Gunman.exe` (`tools/launcher/build.ps1`) into the mod folder. It finds the menu's pictures through `gameinfo.txt`. For Source's own menu, `chapter.py` writes
+   `cfg/chapter1.cfg` with `map city1a_native`. "New game" in the original's menu starts the native map by itself.
 6. Start it, or enter `map city1a_native` in the console, the start of the campaign, or any other of its maps. `gunman_native_where` prints position, speed and health of the player,
    `gunman_native_who <class>` place, health, animation, schedule and enemy of the monsters.

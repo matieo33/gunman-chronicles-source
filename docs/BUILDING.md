@@ -34,7 +34,9 @@ The rest of this page does the same one step at a time. Run all commands from th
 Game files, original or converted, don't belong in Git. `.gitignore` keeps them out.
 
 The commands below use `C:\Dev\source-sdk-2013-sp` for Valve's SDK and `C:\Dev\gunman_test` for the mod folder, which are
-also the defaults of the scripts. Other folders work if you pass them.
+also the defaults of most scripts (`package.py` and `play.bat` have others). Other folders work if you pass them.
+
+This builds the port as it is since Beta 1.3. The one before is on the branch `old-port`, with its own copy of this page.
 
 ## Setup
 
@@ -96,12 +98,22 @@ pwsh -File tools/build/build_shaders.ps1 -Out C:\Dev\gunman_test
 
 ## Converting the game's files
 
-**Maps.** The first command builds a small helper, once. The second writes a map and its textures into the mod folder, the
-third checks its collision. Several maps can be converted at the same time.
+**Maps.** The first command builds a small helper, once. The second writes what all maps share; it needs `scripts/propdata.txt` of Valve's empty mod
+(`game/mod_hl2` of the SDK) in the mod folder. The third writes a map, `maps/city1a_native.bsp`, and its textures. Several maps can be converted at the same time, after the second command.
 
 ```powershell
 pwsh -File tools/convert/physics/build.ps1
 ```
+
+```powershell
+python -I tools/convert/native_map.py --data C:\Dev\gunman_test
+```
+
+```powershell
+python -I tools/convert/native_map.py original-retail/rewolf city1a C:\Dev\gunman_test "C:\Program Files (x86)\Steam\steamapps\common\Source SDK Base 2013 Singleplayer\bin"
+```
+
+For comparisons, a map of the [old port](OLD_PORT_STATUS.md), which can lie in the same folder, and the check of its collision:
 
 ```powershell
 python -I tools/convert/bsp_to_source.py original-retail/rewolf city1a C:\Dev\gunman_test "C:\Program Files (x86)\Steam\steamapps\common\Source SDK Base 2013 Singleplayer\bin"
@@ -162,19 +174,21 @@ folder. Restart Steam afterwards. The pictures have to be set by hand ("Set cust
 pwsh -File tools/build/steam.ps1
 ```
 
-With the game, the shaders and `physbuild.exe` built, this puts the installer together:
+With the game, the shaders and `physbuild.exe` built, this puts the installer together. It takes our programs from the mod folder; without the options it looks in
+`C:\Dev\gunman_native` and `C:\Dev\source-sdk-native`:
 
 ```powershell
-python -I tools/release/package.py
+python -I tools/release/package.py --mod C:\Dev\gunman_test --sdk C:\Dev\source-sdk-2013-sp
 ```
 
 ## Testing in the game
 
-`play.bat` starts the game with console and cheats. `play.bat city2b` starts at a map, `play.bat list` shows them all. The
+`play.bat` starts the game with console and cheats. `play.bat city2b` starts at a map (`city2b_native`), `play.bat list` shows them all. The
 build script copies it into the mod folder.
 
 The original reads `sv_cheats` when a map starts, so set it before `map`, as `play.bat` does, or `impulse 101` and `give` do
-nothing. `noclip`, `god`, `notarget` and `kill` work as usual. The port adds:
+nothing. `noclip`, `god`, `notarget` and `kill` work as usual. The commands for native maps are in [NATIVE_TRIAL.md](NATIVE_TRIAL.md). The port also adds these; the first four only do
+something on maps of the old port:
 
 | Command | What it does |
 |---|---|

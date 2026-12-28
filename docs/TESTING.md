@@ -11,6 +11,9 @@ A feature is faithful when it matches a measurement of the original, not when it
 The original's behaviour can depend on frame rate, so use its `fps_max` default of 72 and note version, map, difficulty and
 frame rate with every measurement.
 
+The port since Beta 1.3 is native: its results are under [Native maps](#native-maps). The sections before that concern the [old port](OLD_PORT_STATUS.md) ("hosted"), which is the reference
+for it, and what both share: files, light, models, HUD and menus.
+
 ## What has been checked
 
 | What | Result |
@@ -27,7 +30,7 @@ frame rate with every measurement.
 | HUD and effects against the retail `client.dll` | HUD pictures identical; effect logs identical but for rounding in one script |
 | Main menu and options against photographs | Main page, new game and quit question nearly or fully identical; other pages differ in text rendering and greyed entries |
 | Memory errors and random input (AddressSanitizer) | See [Memory errors](#memory-errors) |
-| Installer into an empty folder | Same maps, byte for byte, as converting by hand. Not tried: the CD's `INSTALL.EXE`, a clean PC |
+| Installer into an empty folder | All 67 native maps; the 63 whose original is the disc's are the same, byte for byte, as converted by hand (the copy used has 4 changed maps). The result started, saved, loaded and quit in a hidden window. Not tried: the CD's `INSTALL.EXE`, a clean PC |
 | `tools/release/build.py` on a fresh clone, in a folder with a space | All built from nothing, game installed from its download and started. On a PC that already had the tools |
 
 ## Map logic without the game
@@ -100,7 +103,7 @@ Done with it:
 
 This does not show sound, how the game feels, or whether the timing is that of the running original.
 
-The native maps ([NATIVE_STATUS.md](NATIVE_STATUS.md)) were started many times in a hidden window and checked by screenshots and
+The native maps ([STATUS.md](STATUS.md)) were started many times in a hidden window and checked by screenshots and
 console, before the regression test [below](#native-maps) existed:
 
 - `west4b`: running, jumping, a ladder, all three kinds of shot, a fight with both bandits, a head shot, the gun at the window. This map

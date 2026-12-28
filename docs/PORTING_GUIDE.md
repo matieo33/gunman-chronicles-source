@@ -102,7 +102,8 @@ This is not legal advice. What we had to consider:
 
 ## 3. The big decision: hosted or native
 
-We built both. They live in the same DLLs, and each map says which one it uses.
+We built both. They live in the same DLLs, and each map says which one it uses. The hosted port came first and is finished on the branch
+[`old-port`](https://github.com/matieo33/gunman-chronicles-source/tree/old-port); the native one is what `main` holds and players get since Beta 1.3.
 
 ```
 HOSTED                                             NATIVE
@@ -319,8 +320,7 @@ way out, and it can stay as an option. Everything that is not original (subtitle
 
 ### Writing it natively
 
-What a native port teaches, from [NATIVE_STATUS.md](https://github.com/matieo33/gunman-chronicles-source/blob/native-port/docs/NATIVE_STATUS.md) on the branch
-`native-port`, which has the complete list:
+What a native port teaches, from [STATUS.md](STATUS.md#rules-that-proved-necessary), which has the complete list:
 
 - **Compare every function you inherit from HL2 with its original, line by line.** The differences do not show in play; they show as "it feels wrong".
 - **The rhythm of monsters is the hard part, not their attacks.** GoldSrc monsters think every 0.1 s, end a thought with the task they ran, look 0.1 s ahead for animation events
@@ -398,7 +398,7 @@ One person can have several of these, but each has to belong to somebody.
 - One branch and one Git worktree each. Whoever builds also needs an own copy of the SDK and an own mod folder.
 - Files outside Git (originals, reference code) are missing in a new worktree. Say where they are.
 - Merge often. Small steps that work, not one large one at the end.
-- Keep the playable version playable. Our native port was built beside it, chosen per map, and every change to shared code had to leave the hosted maps as they were.
+- Keep the playable version playable. Our native port was built beside it on a branch of its own, chosen per map, and every change to shared code had to leave the hosted maps as they were.
 
 ### Documents
 
@@ -566,7 +566,7 @@ does not cover Valve's code, the reconstructed game code or the game. What each 
 | `tools/logic/runner/`, `tools/client/harness/`, `tools/movement/` | The test programs |
 | `tools/ingame/hidden.py` | Source games without a window |
 | `tools/build/build_game.ps1`, `tools/sdk_spike/` | Building the SDK with a current compiler; the list of patches |
-| Branch [`native-port`](https://github.com/matieo33/gunman-chronicles-source/tree/native-port) | `native_map.py` (entities to inputs and outputs), `gn_monster.*` (a base class with GoldSrc's rhythm), the comparison tests |
+| `tools/convert/native_map.py`, `src/game/server/gunman/native/`, `tools/ingame/` | `native_map.py` (entities to inputs and outputs), `gn_monster.*` (a base class with GoldSrc's rhythm), the comparison tests |
 
 **Not tried:** any of this with another game. Expect to adapt it.
 

@@ -3,6 +3,9 @@
 Per-map numbers are in [data/maps.csv](data/maps.csv), level links in
 [data/transitions.csv](data/transitions.csv). Always convert from the files of the disc.
 
+`native_map.py` makes the maps of the port. It builds on `bsp_to_source.py`, which converts geometry, textures, light and visibility as described here, and
+translates the entities: [NATIVE_TRIAL.md](NATIVE_TRIAL.md). `bsp_to_source.py` by itself makes maps of the [old port](OLD_PORT_STATUS.md).
+
 ## Campaign order
 
 From the retail level-change triggers. Most links work in both directions.

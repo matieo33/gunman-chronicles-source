@@ -15,7 +15,7 @@ the tools in `tools/inventory/`.
 | Sounds | 2,293 | PCM WAV; 67% are 11,025 Hz 8-bit mono | Copied; loops (321 have cue points) not checked |
 | Texture archives | 6 | WAD3 | Convert to VTF/VMT |
 | TGA / BMP | 310 / 163 | Skies, HUD, fonts, menu art | Convert |
-| Node graphs | 58 | Engine cache | Copied; the original code reads them |
+| Node graphs | 58 | Engine cache | Copied; only the [old port](OLD_PORT_STATUS.md) reads them, Source makes its own |
 | Event scripts | 46 | `.sc`, all 1,778 bytes | Not data: the logic is in `client.dll` |
 | Text and configuration | about 85 | `titles.txt`, `Skill.cfg`, `sentences.txt`, `delta.lst` and others | Copied; the original code reads them |
 | Video | 1 | `logo.avi`, plus the disc's intro files | Copied |

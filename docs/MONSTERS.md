@@ -1,8 +1,8 @@
 # Monsters and characters
 
 From the server code and the retail maps. Health is easy / medium / hard from the retail
-`Skill.cfg`. The original code runs unchanged, so nothing here has to be ported: this is a
-reference for testing.
+`Skill.cfg`. The monsters are written anew as Source classes after this code; what was compared is in
+[TESTING.md](TESTING.md#native-maps). This is the reference for it.
 
 Every entity class, with its source line, number of uses and keys, is in [data/entities.csv](data/entities.csv).
 

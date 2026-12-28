@@ -10,6 +10,7 @@ HOW TO INSTALL
   Extract the whole archive, then run Setup.bat. Pick your game and a new, empty folder, and press Install.
   Without SDK Base it does what it can; install the SDK Base and press Install again to finish.
   To play, start Steam and run Gunman.exe in that folder.
+  The first time a map starts, its monsters stand still for about a second.
 
   Help, known issues and the source code: https://github.com/matieo33/gunman-chronicles-source
 

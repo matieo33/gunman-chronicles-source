@@ -4,7 +4,7 @@ Builds the Gunman game DLLs: the SDK of build_sdk.ps1 (run that first) plus src/
   pwsh -File build_game.ps1 [-Sdk C:\Dev\source-sdk-2013-sp] [-Out C:\Dev\gunman_test\bin] [-Jobs 12] [-Original <folder>] [-SkipLogic]
 
 -Original: the reconstructed game code, if it is not in this checkout. -SkipLogic: without
-gunman_logic.dll and the launcher, for the native trial.
+gunman_logic.dll and the launcher, which native maps do not need.
 
 The game itself is gunman_logic.dll, built from sdk-decomps-gunman-chronicles by tools/logic/build_logic.py. The Source
 DLLs only need a few of its headers; this repository holds no copy of them.

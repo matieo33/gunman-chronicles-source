@@ -57,7 +57,8 @@ def main():
     vtf.write(pictures / "chapter1.vtf", WIDE, TALL, [shrink(*load(sys.argv[1]))], flags=vtf.NOMIP | vtf.NOLOD | vtf.CLAMP_S | vtf.CLAMP_T, mips=False)
     (pictures / "chapter1.vmt").write_text('"UnlitGeneric"\n{\n\t"$baseTexture" "vgui/chapters/chapter1"\n\t"$vertexalpha" 1\n'
                                            '\t"$gammaColorRead" 1\n\t"$linearWrite" 1\n}\n')
-    (mod / "cfg" / "chapter1.cfg").write_text("map city1a\n")
+    hosted = (mod / "maps/city1a.bsp").is_file() and not (mod / "maps/city1a_native.bsp").is_file()     # a folder of the old port
+    (mod / "cfg" / "chapter1.cfg").write_text("map city1a\n" if hosted else "map city1a_native\n")
     # The menu asks for a title by the name of the game's folder. It has two: its own and the one in Steam.
     names = sorted({mod.resolve().name.lower(), STEAM_NAME})
     tokens = "".join(f'"{name}_Chapter1_Title"\t"{TITLE}"\n' for name in names)

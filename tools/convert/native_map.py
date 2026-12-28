@@ -1,6 +1,7 @@
 """Convert a GoldSrc map for the native port: Source's own entities, movement and AI instead of the original game code.
 
   python -I native_map.py <retail rewolf folder> <map name> <output mod folder> <SDK Base bin folder>
+  python -I native_map.py --data <output mod folder>      only what all maps share: beams, weapon scripts, pieces of breakables
 
 Writes maps/<name>_native.bsp. Geometry, textures, light and visibility are those of bsp_to_source.py. Different here:
   no GMHL lump     without it the DLLs run Source's own game code. Instead a lump GNCL with the original's collision trees and light: the
@@ -660,7 +661,30 @@ WEAPONS = {"gausspistol": ("Gauss Pistol", "v_guasspistol", "w_gauss", "python",
            "cust_2MinigunCooled": ("Coolers", "w_coolers", "w_coolers", "mp5", 0, -1, -1, "None")}
 
 
+def weapons(out):
+    scripts = Path(out) / "scripts"
+    scripts.mkdir(exist_ok=True)
+    for weapon, values in WEAPONS.items():
+        (scripts / f"{'' if weapon.startswith('cust') else 'weapon_'}{weapon}.txt").write_text(WEAPON % values)
+
+
+def pieces(out):
+    """Broken wood, stone and metal fall into the original's pieces, not HL2's: changes the propdata.txt of Valve's empty mod."""
+    file = Path(out) / "scripts" / "propdata.txt"
+    text = file.read_bytes().decode("latin-1")
+    for group, model in (("WoodChunks", "woodgibs"), ("ConcreteChunks", "rockgibs"), ("MetalChunks", "metalgibs")):
+        text, count = re.subn(r'("%s"\s*\{)[^}]*\}' % group, lambda m: f'{m[1]}\r\n\t\t\t"models/{model}.mdl"\t"1"\r\n\t\t}}', text)
+        if count != 1:
+            sys.exit(f"{file} has no {group}")
+    file.write_bytes(text.encode("latin-1"))
+
+
 if __name__ == "__main__":
+    if len(sys.argv) == 3 and sys.argv[1] == "--data":
+        materials(sys.argv[2])
+        weapons(sys.argv[2])
+        pieces(sys.argv[2])
+        sys.exit()
     incomplete = "--incomplete" in sys.argv
     args = [a for a in sys.argv[1:] if a != "--incomplete"]
     if len(args) != 4:
@@ -669,10 +693,7 @@ if __name__ == "__main__":
     conv = NativeConverter(*args, incomplete)
     result = conv.convert()
     materials(args[2])
-    scripts = Path(args[2]) / "scripts"
-    scripts.mkdir(exist_ok=True)
-    for weapon, values in WEAPONS.items():
-        (scripts / f"{'' if weapon.startswith('cust') else 'weapon_'}{weapon}.txt").write_text(WEAPON % values)
+    weapons(args[2])
     for k, v in conv.stats.items():
         print(f"{k}: {v}")
     print(f"wrote {result} ({result.stat().st_size} bytes) in {time.time() - start:.1f} s")

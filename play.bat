@@ -6,13 +6,15 @@ rem looks at sv_cheats when a map starts.
 rem Steam has to be running. Lies in the folder of the game, or uses the one below.
 setlocal
 set "MOD=%~dp0"
-if not exist "%MOD%gameinfo.txt" set "MOD=C:\Dev\gunman_test\"
+if not exist "%MOD%gameinfo.txt" set "MOD=C:\Dev\gunman_native\"
 title Gunman Chronicles
 
 if not exist "%MOD%Gunman.exe" echo The game is not in "%MOD%".& pause & exit /b 1
 
 set "MAP=%~1"
 if /i "%MAP%"=="list" dir /b /w "%MOD%maps\*.bsp" | "%SystemRoot%\System32\find.exe" ".bsp" & exit /b 0
+rem The campaign's maps are named city2b_native and so on; the short name will do
+if defined MAP if exist "%MOD%maps\%MAP%_native.bsp" set "MAP=%MAP%_native"
 if defined MAP if not exist "%MOD%maps\%MAP%.bsp" echo There is no map "%MAP%". "play.bat list" shows them all.& pause & exit /b 1
 
 set "START="
