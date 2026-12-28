@@ -260,6 +260,7 @@ The rest of the West chapter:
 **Sounds, all 67 maps.** For the first seconds of each map the sounds of the native code were compared with those of the original code in the runner: file, channel, volume, reach and pitch.
 What is left is chance (which of several sounds, who sees whom first, where a meteor falls) and what the runner lacks, the client. Two sounds that
 `rebar2l` and `city3b` name without `.wav` are silent, as in the original: its loader (`hw.dll` 10077F25) takes the name as it is and doesn't find them. Repaired: the gators' wading, idle sounds heard twice, a rocket fired under water that splashed. How it sounds was not judged by ear.
+Since then sounds behind walls are no longer muffled, and the tools for listening are new ([NATIVE_TRIAL.md](NATIVE_TRIAL.md#finding-out-where-the-sound-is-wrong)). Neither was run.
 
 **Things to pick up, all 67 maps.** All 789 lie where they do in the original. Things that begin inside something solid sink slowly in both. Repaired: a clip in `rebar3b` came to
 lie on the floor instead of sinking through it; in `rebar3d` the four crates in the water sank and a clip with them. They float now, on the same course as in the original

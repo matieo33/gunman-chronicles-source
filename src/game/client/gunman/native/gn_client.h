@@ -8,5 +8,6 @@ IMaterial *GN_Material( const char *texture, bool additive, bool hud, int frame 
 void GN_DrawEffects();
 float GN_Kick();											// of the player's own shots, degrees up are negative
 float GN_Bob();												// gm_view.cpp: V_CalcBob
+const QAngle &GM_AimHelp();									// gm_hud.cpp
 
 #endif

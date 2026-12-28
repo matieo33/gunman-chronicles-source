@@ -11,6 +11,7 @@
 #include "fx_sparks.h"
 #include "iefx.h"
 #include "itempents.h"
+#include "ivieweffects.h"
 #include "iviewrender_beams.h"
 #include "tempent.h"
 #include "view.h"
@@ -1382,14 +1383,20 @@ public:
 	{
 		extern float g_fMaxViewModelLag;
 		g_fMaxViewModelLag = 0;								// it does not trail behind the view
+		// The eyes, from which this starts, go up and down with the steps already, and so does the weapon in the original: once, not twice.
+		// Its angles are those of the mouse and of the help in aiming (V_CalcGunAngle). The kick of a shot and the leaning only turn the view.
+		// Up and down are the other way round for its models (hw.dll 1006EEE4).
 		const float bob = GN_Bob();
-		Vector forward;
-		AngleVectors( angles, &forward );
+		QAngle aim, shaken = vec3_angle;
+		Vector forward, shift = vec3_origin;
+		engine->GetViewAngles( aim );
+		AngleVectors( aim, &forward );
 		origin += forward * ( bob * 0.4f );
-		origin.z += bob - 1;
-		angles.y -= bob * 0.5f;
-		angles.z -= bob;
-		angles.x -= bob * 0.3f;
+		origin.z -= 1;
+		angles = aim + QAngle( bob * 0.3f - GM_AimHelp().x * 0.25f, GM_AimHelp().y - bob * 0.5f, -bob );
+		vieweffects->ApplyShake( shift, shaken, 1 );			// nine tenths of what shakes the view; CalcViewModelView adds the last one
+		origin -= shift * 0.2f;
+		angles += shaken * 0.8f;
 	}
 	virtual bool OnFireEvent( C_BaseViewModel *model, const Vector &origin, const QAngle &angles, int event, const char *options )
 	{

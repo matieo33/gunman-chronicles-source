@@ -1,8 +1,9 @@
-// With -gunman_sounds on the command line the console lists every sound that either port plays, to compare them. Without it nothing here does anything.
+// With gunman_sounds 1 (or -gunman_sounds on the command line) the console lists every sound that either port plays. What is heard of it: gn_listen.cpp.
 #include "cbase.h"
 #include "engine/IEngineSound.h"
 #include "igamesystem.h"
 #include "tier0/icommandline.h"
+#include "utldict.h"
 #include "gn_native.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -14,10 +15,41 @@
 #define SIDE "server"
 #endif
 
+#ifndef CLIENT_DLL
+static CUtlDict<float, int> s_asked;							// the attenuation each file was last played with
+
+static const char *Plain( const char *file )					// without the letters that tell the engine how to play it
+{
+	while ( *file && strchr( "*#@><^)}$?", *file ) )
+		file++;
+	return file;
+}
+
+extern "C" __declspec( dllexport ) float GN_SoundAttenuation( const char *file, int )	// for gn_listen.cpp. Below 0: not known
+{
+	const int known = s_asked.Find( Plain( file ) );
+	return known == s_asked.InvalidIndex() ? -1 : s_asked[known];
+}
+#endif
+
 void GN_LogSound( const char *sample, int entity, int channel, float volume, int level, int flags, int pitch, const Vector *at )
 {
-	static const bool logs = CommandLine()->FindParm( "-gunman_sounds" ) != 0;
-	if ( !logs || !sample )
+	static const bool always = CommandLine()->FindParm( "-gunman_sounds" ) != 0;
+	static ConVarRef logs( "gunman_sounds", true );				// of the client
+	if ( !sample )
+		return;
+#ifndef CLIENT_DLL
+	if ( !( flags & ( SND_STOP | SND_CHANGE_VOL | SND_CHANGE_PITCH ) ) )
+	{
+		const float attenuation = level ? SNDLVL_TO_ATTN( level ) : 0;
+		const int known = s_asked.Find( Plain( sample ) );
+		if ( known != s_asked.InvalidIndex() )
+			s_asked[known] = attenuation;
+		else
+			s_asked.Insert( Plain( sample ), attenuation );
+	}
+#endif
+	if ( !always && ( !logs.IsValid() || !logs.GetBool() ) )
 		return;
 	Vector from = vec3_origin;
 	const char *who = "-";
@@ -37,11 +69,8 @@ class CGnSoundLog : public CAutoGameSystem, public IEngineSound
 public:
 	virtual bool Init()
 	{
-		if ( CommandLine()->FindParm( "-gunman_sounds" ) )
-		{
-			m_real = enginesound;
-			enginesound = this;
-		}
+		m_real = enginesound;
+		enginesound = this;
 		return true;
 	}
 	virtual void Shutdown()
@@ -86,7 +115,13 @@ public:
 	virtual void PrefetchSound( const char *sample ) { m_real->PrefetchSound( sample ); }
 	virtual float GetSoundDuration( const char *sample ) { return m_real->GetSoundDuration( sample ); }
 	virtual void StopAllSounds( bool clear ) { m_real->StopAllSounds( clear ); }
-	virtual void SetRoomType( IRecipientFilter &filter, int room ) { m_real->SetRoomType( filter, room ); }
+	virtual void SetRoomType( IRecipientFilter &filter, int room )
+	{
+		static ConVarRef logs( "gunman_sounds", true );
+		if ( logs.IsValid() && logs.GetBool() )
+			Msg( "HEAR %s %.3f echo %d\n", SIDE, gpGlobals->curtime, room );
+		m_real->SetRoomType( filter, room );
+	}
 	virtual void SetPlayerDSP( IRecipientFilter &filter, int dsp, bool fast ) { m_real->SetPlayerDSP( filter, dsp, fast ); }
 	virtual float GetDistGainFromSoundLevel( soundlevel_t level, float distance ) { return m_real->GetDistGainFromSoundLevel( level, distance ); }
 	virtual int GetGuidForLastSoundEmitted() { return m_real->GetGuidForLastSoundEmitted(); }

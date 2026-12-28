@@ -63,12 +63,9 @@ public:
 		SetDefaultFOV( 90 );
 		m_AirFinished = gpGlobals->curtime + 12;
 		EquipSuit( false );										// CHalfLifeRules::PlayerSpawn
-		// Only for the trial, whose map one normally reaches with weapons from earlier ones
-		GiveNamedItem( "weapon_gausspistol" );
-		m_choosing = true;										// what one starts with is in the hand
-		Weapon_Switch( Weapon_OwnsThisType( "weapon_gausspistol" ) );
-		m_choosing = false;
-		CBasePlayer::GiveAmmo( 115, "uranium", true );
+		// city2a is reached with the HUD hidden (a trigger of city1a switches it off) and shows it after a second. player_togglehud only
+		// switches, so in the original a start of this map from the console loses the HUD instead. Here it begins as when one plays up to it.
+		m_hide = gEntList.FindEntityByName( NULL, "turn_hud_on" ) ? HIDE_HEALTH | HIDE_WEAPONS : 0;
 	}
 	virtual void PlayerRunCommand( CUserCmd *command, IMoveHelper *helper )
 	{

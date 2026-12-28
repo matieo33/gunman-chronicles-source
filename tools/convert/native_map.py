@@ -411,7 +411,8 @@ class NativeConverter(Converter):
                     *([("m_flRadius", "0")] if named else []), *([("target", target)] if flies and target else []), *self.fire("OnEndSequence", target, delay, kill)]
         if c == "scripted_sentence":
             who = e.get("listener")
-            return [("classname", c), *without("listener"), *([("listener", "!player" if who == "player" else who)] if who else []), *self.fire("OnBeginSentence", target, 0, kill)]
+            return [("classname", c), *without("listener", "delay"), ("delay", e.get("duration", "0")),      # Source's "delay" is how long it lasts; the original's lies before the target
+                    *([("listener", "!player" if who == "player" else who)] if who else []), *self.fire("OnBeginSentence", target, delay, kill)]
         if c in ("func_button", "func_rot_button"):
             move = [("movedir", e.get("angles", "0 0 0"))] if c == "func_button" else []
             flags = flags & ~64 | 4096 if c == "func_button" and flags & 64 else flags

@@ -254,7 +254,7 @@ def play(work, copy, share, poses):
             g.do(f"map {shared(share)[0]}_native", 60)
             until(1.5)
         if poses and share[0] == "0":
-            g.do("sv_cheats 1; notarget")
+            g.do("sv_cheats 1; notarget; give weapon_gausspistol")   # the runner has it in the hand
             for pitch, duck in POSES:
                 g.do(f"{'+' if duck else '-'}duck; setang {pitch} 90 0")
                 time.sleep(0.8)

@@ -20,6 +20,8 @@
 #include "tier0/memdbgon.h"
 
 static const GmClientEngine *s_engine;
+static QAngle s_aimHelp;								// how far the help in aiming turns the weapon
+const QAngle &GM_AimHelp() { return s_aimHelp; }
 static char s_gamedir[MAX_PATH], s_dir[MAX_PATH];		// of the mod; of the original's files in it
 static float s_fov;										// what the original wants, 0: nothing yet
 static struct { int weapons, health, waterlevel; char model[64]; } s_player;		// as the server told it
@@ -254,7 +256,11 @@ static void MessageForClient( bf_read &msg )
 		GM_Decal( name, data[12] | data[13] << 8, at, true );
 	}
 	else if ( s_engine )
+	{
+		if ( type == 47 && size >= 2 )						// SVC_CROSSHAIRANGLE
+			s_aimHelp.Init( (signed char)data[0] * 0.2f, (signed char)data[1] * 0.2f, 0 );
 		s_engine->Message( type, name, data, size );
+	}
 }
 
 // Source's engine says "GAMESAVED" after "save", not after an autosave, as hw.dll 10041F56 does. The text is in titles.txt.

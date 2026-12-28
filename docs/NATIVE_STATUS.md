@@ -58,7 +58,14 @@ Both are in the same DLLs. Every change to shared or Valve code has to leave map
 - While a map begins, all entities are there before the first one is solid. A list of solid brushes made then is out of date at once (`Brushes` in `gn_level.cpp`).
 - The map names a sound without `.wav` twice (`rebar2l`, `city3b`). The original doesn't find those files either, so silence is right.
 - `env_sound` sends Source's `room_type`, as the hosted port does. `SetPlayerDSP` laid the whole echo over every sound, also the player's own. Not listened to since.
+- Source muffles a sound behind walls; the original's engine only looks at distance and side (`hw.dll` 10075FB0). `snd_obscured_gain_dB` is therefore 0 on native maps.
 - HL2 moves the weapon in the hand with the pitch of the view; the original's `view.cpp` doesn't, so that is switched off (`CalcViewModelLag`).
+- The eyes that Source hands to the weapon already go up and down with the steps. The original's `view.cpp` adds that to eyes without it; added again, the hands jump (`AddViewmodelBob`).
+- `delay` of a `scripted_sentence` is the time before its target in the original, and how long it lasts in Source.
+- Source keeps the state "script" for one thought after a script, and with it the last pose, at a place the monster has already left. The build script ends the animation at once.
+- Source's pushers leave out what is not solid, such as weapons that lie around. `Lifted` in `gn_level.cpp` moves them as `SV_PushMove` does.
+- A picture that the server has not precached is not shown, without a word: two of the three muzzle flashes were missing.
+- What the player fires makes its first step at once (`CGnShot::Launch`), or it is first seen at his eyes. It starts there in the original too (`CFastShot::Shoot`).
 - After our own movement of a thing Source looks at its box once more and stops it when that touches a wall. A weapon falls as a point, so that is off (`PhysicsCustom`).
 - The client chooses a weapon by itself when it gets one and has none in the hand. The test runner has no client, so there nothing is drawn.
 - After any change to native code, the converter or the build script's changes: `tools/ingame/native_test.py`, `logic_test.py`, `fight_test.py` and `weapon_test.py` ([TESTING.md](TESTING.md#native-maps)).
@@ -109,6 +116,7 @@ Both are in the same DLLs. Every change to shared or Valve code has to leave map
 | Lights that are switched | The styles are compared the same way; walls and models follow them, looked at in `rust2a` and `rebar2e` | Source's `light`, `gm_model.cpp` |
 | Light on models | The hosted port's code, from the original's light in the lump `GNCL`: the floor below, light styles, sun, moving lights | `gm_model.cpp` (`GN_BeginModelLight`) |
 | `func_wall` that changes its picture when used; `player_loadsaved` | The first tried in `west3b`; the second only built | `build_game.ps1`, `gn_entities.cpp` |
+| Listing what is heard, and noting a place where it is wrong | `gunman_sounds`, `gunman_mark` ([NATIVE_TRIAL.md](NATIVE_TRIAL.md#finding-out-where-the-sound-is-wrong)) | `gn_listen.cpp`, `gn_soundlog.cpp` |
 | Saving, level change between native maps | Tested | Source's own |
 | HUD and menus | The original client DLL | `gn_hud.cpp` |
 | Glow of sprites and of the laser spot: how far, how large, in front of what | The engine's own rules (`hw.dll`), looked at beside the hosted port | `GN_GlowBlend` in `gn_effects.cpp` |
@@ -123,6 +131,11 @@ Both are in the same DLLs. Every change to shared or Valve code has to leave map
 |---|---|
 | Brush entities other than `func_wall` | The player meets their brushes, not the original's clipping hulls: up to a unit off at slanted sides |
 | Target of a `trigger_hurt` (only `end1` has one) | Translated, never tried |
+
+## Repaired from play, not yet confirmed
+
+Built, but not run since: no weapon at the start of a map, the HUD in `city2a`, hands while walking and on steps, mouths, the dialogue in `city2a`, the weapons on the tables of the
+firing range in `city3a`, the messages about precaching, the flashes of shotgun and minigun, jumps at the end of scripted scenes, rapid fire at the eyes, sounds behind walls.
 
 ## Not done
 

@@ -81,6 +81,12 @@ void GN_Sound( CBaseEntity *entity, int channel, const char *file, float volume,
 {
 	if ( g_gnHeard )
 		g_gnHeard( entity, file );
+	static CUtlDict<bool, int> s_there;							// what the disc lacks is silent, and not looked for each time
+	int known = s_there.Find( file );
+	if ( known == s_there.InvalidIndex() )
+		known = s_there.Insert( file, filesystem->FileExists( UTIL_VarArgs( "sound/%s", file ), "GAME" ) );
+	if ( !s_there[known] && V_isalnum( *file ) )				// not a sentence
+		return;
 	CPASAttenuationFilter filter( entity, attenuation );
 	EmitSound_t sound;
 	sound.m_nChannel = channel;
@@ -356,10 +362,42 @@ int GN_DropToFloor( CBaseEntity *thing, bool box )				// SV_DropToFloor
 
 static float s_step;												// GN_FirstSteps
 
+// SV_PushMove: a door, lift or train takes along what it comes to meet, also what does not lie on it. The tables of city3a wait inside the
+// floor of their shaft and pick up the weapons that lie there on their way up. (Those that turn are left out: SV_PushRotate.)
+static void Lifted( CBaseEntity *thing, bool box, Vector *at )
+{
+	if ( s_step )
+		return;
+	const int number = box ? 3 : 0;
+	const CUtlVector<EHANDLE> &brushes = Brushes();
+	for ( int i = 0; i < brushes.Count(); i++ )
+	{
+		CBaseEntity *brush = brushes[i];
+		if ( !brush || !brush->IsSolid() || brush->GetMoveType() != MOVETYPE_PUSH || brush == thing->GetGroundEntity() || brush->GetAbsAngles() != vec3_angle )
+			continue;
+		const Vector move = brush->GetAbsVelocity() * gpGlobals->frametime;
+		if ( move == vec3_origin )
+			continue;
+		Vector mins, maxs;
+		brush->CollisionProp()->WorldSpaceAABB( &mins, &maxs );
+		if ( !IsBoxIntersectingBox( mins, maxs, *at - Vector( 18, 18, 1 ), *at + Vector( 18, 18, 37 ) ) )
+			continue;
+		trace_t tr;
+		if ( !TraceHull( *at, *at, number, atoi( STRING( brush->GetModelName() ) + 1 ), brush, tr, true ) || !tr.startsolid )
+			continue;
+		TraceWorld( *at, *at + move, number, tr, true );			// SV_PushEntity: as far as the world lets it
+		if ( tr.fraction != 0 )
+			*at = tr.endpos;
+		thing->SetAbsOrigin( *at );
+		thing->SetGroundEntity( NULL );
+	}
+}
+
 // SV_Physics_Toss. What begins inside something solid sinks through it, a little in every tick. The ground holds the rest, however steep.
 void GN_Toss( CBaseEntity *thing, bool box, GnGround &ground, Vector *at, Vector *velocity, QAngle *angles, QAngle *spin )
 {
 	const float time = s_step ? s_step : gpGlobals->frametime;
+	Lifted( thing, box, at );
 	CBaseEntity *under = thing->GetGroundEntity();
 	if ( under && *velocity == vec3_origin )
 	{

@@ -20,7 +20,8 @@ static const char SHOT_SPRITE[] = "sprites/gausswomp.vmt";
 
 void GN_PrecacheGauss()
 {
-	static const char *const models[] = { "sprites/gausswomp.vmt", "sprites/gausspark.vmt", "sprites/gausspuff.vmt", "sprites/muzzleflash3.vmt",
+	static const char *const models[] = { "sprites/gausswomp.vmt", "sprites/gausspark.vmt", "sprites/gausspuff.vmt",
+		"sprites/muzzleflash1.vmt", "sprites/muzzleflash2.vmt", "sprites/muzzleflash3.vmt",	// minigun, shotgun, pistol: MuzzleFlash in gn_effects.cpp
 		"native/gaussbeam2.vmt", "native/muzzleflash3.vmt", "native/gaussbeam1.vmt" };
 	static const char *const sounds[] = { "weapons/gauss_charge.wav", "weapons/gauss_fire1.wav", "weapons/gauss_fire2.wav", "weapons/gauss_fire3.wav",
 		"weapons/gauss_fire4.wav", "weapons/gauss_spritesmall.wav", "weapons/gauss_spritebig.wav", "weapons/357_cock1.wav",
@@ -135,6 +136,10 @@ public:
 		te->BeamFollow( filter, 0, entindex(), trail, 0, life, width, width, life, 255, 255, 255, 255 );
 		SetThink( &CGnShot::Fly );
 		SetNextThink( gpGlobals->curtime + 0.1f );
+		// The original's engine moves everything after it has run the player's keys (SV_Physics), so what he fires has left his eyes before it
+		// is first seen. Source has already chosen what moves in this tick.
+		if ( owner && owner->IsPlayer() )
+			PhysicsSimulate();
 	}
 	void Fly()
 	{

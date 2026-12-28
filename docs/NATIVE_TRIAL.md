@@ -41,7 +41,10 @@ native port; what is done, missing and next is in [NATIVE_STATUS.md](NATIVE_STAT
 
 - Whatever fires a target does so one to five ticks (15 to 75 ms) later than in the original: Source works through its outputs at the end of a tick. After
   loading it can be up to twelve, and once up to 14 for a trigger that fires again and again under the player. A chain of several adds up.
-- A map started from the console gives the pistol and 150 rounds.
+- `city2a` started from the console begins with the HUD that one has when one comes from `city1a`: hidden for a second, then there. In the original it goes away then,
+  because the map's trigger only switches it over.
+- How loud a sound still is at a distance follows Source's curve. The original's falls in a straight line and ends at 1000 units divided by the attenuation; Source's is
+  steeper nearby and never quite ends, so distant sounds are heard that are silent in the original. Walls muffle nothing, as in the original (`gn_listen.cpp`).
 - The pieces of `func_breakable` are the original's now, but have only been compared by their sounds.
 - What is fired or thrown first moves one tick (15 ms) later: Source does not move a thing in the tick it is made in. A bouncing chemical blob therefore meets the floor elsewhere and can go off a bounce earlier or later.
 - The beam gun can overheat one heating step (0.1 s) earlier or later.
@@ -55,6 +58,21 @@ native port; what is done, missing and next is in [NATIVE_STATUS.md](NATIVE_STAT
 - What flies and is no monster thinks every 0.105 s and not every 0.1 s. A target rocket is 0.08 s later at a player 360 units away.
 - Bandits have no machine gun or ropes: none in the campaign uses them. Near obstacles monsters go round as in the original, but the network of paths for longer
   ways and the search for cover are Source's, so there they do not go where the original's would.
+
+## Finding out where the sound is wrong
+
+Console commands for all maps, native or not. No cheats needed.
+
+| Command | What it does |
+|---|---|
+| `gunman_sounds 1` | The console lists every sound: `HEAR` when the game asks for it, `HEARD` when it is heard, and every change of the echo. `0` ends it |
+| `gunman_sounds 2` | The same, and the picture shows what is playing at the moment |
+| `gunman_sounds_now` | Lists once what is playing |
+| `gunman_mark <words>` | The same with map, place and direction, also added to `gunman_marks.txt` in the game's folder. Useful on a key: `bind F8 gunman_mark` |
+| `room_type 0` | No echo, until the map sets the next one |
+
+A line of `HEARD` says: file, channel, volume (`v`), pitch (`p`), who makes it, where, how far away, whether a wall is in between, the attenuation (`a`), and how much of the
+volume the distance leaves here and in the original. That is worked out from the formulas, not measured. The attenuation is that with which the file was last played.
 
 ## What it cost
 
